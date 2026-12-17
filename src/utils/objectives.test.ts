@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  computeMatchRadar,
+  computeObjectiveSpeed,
+  computeSlotLoadout,
+  extractObjectiveFieldsFromMetadata,
+  moveSlotItem,
+} from './objectives';
+import { buildCoachingPrompt, evaluateMatch } from './deadlockLogic';
+import { createSampleMatches } from '../data/sampleMatches';
+
+test('extractObjectiveFieldsFromMetadata parses enemy Walkers, Guardians, Mid Boss, and Patron Phase 2', () => {
+  const objectives = [
+    { team_objective_id: 1, team: 0, destroyed_time_s: 300 },
+    { team_objective_id: 3, team: 0, destroyed_time_s: 420 },
+    { team_objective_id: 5, team: 0, destroyed_time_s: 900 },
+    { team_objective_id: 7, team: 0, destroyed_time_s: 1200 },
+    { team_objective_id: 9, team: 0, destroyed_time_s: 1680 },
+    { team_objective_id: 5, team: 1, destroyed_time_s: 1100 },
+  ];
+  const midBoss = [
+    { team_killed: 1, team_claimed: 1, destroyed_time_s: 1150 },
+    { team_killed: 1, team_claimed: 0, destroyed_time_s: 1600 },
+  ];
+
+  const res = extractObjectiveFieldsFromMetadata(objectives, midBoss, 1);
+  assert.ok(res);
+  assert.equal(res.guardianKills, 2);
+  assert.equal(res.walkerKills, 2);
+  assert.deepEqual(res.walkerDestroyTimesS, [900, 1200]);
+  assert.equal(res.midBossTokens, 1);
+  assert.equal(res.patronFinalFormTimeS, 1680);
+  assert.equal(res.ownWalkersLost, 1);
+});
+
+test('computeSlotLoadout maps 9 Base + 3 Flex slots and moveSlotItem swaps unlocked slots only', () => {
+  const sample = createSampleMatches()[0]; // 11 active items, walkerKills = 2
+  const lo = computeSlotLoadout(sample);
+  assert.equal(lo.flexSlots, 2);
+  assert.equal(lo.activeCount, 11);
+  assert.equal(lo.emptyBase, 0);
+  assert.equal(lo.filledFlex, 2);
+  assert.equal(lo.cells[9].locked, false);
+  assert.equal(lo.cells[10].locked, false);
+  assert.equal(lo.cells[11].locked, true);
+
+  // Moving into locked Flex 3 must return null
+  assert.equal(moveSlotItem(sample, 0, 11), null);
+  // Swapping Base #1 (0) and Flex 1 (9) must swap cleanly
+  const swapped = moveSlotItem(sample, 0, 9);
+  assert.ok(swapped);
+  const lo2 = computeSlotLoadout({ ...sample, slotLayout: swapped });
+  assert.equal(lo2.cells[0].item?.name, lo.cells[9].item?.name);
+  assert.equal(lo2.cells[9].item?.name, lo.cells[0].item?.name);
+});
+
+test('computeObjectiveSpeed, computeMatchRadar, and buildCoachingPrompt include Walker/Flex/MidBoss metrics', () => {
+  const sample = createSampleMatches()[1]; // 3 Walkers, 2 Mid Boss, Patron 1740s
+  const speed = computeObjectiveSpeed(sample);
+  assert.equal(speed.available, true);
+  assert.equal(speed.walkerKills, 3);
+  assert.ok(speed.score >= 70);
+
+  const diag = evaluateMatch(sample);
+  const radar = computeMatchRadar(sample, diag);
+  assert.equal(radar.length, 5);
+  assert.equal(radar[4].key, 'speed');
+  assert.equal(radar[4].available, true);
+
+  const prompt = buildCoachingPrompt(sample, diag);
+  assert.match(prompt, /敵Walker破壊数: 3本 \(Flexスロット解放数: 3枠\)/);
+  assert.match(prompt, /Midボス\(Rejuvenator\)獲得数: 2回/);
+  assert.match(prompt, /敵Guardian破壊数: 3本/);
+});

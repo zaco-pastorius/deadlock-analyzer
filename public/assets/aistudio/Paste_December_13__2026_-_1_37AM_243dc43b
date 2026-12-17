@@ -1,0 +1,2300 @@
+```html
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deadlock 戦績・試合後振り返りアナライザー</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            dl: {
+              bg: '#0c0e12',
+              panel: '#141820',
+              card: '#1a202b',
+              border: '#283141',
+              amber: '#d99b26',
+              amberLight: '#f5be4f',
+              spirit: '#38bdf8',
+              vitality: '#4ade80',
+              weapon: '#fb923c',
+              danger: '#f87171',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0c0e12;
+      color: #e2e8f0;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #141820;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #283141;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d99b26;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-dl-amber selection:text-black">
+  <!-- Top Toast Notification -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden transform transition-all duration-300 max-w-sm rounded-xl border border-dl-amber/50 bg-dl-card px-4 py-3 shadow-2xl">
+    <div class="flex items-start gap-3">
+      <div id="toast-icon" class="mt-0.5 text-dl-amber">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <div class="flex-1 text-sm">
+        <p id="toast-title" class="font-bold text-white">通知</p>
+        <p id="toast-msg" class="mt-0.5 text-slate-300 text-xs leading-relaxed"></p>
+      </div>
+      <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-white p-1">✕</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-dl-border bg-dl-panel/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-dl-amber/20 to-dl-spirit/20 border border-dl-amber/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-dl-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            <circle cx="12" cy="12" r="3"></circle>
+            <line x1="12" y1="2" x2="12" y2="9"></line>
+            <line x1="21" y1="17" x2="14.6" y2="13.5"></line>
+            <line x1="3" y1="17" x2="9.4" y2="13.5"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Deadlock 戦績・試合後振り返りアナライザー</h1>
+            <span class="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-dl-amber/15 text-dl-amber border border-dl-amber/30">Newest-First Lab</span>
+          </div>
+          <p class="text-xs text-slate-400">ゲーム内履歴と同じ「上が最新」順・ヒーロー＆日本語ビルド自動解決・AIコーチング連携</p>
+        </div>
+      </div>
+
+      <!-- Quick Sample & Clear Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-load-sample" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition shadow-lg shadow-dl-amber/10 flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          サンプル試合データ（5試合分）を読み込む
+        </button>
+        <button id="btn-clear-data" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-dl-card text-slate-300 hover:text-dl-danger border border-dl-border transition">
+          全データ消去
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Data Input Tabs Section -->
+    <section class="bg-dl-panel border border-dl-border rounded-2xl overflow-hidden shadow-xl">
+      <div class="flex border-b border-dl-border bg-dl-card/50">
+        <button id="tab-btn-manual" type="button" onclick="switchInputTab('manual')" class="flex-1 sm:flex-none px-5 py-3.5 text-xs sm:text-sm font-semibold border-b-2 border-dl-amber text-dl-amber bg-dl-panel transition flex items-center justify-center gap-2">
+          <span>✍️ 手入力・リザルト記録</span>
+        </button>
+        <button id="tab-btn-api" type="button" onclick="switchInputTab('api')" class="flex-1 sm:flex-none px-5 py-3.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2">
+          <span>🌐 Deadlock API 連携取得</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Manual Result Entry -->
+      <div id="tab-panel-manual" class="p-4 sm:p-6">
+        <form id="manual-match-form" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">使用ヒーロー *</label>
+              <select id="f-hero" required class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2.5 text-sm text-white focus:border-dl-amber focus:outline-none">
+                <option value="ウォーデン (Warden)">ウォーデン (Warden)</option>
+                <option value="ナース・ハロウ (Nurse Harrow)">ナース・ハロウ (Nurse Harrow)</option>
+                <option value="Haze (ヘイズ)">Haze (ヘイズ)</option>
+                <option value="Seven (セブン)">Seven (セブン)</option>
+                <option value="Wraith (レイス)">Wraith (レイス)</option>
+                <option value="Abrams (エイブラムス)">Abrams (エイブラムス)</option>
+                <option value="Infernus (インフェルナス)">Infernus (インフェルナス)</option>
+                <option value="Lash (ラッシュ)">Lash (ラッシュ)</option>
+                <option value="Vindicta (ヴィンディクタ)">Vindicta (ヴィンディクタ)</option>
+                <option value="Pocket (ポケット)">Pocket (ポケット)</option>
+                <option value="Dynamo (ダイナモ)">Dynamo (ダイナモ)</option>
+                <option value="Kelvin (ケルビン)">Kelvin (ケルビン)</option>
+                <option value="Ivy (アイビー)">Ivy (アイビー)</option>
+                <option value="Paradox (パラドックス)">Paradox (パラドックス)</option>
+                <option value="Bebop (ビーバップ)">Bebop (ビーバップ)</option>
+                <option value="Mo & Krill (モー＆クリル)">Mo & Krill (モー＆クリル)</option>
+                <option value="Lady Geist (レディ・ガイスト)">Lady Geist (レディ・ガイスト)</option>
+                <option value="McGinnis (マクギニス)">McGinnis (マクギニス)</option>
+                <option value="Shiv (シヴ)">Shiv (シヴ)</option>
+                <option value="Viscous (ヴィスカス)">Viscous (ヴィスカス)</option>
+                <option value="Grey Talon (グレイ・タロン)">Grey Talon (グレイ・タロン)</option>
+                <option value="Yamato (ヤマト)">Yamato (ヤマト)</option>
+                <option value="Mirage (ミラージュ)">Mirage (ミラージュ)</option>
+                <option value="Calico (キャリコ)">Calico (キャリコ)</option>
+                <option value="Holliday (ホリデイ)">Holliday (ホリデイ)</option>
+                <option value="Sinclair (シンクレア)">Sinclair (シンクレア)</option>
+                <option value="Vyper (ヴァイパー)">Vyper (ヴァイパー)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">カスタムヒーロー名（任意・優先反映）</label>
+              <input type="text" id="f-custom-hero" placeholder="例: ウォーデン / ナース・ハロウ" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2.5 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">勝敗結果 *</label>
+              <select id="f-result" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2.5 text-sm text-white focus:border-dl-amber focus:outline-none">
+                <option value="Loss">敗北 (討伐 / LOSS)</option>
+                <option value="Win">勝利 (WIN)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">試合時間 (分 or 分:秒) *</label>
+              <input type="text" id="f-duration" value="51:03" placeholder="例: 51:03 または 51" required class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2.5 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">総獲得ソウル</label>
+              <input type="number" id="f-souls" min="0" step="1" value="56953" required class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Kills</label>
+              <input type="number" id="f-kills" min="0" value="14" required class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Deaths</label>
+              <input type="number" id="f-deaths" min="0" value="6" required class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Assists</label>
+              <input type="number" id="f-assists" min="0" value="7" required class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Last Hits / Denies</label>
+              <div class="flex gap-1.5">
+                <input type="number" id="f-lh" min="0" value="236" placeholder="LH" class="w-1/2 rounded-xl bg-dl-card border border-dl-border px-2 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+                <input type="number" id="f-denies" min="0" value="9" placeholder="DN" class="w-1/2 rounded-xl bg-dl-card border border-dl-border px-2 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">対ヒーローDmg</label>
+              <input type="number" id="f-player-dmg" min="0" step="1" value="47291" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">オブジェクトDmg</label>
+              <input type="number" id="f-obj-dmg" min="0" step="1" value="1100" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">回復量 (Healing)</label>
+              <input type="number" id="f-healing" min="0" step="1" value="23000" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">主な購入アイテム (カンマ区切り)</label>
+              <input type="text" id="f-items" placeholder="例: Leech, Silencer, Debuff Remover, Colossus" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">振り返り一言メモ・マッチID</label>
+              <input type="text" id="f-memo" placeholder="例: 51:03の接戦。オブジェクト押し切りを意識" class="w-full rounded-xl bg-dl-card border border-dl-border px-3 py-2 text-sm text-white focus:border-dl-amber focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-dl-spirit text-slate-950 font-bold text-sm hover:bg-sky-300 transition shadow-lg shadow-dl-spirit/10">
+              ＋ 最新（#1）として記録して診断する
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tab 2: Deadlock API Integration -->
+      <div id="tab-panel-api" class="hidden p-4 sm:p-6 space-y-4">
+        <div class="rounded-xl bg-dl-card/80 border border-dl-border p-4 text-xs text-slate-300 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="font-semibold text-dl-amber">📡 Deadlock Community API 連携＆日本語ヒーロー・アイテム辞書自動同期</p>
+            <div class="flex items-center gap-2">
+              <span id="dict-sync-badge" class="text-[11px] text-slate-400">辞書待機中...</span>
+              <button type="button" onclick="syncAllDictionaries(true)" class="px-2.5 py-1 rounded-lg bg-dl-panel border border-dl-border text-[11px] text-dl-spirit hover:border-dl-spirit transition">
+                🔄 辞書を再同期
+              </button>
+            </div>
+          </div>
+          <p>Steam Account ID (32-bit) または Match ID を入力すると、開始時刻の<strong>最新順（上が最新）</strong>でソートし、ヒーロー名・ゲーム内アイテム名・売却履歴を自動で解決して取り込みます。</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Fetch by Account ID -->
+          <div class="p-4 rounded-xl bg-dl-card border border-dl-border space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="block text-xs font-bold text-white">Steam Account ID (32-bit) から直近履歴を取得</label>
+              <select id="api-fetch-limit" class="rounded-lg bg-dl-panel border border-dl-border px-2 py-1 text-[11px] text-slate-300 focus:outline-none">
+                <option value="6" selected>直近 6 試合</option>
+                <option value="10">直近 10 試合</option>
+                <option value="20">直近 20 試合</option>
+              </select>
+            </div>
+            <div class="flex gap-2">
+              <input type="text" id="api-account-id" value="159710195" placeholder="例: 159710195" class="flex-1 rounded-xl bg-dl-panel border border-dl-border px-3 py-2.5 text-sm text-white focus:border-dl-amber focus:outline-none" />
+              <button id="btn-fetch-account" type="button" onclick="fetchAccountHistory()" class="px-4 py-2.5 rounded-xl bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition shrink-0">
+                履歴取得
+              </button>
+            </div>
+          </div>
+
+          <!-- Fetch by Match ID -->
+          <div class="p-4 rounded-xl bg-dl-card border border-dl-border space-y-3">
+            <label class="block text-xs font-bold text-white">Match ID から1試合の詳細を取得（Account ID一致プレイヤーを抽出）</label>
+            <div class="flex gap-2">
+              <input type="text" id="api-match-id" placeholder="例: 152981296" class="flex-1 rounded-xl bg-dl-panel border border-dl-border px-3 py-2.5 text-sm text-white focus:border-dl-amber focus:outline-none" />
+              <button id="btn-fetch-match" type="button" onclick="fetchSingleMatch()" class="px-4 py-2.5 rounded-xl bg-dl-spirit text-black font-bold text-xs hover:bg-sky-300 transition shrink-0">
+                試合取得
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="api-status-box" class="hidden rounded-xl border border-dl-border bg-dl-panel p-3.5 text-xs text-slate-300"></div>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5">
+        <p class="text-xs font-medium text-slate-400">勝率 (Win Rate)</p>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-winrate" class="text-2xl sm:text-3xl font-bold text-white">--%</span>
+          <span id="kpi-record" class="text-xs text-slate-400">(0勝 0敗)</span>
+        </div>
+        <div class="mt-3 h-1.5 w-full rounded-full bg-dl-card overflow-hidden">
+          <div id="kpi-winrate-bar" class="h-full bg-dl-vitality transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5">
+        <p class="text-xs font-medium text-slate-400">平均 KDA レシオ</p>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-kda" class="text-2xl sm:text-3xl font-bold text-dl-spirit">--</span>
+          <span id="kpi-kda-detail" class="text-xs text-slate-400">0 / 0 / 0</span>
+        </div>
+        <p class="mt-3 text-[11px] text-slate-400">目安: 2.5以上で安定した集団戦貢献</p>
+      </div>
+
+      <div class="bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5">
+        <p class="text-xs font-medium text-slate-400">平均 ソウル効率 (Souls/分)</p>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-spm" class="text-2xl sm:text-3xl font-bold text-dl-amber">--</span>
+          <span class="text-xs text-slate-400">souls/m</span>
+        </div>
+        <p class="mt-3 text-[11px] text-slate-400">基準: 1,000/分 超えで装備差優位</p>
+      </div>
+
+      <div class="bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5">
+        <p class="text-xs font-medium text-slate-400">平均 オブジェクトDmg</p>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-obj" class="text-2xl sm:text-3xl font-bold text-dl-weapon">--</span>
+          <span class="text-xs text-slate-400">dmg</span>
+        </div>
+        <p class="mt-3 text-[11px] text-slate-400">Guardian / Walker への貢献指標</p>
+      </div>
+    </section>
+
+    <!-- Main Dashboard Grid: Match List + Deep Diagnosis Panel -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Match History List (Newest-First) -->
+      <div class="lg:col-span-5 bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-white">記録済み試合一覧</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-dl-amber/15 text-dl-amber border border-dl-amber/30">↑ 上が最新</span>
+            </div>
+            <p class="text-xs text-slate-400">直近の試合（#1 最新）から過去へ並んでいます</p>
+          </div>
+          <span id="match-count-badge" class="px-2.5 py-1 rounded-lg bg-dl-card text-xs font-semibold text-slate-300 border border-dl-border">0 試合</span>
+        </div>
+
+        <div id="match-list-container" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Right: Deep Post-Match Diagnosis & Gemini Prompt Generator -->
+      <div class="lg:col-span-7 bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-6 flex flex-col justify-between">
+        <div id="diagnosis-empty" class="py-16 text-center space-y-3">
+          <div class="mx-auto h-12 w-12 rounded-2xl bg-dl-card border border-dl-border flex items-center justify-center text-dl-amber">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-bold text-white">試合が選択されていません</h3>
+          <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+            上部の「サンプル試合データ（5試合分）を読み込む」を押すか、「Deadlock API 連携取得」から Steam ID (159710195) の最新戦績を取得してください。
+          </p>
+        </div>
+
+        <div id="diagnosis-content" class="hidden space-y-5">
+          <!-- Selected Match Header -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-dl-border">
+            <div class="flex items-center gap-3 flex-wrap">
+              <span id="diag-order-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-dl-amber/15 text-dl-amber border border-dl-amber/30">#1 最新</span>
+              <div id="diag-result-badge" class="px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wider uppercase">WIN</div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="diag-hero" class="text-xl font-bold text-white">ウォーデン (Warden)</h3>
+                  <span id="diag-duration" class="text-xs text-slate-400">51:03</span>
+                </div>
+                <p id="diag-date" class="text-xs text-slate-400">記録日時: --</p>
+              </div>
+            </div>
+
+            <!-- Copy Prompt Button -->
+            <button id="btn-copy-prompt" type="button" onclick="copyCoachingPrompt()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-dl-amber to-amber-500 text-black font-bold text-xs hover:brightness-110 transition shadow-lg shadow-dl-amber/20 flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              Gemini詳細コーチング用プロンプトをコピー
+            </button>
+          </div>
+
+          <!-- Detailed Stat Strip -->
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+            <div class="bg-dl-card rounded-xl p-2.5 border border-dl-border">
+              <span class="block text-[10px] text-slate-400">K / D / A</span>
+              <span id="diag-kda-raw" class="text-sm font-bold text-white">14 / 6 / 7</span>
+            </div>
+            <div class="bg-dl-card rounded-xl p-2.5 border border-dl-border">
+              <span class="block text-[10px] text-slate-400">Souls / 分</span>
+              <span id="diag-spm" class="text-sm font-bold text-dl-amber">1,116</span>
+            </div>
+            <div class="bg-dl-card rounded-xl p-2.5 border border-dl-border">
+              <span class="block text-[10px] text-slate-400">デス/10分</span>
+              <span id="diag-dpm" class="text-sm font-bold text-white">1.18</span>
+            </div>
+            <div class="bg-dl-card rounded-xl p-2.5 border border-dl-border">
+              <span class="block text-[10px] text-slate-400">LH / Deny</span>
+              <span id="diag-cs" class="text-sm font-bold text-white">236 / 9</span>
+            </div>
+            <div class="bg-dl-card rounded-xl p-2.5 border border-dl-border">
+              <span class="block text-[10px] text-slate-400">対ヒーローDmg</span>
+              <span id="diag-pdmg" class="text-sm font-bold text-dl-spirit">47,291</span>
+            </div>
+            <div class="bg-dl-card rounded-xl p-2.5 border border-dl-border">
+              <span class="block text-[10px] text-slate-400">対Obj Dmg</span>
+              <span id="diag-odmg" class="text-sm font-bold text-dl-weapon">1,100</span>
+            </div>
+          </div>
+
+          <!-- Rule-based 4-Point Diagnostic Cards -->
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300">🔍 自動パフォーマンス診断（4指標）</h4>
+            <div id="diag-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Items (Active & Sold) & Self Memo -->
+          <div class="grid grid-cols-1 gap-3 pt-1">
+            <div class="bg-dl-card/70 border border-dl-border rounded-xl p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="text-xs font-semibold text-slate-200">🛒 購入ビルド・キーアイテム（購入順・売却履歴含む）</p>
+                  <button type="button" onclick="syncAllDictionaries(true)" class="px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-[10px] text-dl-spirit hover:border-dl-spirit transition">
+                    🔄 アイテム名再解決
+                  </button>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                  <span class="text-dl-weapon">●武器 (Weapon)</span>
+                  <span class="text-dl-vitality">●バイタリティ (Vitality)</span>
+                  <span class="text-dl-spirit">●スピリット (Spirit)</span>
+                </div>
+              </div>
+
+              <div id="item-dict-status-bar" class="text-[10px] text-slate-400"></div>
+
+              <!-- Final Equipped Items -->
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">最終所持ビルド（装備中）</p>
+                <div id="diag-items-active" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Sold Items -->
+              <div id="diag-items-sold-wrap" class="hidden pt-2 border-t border-dl-border/70">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">売却済みアイテム（途中経由ビルド）</p>
+                <div id="diag-items-sold" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <div class="bg-dl-card/70 border border-dl-border rounded-xl p-3">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1">📝 振り返りメモ</p>
+              <p id="diag-memo" class="text-xs text-slate-200 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- Raw JSON Inspector (collapsible) -->
+          <details class="bg-dl-bg border border-dl-border rounded-xl p-3">
+            <summary class="cursor-pointer text-[11px] font-semibold text-slate-300 select-none">
+              🧬 生データ（JSON / 順序メタ情報）を確認する
+            </summary>
+            <pre id="diag-raw-json" class="mt-2 max-h-44 overflow-auto text-[11px] text-slate-400 bg-dl-panel p-2.5 rounded-lg border border-dl-border/70"></pre>
+          </details>
+
+          <!-- Prompt Preview Box -->
+          <div class="bg-dl-bg border border-dl-border rounded-xl p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-semibold text-dl-amber">📋 生成されたGeminiコーチング用プロンプト（チャット欄にそのまま貼り付け可能）</span>
+            </div>
+            <textarea id="prompt-preview-text" readonly rows="4" class="w-full bg-transparent text-xs text-slate-300 focus:outline-none resize-none leading-relaxed"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts & Hero Breakdown Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-white">ソウル効率 (Souls/分) ＆ KDA 推移（左が最新）</h2>
+          <p class="text-xs text-slate-400">試合一覧と同じ「上が最新＝左が最新」順で直近パフォーマンスを表示</p>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 bg-dl-panel border border-dl-border rounded-2xl p-4 sm:p-5">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-white">ヒーロー別成績サマリー</h2>
+          <p class="text-xs text-slate-400">使用ヒーローごとの勝率・平均KDA・ソウル効率</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-dl-border text-[11px] text-slate-400 uppercase">
+                <th class="py-2.5 px-2">ヒーロー</th>
+                <th class="py-2.5 px-2 text-center">試合数</th>
+                <th class="py-2.5 px-2 text-center">勝率</th>
+                <th class="py-2.5 px-2 text-right">平均KDA</th>
+                <th class="py-2.5 px-2 text-right">Souls/分</th>
+              </tr>
+            </thead>
+            <tbody id="hero-table-body" class="divide-y divide-dl-border/60 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // Constants & State
+    // =========================================================================
+    const STORAGE_KEY = 'deadlock_postmatch_reviews_v6';
+    const LEGACY_STORAGE_KEYS = ['deadlock_postmatch_reviews_v5', 'deadlock_postmatch_reviews_v4'];
+    const HERO_CACHE_KEY = 'deadlock_hero_dictionary_v5';
+    const ITEM_CACHE_KEY = 'deadlock_item_dictionary_v3';
+    const DEFAULT_STEAM_ID = '159710195';
+
+    let matches = [];
+    let selectedMatchId = null;
+    let trendChartInstance = null;
+    let sequenceCounter = 1000;
+    let heroDictionarySynced = false;
+    let itemDictionarySynced = false;
+    let itemSyncNote = 'アイテム辞書同期中...';
+
+    const BUILTIN_HERO_ID_MAP = {
+      1: 'インフェルナス (Infernus)',
+      2: 'セブン (Seven)',
+      3: 'ヴィンディクタ (Vindicta)',
+      4: 'レディ・ガイスト (Lady Geist)',
+      6: 'エイブラムス (Abrams)',
+      7: 'レイス (Wraith)',
+      8: 'マクギニス (McGinnis)',
+      10: 'パラドックス (Paradox)',
+      11: 'ダイナモ (Dynamo)',
+      12: 'ケルビン (Kelvin)',
+      13: 'ヘイズ (Haze)',
+      14: 'ホリデイ (Holliday)',
+      15: 'ビーバップ (Bebop)',
+      16: 'キャリコ (Calico)',
+      17: 'グレイ・タロン (Grey Talon)',
+      18: 'モー＆クリル (Mo & Krill)',
+      19: 'シヴ (Shiv)',
+      20: 'アイビー (Ivy)',
+      25: 'ウォーデン (Warden)',
+      27: 'ヤマト (Yamato)',
+      31: 'ラッシュ (Lash)',
+      35: 'ヴィスカス (Viscous)',
+      50: 'ポケット (Pocket)',
+      52: 'ミラージュ (Mirage)',
+      58: 'ヴァイパー (Vyper)',
+      60: 'シンクレア (Sinclair)',
+      87: 'ナース・ハロウ (Nurse Harrow)',
+    };
+
+    const HERO_ALIAS_MAP = {
+      warden: 'ウォーデン (Warden)',
+      'ウォーデン': 'ウォーデン (Warden)',
+      'nurse harrow': 'ナース・ハロウ (Nurse Harrow)',
+      harrow: 'ナース・ハロウ (Nurse Harrow)',
+      'ナース・ハロウ': 'ナース・ハロウ (Nurse Harrow)',
+      pocket: 'ポケット (Pocket)',
+      'ポケット': 'ポケット (Pocket)',
+      haze: 'ヘイズ (Haze)',
+      'ヘイズ': 'ヘイズ (Haze)',
+      seven: 'セブン (Seven)',
+      'セブン': 'セブン (Seven)',
+      wraith: 'レイス (Wraith)',
+      'レイス': 'レイス (Wraith)',
+      abrams: 'エイブラムス (Abrams)',
+      'エイブラムス': 'エイブラムス (Abrams)',
+      infernus: 'インフェルナス (Infernus)',
+      'インフェルナス': 'インフェルナス (Infernus)',
+      lash: 'ラッシュ (Lash)',
+      'ラッシュ': 'ラッシュ (Lash)',
+      vindicta: 'ヴィンディクタ (Vindicta)',
+      'ヴィンディクタ': 'ヴィンディクタ (Vindicta)',
+      dynamo: 'ダイナモ (Dynamo)',
+      'ダイナモ': 'ダイナモ (Dynamo)',
+      kelvin: 'ケルビン (Kelvin)',
+      'ケルビン': 'ケルビン (Kelvin)',
+      ivy: 'アイビー (Ivy)',
+      'アイビー': 'アイビー (Ivy)',
+      paradox: 'パラドックス (Paradox)',
+      'パラドックス': 'パラドックス (Paradox)',
+      bebop: 'ビーバップ (Bebop)',
+      'ビーバップ': 'ビーバップ (Bebop)',
+      'mo & krill': 'モー＆クリル (Mo & Krill)',
+      'mo and krill': 'モー＆クリル (Mo & Krill)',
+      'lady geist': 'レディ・ガイスト (Lady Geist)',
+      mcginnis: 'マクギニス (McGinnis)',
+      shiv: 'シヴ (Shiv)',
+      viscous: 'ヴィスカス (Viscous)',
+      'grey talon': 'グレイ・タロン (Grey Talon)',
+      yamato: 'ヤマト (Yamato)',
+      mirage: 'ミラージュ (Mirage)',
+      calico: 'キャリコ (Calico)',
+      holliday: 'ホリデイ (Holliday)',
+      sinclair: 'シンクレア (Sinclair)',
+      vyper: 'ヴァイパー (Vyper)',
+    };
+
+    let heroMapCache = { ...BUILTIN_HERO_ID_MAP };
+    let itemMapCache = {};
+
+    const SAMPLE_MATCHES = [
+      {
+        id: 'sample-newest-1',
+        matchId: null,
+        orderIndex: 500,
+        timestamp: Date.parse('2026-12-12T23:10:00+09:00'),
+        heroId: 25,
+        hero: 'ウォーデン (Warden)',
+        result: 'Loss',
+        durationSec: 51 * 60 + 3,
+        duration: 51.05,
+        kills: 14,
+        deaths: 6,
+        assists: 7,
+        souls: 56953,
+        lastHits: 236,
+        denies: 9,
+        playerDamage: 47291,
+        objectiveDamage: 1100,
+        healing: 23000,
+        items: [
+          { name: 'リーチ (Leech)', slot: 'vitality', cost: 6200, buyTimeS: 2210, sold: false },
+          { name: 'サイレンサー (Silencer)', slot: 'weapon', cost: 6200, buyTimeS: 1920, sold: false },
+          { name: 'コロッサス (Colossus)', slot: 'vitality', cost: 6200, buyTimeS: 2580, sold: false },
+          { name: 'デバフ除去 (Debuff Remover)', slot: 'vitality', cost: 4250, buyTimeS: 1540, sold: false },
+          { name: 'フリートフット (Fleetfoot)', slot: 'weapon', cost: 1250, buyTimeS: 620, sold: false },
+          { name: 'モンスター弾 (Monster Rounds)', slot: 'weapon', cost: 500, buyTimeS: 95, soldTimeS: 1850, sold: true },
+        ],
+        memo: '最新戦（51:03・討伐/敗北・最多キル）。56,953ソウル・47,291ヒーローダメージまで伸ばしたが、終盤のオブジェクト削りとデス管理が課題。',
+        date: '2026/12/12 23:10 (最新)',
+        rawSource: { heroId: 25, durationText: '51:03', source: 'sample-newest' },
+      },
+      {
+        id: 'sample-2',
+        matchId: null,
+        orderIndex: 400,
+        timestamp: Date.parse('2026-12-12T22:05:00+09:00'),
+        heroId: 87,
+        hero: 'ナース・ハロウ (Nurse Harrow)',
+        result: 'Win',
+        durationSec: 32 * 60 + 28,
+        duration: 32.47,
+        kills: 2,
+        deaths: 1,
+        assists: 16,
+        souls: 28550,
+        lastHits: 52,
+        denies: 9,
+        playerDamage: 15490,
+        objectiveDamage: 4200,
+        healing: 18500,
+        items: [
+          { name: 'ディヴァイン・ケブラー (Divine Kevlar)', slot: 'spirit', cost: 6200, sold: false },
+          { name: 'レスキュービーム (Rescue Beam)', slot: 'vitality', cost: 3000, sold: false },
+          { name: 'ヒーリングブースター (Healing Booster)', slot: 'vitality', cost: 1250, sold: false },
+          { name: 'クイックシルバーリロード (Quicksilver Reload)', slot: 'spirit', cost: 1250, sold: false },
+        ],
+        memo: '32:28 勝利（ベストKDA / トップヒーラー / チームプレイヤー）。16アシスト＆1デスで生存と支援を両立。',
+        date: '2026/12/12 22:05',
+        rawSource: { heroId: 87, durationText: '32:28', source: 'sample' },
+      },
+      {
+        id: 'sample-3',
+        matchId: null,
+        orderIndex: 300,
+        timestamp: Date.parse('2026-12-12T21:15:00+09:00'),
+        heroId: 25,
+        hero: 'ウォーデン (Warden)',
+        result: 'Loss',
+        durationSec: 23 * 60 + 40,
+        duration: 23.67,
+        kills: 3,
+        deaths: 2,
+        assists: 2,
+        souls: 20808,
+        lastHits: 88,
+        denies: 7,
+        playerDamage: 12723,
+        objectiveDamage: 2100,
+        healing: 3400,
+        items: [
+          { name: 'キネティックダッシュ (Kinetic Dash)', slot: 'weapon', cost: 1250, sold: false },
+          { name: 'アクティブリロード (Active Reload)', slot: 'weapon', cost: 1250, sold: false },
+          { name: 'ホロウポイントウォード (Hollow Point Ward)', slot: 'weapon', cost: 500, sold: false },
+        ],
+        memo: '23:40 討伐/敗北（ノーミス級）。序盤〜中盤のテンポが噛み合わず試合が早く決着。',
+        date: '2026/12/12 21:15',
+        rawSource: { heroId: 25, durationText: '23:40', source: 'sample' },
+      },
+      {
+        id: 'sample-4',
+        matchId: null,
+        orderIndex: 200,
+        timestamp: Date.parse('2026-12-12T20:10:00+09:00'),
+        heroId: 25,
+        hero: 'ウォーデン (Warden)',
+        result: 'Loss',
+        durationSec: 43 * 60 + 57,
+        duration: 43.95,
+        kills: 6,
+        deaths: 5,
+        assists: 4,
+        souls: 50600,
+        lastHits: 198,
+        denies: 11,
+        playerDamage: 28169,
+        objectiveDamage: 3900,
+        healing: 8200,
+        items: [
+          { name: 'リコシェ (Ricochet)', slot: 'weapon', cost: 6200, sold: false },
+          { name: 'ヴァンピリックバースト (Vampiric Burst)', slot: 'weapon', cost: 6200, sold: false },
+          { name: 'アンストッパブル (Unstoppable)', slot: 'vitality', cost: 6200, sold: false },
+          { name: 'ワープストーン (Warp Stone)', slot: 'weapon', cost: 3000, sold: false },
+        ],
+        memo: '43:57 討伐/敗北。50,600ソウル到達後も中立・レーン往復に偏り、集団戦勝利後のタワー押し切りが課題。',
+        date: '2026/12/12 20:10',
+        rawSource: { heroId: 25, durationText: '43:57', source: 'sample' },
+      },
+      {
+        id: 'sample-oldest-5',
+        matchId: null,
+        orderIndex: 100,
+        timestamp: Date.parse('2026-12-12T19:20:00+09:00'),
+        heroId: 25,
+        hero: 'ウォーデン (Warden)',
+        result: 'Loss',
+        durationSec: 26 * 60 + 52,
+        duration: 26.87,
+        kills: 3,
+        deaths: 2,
+        assists: 4,
+        souls: 23487,
+        lastHits: 96,
+        denies: 8,
+        playerDamage: 13058,
+        objectiveDamage: 1900,
+        healing: 4100,
+        items: [
+          { name: 'モンスター弾 (Monster Rounds)', slot: 'weapon', cost: 500, sold: false },
+          { name: 'スウィフトストライカー (Swift Striker)', slot: 'weapon', cost: 1250, sold: false },
+          { name: 'リストアラティブショット (Restorative Shot)', slot: 'weapon', cost: 500, sold: false },
+        ],
+        memo: '26:52 討伐/敗北（ノーミス級）。デスは2に抑えたものの、中盤の合流判断とオブジェクト関与が課題。',
+        date: '2026/12/12 19:20 (最古)',
+        rawSource: { heroId: 25, durationText: '26:52', source: 'sample-oldest' },
+      },
+    ];
+
+    // =========================================================================
+    // Helpers: Time, Duration & Item Formatting
+    // =========================================================================
+    function formatSecondsMMSS(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function parseDurationToSeconds(val) {
+      if (typeof val === 'number' && !Number.isNaN(val)) {
+        return Math.max(60, Math.round(val * 60));
+      }
+      const str = String(val || '').trim();
+      if (str.includes(':')) {
+        const parts = str.split(':').map((n) => parseInt(n, 10));
+        if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+          return Math.max(60, parts[0] * 60 + parts[1]);
+        }
+      }
+      const mins = parseFloat(str);
+      return Number.isNaN(mins) ? 1800 : Math.max(60, Math.round(mins * 60));
+    }
+
+    function getDurationSeconds(m) {
+      if (typeof m.durationSec === 'number' && m.durationSec > 0) return m.durationSec;
+      return Math.max(60, Math.round((m.duration || 30) * 60));
+    }
+
+    function getDurationMinutesFloat(m) {
+      return Math.max(1, getDurationSeconds(m) / 60);
+    }
+
+    function formatDurationMMSS(m) {
+      return formatSecondsMMSS(getDurationSeconds(m));
+    }
+
+    function getItemName(item) {
+      if (!item) return '';
+      return typeof item === 'string' ? item : (item.name || '');
+    }
+
+    function prettifyClassName(className) {
+      if (!className) return '';
+      return String(className)
+        .replace(/^(upgrade_|item_|citadel_item_|ability_|hero_)/i, '')
+        .split('_')
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    }
+
+    function getItemBadgeClass(item, isSold = false) {
+      const slot = typeof item === 'object' ? (item.slot || '').toLowerCase() : '';
+      const opacity = isSold ? 'opacity-75 border-dashed' : '';
+      if (slot === 'weapon' || slot === 'mods_weapon') {
+        return `bg-dl-weapon/15 border-dl-weapon/40 text-dl-weapon ${opacity}`;
+      }
+      if (slot === 'vitality' || slot === 'mods_armor') {
+        return `bg-dl-vitality/15 border-dl-vitality/40 text-dl-vitality ${opacity}`;
+      }
+      if (slot === 'spirit' || slot === 'mods_tech') {
+        return `bg-dl-spirit/15 border-dl-spirit/40 text-dl-spirit ${opacity}`;
+      }
+      return `bg-dl-panel border-dl-border text-dl-amberLight ${opacity}`;
+    }
+
+    async function fetchJsonWithTimeout(url, timeoutMs = 15000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // =========================================================================
+    // Toast Notification Helper
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(title, msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const titleEl = document.getElementById('toast-title');
+      const msgEl = document.getElementById('toast-msg');
+      const iconEl = document.getElementById('toast-icon');
+
+      titleEl.textContent = title;
+      msgEl.textContent = msg;
+
+      if (isError) {
+        toast.classList.remove('border-dl-amber/50');
+        toast.classList.add('border-dl-danger/60');
+        iconEl.className = 'mt-0.5 text-dl-danger';
+      } else {
+        toast.classList.remove('border-dl-danger/60');
+        toast.classList.add('border-dl-amber/50');
+        iconEl.className = 'mt-0.5 text-dl-amber';
+      }
+
+      toast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 4500);
+    }
+
+    function hideToast() {
+      document.getElementById('toast').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // Tab Switching
+    // =========================================================================
+    function switchInputTab(tab) {
+      const btnManual = document.getElementById('tab-btn-manual');
+      const btnApi = document.getElementById('tab-btn-api');
+      const panelManual = document.getElementById('tab-panel-manual');
+      const panelApi = document.getElementById('tab-panel-api');
+
+      if (tab === 'manual') {
+        btnManual.className = 'flex-1 sm:flex-none px-5 py-3.5 text-xs sm:text-sm font-semibold border-b-2 border-dl-amber text-dl-amber bg-dl-panel transition flex items-center justify-center gap-2';
+        btnApi.className = 'flex-1 sm:flex-none px-5 py-3.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2';
+        panelManual.classList.remove('hidden');
+        panelApi.classList.add('hidden');
+      } else {
+        btnApi.className = 'flex-1 sm:flex-none px-5 py-3.5 text-xs sm:text-sm font-semibold border-b-2 border-dl-spirit text-dl-spirit bg-dl-panel transition flex items-center justify-center gap-2';
+        btnManual.className = 'flex-1 sm:flex-none px-5 py-3.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2';
+        panelApi.classList.remove('hidden');
+        panelManual.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // Hero & Item Dictionary Auto-Sync
+    // =========================================================================
+    function loadCachedDictionaries() {
+      try {
+        const rawHero = localStorage.getItem(HERO_CACHE_KEY);
+        if (rawHero) {
+          heroMapCache = { ...BUILTIN_HERO_ID_MAP, ...JSON.parse(rawHero) };
+        }
+      } catch (_) {
+        heroMapCache = { ...BUILTIN_HERO_ID_MAP };
+      }
+
+      try {
+        const rawItem = localStorage.getItem(ITEM_CACHE_KEY);
+        if (rawItem) {
+          itemMapCache = JSON.parse(rawItem) || {};
+          const count = Object.keys(itemMapCache).length;
+          if (count > 20) {
+            itemDictionarySynced = true;
+            itemSyncNote = `キャッシュ済みアイテム辞書 (${count}件) 使用中`;
+          }
+        }
+      } catch (_) {
+        itemMapCache = {};
+      }
+      updateDictionaryStatusUI();
+    }
+
+    function updateDictionaryStatusUI() {
+      const itemCount = Object.keys(itemMapCache).length;
+      const heroCount = Object.keys(heroMapCache).length;
+      const badge = document.getElementById('dict-sync-badge');
+      if (badge) {
+        badge.textContent = `ヒーロー ${heroCount}件 / アイテム ${itemCount}件`;
+      }
+      const bar = document.getElementById('item-dict-status-bar');
+      if (bar) {
+        bar.textContent = itemSyncNote;
+      }
+    }
+
+    function formatBilingualHeroName(jaRaw, enRaw) {
+      const ja = (jaRaw || '').toString().trim();
+      const en = (enRaw || '').toString().trim();
+
+      const aliasFromEn = en ? HERO_ALIAS_MAP[en.toLowerCase()] : null;
+      const aliasFromJa = ja ? HERO_ALIAS_MAP[ja.toLowerCase()] : null;
+
+      if (ja && en && ja.toLowerCase() !== en.toLowerCase()) {
+        return `${ja} (${en})`;
+      }
+      if (aliasFromJa) return aliasFromJa;
+      if (aliasFromEn) return aliasFromEn;
+      return ja || en || '';
+    }
+
+    async function syncHeroDictionary() {
+      try {
+        const [resJa, resEn] = await Promise.allSettled([
+          fetchJsonWithTimeout('https://assets.deadlock-api.com/v2/heroes?language=japanese', 12000),
+          fetchJsonWithTimeout('https://assets.deadlock-api.com/v2/heroes?language=english', 12000),
+        ]);
+
+        let jaList = resJa.status === 'fulfilled' && Array.isArray(resJa.value) ? resJa.value : [];
+        let enList = resEn.status === 'fulfilled' && Array.isArray(resEn.value) ? resEn.value : [];
+
+        if (jaList.length === 0 && enList.length === 0) {
+          const def = await fetchJsonWithTimeout('https://assets.deadlock-api.com/v2/heroes', 12000);
+          if (Array.isArray(def)) enList = def;
+        }
+
+        if (jaList.length > 0 || enList.length > 0) {
+          const byId = {};
+          enList.forEach((h) => {
+            const id = Number(h.id);
+            if (!Number.isNaN(id) && id > 0) {
+              byId[id] = { ...(byId[id] || {}), en: (h.name || prettifyClassName(h.class_name) || '').trim() };
+            }
+          });
+          jaList.forEach((h) => {
+            const id = Number(h.id);
+            if (!Number.isNaN(id) && id > 0) {
+              byId[id] = { ...(byId[id] || {}), ja: (h.name || prettifyClassName(h.class_name) || '').trim() };
+            }
+          });
+
+          const freshMap = {};
+          Object.entries(byId).forEach(([id, names]) => {
+            const formatted = formatBilingualHeroName(names.ja, names.en);
+            if (formatted) freshMap[id] = formatted;
+          });
+
+          heroMapCache = { ...BUILTIN_HERO_ID_MAP, ...freshMap };
+          heroDictionarySynced = true;
+          try {
+            localStorage.setItem(HERO_CACHE_KEY, JSON.stringify(heroMapCache));
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    async function resolveMissingHeroIds(ids) {
+      const uniqueIds = [...new Set(ids.map((id) => Number(id)))].filter(
+        (id) => !Number.isNaN(id) && id > 0 && !heroMapCache[id]
+      );
+      if (uniqueIds.length === 0) return;
+
+      await Promise.all(
+        uniqueIds.slice(0, 20).map(async (id) => {
+          try {
+            const [rJa, rEn] = await Promise.allSettled([
+              fetchJsonWithTimeout(`https://assets.deadlock-api.com/v2/heroes/${id}?language=japanese`, 8000),
+              fetchJsonWithTimeout(`https://assets.deadlock-api.com/v2/heroes/${id}?language=english`, 8000),
+            ]);
+            let jaName = rJa.status === 'fulfilled' ? (rJa.value?.name || prettifyClassName(rJa.value?.class_name) || '') : '';
+            let enName = rEn.status === 'fulfilled' ? (rEn.value?.name || prettifyClassName(rEn.value?.class_name) || '') : '';
+            const formatted = formatBilingualHeroName(jaName, enName);
+            if (formatted) heroMapCache[id] = formatted;
+          } catch (_) {}
+        })
+      );
+
+      try {
+        localStorage.setItem(HERO_CACHE_KEY, JSON.stringify(heroMapCache));
+      } catch (_) {}
+    }
+
+    function lookupItemInCache(rawId) {
+      if (rawId === undefined || rawId === null) return null;
+      const num = Number(rawId);
+      if (Number.isNaN(num)) return null;
+      const uintKey = String(num >>> 0);
+      return itemMapCache[String(num)] || itemMapCache[uintKey] || null;
+    }
+
+    function registerItemInCache(it, forcedType = null) {
+      if (!it || it.id === undefined || it.id === null) return;
+      const numId = Number(it.id);
+      if (Number.isNaN(numId)) return;
+
+      const rawType = String(it.type || forcedType || '').toLowerCase();
+      const rawSlot = String(it.item_slot_type || it.slot_type || '').toLowerCase();
+      const displayName = (it.name || '').toString().trim() || prettifyClassName(it.class_name);
+      if (!displayName) return;
+
+      const isUpgrade = rawType === 'upgrade' || ['weapon', 'vitality', 'spirit', 'mods_weapon', 'mods_armor', 'mods_tech'].includes(rawSlot);
+      const entry = {
+        name: displayName,
+        className: it.class_name || '',
+        type: rawType,
+        slot: rawSlot,
+        cost: Number(it.cost || 0),
+        isUpgrade,
+      };
+
+      itemMapCache[String(numId)] = entry;
+      itemMapCache[String(numId >>> 0)] = entry;
+    }
+
+    function saveItemCacheSafely() {
+      try {
+        const compact = {};
+        Object.entries(itemMapCache).forEach(([k, v]) => {
+          compact[k] = {
+            name: v.name,
+            type: v.type,
+            slot: v.slot,
+            cost: v.cost,
+            isUpgrade: v.isUpgrade,
+          };
+        });
+        localStorage.setItem(ITEM_CACHE_KEY, JSON.stringify(compact));
+      } catch (_) {}
+    }
+
+    async function syncItemDictionary() {
+      itemSyncNote = 'アイテム辞書を取得中...';
+      updateDictionaryStatusUI();
+      let errors = [];
+      let loadedCount = 0;
+
+      const upgradeUrls = [
+        'https://assets.deadlock-api.com/v2/items/by-type/upgrade?language=japanese',
+        'https://assets.deadlock-api.com/v2/items/by-type/upgrade?language=english',
+        'https://assets.deadlock-api.com/v2/items/by-type/upgrade',
+      ];
+      for (const url of upgradeUrls) {
+        try {
+          const list = await fetchJsonWithTimeout(url, 15000);
+          if (Array.isArray(list) && list.length > 0) {
+            list.forEach((it) => registerItemInCache(it, 'upgrade'));
+            loadedCount += list.length;
+            break;
+          }
+        } catch (err) {
+          errors.push(`upgrade(${err.message})`);
+        }
+      }
+
+      const abilityUrls = [
+        'https://assets.deadlock-api.com/v2/items/by-type/ability?language=japanese',
+        'https://assets.deadlock-api.com/v2/items/by-type/ability',
+      ];
+      for (const url of abilityUrls) {
+        try {
+          const list = await fetchJsonWithTimeout(url, 15000);
+          if (Array.isArray(list) && list.length > 0) {
+            list.forEach((it) => registerItemInCache(it, 'ability'));
+            loadedCount += list.length;
+            break;
+          }
+        } catch (err) {
+          errors.push(`ability(${err.message})`);
+        }
+      }
+
+      if (loadedCount === 0) {
+        const fullUrls = [
+          'https://assets.deadlock-api.com/v2/items?language=japanese',
+          'https://assets.deadlock-api.com/v2/items?language=english',
+          'https://assets.deadlock-api.com/v2/items',
+        ];
+        for (const url of fullUrls) {
+          try {
+            const list = await fetchJsonWithTimeout(url, 20000);
+            if (Array.isArray(list) && list.length > 0) {
+              list.forEach((it) => registerItemInCache(it));
+              loadedCount += list.length;
+              break;
+            }
+          } catch (err) {
+            errors.push(`full(${err.message})`);
+          }
+        }
+      }
+
+      const totalCached = Object.keys(itemMapCache).length;
+      if (totalCached > 0) {
+        itemDictionarySynced = true;
+        saveItemCacheSafely();
+        itemSyncNote = `アイテム辞書同期済み (${totalCached}件 / 日本語対応)`;
+      } else {
+        itemSyncNote = `アイテム辞書の一括取得に失敗 (${errors.join(', ') || '通信エラー'}) → 個別照会で補完します`;
+      }
+      updateDictionaryStatusUI();
+      return totalCached > 0;
+    }
+
+    async function resolveMissingItemIds(ids) {
+      const uniqueIds = [...new Set(ids.map((id) => String(Number(id))))].filter(
+        (id) => id !== 'NaN' && id !== '0' && !lookupItemInCache(id)
+      );
+      if (uniqueIds.length === 0) return;
+
+      const targets = uniqueIds.slice(0, 60);
+      for (let i = 0; i < targets.length; i += 5) {
+        const batch = targets.slice(i, i + 5);
+        await Promise.all(
+          batch.map(async (id) => {
+            const urls = [
+              `https://assets.deadlock-api.com/v2/items/${id}?language=japanese`,
+              `https://assets.deadlock-api.com/v2/items/${id}?language=english`,
+              `https://assets.deadlock-api.com/v2/items/${id}`,
+            ];
+            for (const url of urls) {
+              try {
+                const data = await fetchJsonWithTimeout(url, 8000);
+                if (data && (data.name || data.class_name)) {
+                  registerItemInCache({ ...data, id: data.id ?? Number(id) });
+                  return;
+                }
+              } catch (_) {}
+            }
+          })
+        );
+      }
+      saveItemCacheSafely();
+      updateDictionaryStatusUI();
+    }
+
+    function collectUnresolvedIdsFromMatches() {
+      const missingItemIds = [];
+      const missingHeroIds = [];
+      matches.forEach((m) => {
+        if (m.heroId && !heroMapCache[Number(m.heroId)]) {
+          missingHeroIds.push(m.heroId);
+        } else if (typeof m.hero === 'string') {
+          const hMatch = /^Hero #(\d+)$/i.exec(m.hero.trim());
+          if (hMatch && !heroMapCache[Number(hMatch[1])]) {
+            missingHeroIds.push(Number(hMatch[1]));
+          }
+        }
+
+        if (Array.isArray(m.rawItemEntries)) {
+          m.rawItemEntries.forEach((entry) => {
+            const id = typeof entry === 'object' ? (entry.item_id ?? entry.id ?? entry.upgrade_id) : entry;
+            if (id && !lookupItemInCache(id)) missingItemIds.push(id);
+          });
+        }
+        if (Array.isArray(m.items)) {
+          m.items.forEach((it) => {
+            const name = getItemName(it);
+            const match = /^Item #(\d+)$/i.exec(name);
+            if (match && !lookupItemInCache(match[1])) {
+              missingItemIds.push(match[1]);
+            }
+          });
+        }
+      });
+      return { missingHeroIds, missingItemIds };
+    }
+
+    function reResolveAllMatchesFromDictionaries() {
+      matches = matches.map((m) => {
+        const updated = { ...m };
+
+        if (updated.heroId) {
+          updated.hero = resolveHeroName({ heroId: updated.heroId });
+        } else if (updated.hero) {
+          const hMatch = /^Hero #(\d+)$/i.exec(String(updated.hero).trim());
+          if (hMatch) {
+            updated.heroId = Number(hMatch[1]);
+            updated.hero = resolveHeroName({ heroId: updated.heroId });
+          } else {
+            updated.hero = resolveHeroName({ heroName: updated.hero });
+          }
+        }
+
+        if (Array.isArray(updated.rawItemEntries) && updated.rawItemEntries.length > 0) {
+          const extracted = extractPurchasedItems({ items: updated.rawItemEntries });
+          if (extracted.length > 0) updated.items = extracted;
+        } else if (Array.isArray(updated.items)) {
+          const resolvedList = [];
+          updated.items.forEach((it) => {
+            const name = getItemName(it);
+            const match = /^Item #(\d+)$/i.exec(name);
+            if (match) {
+              const info = lookupItemInCache(match[1]);
+              if (info) {
+                const isSold = Boolean(typeof it === 'object' && it.sold);
+                const isNonShop = info.type === 'ability' || info.type === 'weapon' || info.slot === 'ability';
+                if (isNonShop && !info.isUpgrade && !isSold) return;
+
+                resolvedList.push({
+                  id: Number(match[1]),
+                  name: info.name,
+                  slot: info.slot || '',
+                  cost: info.cost || 0,
+                  sold: isSold,
+                  buyTimeS: typeof it === 'object' ? it.buyTimeS : null,
+                  soldTimeS: typeof it === 'object' ? it.soldTimeS : null,
+                });
+                return;
+              }
+            }
+            resolvedList.push(it);
+          });
+          updated.items = resolvedList;
+        }
+        return updated;
+      });
+    }
+
+    async function syncAllDictionaries(showNotify = false) {
+      await Promise.all([syncHeroDictionary(), syncItemDictionary()]);
+      const { missingHeroIds, missingItemIds } = collectUnresolvedIdsFromMatches();
+      await Promise.all([
+        missingHeroIds.length > 0 ? resolveMissingHeroIds(missingHeroIds) : Promise.resolve(),
+        missingItemIds.length > 0 ? resolveMissingItemIds(missingItemIds) : Promise.resolve(),
+      ]);
+      reResolveAllMatchesFromDictionaries();
+      sortMatchesNewestFirst();
+      saveMatchesToStorage();
+      renderAll();
+
+      if (showNotify) {
+        showToast(
+          '辞書を最新化しました',
+          `ヒーロー ${Object.keys(heroMapCache).length}件 / アイテム ${Object.keys(itemMapCache).length}件 を同期し、戦績を再解決しました。`
+        );
+      }
+    }
+
+    function resolveHeroName({ heroName, heroId, fallbackSelectValue } = {}) {
+      if (heroId !== undefined && heroId !== null && String(heroId).trim() !== '' && !heroName) {
+        const numericId = Number(String(heroId).replace(/^hero\s*#?/i, '').trim());
+        if (!Number.isNaN(numericId)) {
+          if (heroMapCache[numericId]) return heroMapCache[numericId];
+          return `Hero #${numericId}`;
+        }
+      }
+
+      if (heroName && String(heroName).trim() !== '') {
+        const trimmed = String(heroName).trim();
+        const aliasHit = HERO_ALIAS_MAP[trimmed.toLowerCase()];
+        if (aliasHit) return aliasHit;
+        return trimmed;
+      }
+
+      if (fallbackSelectValue && String(fallbackSelectValue).trim() !== '') {
+        return String(fallbackSelectValue).trim();
+      }
+      return 'ウォーデン (Warden)';
+    }
+
+    function extractPurchasedItems(metaPlayer) {
+      const rawList = metaPlayer?.items || metaPlayer?.purchased_items;
+      if (!Array.isArray(rawList) || rawList.length === 0) {
+        return [];
+      }
+
+      const resolved = [];
+      const seenKeys = new Set();
+
+      rawList.forEach((entry) => {
+        const isObj = entry && typeof entry === 'object';
+        const id = isObj
+          ? Number(entry.item_id ?? entry.id ?? entry.upgrade_id)
+          : Number(entry);
+        if (Number.isNaN(id) || id <= 0) return;
+
+        const buyTimeS = isObj && typeof entry.game_time_s === 'number' ? entry.game_time_s : null;
+        const soldTimeS = isObj && typeof entry.sold_time_s === 'number' && entry.sold_time_s > 0
+          ? entry.sold_time_s
+          : null;
+        const isSold = soldTimeS !== null;
+
+        const info = lookupItemInCache(id);
+        if (info) {
+          const isNonShop = info.type === 'ability' || info.type === 'weapon' || info.slot === 'ability';
+          if (isNonShop && !info.isUpgrade && !isSold) return;
+        }
+
+        const name = info?.name
+          || (isObj ? (entry.item_name || entry.name || prettifyClassName(entry.class_name)) : '')
+          || `Item #${id}`;
+
+        const dedupeKey = `${id}-${isSold ? `sold-${soldTimeS}` : 'active'}`;
+        if (seenKeys.has(dedupeKey)) return;
+        seenKeys.add(dedupeKey);
+
+        resolved.push({
+          id,
+          name,
+          slot: info?.slot || '',
+          cost: info?.cost || 0,
+          buyTimeS,
+          soldTimeS,
+          sold: isSold,
+        });
+      });
+
+      resolved.sort((a, b) => {
+        if (a.sold !== b.sold) return a.sold ? 1 : -1;
+        if (!a.sold) {
+          if (b.cost !== a.cost) return b.cost - a.cost;
+          return (a.buyTimeS ?? 0) - (b.buyTimeS ?? 0);
+        }
+        return (a.soldTimeS ?? 0) - (b.soldTimeS ?? 0);
+      });
+
+      return resolved;
+    }
+
+    // =========================================================================
+    // Ordering Helper: Timestamp Descending ('上が最新')
+    // =========================================================================
+    function sortMatchesNewestFirst() {
+      matches.sort((a, b) => {
+        const tsA = typeof a.timestamp === 'number' ? a.timestamp : 0;
+        const tsB = typeof b.timestamp === 'number' ? b.timestamp : 0;
+        if (tsB !== tsA) return tsB - tsA;
+
+        const mIdA = Number(a.matchId) || 0;
+        const mIdB = Number(b.matchId) || 0;
+        if (mIdB !== mIdA) return mIdB - mIdA;
+
+        const orderA = typeof a.orderIndex === 'number' ? a.orderIndex : 0;
+        const orderB = typeof b.orderIndex === 'number' ? b.orderIndex : 0;
+        return orderB - orderA;
+      });
+    }
+
+    function getNextOrderIndex() {
+      let maxOrder = sequenceCounter;
+      matches.forEach((m) => {
+        if (typeof m.orderIndex === 'number' && m.orderIndex > maxOrder) {
+          maxOrder = m.orderIndex;
+        }
+      });
+      sequenceCounter = maxOrder + 10;
+      return sequenceCounter;
+    }
+
+    // =========================================================================
+    // LocalStorage Persistence
+    // =========================================================================
+    function loadMatchesFromStorage() {
+      try {
+        let raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const legacyKey of LEGACY_STORAGE_KEYS) {
+            const legacyRaw = localStorage.getItem(legacyKey);
+            if (legacyRaw) {
+              raw = legacyRaw;
+              break;
+            }
+          }
+        }
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            matches = parsed.map((m, idx) => ({
+              ...m,
+              orderIndex: typeof m.orderIndex === 'number' ? m.orderIndex : (parsed.length - idx) * 100,
+              timestamp: typeof m.timestamp === 'number' ? m.timestamp : Date.now() - idx * 60000,
+            }));
+            reResolveAllMatchesFromDictionaries();
+            sortMatchesNewestFirst();
+          }
+        }
+      } catch (_) {
+        matches = [];
+      }
+    }
+
+    function saveMatchesToStorage() {
+      try {
+        sortMatchesNewestFirst();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(matches));
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // Deadlock API Integration
+    // =========================================================================
+    function determineMatchWin(m, winningTeamFromMeta = null) {
+      if (typeof m.won === 'boolean') return m.won;
+      if (m.match_outcome !== undefined && m.match_outcome !== null) {
+        if (String(m.match_outcome).toLowerCase() === 'win') return true;
+        if (String(m.match_outcome).toLowerCase() === 'loss') return false;
+      }
+      if (winningTeamFromMeta !== null && winningTeamFromMeta !== undefined && m.player_team !== undefined && m.player_team !== null) {
+        return String(winningTeamFromMeta) === String(m.player_team);
+      }
+      if (winningTeamFromMeta !== null && winningTeamFromMeta !== undefined && m.team !== undefined && m.team !== null) {
+        return String(winningTeamFromMeta) === String(m.team);
+      }
+      if (m.match_result !== undefined && m.match_result !== null && m.player_team !== undefined && m.player_team !== null) {
+        return String(m.match_result) === String(m.player_team);
+      }
+      return false;
+    }
+
+    function parseStartTimeMs(startTime, fallbackIndex = 0) {
+      if (typeof startTime === 'number' && startTime > 0) {
+        return startTime < 1e12 ? startTime * 1000 : startTime;
+      }
+      if (typeof startTime === 'string' && startTime.trim() !== '') {
+        const asNum = Number(startTime);
+        if (!Number.isNaN(asNum) && asNum > 0) {
+          return asNum < 1e12 ? asNum * 1000 : asNum;
+        }
+        const parsed = Date.parse(startTime);
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      return Date.now() - fallbackIndex * 120000;
+    }
+
+    async function fetchAccountHistory() {
+      const accId = document.getElementById('api-account-id').value.trim();
+      const limit = parseInt(document.getElementById('api-fetch-limit').value, 10) || 6;
+      const statusBox = document.getElementById('api-status-box');
+
+      if (!accId || !/^\d+$/.test(accId)) {
+        showToast('入力エラー', '32-bitの数値形式の Steam Account ID を入力してください。', true);
+        return;
+      }
+
+      statusBox.classList.remove('hidden');
+      statusBox.innerHTML = `<span class="text-dl-spirit animate-pulse">⏳ ヒーロー・日本語アイテム辞書同期 & Steam ID (${accId}) の履歴取得中...</span>`;
+
+      try {
+        if (!heroDictionarySynced || !itemDictionarySynced || Object.keys(itemMapCache).length < 20) {
+          await Promise.all([syncHeroDictionary(), syncItemDictionary()]);
+        }
+
+        const url = `https://api.deadlock-api.com/v1/players/${accId}/match-history`;
+        const data = await fetchJsonWithTimeout(url, 15000);
+        if (!Array.isArray(data) || data.length === 0) {
+          throw new Error('取得できた試合履歴が0件でした（アカウント非公開またはID相違の可能性）。');
+        }
+
+        const sortedData = [...data].sort((a, b) => {
+          const tA = parseStartTimeMs(a.start_time, 0);
+          const tB = parseStartTimeMs(b.start_time, 0);
+          if (tB !== tA) return tB - tA;
+          return (Number(b.match_id) || 0) - (Number(a.match_id) || 0);
+        });
+
+        const slice = sortedData.slice(0, limit);
+        statusBox.innerHTML = `<span class="text-dl-spirit animate-pulse">⏳ 直近 ${slice.length} 試合の詳細スタッツ・購入/売却ビルドを取得中...</span>`;
+
+        const metaResults = await Promise.all(
+          slice.map(async (m, idx) => {
+            let metaPlayer = null;
+            let metaInfo = null;
+            if (m.match_id && idx < 15) {
+              try {
+                const meta = await fetchJsonWithTimeout(`https://api.deadlock-api.com/v1/matches/${m.match_id}/metadata`, 12000);
+                metaInfo = meta.match_info || meta;
+                const players = metaInfo.players || [];
+                metaPlayer = players.find((p) => String(p.account_id) === String(accId)) || null;
+              } catch (_) {}
+            }
+            return { m, idx, metaPlayer, metaInfo };
+          })
+        );
+
+        const missingHeroIds = [];
+        const missingItemIds = [];
+        metaResults.forEach(({ m, metaPlayer }) => {
+          const hId = metaPlayer?.hero_id ?? m.hero_id;
+          if (hId && !heroMapCache[Number(hId)]) missingHeroIds.push(hId);
+
+          const list = metaPlayer?.items || m.items || [];
+          list.forEach((entry) => {
+            const id = typeof entry === 'object' ? (entry.item_id ?? entry.id ?? entry.upgrade_id) : entry;
+            if (id && !lookupItemInCache(id)) missingItemIds.push(id);
+          });
+        });
+
+        if (missingHeroIds.length > 0 || missingItemIds.length > 0) {
+          statusBox.innerHTML = `<span class="text-dl-spirit animate-pulse">⏳ 未登録ヒーロー・アイテム名 (${missingItemIds.length}件) を個別照会中...</span>`;
+          await Promise.all([
+            resolveMissingHeroIds(missingHeroIds),
+            resolveMissingItemIds(missingItemIds),
+          ]);
+        }
+
+        const imported = metaResults.map(({ m, idx, metaPlayer, metaInfo }) => {
+          const durationSec = Math.max(60, Number(metaInfo?.duration_s ?? m.match_duration_s ?? 1800));
+          const heroId = metaPlayer?.hero_id ?? m.hero_id ?? null;
+          const resolvedHero = resolveHeroName({
+            heroId,
+            heroName: heroId ? null : (m.hero_name || null),
+          });
+          const isWin = metaInfo && metaPlayer
+            ? determineMatchWin(metaPlayer, metaInfo.winning_team)
+            : determineMatchWin(m);
+          const matchTs = parseStartTimeMs(metaInfo?.start_time ?? m.start_time, idx);
+
+          const extractedItems = extractPurchasedItems(metaPlayer || m);
+          const rawItemEntries = metaPlayer?.items || m.items || [];
+
+          return {
+            id: `api-${m.match_id || matchTs}`,
+            matchId: m.match_id ? String(m.match_id) : null,
+            orderIndex: getNextOrderIndex() + (slice.length - idx) * 10,
+            timestamp: matchTs,
+            heroId,
+            hero: resolvedHero,
+            result: isWin ? 'Win' : 'Loss',
+            durationSec,
+            duration: Number((durationSec / 60).toFixed(2)),
+            kills: metaPlayer?.kills ?? m.player_kills ?? m.kills ?? 0,
+            deaths: metaPlayer?.deaths ?? m.player_deaths ?? m.deaths ?? 0,
+            assists: metaPlayer?.assists ?? m.player_assists ?? m.assists ?? 0,
+            souls: metaPlayer?.net_worth ?? m.net_worth ?? m.souls ?? 0,
+            lastHits: metaPlayer?.last_hits ?? m.last_hits ?? 0,
+            denies: metaPlayer?.denies ?? m.denies ?? 0,
+            playerDamage: metaPlayer?.player_damage ?? m.player_damage ?? 0,
+            objectiveDamage: metaPlayer?.boss_damage ?? m.boss_damage ?? m.objective_damage ?? 0,
+            healing: metaPlayer?.player_healing ?? m.player_healing ?? 0,
+            items: extractedItems.length > 0 ? extractedItems : ['ビルド情報なし (API未収録)'],
+            rawItemEntries,
+            memo: `Match ID: ${m.match_id || 'N/A'} (Account: ${accId} / API取得)`,
+            date: new Date(matchTs).toLocaleString('ja-JP', {
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            rawSource: { history: m, metaMatched: Boolean(metaPlayer), itemCount: extractedItems.length },
+          };
+        });
+
+        const existingMap = new Map();
+        matches.forEach((existing) => {
+          const key = existing.matchId ? `mid-${existing.matchId}` : existing.id;
+          existingMap.set(key, existing);
+        });
+        imported.forEach((item) => {
+          const key = item.matchId ? `mid-${item.matchId}` : item.id;
+          existingMap.set(key, item);
+        });
+
+        matches = Array.from(existingMap.values());
+        sortMatchesNewestFirst();
+        saveMatchesToStorage();
+        selectedMatchId = matches[0]?.id || null;
+        renderAll();
+
+        statusBox.innerHTML = `<span class="text-dl-vitality">✅ Steam ID (${accId}) から ${imported.length} 試合の戦績・ヒーロー・ビルド（売却履歴含む）を最新順で取り込みました！（${itemSyncNote}）</span>`;
+        showToast('API取得成功', `${imported.length}試合分の戦績と購入/売却ビルドを反映しました。`);
+      } catch (err) {
+        statusBox.innerHTML = `
+          <p class="text-dl-danger font-bold">⚠️ APIからの取得に失敗しました (${err.message})</p>
+          <p class="mt-1 text-slate-400">APIのレート制限・公開設定・CORS制約の可能性があります。手入力タブまたはサンプルデータをご利用ください。</p>
+        `;
+        showToast('API取得エラー', '取得に失敗しました。詳細を確認してください。', true);
+      }
+    }
+
+    async function fetchSingleMatch() {
+      const matchId = document.getElementById('api-match-id').value.trim();
+      const accId = document.getElementById('api-account-id').value.trim();
+      const statusBox = document.getElementById('api-status-box');
+      if (!matchId || !/^\d+$/.test(matchId)) {
+        showToast('入力エラー', '数値形式の Match ID を入力してください。', true);
+        return;
+      }
+
+      statusBox.classList.remove('hidden');
+      statusBox.innerHTML = `<span class="text-dl-spirit animate-pulse">⏳ Match ID (${matchId}) のメタデータとビルドを取得中...</span>`;
+
+      try {
+        if (!heroDictionarySynced || !itemDictionarySynced || Object.keys(itemMapCache).length < 20) {
+          await Promise.all([syncHeroDictionary(), syncItemDictionary()]);
+        }
+
+        const meta = await fetchJsonWithTimeout(`https://api.deadlock-api.com/v1/matches/${matchId}/metadata`, 12000);
+        const info = meta.match_info || meta;
+        const players = info.players || [];
+        if (players.length === 0) {
+          throw new Error('プレイヤー統計データが見つかりませんでした。');
+        }
+
+        const matchedPlayer = accId
+          ? players.find((pl) => String(pl.account_id) === String(accId))
+          : null;
+        const p = matchedPlayer || players[0];
+
+        const rawList = p.items || p.purchased_items || [];
+        const missingItemIds = rawList
+          .map((e) => (typeof e === 'object' ? (e.item_id ?? e.id ?? e.upgrade_id) : e))
+          .filter((id) => id && !lookupItemInCache(id));
+        const missingHeroIds = p.hero_id && !heroMapCache[Number(p.hero_id)] ? [p.hero_id] : [];
+
+        if (missingHeroIds.length > 0 || missingItemIds.length > 0) {
+          await Promise.all([
+            resolveMissingHeroIds(missingHeroIds),
+            resolveMissingItemIds(missingItemIds),
+          ]);
+        }
+
+        const durationSec = Math.max(60, Number(info.duration_s || 1800));
+        const resolvedHero = resolveHeroName({ heroId: p.hero_id, heroName: p.hero_id ? null : p.hero_name });
+        const isWin = determineMatchWin(p, info.winning_team);
+        const matchTs = parseStartTimeMs(info.start_time, 0);
+        const extractedItems = extractPurchasedItems(p);
+
+        const newMatch = {
+          id: `api-${matchId}`,
+          matchId: String(matchId),
+          orderIndex: getNextOrderIndex(),
+          timestamp: matchTs,
+          heroId: p.hero_id ?? null,
+          hero: resolvedHero,
+          result: isWin ? 'Win' : 'Loss',
+          durationSec,
+          duration: Number((durationSec / 60).toFixed(2)),
+          kills: p.kills ?? 0,
+          deaths: p.deaths ?? 0,
+          assists: p.assists ?? 0,
+          souls: p.net_worth ?? 0,
+          lastHits: p.last_hits ?? 0,
+          denies: p.denies ?? 0,
+          playerDamage: p.player_damage ?? 0,
+          objectiveDamage: p.boss_damage ?? 0,
+          healing: p.player_healing ?? 0,
+          items: extractedItems.length > 0 ? extractedItems : ['ビルド情報なし (API未収録)'],
+          rawItemEntries: p.items || [],
+          memo: matchedPlayer
+            ? `Match ID: ${matchId} (Account ID: ${accId} の戦績を抽出)`
+            : `Match ID: ${matchId} (指定Account ID未一致のため先頭プレイヤー統計を抽出)`,
+          date: new Date(matchTs).toLocaleString('ja-JP', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          rawSource: { matchId, player: p, matchInfo: info },
+        };
+
+        matches = matches.filter((m) => String(m.matchId) !== String(matchId));
+        matches.unshift(newMatch);
+        sortMatchesNewestFirst();
+        saveMatchesToStorage();
+        selectedMatchId = newMatch.id;
+        renderAll();
+
+        statusBox.innerHTML = `<span class="text-dl-vitality">✅ Match ID: ${matchId} の戦績と購入/売却ビルドを反映しました！</span>`;
+        showToast('試合データ取得完了', `Match ID: ${matchId} (${resolvedHero}) を追加しました。`);
+      } catch (err) {
+        statusBox.innerHTML = `
+          <p class="text-dl-danger font-bold">⚠️ 試合メタデータの取得に失敗しました (${err.message})</p>
+          <p class="mt-1 text-slate-400">Match IDが古いか、APIの制限により取得できませんでした。手入力タブまたはサンプルデータをお試しください。</p>
+        `;
+        showToast('取得エラー', '試合データを取得できませんでした。', true);
+      }
+    }
+
+    // =========================================================================
+    // Manual Form Submission
+    // =========================================================================
+    document.getElementById('manual-match-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const selectHero = document.getElementById('f-hero').value;
+      const customHero = document.getElementById('f-custom-hero').value.trim();
+      const finalHero = resolveHeroName({
+        heroName: customHero || null,
+        fallbackSelectValue: selectHero,
+      });
+
+      const itemsRaw = document.getElementById('f-items').value.trim();
+      const itemsArr = itemsRaw
+        ? itemsRaw.split(/[,、]/).map((s) => s.trim()).filter(Boolean)
+        : ['未記録'];
+
+      const durationSec = parseDurationToSeconds(document.getElementById('f-duration').value);
+      const nowTs = Date.now();
+      const nextOrder = getNextOrderIndex();
+
+      const newMatch = {
+        id: 'match-' + nowTs,
+        matchId: null,
+        orderIndex: nextOrder,
+        timestamp: nowTs,
+        heroId: null,
+        hero: finalHero,
+        result: document.getElementById('f-result').value,
+        durationSec,
+        duration: Number((durationSec / 60).toFixed(2)),
+        kills: Math.max(0, parseInt(document.getElementById('f-kills').value, 10) || 0),
+        deaths: Math.max(0, parseInt(document.getElementById('f-deaths').value, 10) || 0),
+        assists: Math.max(0, parseInt(document.getElementById('f-assists').value, 10) || 0),
+        souls: Math.max(0, parseInt(document.getElementById('f-souls').value, 10) || 0),
+        lastHits: Math.max(0, parseInt(document.getElementById('f-lh').value, 10) || 0),
+        denies: Math.max(0, parseInt(document.getElementById('f-denies').value, 10) || 0),
+        playerDamage: Math.max(0, parseInt(document.getElementById('f-player-dmg').value, 10) || 0),
+        objectiveDamage: Math.max(0, parseInt(document.getElementById('f-obj-dmg').value, 10) || 0),
+        healing: Math.max(0, parseInt(document.getElementById('f-healing').value, 10) || 0),
+        items: itemsArr,
+        memo: document.getElementById('f-memo').value.trim() || 'メモなし',
+        date: new Date(nowTs).toLocaleString('ja-JP', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        rawSource: { entryMode: 'manual', orderIndex: nextOrder, timestamp: nowTs },
+      };
+
+      matches.unshift(newMatch);
+      sortMatchesNewestFirst();
+      saveMatchesToStorage();
+      selectedMatchId = newMatch.id;
+      document.getElementById('f-custom-hero').value = '';
+      renderAll();
+      showToast('最新試合として記録しました', `${newMatch.hero} (${newMatch.result}) を #1（最新）に表示しています。`);
+    });
+
+    // =========================================================================
+    // Sample & Clear Buttons
+    // =========================================================================
+    document.getElementById('btn-load-sample').addEventListener('click', () => {
+      matches = JSON.parse(JSON.stringify(SAMPLE_MATCHES));
+      sortMatchesNewestFirst();
+      saveMatchesToStorage();
+      selectedMatchId = matches[0].id;
+      renderAll();
+      showToast('サンプルデータを読み込みました', '画像の戦績と同じ順番（#1 ウォーデン 51:03 → #2 ナース・ハロウ 32:28 ...）で表示しています。');
+    });
+
+    document.getElementById('btn-clear-data').addEventListener('click', () => {
+      matches = [];
+      selectedMatchId = null;
+      saveMatchesToStorage();
+      renderAll();
+      showToast('データを消去しました', 'すべての試合記録をリセットしました。');
+    });
+
+    // =========================================================================
+    // Diagnostic Evaluation Engine
+    // =========================================================================
+    function evaluateMatch(m) {
+      const mins = getDurationMinutesFloat(m);
+      const spm = Math.round(m.souls / mins);
+      const dpm10 = (m.deaths / mins) * 10;
+      const totalDmg = m.playerDamage + m.objectiveDamage;
+      const objRatio = totalDmg > 0 ? Math.round((m.objectiveDamage / totalDmg) * 100) : 0;
+      const csPerMin = ((m.lastHits + m.denies) / mins).toFixed(1);
+
+      let soulGrade, soulColor, soulComment;
+      if (spm >= 1100) {
+        soulGrade = 'S (非常に優秀)';
+        soulColor = 'text-dl-vitality border-dl-vitality/40 bg-dl-vitality/10';
+        soulComment = `分速 ${spm.toLocaleString()} ソウルはキャリー水準の極めて高いファーム効率です。中立キャンプとレーン処理の循環が噛み合っています。`;
+      } else if (spm >= 950) {
+        soulGrade = 'A (合格ライン)';
+        soulColor = 'text-dl-spirit border-dl-spirit/40 bg-dl-spirit/10';
+        soulComment = `分速 ${spm.toLocaleString()} ソウルで標準以上の経済力を維持できています。空き時間の小型キャンプ回収を増やすとさらに伸びます。`;
+      } else {
+        soulGrade = 'B (改善の余地あり)';
+        soulColor = 'text-dl-amber border-dl-amber/40 bg-dl-amber/10';
+        soulComment = `分速 ${spm.toLocaleString()} ソウルとやや伸び悩み傾向です。中盤以降のウェーブ押し上げやジャングル回転の空白時間を減らしましょう。`;
+      }
+
+      let survGrade, survColor, survComment;
+      if (dpm10 <= 1.3) {
+        survGrade = 'S (鉄壁の生存力)';
+        survColor = 'text-dl-vitality border-dl-vitality/40 bg-dl-vitality/10';
+        survComment = `10分あたり ${dpm10.toFixed(2)} デスと非常に低く抑えられています。相手に賞金ソウルを渡さずマップに圧力をかけ続けられました。`;
+      } else if (dpm10 <= 2.1) {
+        survGrade = 'A (標準的)';
+        survColor = 'text-dl-spirit border-dl-spirit/40 bg-dl-spirit/10';
+        survComment = `10分あたり ${dpm10.toFixed(2)} デスで許容範囲内です。人数不利な小規模戦での引き際を早めるとさらに安定します。`;
+      } else {
+        survGrade = 'C (デス過多注意)';
+        survColor = 'text-dl-danger border-dl-danger/40 bg-dl-danger/10';
+        survComment = `10分あたり ${dpm10.toFixed(2)} デスと復帰待ち時間が長くなっています。ミニマップの敵消失時のプッシュ位置や防御アイテム(Debuff Remover等)を検討しましょう。`;
+      }
+
+      let objGrade, objColor, objComment;
+      if (m.objectiveDamage >= 11000 || objRatio >= 25) {
+        objGrade = 'S (勝利への直結度高)';
+        objColor = 'text-dl-vitality border-dl-vitality/40 bg-dl-vitality/10';
+        objComment = `オブジェクトDmg ${m.objectiveDamage.toLocaleString()}（総Dmgの${objRatio}%）。キルや人数有利を確実にGuardian/Walker破壊へ繋げています。`;
+      } else if (m.objectiveDamage >= 6500) {
+        objGrade = 'A (バランス良好)';
+        objColor = 'text-dl-spirit border-dl-spirit/40 bg-dl-spirit/10';
+        objComment = `オブジェクトDmg ${m.objectiveDamage.toLocaleString()}（総Dmgの${objRatio}%）。集団戦勝利後に1つずつタワーを削る意識を継続しましょう。`;
+      } else {
+        objGrade = 'B (プッシュ不足)';
+        objColor = 'text-dl-amber border-dl-amber/40 bg-dl-amber/10';
+        objComment = `オブジェクトDmg ${m.objectiveDamage.toLocaleString()}（総Dmgの${objRatio}%）と控えめです。敵を倒した直後にジャングルへ戻らず、ウェーブと共にWalkerを削る意識が有効です。`;
+      }
+
+      let csGrade, csColor, csComment;
+      if (m.denies >= 15 && parseFloat(csPerMin) >= 5.0) {
+        csGrade = 'S (レーン主導権掌握)';
+        csColor = 'text-dl-vitality border-dl-vitality/40 bg-dl-vitality/10';
+        csComment = `LH ${m.lastHits} / Deny ${m.denies}（計 ${csPerMin}/分）。ソウルオーブの奪い合いで対面から明確に経験値・経済アドバンテージを取れています。`;
+      } else if (parseFloat(csPerMin) >= 4.0) {
+        csGrade = 'A (安定処理)';
+        csColor = 'text-dl-spirit border-dl-spirit/40 bg-dl-spirit/10';
+        csComment = `LH ${m.lastHits} / Deny ${m.denies}（計 ${csPerMin}/分）。序盤10分間のソウルオーブ回収精度をもう一段高めるとパワースパイクが早まります。`;
+      } else {
+        csGrade = 'B (オーブ回収強化)';
+        csColor = 'text-dl-amber border-dl-amber/40 bg-dl-amber/10';
+        csComment = `LH ${m.lastHits} / Deny ${m.denies}（計 ${csPerMin}/分）。近接フィニッシュによるオーブ確定化や、射撃レートの高い武器アイテムでのオーブ回収を意識しましょう。`;
+      }
+
+      return {
+        spm,
+        dpm10,
+        objRatio,
+        csPerMin,
+        cards: [
+          { title: '1. ソウル効率 (Souls/分)', grade: soulGrade, color: soulColor, desc: soulComment },
+          { title: '2. 生存率・デス管理', grade: survGrade, color: survColor, desc: survComment },
+          { title: '3. オブジェクト関与', grade: objGrade, color: objColor, desc: objComment },
+          { title: '4. ラストヒット＆ディナイ', grade: csGrade, color: csColor, desc: csComment },
+        ],
+      };
+    }
+
+    function buildCoachingPrompt(m, diag) {
+      const kdaRatio = ((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(2);
+      const allItems = Array.isArray(m.items) ? m.items : [];
+      const activeItems = allItems.filter((it) => !(typeof it === 'object' && it.sold));
+      const soldItems = allItems.filter((it) => typeof it === 'object' && it.sold);
+
+      const activeText = activeItems.map(getItemName).filter(Boolean).join(', ') || '未記録';
+      const soldText = soldItems.length > 0
+        ? soldItems
+            .map((it) => `${getItemName(it)} (${it.buyTimeS !== null ? `${formatSecondsMMSS(it.buyTimeS)}買→` : ''}${it.soldTimeS ? `${formatSecondsMMSS(it.soldTimeS)}売` : '売却'})`)
+            .join(', ')
+        : 'なし';
+
+      return `あなたは『Deadlock』の上級コーチです。以下の試合結果データをもとに、次の試合で勝率を上げるための具体的な改善アクションを3つに絞ってコーチングしてください。
+
+【試合基本データ】
+・使用ヒーロー: ${m.hero}
+・結果: ${m.result === 'Win' ? '勝利 (WIN)' : '敗北 (LOSS)'} / 試合時間: ${formatDurationMMSS(m)}
+・K / D / A: ${m.kills} / ${m.deaths} / ${m.assists} (KDAレシオ: ${kdaRatio} / 10分あたりデス: ${diag.dpm10.toFixed(2)})
+・総ソウル: ${m.souls.toLocaleString()} (分速: ${diag.spm.toLocaleString()} souls/分)
+・ラストヒット / ディナイ: ${m.lastHits} / ${m.denies} (計 ${diag.csPerMin}/分)
+・対プレイヤーダメージ: ${m.playerDamage.toLocaleString()}
+・対オブジェクトダメージ: ${m.objectiveDamage.toLocaleString()} (総ダメージ比 ${diag.objRatio}%)
+・回復量: ${m.healing.toLocaleString()}
+・最終所持ビルド: ${activeText}
+・途中売却アイテム: ${soldText}
+・プレイヤーの振り返りメモ: ${m.memo}
+
+【相談したいポイント】
+1. このスタッツとビルド移行（途中購入〜売却・最終構成）から読み取れる「一番のボトルネック」はどこですか？
+2. ビルドの購入順や、状況に応じた対策アイテム（カウンターアイテム）の代替案があれば教えてください。
+3. 次の試合の序盤〜中盤で意識すべき具体的な立ち回りルールを1つ決めるなら何が良いですか？`;
+    }
+
+    function copyCoachingPrompt() {
+      const textarea = document.getElementById('prompt-preview-text');
+      if (!textarea || !textarea.value) return;
+
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast(
+          'コーチング用プロンプトをコピーしました！',
+          'チャット欄にそのまま貼り付けて送信すると、詳しい改善アドバイスを受けられます。'
+        );
+      } catch (_) {
+        showToast('コピーに失敗しました', 'テキストボックス内の文章を手動でコピーしてください。', true);
+      }
+    }
+
+    // =========================================================================
+    // Rendering Functions (Newest-First Order)
+    // =========================================================================
+    function renderAll() {
+      sortMatchesNewestFirst();
+      renderKPIs();
+      renderMatchList();
+      renderDiagnosisPanel();
+      renderHeroTable();
+      renderTrendChart();
+      updateDictionaryStatusUI();
+    }
+
+    function renderKPIs() {
+      const total = matches.length;
+      if (total === 0) {
+        document.getElementById('kpi-winrate').textContent = '--%';
+        document.getElementById('kpi-record').textContent = '(0勝 0敗)';
+        document.getElementById('kpi-winrate-bar').style.width = '0%';
+        document.getElementById('kpi-kda').textContent = '--';
+        document.getElementById('kpi-kda-detail').textContent = '0 / 0 / 0';
+        document.getElementById('kpi-spm').textContent = '--';
+        document.getElementById('kpi-obj').textContent = '--';
+        return;
+      }
+
+      const wins = matches.filter((m) => m.result === 'Win').length;
+      const losses = total - wins;
+      const winrate = Math.round((wins / total) * 100);
+
+      let sumK = 0, sumD = 0, sumA = 0, sumSpm = 0, sumObj = 0;
+      matches.forEach((m) => {
+        sumK += m.kills;
+        sumD += m.deaths;
+        sumA += m.assists;
+        sumSpm += m.souls / getDurationMinutesFloat(m);
+        sumObj += m.objectiveDamage;
+      });
+
+      const avgKda = ((sumK + sumA) / Math.max(1, sumD)).toFixed(2);
+      const avgSpm = Math.round(sumSpm / total);
+      const avgObj = Math.round(sumObj / total);
+
+      document.getElementById('kpi-winrate').textContent = `${winrate}%`;
+      document.getElementById('kpi-record').textContent = `(${wins}勝 ${losses}敗)`;
+      document.getElementById('kpi-winrate-bar').style.width = `${winrate}%`;
+
+      document.getElementById('kpi-kda').textContent = avgKda;
+      document.getElementById('kpi-kda-detail').textContent = `${(sumK / total).toFixed(1)} / ${(sumD / total).toFixed(1)} / ${(sumA / total).toFixed(1)}`;
+
+      document.getElementById('kpi-spm').textContent = avgSpm.toLocaleString();
+      document.getElementById('kpi-obj').textContent = avgObj.toLocaleString();
+    }
+
+    function renderMatchList() {
+      const container = document.getElementById('match-list-container');
+      const badge = document.getElementById('match-count-badge');
+      badge.textContent = `${matches.length} 試合`;
+
+      if (matches.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-xl border border-dashed border-dl-border p-8 text-center text-xs text-slate-400">
+            まだ試合データがありません。<br/>上のフォームから記録するか、サンプルデータを読み込んでください。
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = matches
+        .map((m, index) => {
+          const isSelected = m.id === selectedMatchId;
+          const isWin = m.result === 'Win';
+          const spm = Math.round(m.souls / getDurationMinutesFloat(m));
+          const kda = ((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(1);
+          const rankLabel = index === 0 ? `#${index + 1} 最新` : `#${index + 1}`;
+
+          return `
+            <div onclick="selectMatch('${m.id}')" class="cursor-pointer rounded-xl p-3.5 border transition-all ${
+              isSelected
+                ? 'bg-dl-card border-dl-amber shadow-md shadow-dl-amber/10'
+                : 'bg-dl-card/40 border-dl-border hover:bg-dl-card/80 hover:border-slate-600'
+            }">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                    index === 0
+                      ? 'bg-dl-amber/20 text-dl-amberLight border border-dl-amber/40'
+                      : 'bg-dl-panel text-slate-300 border border-dl-border'
+                  }">${rankLabel}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                    isWin ? 'bg-dl-vitality/15 text-dl-vitality border border-dl-vitality/30' : 'bg-dl-danger/15 text-dl-danger border border-dl-danger/30'
+                  }">
+                    ${isWin ? '勝利' : '討伐'}
+                  </span>
+                  <span class="font-bold text-sm text-white">${m.hero}</span>
+                  <span class="text-xs text-slate-400">${formatDurationMMSS(m)}</span>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">${m.date}</span>
+              </div>
+
+              <div class="mt-2.5 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-3">
+                  <span class="text-slate-200 font-semibold">${m.kills} / <span class="text-dl-danger">${m.deaths}</span> / ${m.assists}</span>
+                  <span class="text-dl-spirit font-medium">${kda} KDA</span>
+                  <span class="text-slate-400">${m.playerDamage.toLocaleString()} Dmg</span>
+                </div>
+                <div class="text-dl-amber font-semibold">
+                  ${m.souls.toLocaleString()} <span class="text-[10px] text-slate-400 font-normal">(${spm}/m)</span>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function selectMatch(id) {
+      selectedMatchId = id;
+      renderMatchList();
+      renderDiagnosisPanel();
+    }
+
+    function renderItemBadgeHTML(item, isSold = false) {
+      const name = getItemName(item);
+      const isObj = typeof item === 'object' && item !== null;
+      const costTag = isObj && item.cost ? `<span class="opacity-70 text-[10px]">${item.cost.toLocaleString()}</span>` : '';
+
+      let timeTag = '';
+      if (isObj) {
+        const buyStr = typeof item.buyTimeS === 'number' ? formatSecondsMMSS(item.buyTimeS) : '';
+        const soldStr = isSold && typeof item.soldTimeS === 'number' ? formatSecondsMMSS(item.soldTimeS) : '';
+        if (isSold && (buyStr || soldStr)) {
+          timeTag = `<span class="text-[9px] px-1 py-0.5 rounded bg-black/30 text-slate-300">${buyStr ? `${buyStr}買→` : ''}${soldStr ? `${soldStr}売` : '売却'}</span>`;
+        } else if (buyStr) {
+          timeTag = `<span class="text-[9px] opacity-70">@${buyStr}</span>`;
+        }
+      }
+
+      const nameClass = isSold ? 'line-through decoration-slate-400/70' : '';
+      return `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium ${getItemBadgeClass(item, isSold)}">
+          <span class="${nameClass}">${name}</span>
+          ${costTag}
+          ${timeTag}
+        </span>
+      `;
+    }
+
+    function renderDiagnosisPanel() {
+      const emptyEl = document.getElementById('diagnosis-empty');
+      const contentEl = document.getElementById('diagnosis-content');
+
+      const matchIndex = matches.findIndex((m) => m.id === selectedMatchId);
+      const match = matchIndex >= 0 ? matches[matchIndex] : null;
+      if (!match) {
+        emptyEl.classList.remove('hidden');
+        contentEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+
+      const diag = evaluateMatch(match);
+      const isWin = match.result === 'Win';
+
+      document.getElementById('diag-order-badge').textContent =
+        matchIndex === 0 ? `#${matchIndex + 1} 最新` : `#${matchIndex + 1}（最新から${matchIndex + 1}番目）`;
+
+      const resBadge = document.getElementById('diag-result-badge');
+      resBadge.textContent = isWin ? 'VICTORY' : 'DEFEAT';
+      resBadge.className = `px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wider uppercase ${
+        isWin
+          ? 'bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40'
+          : 'bg-dl-danger/20 text-dl-danger border border-dl-danger/40'
+      }`;
+
+      document.getElementById('diag-hero').textContent = match.hero;
+      document.getElementById('diag-duration').textContent = `試合時間: ${formatDurationMMSS(match)}`;
+      document.getElementById('diag-date').textContent = `記録日時: ${match.date}${match.matchId ? ` | Match ID: ${match.matchId}` : ''}`;
+
+      document.getElementById('diag-kda-raw').textContent = `${match.kills} / ${match.deaths} / ${match.assists}`;
+      document.getElementById('diag-spm').textContent = diag.spm.toLocaleString();
+      document.getElementById('diag-dpm').textContent = diag.dpm10.toFixed(2);
+      document.getElementById('diag-cs').textContent = `${match.lastHits} / ${match.denies}`;
+      document.getElementById('diag-pdmg').textContent = match.playerDamage.toLocaleString();
+      document.getElementById('diag-odmg').textContent = match.objectiveDamage.toLocaleString();
+
+      const cardsGrid = document.getElementById('diag-cards-grid');
+      cardsGrid.innerHTML = diag.cards
+        .map(
+          (c) => `
+          <div class="rounded-xl bg-dl-card border border-dl-border p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-white">${c.title}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${c.color}">${c.grade}</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">${c.desc}</p>
+          </div>
+        `
+        )
+        .join('');
+
+      const allItems = Array.isArray(match.items) && match.items.length > 0 ? match.items : ['未記録'];
+      const activeItems = allItems.filter((it) => !(typeof it === 'object' && it.sold));
+      const soldItems = allItems.filter((it) => typeof it === 'object' && it.sold);
+
+      const activeContainer = document.getElementById('diag-items-active');
+      activeContainer.innerHTML = (activeItems.length > 0 ? activeItems : ['最終所持アイテムなし'])
+        .map((item) => renderItemBadgeHTML(item, false))
+        .join('');
+
+      const soldWrap = document.getElementById('diag-items-sold-wrap');
+      const soldContainer = document.getElementById('diag-items-sold');
+      if (soldItems.length > 0) {
+        soldWrap.classList.remove('hidden');
+        soldContainer.innerHTML = soldItems.map((item) => renderItemBadgeHTML(item, true)).join('');
+      } else {
+        soldWrap.classList.add('hidden');
+        soldContainer.innerHTML = '';
+      }
+
+      document.getElementById('diag-memo').textContent = match.memo;
+      document.getElementById('diag-raw-json').textContent = JSON.stringify(
+        {
+          id: match.id,
+          matchId: match.matchId,
+          timestamp: match.timestamp,
+          hero: match.hero,
+          heroId: match.heroId,
+          durationSec: getDurationSeconds(match),
+          items: match.items,
+          rawSource: match.rawSource || null,
+        },
+        null,
+        2
+      );
+
+      document.getElementById('prompt-preview-text').value = buildCoachingPrompt(match, diag);
+    }
+
+    function renderHeroTable() {
+      const tbody = document.getElementById('hero-table-body');
+      if (matches.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">データがありません</td></tr>`;
+        return;
+      }
+
+      const heroStats = {};
+      matches.forEach((m) => {
+        if (!heroStats[m.hero]) {
+          heroStats[m.hero] = { games: 0, wins: 0, k: 0, d: 0, a: 0, spmSum: 0 };
+        }
+        const h = heroStats[m.hero];
+        h.games += 1;
+        if (m.result === 'Win') h.wins += 1;
+        h.k += m.kills;
+        h.d += m.deaths;
+        h.a += m.assists;
+        h.spmSum += m.souls / getDurationMinutesFloat(m);
+      });
+
+      const rows = Object.entries(heroStats).sort((a, b) => b[1].games - a[1].games);
+
+      tbody.innerHTML = rows
+        .map(([hero, s]) => {
+          const wr = Math.round((s.wins / s.games) * 100);
+          const kda = ((s.k + s.a) / Math.max(1, s.d)).toFixed(2);
+          const avgSpm = Math.round(s.spmSum / s.games);
+          return `
+            <tr class="hover:bg-dl-card/50 transition">
+              <td class="py-2.5 px-2 font-bold text-white">${hero}</td>
+              <td class="py-2.5 px-2 text-center text-slate-300">${s.games}</td>
+              <td class="py-2.5 px-2 text-center font-semibold ${wr >= 50 ? 'text-dl-vitality' : 'text-dl-danger'}">${wr}%</td>
+              <td class="py-2.5 px-2 text-right text-dl-spirit font-medium">${kda}</td>
+              <td class="py-2.5 px-2 text-right text-dl-amber font-semibold">${avgSpm.toLocaleString()}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderTrendChart() {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (trendChartInstance) {
+        trendChartInstance.destroy();
+      }
+
+      const newestFirst = [...matches];
+      const labels = newestFirst.map((m, idx) => (idx === 0 ? `最新 ${m.hero}` : `#${idx + 1} ${m.hero}`));
+      const spmData = newestFirst.map((m) => Math.round(m.souls / getDurationMinutesFloat(m)));
+      const kdaData = newestFirst.map((m) => Number(((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(2)));
+
+      trendChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Souls / 分',
+              data: spmData,
+              backgroundColor: 'rgba(217, 155, 38, 0.65)',
+              borderColor: '#d99b26',
+              borderWidth: 1.5,
+              borderRadius: 6,
+              yAxisID: 'y',
+            },
+            {
+              label: 'KDA レシオ',
+              data: kdaData,
+              type: 'line',
+              borderColor: '#38bdf8',
+              backgroundColor: '#38bdf8',
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.3,
+              yAxisID: 'y1',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              labels: { color: '#cbd5e1', font: { size: 11 } },
+            },
+          },
+          scales: {
+            x: {
+              ticks: { color: '#94a3b8', font: { size: 11 } },
+              grid: { color: 'rgba(40, 49, 65, 0.4)' },
+            },
+            y: {
+              type: 'linear',
+              position: 'left',
+              title: { display: true, text: 'Souls / 分', color: '#d99b26', font: { size: 11 } },
+              ticks: { color: '#94a3b8', font: { size: 11 } },
+              grid: { color: 'rgba(40, 49, 65, 0.4)' },
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              title: { display: true, text: 'KDA', color: '#38bdf8', font: { size: 11 } },
+              ticks: { color: '#94a3b8', font: { size: 11 } },
+              grid: { drawOnChartArea: false },
+            },
+          },
+        },
+      });
+    }
+
+    // =========================================================================
+    // Initialize App
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('api-account-id').value = DEFAULT_STEAM_ID;
+      loadCachedDictionaries();
+      loadMatchesFromStorage();
+      if (matches.length > 0) {
+        selectedMatchId = matches[0].id;
+      }
+      renderAll();
+      syncAllDictionaries(false);
+    });
+  </script>
+</body>
+</html>
+```

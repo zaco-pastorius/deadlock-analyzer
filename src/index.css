@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-dl-bg: #0c0e12;
+  --color-dl-panel: #141820;
+  --color-dl-card: #1a202b;
+  --color-dl-border: #283141;
+  --color-dl-amber: #d99b26;
+  --color-dl-amberLight: #f5be4f;
+  --color-dl-spirit: #38bdf8;
+  --color-dl-vitality: #4ade80;
+  --color-dl-weapon: #fb923c;
+  --color-dl-danger: #f87171;
+}
+
+@layer base {
+  body {
+    background-color: #0c0e12;
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #141820;
+}
+::-webkit-scrollbar-thumb {
+  background: #283141;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d99b26;
+}

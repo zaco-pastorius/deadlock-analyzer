@@ -1,0 +1,354 @@
+import type { BuildItem, MatchEvaluation, MatchItemEntry, MatchRecord } from '../types/deadlock';
+
+/** Number of always-available item slots. */
+export const BASE_SLOT_COUNT = 9;
+/** Max Flex slots (one per enemy Walker destroyed). */
+export const MAX_FLEX_SLOTS = 3;
+export const TOTAL_SLOT_COUNT = BASE_SLOT_COUNT + MAX_FLEX_SLOTS;
+
+// Deadlock API `team_objective_id` values (ECitadelTeamObjective).
+const GUARDIAN_IDS = new Set([1, 2, 3, 4]); // Tier 1 (Guardian)
+const WALKER_IDS = new Set([5, 6, 7, 8]); // Tier 2 (Walker)
+const PATRON_ID = 9; // Titan / Patron phase 1 -> destroyed = final form
+
+export interface ObjectiveFields {
+  walkerKills: number;
+  walkerDestroyTimesS: number[];
+  guardianKills: number;
+  midBossTokens: number;
+  patronFinalFormTimeS: number | null;
+  ownWalkersLost: number;
+  ownGuardiansLost: number;
+  objectiveSource: 'api';
+}
+
+function clampInt(n: unknown, lo: number, hi: number): number {
+  const v = Math.round(Number(n));
+  if (!Number.isFinite(v)) return lo;
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function normTeam(v: unknown): 0 | 1 | null {
+  if (v === 0 || v === '0' || v === 'Team0' || v === 'k_ECitadelLobbyTeam_Team0') return 0;
+  if (v === 1 || v === '1' || v === 'Team1' || v === 'k_ECitadelLobbyTeam_Team1') return 1;
+  return null;
+}
+
+/**
+ * Derive objective stats of `myTeam` from match-metadata `objectives` + `mid_boss` arrays.
+ * `team` on an objective is its OWNER, so enemy structures destroyed = objectives of the other team.
+ */
+export function extractObjectiveFieldsFromMetadata(
+  objectives: Record<string, unknown>[] | undefined | null,
+  midBoss: Record<string, unknown>[] | undefined | null,
+  myTeam: 0 | 1 | null | undefined
+): ObjectiveFields | null {
+  if (myTeam !== 0 && myTeam !== 1) return null;
+  if (!Array.isArray(objectives) || objectives.length === 0) return null;
+
+  const destroyed = objectives
+    .map((o) => ({
+      id: Number(o?.team_objective_id),
+      team: normTeam(o?.team),
+      t: Number(o?.destroyed_time_s),
+    }))
+    .filter((o) => o.team !== null && Number.isFinite(o.id) && Number.isFinite(o.t) && o.t > 0);
+
+  const enemy = destroyed.filter((o) => o.team !== myTeam);
+  const own = destroyed.filter((o) => o.team === myTeam);
+
+  const walkerTimes = enemy
+    .filter((o) => WALKER_IDS.has(o.id))
+    .map((o) => o.t)
+    .sort((a, b) => a - b);
+  const patron = enemy.filter((o) => o.id === PATRON_ID).map((o) => o.t);
+  const claimed = Array.isArray(midBoss)
+    ? midBoss.filter((b) => normTeam(b?.team_claimed) === myTeam).length
+    : 0;
+
+  return {
+    walkerKills: Math.min(MAX_FLEX_SLOTS, walkerTimes.length),
+    walkerDestroyTimesS: walkerTimes.slice(0, MAX_FLEX_SLOTS),
+    guardianKills: enemy.filter((o) => GUARDIAN_IDS.has(o.id)).length,
+    midBossTokens: claimed,
+    patronFinalFormTimeS: patron.length > 0 ? Math.min(...patron) : null,
+    ownWalkersLost: own.filter((o) => WALKER_IDS.has(o.id)).length,
+    ownGuardiansLost: own.filter((o) => GUARDIAN_IDS.has(o.id)).length,
+    objectiveSource: 'api',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Slot loadout
+// ---------------------------------------------------------------------------
+
+export function itemKey(item: BuildItem): string {
+  return `${item.id ?? item.name}@${item.buyTimeS ?? 'x'}`;
+}
+
+export function toBuildItem(entry: MatchItemEntry): BuildItem | null {
+  if (typeof entry === 'string') {
+    if (!entry || entry.startsWith('ビルド情報なし') || entry === '未記録') return null;
+    return { name: entry };
+  }
+  return entry && entry.name ? entry : null;
+}
+
+export function getActiveBuildItems(m: Pick<MatchRecord, 'items'>): BuildItem[] {
+  const list = Array.isArray(m.items) ? m.items : [];
+  const out: BuildItem[] = [];
+  for (const e of list) {
+    const it = toBuildItem(e);
+    if (!it || it.sold) continue;
+    out.push(it);
+  }
+  return out;
+}
+
+/** Effective unlocked Flex slot count. `inferred` is true when it is estimated from item count. */
+export function resolveFlexSlots(m: MatchRecord): { flexSlots: number; inferred: boolean } {
+  if (typeof m.walkerKills === 'number' && Number.isFinite(m.walkerKills)) {
+    return { flexSlots: clampInt(m.walkerKills, 0, MAX_FLEX_SLOTS), inferred: false };
+  }
+  const active = getActiveBuildItems(m).length;
+  return { flexSlots: clampInt(active - BASE_SLOT_COUNT, 0, MAX_FLEX_SLOTS), inferred: true };
+}
+
+export interface SlotCell {
+  index: number;
+  zone: 'base' | 'flex';
+  /** 1..3 for Flex slots */
+  flexNo: number | null;
+  locked: boolean;
+  item: BuildItem | null;
+  /** Time (s) the Walker that unlocks this Flex slot fell (if known) */
+  unlockTimeS: number | null;
+}
+
+export interface SlotLoadout {
+  cells: SlotCell[];
+  flexSlots: number;
+  inferred: boolean;
+  overflow: BuildItem[];
+  activeCount: number;
+  emptyBase: number;
+  emptyFlexUnlocked: number;
+  filledFlex: number;
+}
+
+function defaultOrder(items: BuildItem[]): BuildItem[] {
+  const allTimed = items.every((i) => typeof i.buyTimeS === 'number');
+  if (!allTimed) return [...items];
+  return [...items].sort((a, b) => (a.buyTimeS as number) - (b.buyTimeS as number));
+}
+
+export function computeSlotLoadout(m: MatchRecord): SlotLoadout {
+  const { flexSlots, inferred } = resolveFlexSlots(m);
+  const active = getActiveBuildItems(m);
+  const times = Array.isArray(m.walkerDestroyTimesS) ? m.walkerDestroyTimesS : [];
+
+  const cells: SlotCell[] = Array.from({ length: TOTAL_SLOT_COUNT }, (_, i) => {
+    const isFlex = i >= BASE_SLOT_COUNT;
+    const flexNo = isFlex ? i - BASE_SLOT_COUNT + 1 : null;
+    return {
+      index: i,
+      zone: isFlex ? 'flex' : 'base',
+      flexNo,
+      locked: isFlex ? (flexNo as number) > flexSlots : false,
+      item: null,
+      unlockTimeS: isFlex && typeof times[(flexNo as number) - 1] === 'number' ? times[(flexNo as number) - 1] : null,
+    };
+  });
+
+  const placed = new Set<BuildItem>();
+  const layout = Array.isArray(m.slotLayout) ? m.slotLayout : null;
+  if (layout) {
+    const pool = new Map<string, BuildItem[]>();
+    for (const it of active) {
+      const k = itemKey(it);
+      pool.set(k, [...(pool.get(k) || []), it]);
+    }
+    layout.slice(0, TOTAL_SLOT_COUNT).forEach((k, i) => {
+      if (!k || cells[i].locked) return;
+      const arr = pool.get(k);
+      if (arr && arr.length > 0) {
+        const it = arr.shift() as BuildItem;
+        cells[i].item = it;
+        placed.add(it);
+      }
+    });
+  }
+
+  const rest = defaultOrder(active.filter((it) => !placed.has(it)));
+  const overflow: BuildItem[] = [];
+  for (const it of rest) {
+    const free = cells.find((c) => !c.locked && !c.item);
+    if (free) free.item = it;
+    else overflow.push(it);
+  }
+
+  const baseCells = cells.filter((c) => c.zone === 'base');
+  const flexCells = cells.filter((c) => c.zone === 'flex' && !c.locked);
+  return {
+    cells,
+    flexSlots,
+    inferred,
+    overflow,
+    activeCount: active.length,
+    emptyBase: baseCells.filter((c) => !c.item).length,
+    emptyFlexUnlocked: flexCells.filter((c) => !c.item).length,
+    filledFlex: flexCells.filter((c) => c.item).length,
+  };
+}
+
+/** Return a 12-length layout (item keys) from the current computed arrangement. */
+export function layoutFromLoadout(lo: SlotLoadout): (string | null)[] {
+  return lo.cells.map((c) => (c.item ? itemKey(c.item) : null));
+}
+
+/** Move/swap the item at `from` into slot `to` (locked targets are rejected). */
+export function moveSlotItem(m: MatchRecord, from: number, to: number): (string | null)[] | null {
+  const lo = computeSlotLoadout(m);
+  if (from === to) return null;
+  if (from < 0 || to < 0 || from >= TOTAL_SLOT_COUNT || to >= TOTAL_SLOT_COUNT) return null;
+  if (lo.cells[from].locked || lo.cells[to].locked) return null;
+  const layout = layoutFromLoadout(lo);
+  const tmp = layout[to];
+  layout[to] = layout[from];
+  layout[from] = tmp;
+  return layout;
+}
+
+// ---------------------------------------------------------------------------
+// Objective capture speed (5th diagnostic axis)
+// ---------------------------------------------------------------------------
+
+export interface ObjectiveSpeedResult {
+  available: boolean;
+  score: number; // 0..100
+  walkerKills: number;
+  firstWalkerTimeS: number | null;
+  avgWalkerTimeS: number | null;
+  level: 'fast' | 'average' | 'slow' | 'none';
+  hasTimes: boolean;
+}
+
+const FAST_WALKER_S = 12 * 60;
+const SLOW_WALKER_S = 30 * 60;
+
+function walkerTimeScore(t: number): number {
+  return clampScore(100 - ((t - FAST_WALKER_S) / (SLOW_WALKER_S - FAST_WALKER_S)) * 100);
+}
+
+function clampScore(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+export function computeObjectiveSpeed(m: MatchRecord): ObjectiveSpeedResult {
+  if (typeof m.walkerKills !== 'number' || !Number.isFinite(m.walkerKills)) {
+    return {
+      available: false,
+      score: 0,
+      walkerKills: 0,
+      firstWalkerTimeS: null,
+      avgWalkerTimeS: null,
+      level: 'none',
+      hasTimes: false,
+    };
+  }
+  const kills = clampInt(m.walkerKills, 0, MAX_FLEX_SLOTS);
+  const times = (Array.isArray(m.walkerDestroyTimesS) ? m.walkerDestroyTimesS : [])
+    .filter((t) => typeof t === 'number' && t > 0)
+    .sort((a, b) => a - b)
+    .slice(0, kills);
+  const hasTimes = times.length > 0;
+  const avg = hasTimes ? times.reduce((a, b) => a + b, 0) / times.length : null;
+  const countScore = (kills / MAX_FLEX_SLOTS) * 100;
+  const timeScore = avg !== null ? times.map(walkerTimeScore).reduce((a, b) => a + b, 0) / times.length : 50;
+  let score = kills === 0 ? (getDur(m) < 15 * 60 ? 20 : 0) : 0.6 * countScore + 0.4 * timeScore;
+  score = clampScore(score);
+  const level: ObjectiveSpeedResult['level'] =
+    kills === 0 ? 'none' : score >= 70 ? 'fast' : score >= 40 ? 'average' : 'slow';
+  return {
+    available: true,
+    score,
+    walkerKills: kills,
+    firstWalkerTimeS: hasTimes ? times[0] : null,
+    avgWalkerTimeS: avg,
+    level,
+    hasTimes,
+  };
+}
+
+function getDur(m: MatchRecord): number {
+  return m.durationSec || Math.round((m.duration || 0) * 60) || 0;
+}
+
+export interface RadarAxis {
+  key: 'souls' | 'survival' | 'objective' | 'cs' | 'speed';
+  score: number;
+  available: boolean;
+}
+
+/** 5 axes (0-100): souls, survival, objective involvement, CS, objective capture speed. */
+export function computeMatchRadar(m: MatchRecord, diag: MatchEvaluation): RadarAxis[] {
+  const bench = diag.heroBenchmark;
+  const mins = Math.max(1, getDur(m) / 60);
+  const spmBench = bench?.spmBenchmark || 600;
+  const objBench = bench?.objDmgPerMinBenchmark || 150;
+  const soulsScore = clampScore((diag.spm / spmBench) * 80);
+  const survivalScore = clampScore(100 - (diag.dpm10 - 1) * 33.3);
+  const objScore = clampScore((m.objectiveDamage / mins / objBench) * 75);
+  const csScore = clampScore((((m.lastHits || 0) + (m.denies || 0)) / mins / 7) * 100);
+  const speed = computeObjectiveSpeed(m);
+  return [
+    { key: 'souls', score: soulsScore, available: true },
+    { key: 'survival', score: survivalScore, available: true },
+    { key: 'objective', score: objScore, available: true },
+    { key: 'cs', score: csScore, available: true },
+    { key: 'speed', score: speed.score, available: speed.available },
+  ];
+}
+
+/** Coaching-prompt friendly objective summary. */
+export function summarizeObjectivesForPrompt(m: MatchRecord): {
+  walkerKills: number | null;
+  flexSlots: number;
+  filledFlex: number;
+  emptyFlex: number;
+  guardianKills: number | null;
+  midBossTokens: number | null;
+  patronFinalFormTimeS: number | null;
+  walkerTimesS: number[];
+  inferred: boolean;
+} {
+  const lo = computeSlotLoadout(m);
+  return {
+    walkerKills: typeof m.walkerKills === 'number' ? m.walkerKills : null,
+    flexSlots: lo.flexSlots,
+    filledFlex: lo.filledFlex,
+    emptyFlex: lo.emptyFlexUnlocked,
+    guardianKills: typeof m.guardianKills === 'number' ? m.guardianKills : null,
+    midBossTokens: typeof m.midBossTokens === 'number' ? m.midBossTokens : null,
+    patronFinalFormTimeS: typeof m.patronFinalFormTimeS === 'number' ? m.patronFinalFormTimeS : null,
+    walkerTimesS: Array.isArray(m.walkerDestroyTimesS) ? m.walkerDestroyTimesS : [],
+    inferred: lo.inferred,
+  };
+}
+
+/** When an API match is re-fetched, keep what the user edited by hand (Walker override, slot layout). */
+export function preserveUserObjectiveEdits(prev: MatchRecord | undefined | null): Partial<MatchRecord> {
+  if (!prev) return {};
+  const out: Partial<MatchRecord> = {};
+  if (Array.isArray(prev.slotLayout)) out.slotLayout = prev.slotLayout;
+  if (prev.objectiveSource === 'manual') {
+    out.walkerKills = prev.walkerKills;
+    out.walkerDestroyTimesS = prev.walkerDestroyTimesS;
+    out.guardianKills = prev.guardianKills;
+    out.midBossTokens = prev.midBossTokens;
+    out.patronFinalFormTimeS = prev.patronFinalFormTimeS;
+    out.objectiveSource = 'manual';
+  }
+  return out;
+}

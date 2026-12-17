@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ja" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>プライバシーポリシー / Privacy Policy | Deadlock Match Analyzer</title>
+    <meta
+      name="description"
+      content="Deadlock 戦績・試合後振り返りアナライザー（Deadlock Match Analyzer）のプライバシーポリシー / Privacy Policy。Google AdSense・Cookie・アクセス解析・ブラウザ内保存（localStorage）・外部API通信について記載しています。"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: #0c0e12;
+        color: #cbd5e1;
+        font-family: "Plus Jakarta Sans", "Noto Sans JP", system-ui, sans-serif;
+        line-height: 1.8;
+      }
+      a { color: #38bdf8; text-decoration: underline; }
+      a:hover { color: #f5be4f; }
+      header { border-bottom: 1px solid #283141; background: rgba(20, 24, 32, 0.95); }
+      .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+      .header-inner {
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 12px; padding: 16px 0;
+      }
+      .brand { color: #ffffff; font-weight: 700; font-size: 16px; text-decoration: none; }
+      .header-actions { display: flex; align-items: center; gap: 10px; }
+      .lang-switch {
+        display: inline-flex; padding: 2px; border-radius: 8px;
+        background: #0c0e12; border: 1px solid #283141;
+      }
+      .lang-btn {
+        border: none; background: transparent; color: #cbd5e1;
+        font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; cursor: pointer;
+      }
+      .lang-btn.active { background: #d99b26; color: #000000; }
+      .back-btn {
+        display: inline-block; padding: 8px 14px; border-radius: 8px;
+        background: #d99b26; color: #000000; font-size: 12px; font-weight: 700; text-decoration: none;
+      }
+      .back-btn:hover { background: #f5be4f; color: #000000; }
+      main { padding: 32px 0 48px; }
+      article { background: #141820; border: 1px solid #283141; border-radius: 16px; padding: 28px; }
+      h1 { margin: 0 0 8px; color: #ffffff; font-size: 24px; line-height: 1.35; }
+      .subtitle { margin: 0 0 24px; color: #94a3b8; font-size: 13px; }
+      h2 { margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #283141; color: #ffffff; font-size: 17px; }
+      p { margin: 0 0 12px; font-size: 14px; }
+      code { background: #1a202b; border: 1px solid #283141; border-radius: 4px; padding: 1px 6px; font-size: 12px; color: #f8fafc; }
+      footer { border-top: 1px solid #283141; background: #141820; padding: 24px 0; font-size: 12px; color: #94a3b8; }
+      .footer-nav { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+      [data-lang="en"] { display: none; }
+      html[lang="en"] [data-lang="ja"] { display: none; }
+      html[lang="en"] [data-lang="en"] { display: block; }
+      html[lang="en"] span[data-lang="en"], html[lang="en"] a[data-lang="en"] { display: inline; }
+      html[lang="ja"] span[data-lang="ja"], html[lang="ja"] a[data-lang="ja"] { display: inline; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap header-inner">
+        <a class="brand" href="/">
+          <span data-lang="ja">Deadlock 戦績・試合後振り返りアナライザー</span>
+          <span data-lang="en">Deadlock Match Analyzer</span>
+        </a>
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" id="btn-ja" onclick="setPageLang('ja')">日本語</button>
+            <button type="button" class="lang-btn" id="btn-en" onclick="setPageLang('en')">EN</button>
+          </div>
+          <a class="back-btn" id="back-link" href="/">
+            <span data-lang="ja">← アナライザーに戻る</span>
+            <span data-lang="en">← Back to Analyzer</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap">
+        <article data-lang="ja">
+          <h1>プライバシーポリシー</h1>
+          <p class="subtitle">最終改定日：2026年12月17日</p>
+          <p>
+            「Deadlock 戦績・試合後振り返りアナライザー」（以下、「当サイト」）は、利用者のプライバシーを尊重し、個人情報の適切な保護に努めます。当サイトをご利用いただくにあたり、情報の取り扱い方針を以下のとおり定めます。
+          </p>
+          <h2>1. 広告の配信について</h2>
+          <p>
+            当サイトでは、第三者配信の広告サービス（Google AdSense 等）を利用する場合があります。これらの広告配信事業者は、利用者の興味に応じた商品やサービスの広告を表示するため、当サイトや他サイトへのアクセスに関する情報（Cookie・DoubleClick Cookie 等）を使用することがあります。なお、この情報に氏名・住所・メールアドレス・電話番号などの個人を特定する情報は含まれません。
+          </p>
+          <p>
+            パーソナライズ広告を無効にする方法および Google による広告でのデータ利用の詳細については、
+            <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google 広告設定</a>
+            および
+            <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">Google ポリシーと規約（広告）</a>
+            をご確認ください。また、
+            <a href="https://www.aboutads.info/" target="_blank" rel="noopener noreferrer">www.aboutads.info</a>
+            にアクセスすることで、パーソナライズ広告に使われる第三者配信事業者の Cookie を無効にできます。
+          </p>
+          <h2>2. アクセス解析ツールについて</h2>
+          <p>
+            当サイトでは、サイトの改善および利用状況の把握を目的として、Google アナリティクスや Cloudflare Web Analytics 等のアクセス解析ツールを利用する場合があります。アクセス解析ツールはトラフィックデータの収集のために Cookie を使用することがありますが、データは匿名で収集されており、個人を特定するものではありません。ブラウザの設定で Cookie を無効にすることで収集を拒否することが可能です。
+          </p>
+          <h2>3. ブラウザ内保存（localStorage）と外部 API 通信について</h2>
+          <p>
+            当サイトで扱うヒーロー辞書・アイテム辞書キャッシュ・言語設定・試合メモ等は、利用者のブラウザ内（<code>localStorage</code>）にのみ保存されます。当サイト運営者の独自サーバーへ利用者の個人情報や試合履歴を送信・保存することはありません。保存データはトップページ右上の「全データ消去」ボタンまたはブラウザのサイトデータ削除機能からいつでも消去できます。
+          </p>
+          <p>
+            戦績履歴・試合スコアボード・統計メタ情報の取得時には、利用者のブラウザからコミュニティ提供の公開 API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code> 等）へ直接通信を行います。
+          </p>
+          <h2>4. お問い合わせ時の個人情報の利用目的</h2>
+          <p>
+            当サイトへのお問い合わせの際にご提供いただいたメールアドレス等の個人情報は、ご質問・ご要望への回答および必要なご連絡のみに利用し、法令に基づく場合を除き第三者へ提供いたしません。
+          </p>
+          <h2>5. プライバシーポリシーの変更</h2>
+          <p>
+            当サイトは、関連法令の変更や運営内容の見直しに伴い、事前の予告なく本プライバシーポリシーを変更することがあります。最新のプライバシーポリシーは常に本ページにて開示いたします。
+          </p>
+        </article>
+
+        <article data-lang="en">
+          <h1>Privacy Policy</h1>
+          <p class="subtitle">Last Updated: December 17, 2026</p>
+          <p>
+            Deadlock Match Analyzer (&ldquo;this site&rdquo;) respects your privacy and is committed to protecting personal information. This policy describes how information is handled when you use this site.
+          </p>
+          <h2>1. Advertising (Google AdSense & Third-Party Vendors)</h2>
+          <p>
+            This site may use third-party advertising services, including Google AdSense. Third-party vendors use cookies (such as the DoubleClick cookie) to serve ads based on your prior visits to this website or other websites. These cookies do not contain personally identifiable information such as your name, address, email address, or phone number.
+          </p>
+          <p>
+            You can opt out of personalized advertising via
+            <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>,
+            review details in
+            <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">Google Advertising Policies</a>,
+            or opt out of third-party vendor cookies at
+            <a href="https://www.aboutads.info/" target="_blank" rel="noopener noreferrer">www.aboutads.info</a>.
+          </p>
+          <h2>2. Analytics Tools</h2>
+          <p>
+            We may use analytics tools (such as Google Analytics or Cloudflare Web Analytics) to understand traffic trends and improve the site. These tools collect anonymized data and do not personally identify you. You may disable cookies through your browser settings at any time.
+          </p>
+          <h2>3. Browser Local Storage & External API Requests</h2>
+          <p>
+            Hero/item dictionary caches, language settings, and match notes are stored exclusively in your browser&apos;s <code>localStorage</code> and are never uploaded to a custom server operated by this site. You can clear stored data anytime via &ldquo;Clear Data&rdquo; or your browser settings.
+          </p>
+          <p>
+            To retrieve match history, scoreboards, and meta statistics, your browser communicates directly with the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>).
+          </p>
+          <h2>4. Contact Information Handling</h2>
+          <p>
+            Any email address or details you provide when contacting us are used strictly to respond to your inquiry and will not be shared with third parties except as required by law.
+          </p>
+          <h2>5. Changes to This Policy</h2>
+          <p>
+            We may update this Privacy Policy without prior notice due to legal or service changes. The latest version is always published on this page.
+          </p>
+        </article>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <nav class="footer-nav" aria-label="Footer Links">
+          <a href="/"><span data-lang="ja">トップページ（アナライザー）</span><span data-lang="en">Home (Analyzer)</span></a>
+          <a href="/privacy.html"><span data-lang="ja">プライバシーポリシー</span><span data-lang="en">Privacy Policy</span></a>
+          <a href="/contact.html"><span data-lang="ja">お問い合わせ</span><span data-lang="en">Contact</span></a>
+          <a href="/disclaimer.html"><span data-lang="ja">免責事項</span><span data-lang="en">Disclaimer</span></a>
+        </nav>
+        <p style="margin: 0" data-lang="ja">
+          本サイトは Valve Corporation とは一切関係のない非公式のファン制作ツールです。© 2026 Deadlock 戦績・試合後振り返りアナライザー
+        </p>
+        <p style="margin: 0" data-lang="en">
+          This site is an unofficial fan-made tool not affiliated with Valve Corporation. © 2026 Deadlock Match Analyzer
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      function setPageLang(lang) {
+        var next = lang === 'en' ? 'en' : 'ja';
+        document.documentElement.lang = next;
+        try { localStorage.setItem('deadlock_analyzer_lang', next); } catch (e) {}
+        document.getElementById('btn-ja').classList.toggle('active', next === 'ja');
+        document.getElementById('btn-en').classList.toggle('active', next === 'en');
+        var back = document.getElementById('back-link');
+        if (back) back.href = next === 'en' ? '/?lang=en' : '/';
+      }
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var q = params.get('lang');
+        var saved = null;
+        try { saved = localStorage.getItem('deadlock_analyzer_lang'); } catch (e) {}
+        setPageLang(q === 'en' || q === 'ja' ? q : saved === 'en' ? 'en' : 'ja');
+      })();
+    </script>
+  </body>
+</html>

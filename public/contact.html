@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>お問い合わせ / Contact | Deadlock Match Analyzer</title>
+    <meta
+      name="description"
+      content="Deadlock 戦績・試合後振り返りアナライザー（Deadlock Match Analyzer）のお問い合わせ窓口 / Contact page。"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; background-color: #0c0e12; color: #cbd5e1;
+        font-family: "Plus Jakarta Sans", "Noto Sans JP", system-ui, sans-serif; line-height: 1.8;
+      }
+      a { color: #38bdf8; text-decoration: underline; }
+      a:hover { color: #f5be4f; }
+      header { border-bottom: 1px solid #283141; background: rgba(20, 24, 32, 0.95); }
+      .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+      .header-inner {
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 12px; padding: 16px 0;
+      }
+      .brand { color: #ffffff; font-weight: 700; font-size: 16px; text-decoration: none; }
+      .header-actions { display: flex; align-items: center; gap: 10px; }
+      .lang-switch {
+        display: inline-flex; padding: 2px; border-radius: 8px;
+        background: #0c0e12; border: 1px solid #283141;
+      }
+      .lang-btn {
+        border: none; background: transparent; color: #cbd5e1;
+        font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px; cursor: pointer;
+      }
+      .lang-btn.active { background: #d99b26; color: #000000; }
+      .back-btn {
+        display: inline-block; padding: 8px 14px; border-radius: 8px;
+        background: #d99b26; color: #000000; font-size: 12px; font-weight: 700; text-decoration: none;
+      }
+      .back-btn:hover { background: #f5be4f; color: #000000; }
+      main { padding: 32px 0 48px; }
+      article { background: #141820; border: 1px solid #283141; border-radius: 16px; padding: 28px; }
+      h1 { margin: 0 0 8px; color: #ffffff; font-size: 24px; line-height: 1.35; }
+      .subtitle { margin: 0 0 24px; color: #94a3b8; font-size: 13px; }
+      h2 { margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #283141; color: #ffffff; font-size: 17px; }
+      p, li { font-size: 14px; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 16px; padding-left: 20px; }
+      .contact-box { margin: 20px 0; padding: 20px; border-radius: 12px; background: #1a202b; border: 1px solid #283141; }
+      .mail-btn {
+        display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 8px;
+        background: #d99b26; color: #000000; font-size: 13px; font-weight: 700; text-decoration: none;
+      }
+      .mail-btn:hover { background: #f5be4f; color: #000000; }
+      footer { border-top: 1px solid #283141; background: #141820; padding: 24px 0; font-size: 12px; color: #94a3b8; }
+      .footer-nav { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+      [data-lang="en"] { display: none; }
+      html[lang="en"] [data-lang="ja"] { display: none; }
+      html[lang="en"] [data-lang="en"] { display: block; }
+      html[lang="en"] span[data-lang="en"], html[lang="en"] a[data-lang="en"] { display: inline; }
+      html[lang="ja"] span[data-lang="ja"], html[lang="ja"] a[data-lang="ja"] { display: inline; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap header-inner">
+        <a class="brand" href="/">
+          <span data-lang="ja">Deadlock 戦績・試合後振り返りアナライザー</span>
+          <span data-lang="en">Deadlock Match Analyzer</span>
+        </a>
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" id="btn-ja" onclick="setPageLang('ja')">日本語</button>
+            <button type="button" class="lang-btn" id="btn-en" onclick="setPageLang('en')">EN</button>
+          </div>
+          <a class="back-btn" id="back-link" href="/">
+            <span data-lang="ja">← アナライザーに戻る</span>
+            <span data-lang="en">← Back to Analyzer</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap">
+        <article data-lang="ja">
+          <h1>お問い合わせ</h1>
+          <p class="subtitle">不具合報告・機能改善のご要望・権利表記や広告に関するご連絡</p>
+          <p>
+            「Deadlock 戦績・試合後振り返りアナライザー」をご利用いただきありがとうございます。
+            ツールの不具合報告、新しい分析機能のリクエスト、翻訳・表記の誤りのご指摘、著作権・商標権に関するご連絡、その他のお問い合わせは下記の連絡先までお願いいたします。
+          </p>
+          <div class="contact-box">
+            <h2 style="margin-top: 0; border-bottom: none; padding-bottom: 0">メールでのお問い合わせ</h2>
+            <p style="margin-top: 8px">
+              以下のメールアドレス宛にお問い合わせください（クリックするとお使いのメールソフトが起動します）。
+            </p>
+            <a
+              class="mail-btn"
+              href="mailto:deadlockanalyzer@gmail.com?subject=%5BDeadlock%E6%88%A6%E7%B8%BE%E3%82%A2%E3%83%8A%E3%83%A9%E3%82%A4%E3%82%B6%E3%83%BC%5D%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"
+            >
+              deadlockanalyzer@gmail.com にメールを送る
+            </a>
+          </div>
+          <h2>お問い合わせ時にご記載いただきたい事項</h2>
+          <ul>
+            <li>お問い合わせの種別（不具合報告 / 機能改善リクエスト / 権利・著作権に関するご連絡 / 広告・その他）</li>
+            <li>不具合をご報告の場合は、ご利用のブラウザ・端末・具体的な発生状況（可能であれば該当の Match ID）</li>
+            <li>ご返信が必要な場合は、ご連絡可能なメールアドレス</li>
+          </ul>
+          <h2>ご注意と個人情報の取り扱い</h2>
+          <p>
+            お問い合わせいただいた内容の確認・返信には数日お時間をいただく場合がございます。また、内容によっては回答いたしかねる場合がありますので、あらかじめご了承ください。
+          </p>
+          <p>
+            お問い合わせ時にご提供いただいた個人情報は、回答および必要なご連絡のみに利用し、当サイトの
+            <a href="/privacy.html">プライバシーポリシー</a>
+            に従って適切に管理いたします。なお、ゲーム本体（Deadlock）の仕様・アカウント・マッチメイキング等に関する公式サポートは Valve Corporation へ直接お問い合わせください。
+          </p>
+        </article>
+
+        <article data-lang="en">
+          <h1>Contact</h1>
+          <p class="subtitle">Bug reports, feature requests, copyright notices, and inquiries</p>
+          <p>
+            Thank you for using Deadlock Match Analyzer. Please reach out via the email address below for bug reports, feature suggestions, translation corrections, copyright or trademark notices, or advertising inquiries.
+          </p>
+          <div class="contact-box">
+            <h2 style="margin-top: 0; border-bottom: none; padding-bottom: 0">Email Support</h2>
+            <p style="margin-top: 8px">
+              Click the button below to email us directly.
+            </p>
+            <a
+              class="mail-btn"
+              href="mailto:deadlockanalyzer@gmail.com?subject=%5BDeadlock%20Match%20Analyzer%5D%20Inquiry"
+            >
+              Email deadlockanalyzer@gmail.com
+            </a>
+          </div>
+          <h2>Helpful Details to Include</h2>
+          <ul>
+            <li>Inquiry type (Bug Report / Feature Request / Copyright & Rights / Advertising / Other)</li>
+            <li>For bug reports: your device, browser, reproduction steps, and an optional Match ID</li>
+            <li>Your email address if you require a reply</li>
+          </ul>
+          <h2>Privacy & Notes</h2>
+          <p>
+            Please allow a few days for a response. Information provided via email is used solely to reply to your inquiry in accordance with our
+            <a href="/privacy.html?lang=en">Privacy Policy</a>.
+            For official Deadlock game support, please contact Valve Corporation directly.
+          </p>
+        </article>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <nav class="footer-nav" aria-label="Footer Links">
+          <a href="/"><span data-lang="ja">トップページ（アナライザー）</span><span data-lang="en">Home (Analyzer)</span></a>
+          <a href="/privacy.html"><span data-lang="ja">プライバシーポリシー</span><span data-lang="en">Privacy Policy</span></a>
+          <a href="/contact.html"><span data-lang="ja">お問い合わせ</span><span data-lang="en">Contact</span></a>
+          <a href="/disclaimer.html"><span data-lang="ja">免責事項</span><span data-lang="en">Disclaimer</span></a>
+        </nav>
+        <p style="margin: 0" data-lang="ja">
+          本サイトは Valve Corporation とは一切関係のない非公式のファン制作ツールです。© 2026 Deadlock 戦績・試合後振り返りアナライザー
+        </p>
+        <p style="margin: 0" data-lang="en">
+          This site is an unofficial fan-made tool not affiliated with Valve Corporation. © 2026 Deadlock Match Analyzer
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      function setPageLang(lang) {
+        var next = lang === 'en' ? 'en' : 'ja';
+        document.documentElement.lang = next;
+        try { localStorage.setItem('deadlock_analyzer_lang', next); } catch (e) {}
+        document.getElementById('btn-ja').classList.toggle('active', next === 'ja');
+        document.getElementById('btn-en').classList.toggle('active', next === 'en');
+        var back = document.getElementById('back-link');
+        if (back) back.href = next === 'en' ? '/?lang=en' : '/';
+      }
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var q = params.get('lang');
+        var saved = null;
+        try { saved = localStorage.getItem('deadlock_analyzer_lang'); } catch (e) {}
+        setPageLang(q === 'en' || q === 'ja' ? q : saved === 'en' ? 'en' : 'ja');
+      })();
+    </script>
+  </body>
+</html>

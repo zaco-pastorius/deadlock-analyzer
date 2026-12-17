@@ -1,0 +1,1294 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  MousePointerClick,
+  RefreshCw,
+  Scale,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  Swords,
+  Trophy,
+  Users,
+} from 'lucide-react';
+import type { HeroCommunityBenchmark, MatchRecord, RosterPlayerAccountability } from '../types/deadlock';
+import {
+  computeLaneMatchupComparison,
+  computeMatchTimelineComparison,
+  computeRosterAccountabilityBreakdown,
+  computeRosterMatchContext,
+  computeTeamCompositionAnalysis,
+  formatDurationMMSS,
+  formatLaneLabel,
+  formatSecondsMMSS,
+} from '../utils/deadlockLogic';
+import { HeroIcon } from './DeadlockIcons';
+import { useI18n } from '../i18n';
+
+interface MatchScoreboardSectionProps {
+  match: MatchRecord | null;
+  rosterRecords: MatchRecord[] | null;
+  heroStatsMap?: Record<number, HeroCommunityBenchmark> | null;
+  heroImageMap?: Record<number, string> | null;
+  isLoadingRoster: boolean;
+  onLoadMatchRoster: (matchId: string, preferredAccountId?: string | null) => void;
+  onSelectParticipant: (matchId: string, accountId: string) => void;
+  onShareMatch?: (matchId: string, accountId?: string | null) => void;
+}
+
+type ScoreboardSubTab = 'scoreboard' | 'timeline_lane';
+
+function getShortLaneTag(laneId: number | null | undefined, isEn = false): string | null {
+  switch (laneId) {
+    case 1:
+      return isEn ? 'Left (Yellow)' : '左 (Yellow)';
+    case 2:
+    case 3:
+      return isEn ? 'Mid-Left' : '中左';
+    case 4:
+      return isEn ? 'Mid (Blue)' : '中央 (Blue)';
+    case 5:
+      return isEn ? 'Mid-Right' : '中右';
+    case 6:
+      return isEn ? 'Right (Green)' : '右 (Green)';
+    default:
+      return laneId ? `Lane ${laneId}` : null;
+  }
+}
+
+export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
+  match,
+  rosterRecords,
+  heroStatsMap,
+  heroImageMap,
+  isLoadingRoster,
+  onLoadMatchRoster,
+  onSelectParticipant,
+  onShareMatch,
+}) => {
+  const { tx, formatHeroName } = useI18n();
+  const [isExpanded, setIsExpanded] = useState(true);
+  const [subTab, setSubTab] = useState<ScoreboardSubTab>('scoreboard');
+  const [rosterSortMode, setRosterSortMode] = useState<'accountability' | 'souls'>('accountability');
+  const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (rosterRecords && rosterRecords.length > 0) {
+      setIsExpanded(true);
+    }
+    setHoveredPointIdx(null);
+  }, [match?.matchId, rosterRecords]);
+
+  const rosterCtx = useMemo(
+    () => (match && rosterRecords ? computeRosterMatchContext(match, rosterRecords) : null),
+    [match, rosterRecords]
+  );
+
+  const accountability = useMemo(
+    () =>
+      match && rosterRecords
+        ? computeRosterAccountabilityBreakdown(match, rosterRecords, heroStatsMap)
+        : null,
+    [match, rosterRecords, heroStatsMap]
+  );
+
+  const compAnalysis = useMemo(
+    () =>
+      match && rosterRecords
+        ? computeTeamCompositionAnalysis(match, rosterRecords, heroStatsMap)
+        : null,
+    [match, rosterRecords, heroStatsMap]
+  );
+
+  const timelineSummary = useMemo(
+    () => (match && rosterRecords ? computeMatchTimelineComparison(match, rosterRecords) : null),
+    [match, rosterRecords]
+  );
+
+  const laneMatchup = useMemo(
+    () => (match && rosterRecords ? computeLaneMatchupComparison(match, rosterRecords) : null),
+    [match, rosterRecords]
+  );
+
+  if (!match?.matchId) return null;
+
+  const topSoulsAllId =
+    rosterRecords && rosterRecords.length > 0
+      ? [...rosterRecords].sort((a, b) => b.souls - a.souls)[0]?.accountId
+      : null;
+  const topDmgAllId =
+    rosterRecords && rosterRecords.length > 0
+      ? [...rosterRecords].sort((a, b) => b.playerDamage - a.playerDamage)[0]?.accountId
+      : null;
+  const topObjAllId =
+    rosterRecords && rosterRecords.length > 0
+      ? [...rosterRecords].sort((a, b) => b.objectiveDamage - a.objectiveDamage)[0]?.accountId
+      : null;
+
+  const totalCombinedSouls = rosterCtx
+    ? Math.max(1, rosterCtx.winTeam.souls + rosterCtx.lossTeam.souls)
+    : 1;
+  const winSoulSharePct = rosterCtx
+    ? Math.round((rosterCtx.winTeam.souls / totalCombinedSouls) * 100)
+    : 50;
+
+  return (
+    <section
+      id="match-scoreboard-section"
+      aria-label={tx('試合スコアボード', 'Match Scoreboard')}
+      className="bg-dl-panel border border-dl-border rounded-xl overflow-hidden"
+    >
+      <div className="px-4 sm:px-6 py-3 border-b border-dl-border bg-dl-card/40 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Users className="w-4 h-4 text-dl-spirit shrink-0" />
+          <h2 className="text-xs sm:text-sm font-bold text-white">
+            {tx(`試合スコアボード（Match ID: ${match.matchId}）`, `Match Scoreboard (Match ID: ${match.matchId})`)}
+          </h2>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-400">
+            <span>
+              {formatDurationMMSS(match)} · {tx('診断対象:', 'Inspecting:')}
+            </span>
+            <HeroIcon
+              heroId={match.heroId}
+              heroName={match.hero}
+              heroImageMap={heroImageMap}
+              size="xs"
+            />
+            <strong className="text-dl-amber font-sans">{formatHeroName(match.hero)}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onShareMatch && (
+            <button
+              id="btn-share-match-scoreboard"
+              type="button"
+              onClick={() => onShareMatch(match.matchId!, match.accountId)}
+              className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] text-slate-200 hover:border-dl-spirit hover:text-dl-spirit transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>{tx('URL共有', 'Share URL')}</span>
+            </button>
+          )}
+          {!rosterRecords ? (
+            <button
+              id="btn-load-roster"
+              type="button"
+              disabled={isLoadingRoster}
+              onClick={() => onLoadMatchRoster(match.matchId!, match.accountId)}
+              className="px-3 py-1.5 rounded-md bg-dl-spirit text-black font-bold text-[11px] hover:bg-sky-300 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRoster ? 'animate-spin' : ''}`} />
+              {isLoadingRoster
+                ? tx('全12人スコアを自動取得中...', 'Loading 12-player roster...')
+                : tx('全12人スコアボードを再読込', 'Load 12-Player Scoreboard')}
+            </button>
+          ) : (
+            <button
+              id="btn-toggle-scoreboard"
+              type="button"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] text-slate-300 hover:border-slate-500 transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              <span>
+                {isExpanded ? tx('折りたたむ', 'Collapse') : tx('12人スコアボードを開く', 'Expand Scoreboard')}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!rosterRecords ? (
+        <div className="px-4 sm:px-6 py-3 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+          <p>
+            {isLoadingRoster
+              ? '全12人分のK/D/A・ダメージ・勝因/敗因＆抗戦スポットライト・レーン対決を自動読み込みしています...'
+              : '全12人のスコアボードを取得できなかった場合は右上の「全12人スコアボードを再読込」から再試行できます。'}
+          </p>
+        </div>
+      ) : (
+        isExpanded && (
+          <div className="p-4 sm:p-6 space-y-4">
+            {/* Unmistakable Switcher Guidance Banner */}
+            <div
+              id="scoreboard-switch-guide"
+              className="rounded-lg bg-dl-spirit/10 border border-dl-spirit/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <div className="flex items-center gap-2 text-dl-spirit font-semibold">
+                <MousePointerClick className="w-4 h-4 shrink-0" />
+                <span>気になるプレイヤーをクリックすると、下の詳細診断・タイムライン・敵対策・レーン対決がその人視点に切り替わります</span>
+              </div>
+              <span className="text-[11px] text-slate-300 font-mono">
+                現在表示中: {match.personaName ? `${match.personaName} (${match.hero})` : match.hero}
+              </span>
+            </div>
+
+            {/* Sub-tab Switcher: 12-player Scoreboard vs In-Match Timeline & Lane Matchup */}
+            <div
+              id="scoreboard-subtabs"
+              role="tablist"
+              aria-label="スコアボード表示切替"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border"
+            >
+              <button
+                id="tab-sb-roster"
+                type="button"
+                role="tab"
+                aria-selected={subTab === 'scoreboard'}
+                onClick={() => setSubTab('scoreboard')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                  subTab === 'scoreboard'
+                    ? 'bg-dl-amber text-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>12人スコア・構成有利度</span>
+              </button>
+              <button
+                id="tab-sb-timeline-lane"
+                type="button"
+                role="tab"
+                aria-selected={subTab === 'timeline_lane'}
+                onClick={() => setSubTab('timeline_lane')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                  subTab === 'timeline_lane'
+                    ? 'bg-dl-amber text-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>試合中ソウル推移・レーン対決</span>
+                {laneMatchup && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                      subTab === 'timeline_lane'
+                        ? 'bg-black/15 text-black'
+                        : laneMatchup.verdict === 'win'
+                          ? 'bg-dl-vitality/15 text-dl-vitality'
+                          : laneMatchup.verdict === 'loss'
+                            ? 'bg-dl-danger/15 text-dl-danger'
+                            : 'bg-dl-panel text-slate-300'
+                    }`}
+                  >
+                    {laneMatchup.verdictLabel}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {subTab === 'scoreboard' ? (
+              <>
+                {/* Team Comparison Summary + Phase-by-Phase Composition Advantage */}
+                {rosterCtx && (
+                  <div
+                    id="team-comparison-bar"
+                    className="rounded-lg bg-dl-card/80 border border-dl-border p-3.5 sm:p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5 font-bold text-white">
+                        <Trophy className="w-3.5 h-3.5 text-dl-amber shrink-0" />
+                        <span>チーム戦力比較（勝利 vs 敗北）</span>
+                      </div>
+                      <span className="font-mono tabular-nums text-[11px] text-dl-amber">
+                        チーム総ソウル差: +{rosterCtx.soulDiffFromWin.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] font-mono tabular-nums">
+                      <div className="rounded-md bg-dl-vitality/8 border border-dl-vitality/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-sans font-bold text-dl-vitality">
+                          勝利チーム計{compAnalysis?.playerTeamResult === 'Win' ? ' (自軍)' : ' (相手)'}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2.5 text-slate-200">
+                          <span>{rosterCtx.winTeam.kills} Kills</span>
+                          <span className="text-dl-amber font-bold">{rosterCtx.winTeam.souls.toLocaleString()} Souls</span>
+                          <span className="text-dl-spirit">{rosterCtx.winTeam.playerDamage.toLocaleString()} Dmg</span>
+                          <span className="text-dl-weapon">{rosterCtx.winTeam.objectiveDamage.toLocaleString()} Obj</span>
+                        </div>
+                      </div>
+                      <div className="rounded-md bg-dl-danger/8 border border-dl-danger/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-sans font-bold text-dl-danger">
+                          敗北チーム計{compAnalysis?.playerTeamResult === 'Loss' ? ' (自軍)' : ' (相手)'}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2.5 text-slate-200">
+                          <span>{rosterCtx.lossTeam.kills} Kills</span>
+                          <span className="text-dl-amber font-bold">{rosterCtx.lossTeam.souls.toLocaleString()} Souls</span>
+                          <span className="text-dl-spirit">{rosterCtx.lossTeam.playerDamage.toLocaleString()} Dmg</span>
+                          <span className="text-dl-weapon">{rosterCtx.lossTeam.objectiveDamage.toLocaleString()} Obj</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full rounded-full overflow-hidden bg-dl-panel flex">
+                        <div style={{ width: `${winSoulSharePct}%` }} className="bg-dl-vitality h-full" />
+                        <div style={{ width: `${100 - winSoulSharePct}%` }} className="bg-dl-danger h-full" />
+                      </div>
+                      <div className="flex justify-between text-[10px] font-mono tabular-nums text-slate-400">
+                        <span>勝利側ソウル占有率 {winSoulSharePct}%</span>
+                        <span>敗北側 {100 - winSoulSharePct}%</span>
+                      </div>
+                    </div>
+
+                    {compAnalysis && (
+                      <div id="team-comp-advantage" className="pt-3 border-t border-dl-border/70 space-y-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-white">
+                            <Scale className="w-3.5 h-3.5 text-dl-spirit shrink-0" />
+                            <span>構成有利度（時間帯別パワーバランス）</span>
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums text-slate-300">
+                            総合:{' '}
+                            <span className="text-dl-vitality font-bold">
+                              勝利側 {compAnalysis.overallWinTeamPct}%
+                            </span>
+                            <span className="text-slate-500 mx-1.5">/</span>
+                            <span className="text-dl-danger font-bold">
+                              敗北側 {compAnalysis.overallLossTeamPct}%
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="text-[11px] text-slate-300 leading-snug">
+                          {compAnalysis.overallHeadline}
+                        </p>
+
+                        {/* Phase-by-phase tug-of-war bars */}
+                        <div className="divide-y divide-dl-border/50">
+                          {compAnalysis.phases.map((phase) => {
+                            const winLeadText =
+                              phase.advantageSide === 'win'
+                                ? '勝利側有利'
+                                : phase.advantageSide === 'loss'
+                                  ? '敗北側有利'
+                                  : 'ほぼ互角';
+                            const leadTextColor =
+                              phase.advantageSide === 'win'
+                                ? 'text-dl-vitality'
+                                : phase.advantageSide === 'loss'
+                                  ? 'text-dl-danger'
+                                  : 'text-slate-300';
+
+                            return (
+                              <div key={phase.phaseKey} className="py-2 first:pt-0 last:pb-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                  <div className="flex items-baseline gap-2">
+                                    <span className="font-bold text-white">{phase.phaseLabel}</span>
+                                    <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                                      {phase.timeRangeLabel}
+                                    </span>
+                                    <span className={`text-[10px] font-semibold ${leadTextColor}`}>
+                                      · {winLeadText}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 font-mono tabular-nums text-[11px]">
+                                    <span className="text-dl-vitality font-bold">
+                                      勝利 {phase.winTeamPct}%
+                                    </span>
+                                    <span className="text-slate-500">vs</span>
+                                    <span className="text-dl-danger font-bold">
+                                      {phase.lossTeamPct}% 敗北
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="relative h-2 w-full rounded-full overflow-hidden bg-dl-panel flex">
+                                  <div
+                                    style={{ width: `${phase.winTeamPct}%` }}
+                                    className="bg-dl-vitality h-full transition-all duration-300"
+                                  />
+                                  <div
+                                    style={{ width: `${phase.lossTeamPct}%` }}
+                                    className="bg-dl-danger h-full transition-all duration-300"
+                                  />
+                                  <div
+                                    aria-hidden="true"
+                                    className="absolute left-1/2 top-0 bottom-0 w-px bg-white/60 -translate-x-1/2"
+                                  />
+                                </div>
+
+                                <p className="text-[10.5px] text-slate-400 leading-relaxed">
+                                  {phase.summaryReason}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Two-column role & synergy profile (unboxed hairline layout) */}
+                        <div className="pt-2.5 border-t border-dl-border/60 grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px]">
+                          {[
+                            {
+                              key: 'win',
+                              title: `勝利チーム構成${compAnalysis.playerTeamResult === 'Win' ? ' (自軍)' : ' (相手)'}`,
+                              titleColor: 'text-dl-vitality',
+                              profile: compAnalysis.winTeamProfile,
+                            },
+                            {
+                              key: 'loss',
+                              title: `敗北チーム構成${compAnalysis.playerTeamResult === 'Loss' ? ' (自軍)' : ' (相手)'}`,
+                              titleColor: 'text-dl-danger',
+                              profile: compAnalysis.lossTeamProfile,
+                            },
+                          ].map((side) => (
+                            <div key={side.key} className="space-y-1">
+                              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className={`font-bold ${side.titleColor}`}>{side.title}</span>
+                                <span className="font-mono tabular-nums text-[10px] text-slate-400">
+                                  バランス {side.profile.balanceScore}/100 · 平均勝率 {side.profile.avgHeroWinRatePct.toFixed(1)}%
+                                </span>
+                              </div>
+                              <div className="text-[10.5px] text-slate-200 font-medium">
+                                {side.profile.roleSummaryText}
+                              </div>
+                              <div className="text-[10.5px] text-slate-400 space-y-0.5 leading-relaxed">
+                                {side.profile.strengths.slice(0, 2).map((s, idx) => (
+                                  <div key={idx}>
+                                    <span className="text-dl-vitality font-semibold">+ 強み: </span>
+                                    {s}
+                                  </div>
+                                ))}
+                                {side.profile.weaknesses.slice(0, 2).map((w, idx) => (
+                                  <div key={idx}>
+                                    <span className="text-dl-amber font-semibold">- 課題: </span>
+                                    {w}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Win-MVP / Loss-Culprit / Loss-Resister At-a-Glance Spotlight */}
+                {accountability && (
+                  <div
+                    id="match-accountability-spotlight"
+                    className="rounded-lg bg-dl-card border border-dl-border p-3.5 sm:p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Scale className="w-4 h-4 text-dl-amber shrink-0" />
+                        <h3 className="text-xs sm:text-sm font-bold text-white">
+                          勝因・敗因 ＆ 抗戦スポットライト（誰のおかげで勝ち・誰のせいで負けたか）
+                        </h3>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        クリックでそのプレイヤー視点の6軸自責診断へ切替
+                      </span>
+                    </div>
+
+                    {/* Current Player Honest Verdict & Resistance Callout */}
+                    {accountability.currentPlayerVerdict && (
+                      <div
+                        className={`rounded-md border px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+                          accountability.currentPlayerIsCulprit
+                            ? 'bg-dl-danger/10 border-dl-danger/40 text-rose-100'
+                            : accountability.currentPlayerVerdict.result === 'Loss' &&
+                                accountability.currentPlayerVerdict.teamRank <= 2
+                              ? 'bg-dl-spirit/10 border-dl-spirit/40 text-sky-100'
+                              : accountability.currentPlayerVerdict.result === 'Win'
+                                ? 'bg-dl-vitality/10 border-dl-vitality/35 text-emerald-100'
+                                : 'bg-dl-panel border-dl-border text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 min-w-0 flex-1">
+                          {accountability.currentPlayerIsCulprit ? (
+                            <ShieldAlert className="w-4 h-4 text-dl-danger shrink-0 mt-0.5" />
+                          ) : (
+                            <ShieldCheck
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                accountability.currentPlayerVerdict.result === 'Loss'
+                                  ? 'text-dl-spirit'
+                                  : 'text-dl-vitality'
+                              }`}
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <span className="font-bold">
+                              あなたの立ち位置（{accountability.currentPlayerVerdict.result === 'Win' ? '勝利側' : '敗北側'} 第
+                              {accountability.currentPlayerVerdict.teamRank}位 / {accountability.currentPlayerVerdict.roleLabel}）:
+                            </span>{' '}
+                            <span className="leading-relaxed">
+                              {accountability.currentPlayerResistanceSummary}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="font-mono tabular-nums text-[10px] shrink-0 text-right">
+                          {accountability.currentPlayerVerdict.result === 'Loss' ? (
+                            <>
+                              <span>抗戦 {accountability.currentPlayerVerdict.resistanceScore}点</span>
+                              <span className="text-slate-500 mx-1">·</span>
+                              <span className={accountability.currentPlayerIsCulprit ? 'text-dl-danger font-bold' : 'text-slate-300'}>
+                                負荷 {accountability.currentPlayerVerdict.burdenScore}
+                              </span>
+                            </>
+                          ) : (
+                            <span>勝利寄与 {accountability.currentPlayerVerdict.impactScore}点</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 2-Column Split: Win MVP(s) vs Loss Culprit(s) + Loss Resister(s) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+                      {/* Left: Victory Side - Who carried the win */}
+                      <div className="rounded-md bg-dl-panel/80 border border-dl-vitality/30 p-3 space-y-2.5 flex flex-col justify-between">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-dl-vitality flex items-center gap-1.5">
+                              <Trophy className="w-3.5 h-3.5 shrink-0" />
+                              勝利側：誰のおかげで勝ったか（立役者 TOP）
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              勝利チーム上位貢献
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            {accountability.winMvps.map((vp, idx) => (
+                              <button
+                                key={vp.id}
+                                type="button"
+                                onClick={() => vp.accountId && onSelectParticipant(match.matchId!, vp.accountId)}
+                                className={`w-full text-left rounded-md border px-2.5 py-2 transition cursor-pointer space-y-1.5 ${
+                                  vp.isCurrentPlayer
+                                    ? 'bg-dl-card border-dl-amber'
+                                    : 'bg-dl-card/70 border-dl-vitality/30 hover:border-dl-vitality'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="font-mono tabular-nums text-[11px] font-bold text-dl-vitality w-5 shrink-0">
+                                      #{idx + 1}
+                                    </span>
+                                    <HeroIcon heroId={vp.heroId} heroName={vp.hero} heroImageMap={heroImageMap} size="xs" />
+                                    <div className="min-w-0">
+                                      <div className="text-[11px] font-bold text-white truncate">
+                                        {vp.hero.split(' (')[0]}
+                                        {vp.personaName ? ` (${vp.personaName})` : ''}
+                                        {vp.isCurrentPlayer && <span className="ml-1.5 text-[10px] text-dl-amber">[あなた]</span>}
+                                      </div>
+                                      <div className="text-[10px] font-mono tabular-nums text-slate-400">
+                                        {vp.kills}/{vp.deaths}/{vp.assists} · 与ダメ{vp.dmgSharePct}% · 対物{vp.objSharePct}% · KP {vp.kpPct}%
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <span className="block font-mono tabular-nums text-xs font-bold text-dl-vitality">
+                                      {vp.impactScore}点
+                                    </span>
+                                    <span className="block text-[9.5px] text-slate-400">{vp.roleLabel}</span>
+                                  </div>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-dl-panel overflow-hidden">
+                                  <div className="h-full bg-dl-vitality" style={{ width: `${vp.impactScore}%` }} />
+                                </div>
+                                <div className="text-[10.5px] text-slate-200 leading-snug">
+                                  勝因: {vp.primaryReason}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {accountability.winWeakLinks.length > 0 && (
+                          <div className="pt-2 border-t border-dl-border/60 text-[10.5px] text-slate-300 space-y-1">
+                            <span className="font-semibold text-dl-amber block">
+                              勝利側の要改善・乗り枠（味方キャリーに救われた側）:
+                            </span>
+                            {accountability.winWeakLinks.map((wl) => (
+                              <button
+                                key={wl.id}
+                                type="button"
+                                onClick={() => wl.accountId && onSelectParticipant(match.matchId!, wl.accountId)}
+                                className="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded bg-dl-card/50 border border-dl-border/60 hover:border-dl-amber cursor-pointer"
+                              >
+                                <span className="truncate">
+                                  <strong className="text-white">{wl.hero.split(' (')[0]}</strong>
+                                  {wl.isCurrentPlayer && <span className="ml-1 text-dl-amber font-bold">[あなた]</span>}
+                                  <span className="text-slate-400 ml-1.5">· {wl.primaryReason}</span>
+                                </span>
+                                <span className="font-mono tabular-nums text-dl-amber shrink-0">
+                                  負荷 {wl.burdenScore}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right: Loss Side - Who caused the loss AND who resisted hardest */}
+                      <div className="rounded-md bg-dl-panel/80 border border-dl-danger/30 p-3 space-y-2.5 flex flex-col justify-between">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-dl-danger flex items-center gap-1.5">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              敗北側：誰のせいで負けたか（敗戦負荷ワースト）
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              負荷度・デス占有ベース
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            {accountability.lossCulprits.map((cp, idx) => (
+                              <button
+                                key={cp.id}
+                                type="button"
+                                onClick={() => cp.accountId && onSelectParticipant(match.matchId!, cp.accountId)}
+                                className={`w-full text-left rounded-md border px-2.5 py-2 transition cursor-pointer space-y-1.5 ${
+                                  cp.isCurrentPlayer
+                                    ? 'bg-dl-card border-dl-amber'
+                                    : 'bg-dl-card/70 border-dl-danger/35 hover:border-dl-danger'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="font-mono tabular-nums text-[10.5px] font-bold text-dl-danger shrink-0">
+                                      要因{idx + 1}
+                                    </span>
+                                    <HeroIcon heroId={cp.heroId} heroName={cp.hero} heroImageMap={heroImageMap} size="xs" />
+                                    <div className="min-w-0">
+                                      <div className="text-[11px] font-bold text-white truncate">
+                                        {cp.hero.split(' (')[0]}
+                                        {cp.personaName ? ` (${cp.personaName})` : ''}
+                                        {cp.isCurrentPlayer && <span className="ml-1.5 text-[10px] text-dl-amber">[あなた]</span>}
+                                      </div>
+                                      <div className="text-[10px] font-mono tabular-nums text-slate-400">
+                                        {cp.kills}/{cp.deaths}/{cp.assists} · デス占有{cp.deathSharePct}% · 与ダメ{cp.dmgSharePct}% · KP {cp.kpPct}%
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <span className="block font-mono tabular-nums text-xs font-bold text-dl-danger">
+                                      負荷 {cp.burdenScore}
+                                    </span>
+                                    <span className="block text-[9.5px] text-slate-400">{cp.roleLabel}</span>
+                                  </div>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-dl-panel overflow-hidden">
+                                  <div className="h-full bg-dl-danger" style={{ width: `${cp.burdenScore}%` }} />
+                                </div>
+                                <div className="text-[10.5px] text-rose-200/95 leading-snug">
+                                  主な敗因: {cp.primaryReason}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Hardest Resisters on the Losing Team */}
+                        <div className="pt-2 border-t border-dl-border/60 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10.5px]">
+                            <span className="font-bold text-dl-spirit flex items-center gap-1.5">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              敗北側で最も抗った人（抗戦MVP）
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-400">粘り・抗戦スコア</span>
+                          </div>
+                          {accountability.lossResisters.map((rs, rIdx) => (
+                            <button
+                              key={rs.id}
+                              type="button"
+                              onClick={() => rs.accountId && onSelectParticipant(match.matchId!, rs.accountId)}
+                              className={`w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border text-[10.5px] transition cursor-pointer ${
+                                rs.isCurrentPlayer
+                                  ? 'bg-dl-spirit/12 border-dl-amber text-white'
+                                  : 'bg-dl-card/60 border-dl-spirit/30 text-slate-200 hover:border-dl-spirit'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-mono font-bold text-dl-spirit shrink-0">#{rIdx + 1}</span>
+                                <HeroIcon heroId={rs.heroId} heroName={rs.hero} heroImageMap={heroImageMap} size="xs" />
+                                <div className="min-w-0">
+                                  <div className="font-semibold truncate">
+                                    {rs.hero.split(' (')[0]}
+                                    {rs.isCurrentPlayer && <span className="ml-1.5 text-dl-amber font-bold">[あなた]</span>}
+                                    <span className="text-slate-400 font-normal ml-1.5">
+                                      ({rs.kills}/{rs.deaths}/{rs.assists})
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] text-slate-300 truncate">{rs.primaryReason}</div>
+                                </div>
+                              </div>
+                              <span className="font-mono tabular-nums font-bold text-dl-spirit shrink-0">
+                                抗戦 {rs.resistanceScore}点
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 12-Player Grid Sort Toggle + 6 vs 6 Roster */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-slate-400">
+                    全12人詳細（行クリックでそのプレイヤーの自責6指標に切替）
+                  </span>
+                  <div className="inline-flex items-center rounded-md bg-dl-card border border-dl-border p-0.5 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setRosterSortMode('accountability')}
+                      className={`px-2 py-1 rounded font-semibold transition cursor-pointer ${
+                        rosterSortMode === 'accountability'
+                          ? 'bg-dl-amber text-black'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      貢献・戦犯順
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRosterSortMode('souls')}
+                      className={`px-2 py-1 rounded font-semibold transition cursor-pointer ${
+                        rosterSortMode === 'souls'
+                          ? 'bg-dl-amber text-black'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      ソウル順
+                    </button>
+                  </div>
+                </div>
+
+                {/* 12-Player Grid (6 vs 6) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    {
+                      key: 'win',
+                      label: '勝利チーム (VICTORY)',
+                      list:
+                        rosterSortMode === 'accountability' && accountability
+                          ? accountability.winDrivers
+                              .map((v) => rosterRecords.find((r) => r.id === v.id))
+                              .filter((r): r is MatchRecord => Boolean(r))
+                          : rosterRecords
+                              .filter((r) => r.result === 'Win')
+                              .sort((a, b) => b.souls - a.souls),
+                      verdicts: accountability?.winDrivers || [],
+                      badgeClass: 'text-dl-vitality border-dl-vitality/30 bg-dl-vitality/10',
+                    },
+                    {
+                      key: 'loss',
+                      label: '敗北チーム (DEFEAT)',
+                      list:
+                        rosterSortMode === 'accountability' && accountability
+                          ? accountability.lossPlayers
+                              .map((v) => rosterRecords.find((r) => r.id === v.id))
+                              .filter((r): r is MatchRecord => Boolean(r))
+                          : rosterRecords
+                              .filter((r) => r.result === 'Loss')
+                              .sort((a, b) => b.souls - a.souls),
+                      verdicts: accountability?.lossPlayers || [],
+                      badgeClass: 'text-dl-danger border-dl-danger/30 bg-dl-danger/10',
+                    },
+                  ].map((group) => {
+                    const verdictById = new Map<string, RosterPlayerAccountability>();
+                    for (const v of group.verdicts) verdictById.set(v.id, v);
+                    return (
+                    <div key={group.key} className="space-y-1.5">
+                      <div className={`px-2.5 py-1 rounded border text-[10px] font-bold flex items-center justify-between ${group.badgeClass}`}>
+                        <span>{group.label} ({group.list.length}人)</span>
+                        <span className="font-normal opacity-80">
+                          {group.key === 'win' ? '上ほど勝因MVP' : '上ほど抗戦 · 下ほど戦犯要因'}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {group.list.map((pl) => {
+                          const isCurrent = pl.accountId === match.accountId;
+                          const isSoulLead = Boolean(pl.accountId && pl.accountId === topSoulsAllId);
+                          const isDmgLead = Boolean(pl.accountId && pl.accountId === topDmgAllId);
+                          const isObjLead = Boolean(pl.accountId && pl.accountId === topObjAllId);
+                          const laneTag = getShortLaneTag(pl.assignedLane);
+                          const v = verdictById.get(pl.id);
+                          const roleColor =
+                            v?.roleKey === 'win_mvp' || v?.roleKey === 'win_key'
+                              ? 'text-dl-vitality'
+                              : v?.roleKey === 'loss_resisted' || v?.roleKey === 'loss_fought'
+                                ? 'text-dl-spirit'
+                                : v?.roleKey === 'loss_culprit'
+                                  ? 'text-dl-danger'
+                                  : v?.roleKey === 'win_carried' || v?.roleKey === 'loss_culprit_sub'
+                                    ? 'text-dl-amber'
+                                    : 'text-slate-300';
+                          const barColor =
+                            v?.roleKey === 'loss_culprit'
+                              ? 'bg-dl-danger'
+                              : v?.roleKey === 'win_carried' || v?.roleKey === 'loss_culprit_sub'
+                                ? 'bg-dl-amber'
+                                : group.key === 'win'
+                                  ? 'bg-dl-vitality'
+                                  : 'bg-dl-spirit';
+                          const barWidth =
+                            v?.roleKey === 'loss_culprit'
+                              ? v.burdenScore
+                              : v
+                                ? group.key === 'loss'
+                                  ? v.resistanceScore
+                                  : v.impactScore
+                                : 0;
+
+                          return (
+                            <button
+                              key={pl.id}
+                              type="button"
+                              onClick={() => pl.accountId && onSelectParticipant(match.matchId!, pl.accountId)}
+                              className={`group w-full text-left px-3 py-2.5 rounded-md border text-[11px] transition cursor-pointer space-y-1.5 ${
+                                isCurrent
+                                  ? 'bg-dl-card border-dl-amber ring-1 ring-dl-amber/40 text-white'
+                                  : v?.roleKey === 'loss_culprit'
+                                    ? 'bg-dl-danger/6 border-dl-danger/30 text-slate-200 hover:border-dl-danger'
+                                    : 'bg-dl-card/45 border-dl-border/75 text-slate-300 hover:border-dl-spirit hover:bg-dl-card'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {v && (
+                                    <span className={`font-mono tabular-nums text-[10.5px] font-bold w-5 shrink-0 ${roleColor}`}>
+                                      #{v.teamRank}
+                                    </span>
+                                  )}
+                                  <HeroIcon
+                                    heroId={pl.heroId}
+                                    heroName={pl.hero}
+                                    heroImageMap={heroImageMap}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
+                                      <span className="truncate">{pl.hero}</span>
+                                      {isSoulLead && (
+                                        <span className="text-[9px] px-1 py-0.2 rounded bg-dl-amber/15 border border-dl-amber/40 text-dl-amber font-semibold shrink-0">
+                                          総ソウル1位
+                                        </span>
+                                      )}
+                                      {isDmgLead && (
+                                        <span className="text-[9px] px-1 py-0.2 rounded bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit font-semibold shrink-0">
+                                          与ダメ1位
+                                        </span>
+                                      )}
+                                      {isObjLead && (
+                                        <span className="text-[9px] px-1 py-0.2 rounded bg-dl-weapon/15 border border-dl-weapon/40 text-dl-weapon font-semibold shrink-0">
+                                          対物1位
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[10px] text-slate-400 truncate font-mono">
+                                      {laneTag ? <span className="text-slate-300">{laneTag} · </span> : ''}
+                                      {pl.personaName ? `${pl.personaName} · ` : ''}
+                                      ID {pl.accountId}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  <div className="text-right font-mono tabular-nums">
+                                    <div className="text-slate-200 font-semibold">
+                                      {pl.kills} / {pl.deaths} / {pl.assists}
+                                    </div>
+                                    <div className="text-[10px] text-dl-amber">
+                                      {pl.souls.toLocaleString()} · {pl.playerDamage.toLocaleString()}dmg
+                                      <span className="hidden sm:inline text-slate-400">
+                                        {' '}
+                                        · {pl.objectiveDamage.toLocaleString()}obj
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {isCurrent ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-dl-amber text-black text-[10px] font-bold shrink-0">
+                                      <Check className="w-3 h-3" />
+                                      診断中
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded bg-dl-panel border border-dl-border text-slate-300 group-hover:border-dl-spirit group-hover:text-dl-spirit text-[10px] font-semibold transition shrink-0">
+                                      <span>切替</span>
+                                      <ArrowRight className="w-3 h-3" />
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {v && (
+                                <div className="flex items-center gap-2 pt-0.5 text-[10px]">
+                                  <span className={`font-semibold shrink-0 ${roleColor}`}>
+                                    {v.roleLabel}
+                                  </span>
+                                  <span className="text-slate-500 shrink-0">·</span>
+                                  <span className="text-slate-300 truncate flex-1">{v.primaryReason}</span>
+                                  <div className="w-16 h-1.5 rounded-full bg-dl-panel overflow-hidden shrink-0 hidden sm:block">
+                                    <div className={`h-full ${barColor}`} style={{ width: `${barWidth}%` }} />
+                                  </div>
+                                  <span className={`font-mono tabular-nums font-bold shrink-0 ${roleColor}`}>
+                                    {v.roleKey === 'loss_culprit'
+                                      ? `負荷${v.burdenScore}`
+                                      : group.key === 'loss'
+                                        ? `抗戦${v.resistanceScore}`
+                                        : `${v.impactScore}点`}
+                                  </span>
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                  })}
+                </div>
+              </>
+            ) : (
+              /* SUB-TAB 2: In-Match Net Worth Timeline + Lane Matchup Comparison */
+              <div id="timeline-lane-panel" className="space-y-5">
+                {/* 1. Team Net Worth Lead Timeline Graph */}
+                <div className="rounded-lg bg-dl-card/80 border border-dl-border p-4 space-y-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-dl-amber shrink-0" />
+                      <h3 className="text-xs sm:text-sm font-bold text-white">
+                        試合中チーム総ソウル差の推移（勝利チーム基準）
+                      </h3>
+                    </div>
+                    {timelineSummary && (
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums">
+                        <span className="text-dl-vitality">
+                          勝利側最大リード +{timelineSummary.maxWinLeadSouls.toLocaleString()} ({timelineSummary.maxWinLeadMinute})
+                        </span>
+                        {timelineSummary.maxLossLeadSouls > 0 && (
+                          <span className="text-dl-danger">
+                            敗北側最大リード +{timelineSummary.maxLossLeadSouls.toLocaleString()} ({timelineSummary.maxLossLeadMinute})
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {!timelineSummary ? (
+                    <p className="text-xs text-slate-400 py-4 text-center">
+                      この試合には時間帯別スナップショットデータ（stats[]）が含まれていません。
+                    </p>
+                  ) : (
+                    (() => {
+                      const pts = timelineSummary.points;
+                      const maxAbsLead = Math.max(
+                        4000,
+                        ...pts.map((p) => Math.abs(p.winLeadSouls))
+                      );
+                      const W = 720;
+                      const H = 220;
+                      const pad = { top: 20, right: 24, bottom: 32, left: 60 };
+                      const plotW = W - pad.left - pad.right;
+                      const plotH = H - pad.top - pad.bottom;
+                      const midY = pad.top + plotH / 2;
+
+                      const getX = (idx: number) =>
+                        pts.length <= 1
+                          ? pad.left + plotW / 2
+                          : pad.left + (idx / (pts.length - 1)) * plotW;
+                      const getY = (diff: number) =>
+                        midY - (diff / maxAbsLead) * (plotH / 2);
+
+                      const lineCoords = pts.map(
+                        (p, i) => `${getX(i).toFixed(1)},${getY(p.winLeadSouls).toFixed(1)}`
+                      );
+                      const linePath = `M ${lineCoords.join(' L ')}`;
+                      const areaPath = `${linePath} L ${getX(pts.length - 1).toFixed(1)},${midY} L ${getX(0).toFixed(1)},${midY} Z`;
+
+                      const activePt =
+                        hoveredPointIdx !== null
+                          ? pts[hoveredPointIdx]
+                          : pts[pts.length - 1];
+
+                      return (
+                        <div className="space-y-3">
+                          <p className="text-xs text-slate-200 leading-relaxed">
+                            {timelineSummary.comebackSummary}
+                          </p>
+
+                          {/* Active point readout */}
+                          <div className="rounded-md bg-dl-panel/85 border border-dl-border/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                            <span className="font-sans font-bold text-white">
+                              {activePt.minuteLabel} 時点の戦況
+                            </span>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                              <span className="text-dl-vitality">
+                                勝利側 {activePt.winTeamSouls.toLocaleString()}
+                              </span>
+                              <span className="text-dl-danger">
+                                敗北側 {activePt.lossTeamSouls.toLocaleString()}
+                              </span>
+                              <span
+                                className={
+                                  activePt.winLeadSouls >= 0
+                                    ? 'text-dl-vitality font-bold'
+                                    : 'text-dl-danger font-bold'
+                                }
+                              >
+                                差 {activePt.winLeadSouls >= 0 ? `+${activePt.winLeadSouls.toLocaleString()}` : activePt.winLeadSouls.toLocaleString()}
+                              </span>
+                              {activePt.playerSouls !== null && (
+                                <span className="text-dl-amber">
+                                  対象プレイヤー {activePt.playerSouls.toLocaleString()}
+                                  {activePt.laneOppAvgSouls !== null
+                                    ? ` vs 対面平均 ${activePt.laneOppAvgSouls.toLocaleString()}`
+                                    : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <svg
+                            id="match-timeline-svg"
+                            viewBox={`0 0 ${W} ${H}`}
+                            className="w-full h-52 select-none overflow-visible"
+                            role="img"
+                            aria-label="試合中のチーム間ソウル差グラフ"
+                          >
+                            <defs>
+                              <linearGradient id="timelineLeadGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="rgba(52, 211, 153, 0.35)" />
+                                <stop offset="50%" stopColor="rgba(52, 211, 153, 0.03)" />
+                                <stop offset="50%" stopColor="rgba(248, 113, 113, 0.03)" />
+                                <stop offset="100%" stopColor="rgba(248, 113, 113, 0.35)" />
+                              </linearGradient>
+                            </defs>
+
+                            {/* Horizontal ticks */}
+                            {[-1, -0.5, 0, 0.5, 1].map((r) => {
+                              const y = midY - r * (plotH / 2);
+                              const val = Math.round(r * maxAbsLead);
+                              return (
+                                <g key={r}>
+                                  <line
+                                    x1={pad.left}
+                                    y1={y}
+                                    x2={W - pad.right}
+                                    y2={y}
+                                    stroke={r === 0 ? 'rgba(255,255,255,0.38)' : 'rgba(148,163,184,0.18)'}
+                                    strokeDasharray={r === 0 ? undefined : '3 3'}
+                                  />
+                                  <text
+                                    x={pad.left - 8}
+                                    y={y + 3}
+                                    textAnchor="end"
+                                    fill={r > 0 ? '#34d399' : r < 0 ? '#f87171' : '#94a3b8'}
+                                    fontSize="10"
+                                    fontFamily="var(--font-mono)"
+                                  >
+                                    {val > 0 ? `+${Math.round(val / 1000)}k` : val < 0 ? `${Math.round(val / 1000)}k` : '0'}
+                                  </text>
+                                </g>
+                              );
+                            })}
+
+                            <path d={areaPath} fill="url(#timelineLeadGrad)" />
+                            <path
+                              d={linePath}
+                              fill="none"
+                              stroke="#f5be4f"
+                              strokeWidth={2.5}
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                            />
+
+                            {pts.map((p, i) => {
+                              const cx = getX(i);
+                              const cy = getY(p.winLeadSouls);
+                              const isPositive = p.winLeadSouls >= 0;
+                              const isHover = hoveredPointIdx === i;
+                              return (
+                                <g
+                                  key={`${p.timeStampS}-${i}`}
+                                  className="cursor-pointer"
+                                  onMouseEnter={() => setHoveredPointIdx(i)}
+                                  onMouseLeave={() => setHoveredPointIdx(null)}
+                                >
+                                  <circle
+                                    cx={cx}
+                                    cy={cy}
+                                    r={isHover ? 6 : 4}
+                                    fill={isPositive ? '#34d399' : '#f87171'}
+                                    stroke="#0c0e12"
+                                    strokeWidth={1.5}
+                                  />
+                                  <text
+                                    x={cx}
+                                    y={H - 10}
+                                    textAnchor="middle"
+                                    fill={isHover ? '#f5be4f' : '#94a3b8'}
+                                    fontSize="10"
+                                    fontFamily="var(--font-mono)"
+                                  >
+                                    {p.minuteLabel}
+                                  </text>
+                                </g>
+                              );
+                            })}
+                          </svg>
+                        </div>
+                      );
+                    })()
+                  )}
+                </div>
+
+                {/* 2. Lane Matchup Comparison (9~12 min) */}
+                <div id="lane-matchup-card" className="rounded-lg bg-dl-card/80 border border-dl-border p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Swords className="w-4 h-4 text-dl-spirit shrink-0" />
+                      <h3 className="text-xs sm:text-sm font-bold text-white">
+                        レーン対面比較（序盤レーニング評価）
+                      </h3>
+                    </div>
+                    {laneMatchup && (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                        <span className="text-slate-300">
+                          {laneMatchup.laneLabel} · {laneMatchup.snapshotMinuteLabel}
+                          {laneMatchup.firstGuardianFallSec
+                            ? ` (1stタワー ${formatSecondsMMSS(laneMatchup.firstGuardianFallSec)})`
+                            : ''}
+                        </span>
+                        <span
+                          id="lane-matchup-verdict"
+                          className={`px-2 py-0.5 rounded font-bold border ${
+                            laneMatchup.verdict === 'win'
+                              ? 'bg-dl-vitality/15 text-dl-vitality border-dl-vitality/40'
+                              : laneMatchup.verdict === 'loss'
+                                ? 'bg-dl-danger/15 text-dl-danger border-dl-danger/40'
+                                : 'bg-dl-amber/15 text-dl-amber border-dl-amber/40'
+                          }`}
+                        >
+                          {laneMatchup.verdictLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {!laneMatchup ? (
+                    <p className="text-xs text-slate-400 py-3">
+                      この試合には割り当てレーン（assigned_lane）情報が記録されていません。
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2 text-xs">
+                        <p className="text-slate-200 leading-relaxed flex-1 min-w-[240px]">
+                          {laneMatchup.summaryText}
+                        </p>
+                        <div className="font-mono tabular-nums text-[11px] text-slate-300 shrink-0 text-right space-y-0.5">
+                          <div>
+                            総ソウル(中立・キル込){' '}
+                            <strong className="text-dl-vitality">{laneMatchup.allySouls10m.toLocaleString()}</strong>
+                            <span className="mx-1.5 text-slate-500">vs</span>
+                            <strong className="text-dl-danger">{laneMatchup.enemySouls10m.toLocaleString()}</strong>
+                          </div>
+                          {typeof laneMatchup.allyLaneOrbSouls === 'number' &&
+                            typeof laneMatchup.enemyLaneOrbSouls === 'number' && (
+                              <div className="text-[10px] text-slate-400">
+                                純レーン+オーブ(中立・キル除外){' '}
+                                <strong className="text-dl-spirit">
+                                  {laneMatchup.allyLaneOrbSouls.toLocaleString()}
+                                </strong>
+                                <span className="mx-1 text-slate-500">vs</span>
+                                <strong className="text-slate-200">
+                                  {laneMatchup.enemyLaneOrbSouls.toLocaleString()}
+                                </strong>
+                              </div>
+                            )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {[
+                          {
+                            title: `自軍レーン (${formatLaneLabel(laneMatchup.laneId)})`,
+                            rows: laneMatchup.allies,
+                            accent: 'text-dl-vitality border-dl-vitality/30 bg-dl-vitality/8',
+                          },
+                          {
+                            title: `相手対面レーン`,
+                            rows: laneMatchup.enemies,
+                            accent: 'text-dl-danger border-dl-danger/30 bg-dl-danger/8',
+                          },
+                        ].map((side) => (
+                          <div key={side.title} className="space-y-1.5">
+                            <div className={`px-2.5 py-1 rounded border text-[10px] font-bold ${side.accent}`}>
+                              {side.title}
+                            </div>
+                            <div className="divide-y divide-dl-border/60 rounded-md bg-dl-panel/75 border border-dl-border/80">
+                              {side.rows.map((row) => (
+                                <div
+                                  key={row.accountId}
+                                  className={`px-3 py-2 flex items-center justify-between gap-2 text-[11px] ${
+                                    row.isCurrent ? 'bg-dl-amber/10' : ''
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <HeroIcon
+                                      heroId={row.heroId}
+                                      heroName={row.hero}
+                                      heroImageMap={heroImageMap}
+                                      size="sm"
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="font-semibold text-white truncate flex items-center gap-1.5">
+                                        <span className="truncate">{row.hero.split(' (')[0]}</span>
+                                        {row.isCurrent && (
+                                          <span className="px-1.5 py-0.2 rounded bg-dl-amber text-black text-[9px] font-bold shrink-0">
+                                            対象
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 truncate font-mono">
+                                        {row.personaName || `ID ${row.accountId}`}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="text-right font-mono tabular-nums shrink-0">
+                                    <div className="text-dl-amber font-bold">
+                                      {row.souls10m.toLocaleString()} Souls
+                                    </div>
+                                    <div className="text-[10px] text-slate-300">
+                                      LH {row.lh10m} / Deny {row.denies10m} · {row.kills10m}K/{row.deaths10m}D
+                                    </div>
+                                    {typeof row.laneCreepOrbSouls10m === 'number' && (
+                                      <div className="text-[10px] text-slate-400">
+                                        純レーン {row.laneCreepOrbSouls10m.toLocaleString()}
+                                        {typeof row.neutralKills10m === 'number' && row.neutralKills10m > 0
+                                          ? ` · 中立${row.neutralKills10m}(+${(row.neutralSouls10m || 0).toLocaleString()})`
+                                          : ''}
+                                        {typeof row.playerKillSouls10m === 'number' && row.playerKillSouls10m >= 150
+                                          ? ` · キル+${row.playerKillSouls10m.toLocaleString()}`
+                                          : ''}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </section>
+  );
+};

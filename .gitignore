@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build & deploy outputs
+dist/
+server.js
+*.zip
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

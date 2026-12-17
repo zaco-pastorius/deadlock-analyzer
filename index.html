@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Deadlock 戦績・試合後振り返りアナライザー</title>
+    <meta
+      name="description"
+      content="Deadlockの試合戦績を最新順で自動集計し、ヒーロー・日本語ビルド解決、4指標パフォーマンス診断、AIコーチング用プロンプト生成を行う分析ダッシュボード。"
+    />
+    <meta property="og:title" content="Deadlock 戦績・試合後振り返りアナライザー" />
+    <meta
+      property="og:description"
+      content="Deadlockの試合戦績を最新順で自動集計し、ヒーロー・日本語ビルド解決、4指標パフォーマンス診断、AIコーチング用プロンプト生成を行う分析ダッシュボード。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:site_name" content="Deadlock 戦績・試合後振り返りアナライザー" />
+    <meta name="robots" content="index, follow" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Deadlock 戦績・試合後振り返りアナライザー",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "ja",
+            "isAccessibleForFree": true,
+            "description": "Deadlockの試合戦績を最新順で自動集計し、全12人スコアボード、日英対応ビルド購入順タイムライン、敵構成カウンター診断、4大指標パフォーマンス診断、AIコーチング用プロンプト生成を行う無料分析ツール。"
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "利用料金や Steam ログインは必要ですか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "完全無料でご利用いただけます。Steam アカウントでのログインやパスワード入力は一切不要です。公開されているプレイヤー名・Steam ID・Match ID を入力するだけで戦績を取得できます。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "読み込んだ試合データやメモはどこに保存されますか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "辞書キャッシュや設定・メモなどはご利用中のブラウザ内（localStorage）にのみ保存され、当サイト独自のサーバーへ個人データを送信・蓄積することはありません。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "直近の試合が表示されない・取得に失敗する場合はどうすればいいですか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "本ツールはコミュニティ提供の Deadlock API から試合データを取得しています。試合終了直後でまだサーバー側へ反映されていない場合や、Steam プロフィールが非公開設定の場合、一時的な API レート制限時は取得できないことがあります。時間を置いて再試行するか、ゲーム内の試合履歴に表示される Match ID を直接入力してお試しください。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="min-h-screen bg-[#0c0e12] text-slate-200 antialiased selection:bg-[#d99b26] selection:text-black">
+    <div id="root"></div>
+    <noscript>
+      <div style="max-width:860px;margin:24px auto;padding:24px;background:#141820;border:1px solid #283141;border-radius:12px;color:#cbd5e1;font-family:sans-serif;line-height:1.8;">
+        <h1 style="color:#fff;margin-top:0;">Deadlock 戦績・試合後振り返りアナライザー</h1>
+        <p>Deadlockの試合戦績を最新順で自動集計し、4大指標（勝率・KDA・ソウル効率・オブジェクトダメージ）、全12人スコアボード、ビルド購入順タイムライン、敵構成カウンター診断、AIコーチング用プロンプト生成を行う非公式ファンツールです。インタラクティブ機能を利用するには JavaScript を有効にしてください。</p>
+        <p>
+          <a href="/privacy.html" style="color:#38bdf8;margin-right:16px;">プライバシーポリシー</a>
+          <a href="/contact.html" style="color:#38bdf8;margin-right:16px;">お問い合わせ</a>
+          <a href="/disclaimer.html" style="color:#38bdf8;">免責事項</a>
+        </p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+

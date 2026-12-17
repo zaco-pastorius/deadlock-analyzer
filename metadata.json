@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Remix Deadlock 戦績・試合後振り返りアナライザー",
+  "description": "Deadlockの試合戦績を最新順で自動集計し、ヒーロー・日本語ビルド解決、4指標パフォーマンス診断、AIコーチング用プロンプト生成を行う分析ダッシュボード。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
