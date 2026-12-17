@@ -311,6 +311,51 @@ export function computeMatchRadar(m: MatchRecord, diag: MatchEvaluation): RadarA
   ];
 }
 
+export interface RecentAverageRadar {
+  axes: RadarAxis[];
+  sampleSize: number;
+}
+
+/** Average the 5 radar axes across the most recent `maxCount` matches (requires >= 2 matches). */
+export function computeRecentAverageRadar(
+  matches: MatchRecord[],
+  evaluateFn: (m: MatchRecord) => MatchEvaluation,
+  maxCount = 10
+): RecentAverageRadar | null {
+  if (!Array.isArray(matches) || matches.length < 2) return null;
+  const slice = matches.slice(0, Math.max(2, maxCount));
+  const sums: Record<RadarAxis['key'], { total: number; count: number }> = {
+    souls: { total: 0, count: 0 },
+    survival: { total: 0, count: 0 },
+    objective: { total: 0, count: 0 },
+    cs: { total: 0, count: 0 },
+    speed: { total: 0, count: 0 },
+  };
+
+  for (const m of slice) {
+    const diag = evaluateFn(m);
+    const axes = computeMatchRadar(m, diag);
+    for (const ax of axes) {
+      if (!ax.available) continue;
+      sums[ax.key].total += ax.score;
+      sums[ax.key].count += 1;
+    }
+  }
+
+  const keys: RadarAxis['key'][] = ['souls', 'survival', 'objective', 'cs', 'speed'];
+  return {
+    sampleSize: slice.length,
+    axes: keys.map((key) => {
+      const entry = sums[key];
+      return {
+        key,
+        score: entry.count > 0 ? Math.round(entry.total / entry.count) : 0,
+        available: entry.count > 0,
+      };
+    }),
+  };
+}
+
 /** Coaching-prompt friendly objective summary. */
 export function summarizeObjectivesForPrompt(m: MatchRecord): {
   walkerKills: number | null;

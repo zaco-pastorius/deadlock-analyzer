@@ -256,3 +256,127 @@ export function clearSavedMatchesStorage(): void {
     // ignore
   }
 }
+
+export interface MatchesBackupPayload {
+  schemaVersion: number;
+  exportedAt: string;
+  accountId: string;
+  matches: MatchRecord[];
+}
+
+export function exportMatchesBackupJson(matches: MatchRecord[], accountId: string): string {
+  const payload: MatchesBackupPayload = {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    accountId: accountId.trim(),
+    matches: sortMatchesNewestFirst(matches),
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseMatchesBackupJson(
+  rawText: string,
+  heroMap: Record<number, string>,
+  itemMap: Record<string, ItemDictionaryEntry>
+): { matches: MatchRecord[]; accountId?: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error('Invalid JSON file');
+  }
+
+  let rawMatches: unknown[] | null = null;
+  let restoredAccountId: string | undefined;
+
+  if (Array.isArray(parsed)) {
+    rawMatches = parsed;
+  } else if (parsed && typeof parsed === 'object') {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.matches)) {
+      rawMatches = obj.matches;
+      if (typeof obj.accountId === 'string' && obj.accountId.trim()) {
+        restoredAccountId = obj.accountId.trim();
+      }
+    }
+  }
+
+  if (!rawMatches || rawMatches.length === 0) {
+    throw new Error('No match records found in backup JSON');
+  }
+
+  const validRows = rawMatches.filter(
+    (item): item is Record<string, unknown> =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      (typeof (item as Record<string, unknown>).hero === 'string' ||
+        typeof (item as Record<string, unknown>).heroId === 'number')
+  );
+
+  if (validRows.length === 0) {
+    throw new Error('Backup JSON contains no valid Deadlock match records');
+  }
+
+  const normalized: MatchRecord[] = validRows.map((m, idx) => ({
+    ...(m as unknown as MatchRecord),
+    id:
+      typeof m.id === 'string' && m.id.trim()
+        ? m.id
+        : `imported-${Date.now()}-${idx}`,
+    orderIndex: typeof m.orderIndex === 'number' ? m.orderIndex : (validRows.length - idx) * 100,
+    timestamp: typeof m.timestamp === 'number' ? m.timestamp : Date.now() - idx * 60000,
+    result: m.result === 'Win' || m.result === 'Loss' ? m.result : 'Loss',
+    durationSec: Number(m.durationSec || 1800),
+    duration: Number(m.duration || 30),
+    kills: Number(m.kills || 0),
+    deaths: Number(m.deaths || 0),
+    assists: Number(m.assists || 0),
+    souls: Number(m.souls || 0),
+    lastHits: Number(m.lastHits || 0),
+    denies: Number(m.denies || 0),
+    playerDamage: Number(m.playerDamage || 0),
+    objectiveDamage: Number(m.objectiveDamage || 0),
+    healing: Number(m.healing || 0),
+    items: Array.isArray(m.items) ? (m.items as MatchRecord['items']) : [],
+    memo: typeof m.memo === 'string' ? m.memo : '',
+    date: typeof m.date === 'string' ? m.date : '',
+  }));
+
+  return {
+    matches: reResolveMatches(normalized, heroMap, itemMap),
+    accountId: restoredAccountId,
+  };
+}
+
+export function mergeImportedMatches(
+  existing: MatchRecord[],
+  incoming: MatchRecord[]
+): { merged: MatchRecord[]; addedCount: number; updatedCount: number } {
+  const byIdentity = new Map<string, MatchRecord>();
+  const keyOf = (m: MatchRecord) =>
+    m.matchId ? `mid:${m.matchId}:${m.accountId || ''}` : `id:${m.id}`;
+
+  for (const m of existing) {
+    byIdentity.set(keyOf(m), m);
+  }
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  for (const item of incoming) {
+    const k = keyOf(item);
+    if (byIdentity.has(k)) {
+      const prev = byIdentity.get(k)!;
+      byIdentity.set(k, { ...prev, ...item });
+      updatedCount += 1;
+    } else {
+      byIdentity.set(k, item);
+      addedCount += 1;
+    }
+  }
+
+  return {
+    merged: sortMatchesNewestFirst(Array.from(byIdentity.values())),
+    addedCount,
+    updatedCount,
+  };
+}

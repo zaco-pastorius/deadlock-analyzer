@@ -3,10 +3,16 @@ import assert from 'node:assert/strict';
 import {
   computeMatchRadar,
   computeObjectiveSpeed,
+  computeRecentAverageRadar,
   computeSlotLoadout,
   extractObjectiveFieldsFromMetadata,
   moveSlotItem,
 } from './objectives';
+import {
+  exportMatchesBackupJson,
+  mergeImportedMatches,
+  parseMatchesBackupJson,
+} from './storage';
 import { buildCoachingPrompt, evaluateMatch } from './deadlockLogic';
 import { createSampleMatches } from '../data/sampleMatches';
 
@@ -72,4 +78,45 @@ test('computeObjectiveSpeed, computeMatchRadar, and buildCoachingPrompt include 
   assert.match(prompt, /敵Walker破壊数: 3本 \(Flexスロット解放数: 3枠\)/);
   assert.match(prompt, /Midボス\(Rejuvenator\)獲得数: 2回/);
   assert.match(prompt, /敵Guardian破壊数: 3本/);
+});
+
+test('computeRecentAverageRadar returns null below 2 matches and computes exact averages', () => {
+  const samples = createSampleMatches();
+  assert.equal(computeRecentAverageRadar([], evaluateMatch), null);
+  assert.equal(computeRecentAverageRadar([samples[0]], evaluateMatch), null);
+
+  const avg2 = computeRecentAverageRadar(samples, evaluateMatch, 2);
+  assert.ok(avg2);
+  assert.equal(avg2.sampleSize, 2);
+  const r0 = computeMatchRadar(samples[0], evaluateMatch(samples[0]));
+  const r1 = computeMatchRadar(samples[1], evaluateMatch(samples[1]));
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal(avg2.axes[i].key, r0[i].key);
+    assert.equal(avg2.axes[i].score, Math.round((r0[i].score + r1[i].score) / 2));
+  }
+});
+
+test('exportMatchesBackupJson, parseMatchesBackupJson, and mergeImportedMatches round-trip and deduplicate cleanly', () => {
+  const samples = createSampleMatches();
+  const json = exportMatchesBackupJson(samples.slice(0, 3), '12345678');
+  const parsed = parseMatchesBackupJson(json, {}, {});
+  assert.equal(parsed.accountId, '12345678');
+  assert.equal(parsed.matches.length, 3);
+
+  // Merge existing 2 + incoming 3 -> 2 updated, 1 added (total 3)
+  const { merged, addedCount, updatedCount } = mergeImportedMatches(
+    samples.slice(0, 2),
+    parsed.matches
+  );
+  assert.equal(merged.length, 3);
+  assert.equal(addedCount, 1);
+  assert.equal(updatedCount, 2);
+
+  // Supports raw match arrays as well
+  const parsedArray = parseMatchesBackupJson(JSON.stringify(samples.slice(3, 5)), {}, {});
+  assert.equal(parsedArray.matches.length, 2);
+  assert.equal(parsedArray.accountId, undefined);
+
+  assert.throws(() => parseMatchesBackupJson('{bad json', {}, {}), /Invalid JSON/);
+  assert.throws(() => parseMatchesBackupJson('{"matches":[]}', {}, {}), /No match records/);
 });

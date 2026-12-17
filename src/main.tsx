@@ -8,3 +8,11 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </I18nProvider>
 );
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // ignore service worker registration failures in restricted environments
+    });
+  });
+}

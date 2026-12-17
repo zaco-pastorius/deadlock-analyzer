@@ -1,0 +1,25 @@
+{
+  "name": "Deadlock Match Analyzer",
+  "short_name": "Deadlock Analyzer",
+  "description": "Deadlock match analysis dashboard with 5-axis radar, 9+3 Flex slot tracker, 12-player scoreboard, and AI coaching prompt generator.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0e12",
+  "theme_color": "#0c0e12",
+  "orientation": "any",
+  "categories": ["games", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

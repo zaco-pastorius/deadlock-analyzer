@@ -3,22 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c0e12" />
     <title>Deadlock 戦績・試合後振り返りアナライザー</title>
     <meta
       name="description"
-      content="Deadlockの試合戦績を最新順で自動集計し、ヒーロー・日本語ビルド解決、4指標パフォーマンス診断、AIコーチング用プロンプト生成を行う分析ダッシュボード。"
+      content="Deadlockの試合戦績を最新順で自動集計し、5軸レーダー・基本9枠+Flex3枠・全12人スコアボード・日英ビルド解決・AIコーチングプロンプト生成を行う無料分析ダッシュボード。"
     />
-    <meta property="og:title" content="Deadlock 戦績・試合後振り返りアナライザー" />
+    <meta property="og:title" content="Deadlock 戦績・試合後振り返りアナライザー | Deadlock Match Analyzer" />
     <meta
       property="og:description"
-      content="Deadlockの試合戦績を最新順で自動集計し、ヒーロー・日本語ビルド解決、4指標パフォーマンス診断、AIコーチング用プロンプト生成を行う分析ダッシュボード。"
+      content="5-Axis Match Radar, 9+3 Flex Slot Build Tracker, 12-Player Scoreboard, Shareable Diagnosis Cards, and AI Coaching Prompts for Deadlock."
     />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ja_JP" />
-    <meta property="og:site_name" content="Deadlock 戦績・試合後振り返りアナライザー" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:site_name" content="Deadlock Match Analyzer" />
+    <meta property="og:image" content="https://deadlock-analyzer.pages.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Deadlock Match Analyzer — 5-Axis Radar, 9+3 Flex Slots, 12-Player Scoreboard & AI Coaching"
+    />
     <meta name="robots" content="index, follow" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Deadlock 戦績・試合後振り返りアナライザー | Deadlock Match Analyzer" />
+    <meta
+      name="twitter:description"
+      content="5-Axis Match Radar, 9+3 Flex Slots, 12-Player Scoreboard, Shareable Diagnosis Cards & AI Coaching Prompts."
+    />
+    <meta name="twitter:image" content="https://deadlock-analyzer.pages.dev/og-image.png" />
     <link rel="icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -31,12 +48,13 @@
         "@graph": [
           {
             "@type": "WebApplication",
-            "name": "Deadlock 戦績・試合後振り返りアナライザー",
+            "name": "Deadlock 戦績・試合後振り返りアナライザー / Deadlock Match Analyzer",
             "applicationCategory": "GameApplication",
             "operatingSystem": "Web",
-            "inLanguage": "ja",
+            "inLanguage": ["ja", "en"],
             "isAccessibleForFree": true,
-            "description": "Deadlockの試合戦績を最新順で自動集計し、全12人スコアボード、日英対応ビルド購入順タイムライン、敵構成カウンター診断、4大指標パフォーマンス診断、AIコーチング用プロンプト生成を行う無料分析ツール。"
+            "image": "https://deadlock-analyzer.pages.dev/og-image.png",
+            "description": "Deadlockの試合戦績を最新順で自動集計し、5軸レーダーチャート、基本9枠+Flex3枠ビルド管理、全12人スコアボード、X/Discord向け診断カード画像生成、敵構成カウンター診断、AIコーチング用プロンプト生成を行う日英対応の無料分析ツール。"
           },
           {
             "@type": "FAQPage",

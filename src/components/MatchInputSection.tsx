@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
-import { ClipboardEdit, Globe, RefreshCw, Search, User } from 'lucide-react';
+import React, { Suspense, lazy, useState } from 'react';
+import { ClipboardEdit, Globe, Loader2, RefreshCw, Search, User } from 'lucide-react';
 import type {
   ItemDictionaryEntry,
   MatchRecord,
   SteamPlayerSearchCandidate,
 } from '../types/deadlock';
-import { ManualMatchForm } from './ManualMatchForm';
 import { useI18n } from '../i18n';
+
+const ManualMatchForm = lazy(() =>
+  import('./ManualMatchForm').then((m) => ({ default: m.ManualMatchForm }))
+);
 
 interface MatchInputSectionProps {
   accountId: string;
@@ -122,11 +125,20 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
       </div>
 
       {inputMode === 'manual' ? (
-        <ManualMatchForm
-          heroMap={heroMap}
-          itemMap={itemMap}
-          onAddManualMatch={onAddManualMatch}
-        />
+        <Suspense
+          fallback={
+            <div className="p-8 flex items-center justify-center gap-2 text-xs text-slate-300">
+              <Loader2 className="w-4 h-4 animate-spin text-dl-amber" />
+              <span>{tx('手入力フォームを読み込み中...', 'Loading manual entry form...')}</span>
+            </div>
+          }
+        >
+          <ManualMatchForm
+            heroMap={heroMap}
+            itemMap={itemMap}
+            onAddManualMatch={onAddManualMatch}
+          />
+        </Suspense>
       ) : (
       <div id="tab-panel-api" className="p-4 sm:p-6 space-y-4">
         <div className="rounded-lg bg-dl-card/70 border border-dl-border px-4 py-3 text-xs text-slate-300 space-y-1">

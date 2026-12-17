@@ -45,6 +45,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
         { name: '基礎拡張マガジン (Extended Magazine)', slot: 'weapon', cost: 800, buyTimeS: 561, soldTimeS: 699, sold: true, upgraded: true },
       ],
       memo: '最新戦（51:04・討伐/敗北）。56,953ソウル・47,291対ヒーローDmgまで伸ばしたが、終盤のオブジェクト削り（1,100）が課題。',
+      enMemo: 'Latest match (51:04 · Defeat). Scaled to 56,953 souls and 47,291 hero damage, but late-game objective damage (1,100) was a key bottleneck.',
       date: new Date(nowMs - 15 * min).toLocaleString('ja-JP', {
         year: 'numeric',
         month: '2-digit',
@@ -87,6 +88,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
         { name: 'クイックシルバーリロード (Quicksilver Reload)', slot: 'spirit', cost: 1600, buyTimeS: 420, sold: false },
       ],
       memo: '32:29 勝利（ベストKDA / トップヒーラー）。16アシスト＆1デスで生存と味方支援を両立。',
+      enMemo: '32:29 Victory (Best KDA / Top Healer). Balanced survival and team sustain with 16 assists and only 1 death.',
       date: new Date(nowMs - 75 * min).toLocaleString('ja-JP', {
         year: 'numeric',
         month: '2-digit',
@@ -129,6 +131,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
         { name: 'ワープストーン (Warp Stone)', slot: 'weapon', cost: 3200, buyTimeS: 1090, sold: false },
       ],
       memo: '43:58 討伐/敗北。50,600ソウル到達後も集団戦勝利後のタワー押し切りが課題。',
+      enMemo: '43:58 Defeat. Reached 50,600 souls, but converting teamfight wins into Walkers remained an issue.',
       date: new Date(nowMs - 140 * min).toLocaleString('ja-JP', {
         year: 'numeric',
         month: '2-digit',
@@ -170,6 +173,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
         { name: 'キネティックダッシュ (Kinetic Dash)', slot: 'weapon', cost: 1600, buyTimeS: 480, sold: false },
       ],
       memo: '39:12 討伐/敗北。デスは3に抑えたが、終盤のピックアップ後の連携が課題。',
+      enMemo: '39:12 Defeat. Kept deaths down to 3, but follow-up coordination after late-game picks fell short.',
       date: new Date(nowMs - 210 * min).toLocaleString('ja-JP', {
         year: 'numeric',
         month: '2-digit',
@@ -211,6 +215,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
         { name: 'ワープストーン (Warp Stone)', slot: 'weapon', cost: 3200, buyTimeS: 780, sold: false },
       ],
       memo: '36:51 勝利。ウルトとヒールで集団戦を制圧して勝利。',
+      enMemo: '36:51 Victory. Controlled teamfights with double Singularity and Rescue Beam sustain.',
       date: new Date(nowMs - 280 * min).toLocaleString('ja-JP', {
         year: 'numeric',
         month: '2-digit',

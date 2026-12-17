@@ -113,6 +113,7 @@ export interface MatchRecord {
   items: MatchItemEntry[];
   rawItemEntries?: RawItemEntry[];
   memo: string;
+  enMemo?: string;
   date: string;
   rawSource?: Record<string, unknown>;
 }

@@ -5,6 +5,7 @@ import {
   computeMatchRadar,
   computeObjectiveSpeed,
   type RadarAxis,
+  type RecentAverageRadar,
 } from '../utils/objectives';
 import { formatSecondsMMSS } from '../utils/deadlockLogic';
 import { useI18n } from '../i18n';
@@ -12,6 +13,7 @@ import { useI18n } from '../i18n';
 interface MatchRadarChartProps {
   match: MatchRecord;
   diag: MatchEvaluation;
+  recentAvgRadar?: RecentAverageRadar | null;
 }
 
 const CX = 150;
@@ -43,7 +45,11 @@ function getScoreTone(score: number, available: boolean): string {
   return 'text-dl-danger';
 }
 
-export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({ match, diag }) => {
+export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
+  match,
+  diag,
+  recentAvgRadar,
+}) => {
   const { tx } = useI18n();
   const axes = computeMatchRadar(match, diag);
   const speed = computeObjectiveSpeed(match);
@@ -74,6 +80,9 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({ match, diag })
 
   const rings = [25, 50, 75, 100];
   const dataPolygon = buildPolygonPoints(axes.map((a) => (a.available ? a.score : 15)));
+  const avgPolygon = recentAvgRadar
+    ? buildPolygonPoints(recentAvgRadar.axes.map((a) => (a.available ? a.score : 15)))
+    : null;
 
   const speedBadge = !speed.available
     ? {
@@ -117,8 +126,8 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({ match, diag })
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-        {/* Left: SVG Pentagon Radar */}
-        <div className="md:col-span-5 flex justify-center">
+        {/* Left: SVG Pentagon Radar + Legend */}
+        <div className="md:col-span-5 flex flex-col items-center">
           <svg
             viewBox="0 0 300 232"
             className="w-full max-w-[276px] h-auto select-none"
@@ -172,8 +181,22 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({ match, diag })
               );
             })}
 
-            {/* Data polygon */}
+            {/* Recent Average Overlay Polygon */}
+            {avgPolygon && (
+              <polygon
+                data-radar-series="average"
+                points={avgPolygon}
+                fill="rgba(56, 189, 248, 0.16)"
+                stroke="#38bdf8"
+                strokeWidth={1.6}
+                strokeDasharray="4 2"
+                strokeLinejoin="round"
+              />
+            )}
+
+            {/* Current Match Data Polygon */}
             <polygon
+              data-radar-series="current"
               points={dataPolygon}
               fill="rgba(245, 158, 11, 0.24)"
               stroke="#f59e0b"
@@ -199,35 +222,72 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({ match, diag })
               );
             })}
           </svg>
+
+          {recentAvgRadar && (
+            <div className="flex flex-wrap items-center justify-center gap-3 text-[10px] font-medium -mt-1">
+              <span className="inline-flex items-center gap-1.5 text-dl-amberLight">
+                <span className="w-2.5 h-2.5 rounded-sm bg-dl-amber/70 border border-dl-amber inline-block" />
+                {tx('今回の試合', 'This Match')}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-dl-spirit">
+                <span className="w-2.5 h-2.5 rounded-sm bg-dl-spirit/25 border border-dashed border-dl-spirit inline-block" />
+                {tx(`直近${recentAvgRadar.sampleSize}戦平均`, `Last ${recentAvgRadar.sampleSize} Avg`)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Right: 5-Axis Score Bars & Objective Timeline Summary */}
         <div className="md:col-span-7 space-y-2.5">
           <div className="space-y-1.5">
-            {axes.map((axis) => (
-              <div key={`bar-${axis.key}`} className="space-y-0.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-300 font-medium">{axisMeta[axis.key].full}</span>
-                  <span className={`font-mono font-bold tabular-nums ${getScoreTone(axis.score, axis.available)}`}>
-                    {axis.available ? `${axis.score} / 100` : tx('未計測', 'N/A')}
-                  </span>
+            {axes.map((axis) => {
+              const avgAxis = recentAvgRadar?.axes.find((a) => a.key === axis.key);
+              const showDelta = Boolean(axis.available && avgAxis && avgAxis.available);
+              const delta = showDelta ? axis.score - (avgAxis?.score ?? 0) : 0;
+              return (
+                <div key={`bar-${axis.key}`} className="space-y-0.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-slate-300 font-medium truncate">{axisMeta[axis.key].full}</span>
+                    <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
+                      {showDelta && (
+                        <span
+                          className={`text-[10px] px-1 rounded ${
+                            delta > 0
+                              ? 'text-dl-vitality bg-dl-vitality/10'
+                              : delta < 0
+                                ? 'text-dl-danger bg-dl-danger/10'
+                                : 'text-slate-400 bg-dl-panel'
+                          }`}
+                          title={tx(
+                            `直近平均 ${avgAxis?.score ?? 0} との差`,
+                            `Delta vs recent avg (${avgAxis?.score ?? 0})`
+                          )}
+                        >
+                          {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : `${delta}`}
+                        </span>
+                      )}
+                      <span className={`font-bold ${getScoreTone(axis.score, axis.available)}`}>
+                        {axis.available ? `${axis.score} / 100` : tx('未計測', 'N/A')}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-dl-panel overflow-hidden border border-dl-border/60 relative">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        !axis.available
+                          ? 'bg-slate-600/50'
+                          : axis.score >= 75
+                            ? 'bg-dl-vitality'
+                            : axis.score >= 50
+                              ? 'bg-dl-amber'
+                              : 'bg-dl-danger'
+                      }`}
+                      style={{ width: `${axis.available ? Math.max(4, axis.score) : 8}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-dl-panel overflow-hidden border border-dl-border/60">
-                  <div
-                    className={`h-full rounded-full transition-all ${
-                      !axis.available
-                        ? 'bg-slate-600/50'
-                        : axis.score >= 75
-                          ? 'bg-dl-vitality'
-                          : axis.score >= 50
-                            ? 'bg-dl-amber'
-                            : 'bg-dl-danger'
-                    }`}
-                    style={{ width: `${axis.available ? Math.max(4, axis.score) : 8}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Objective Timeline & Key Structure Stats */}

@@ -1,5 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BookOpen, Compass, Download, Flame, Globe, Trash2, X } from 'lucide-react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BarChart3,
+  BookOpen,
+  Compass,
+  Download,
+  Flame,
+  Globe,
+  Menu,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { BUILTIN_HERO_ID_MAP } from './data/heroes';
 import { resolveBuiltinHeroId } from './data/heroProfiles';
 import { createSampleMatches } from './data/sampleMatches';
@@ -14,11 +26,13 @@ import type {
 import {
   computeHeroStats,
   computeKpiSummary,
+  evaluateMatch,
   isLikelySteamIdInput,
   normalizeMatchId,
   normalizeSteamAccountId,
   sortMatchesNewestFirst,
 } from './utils/deadlockLogic';
+import { computeRecentAverageRadar } from './utils/objectives';
 import {
   fetchAccountMatchesFromApi,
   fetchHeroItemStatsFromApi,
@@ -32,11 +46,14 @@ import {
 import {
   clearSavedAccountId,
   clearSavedMatchesStorage,
+  exportMatchesBackupJson,
   loadHeroCache,
   loadHeroImageCache,
   loadHeroItemStatsCache,
   loadHeroStatsCache,
   loadItemCache,
+  mergeImportedMatches,
+  parseMatchesBackupJson,
   reResolveMatches,
   saveHeroCache,
   saveHeroImageCache,
@@ -50,11 +67,18 @@ import { KpiCards } from './components/KpiCards';
 import { MatchListPanel } from './components/MatchListPanel';
 import { DiagnosisPanel } from './components/DiagnosisPanel';
 import { TrendChartAndHeroTable } from './components/TrendChartAndHeroTable';
-import { HeroMetaTierView } from './components/HeroMetaTierView';
-import { ItemEncyclopediaView } from './components/ItemEncyclopediaView';
-import { MacroTimelineGuideView } from './components/MacroTimelineGuideView';
 import { GuideArticleSection } from './components/GuideArticleSection';
 import { SiteFooter } from './components/SiteFooter';
+
+const HeroMetaTierView = lazy(() =>
+  import('./components/HeroMetaTierView').then((m) => ({ default: m.HeroMetaTierView }))
+);
+const ItemEncyclopediaView = lazy(() =>
+  import('./components/ItemEncyclopediaView').then((m) => ({ default: m.ItemEncyclopediaView }))
+);
+const MacroTimelineGuideView = lazy(() =>
+  import('./components/MacroTimelineGuideView').then((m) => ({ default: m.MacroTimelineGuideView }))
+);
 
 interface ToastState {
   visible: boolean;
@@ -64,8 +88,10 @@ interface ToastState {
 }
 
 export default function App() {
-  const { lang, setLang, tx, formatHeroName } = useI18n();
+  const { lang, setLang, tx, isEn, formatHeroName } = useI18n();
   const [activePage, setActivePage] = useState<'analyzer' | 'meta' | 'items' | 'macro'>('analyzer');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const mobileImportInputRef = useRef<HTMLInputElement | null>(null);
   const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
   const [heroImageMap, setHeroImageMap] = useState<Record<number, string>>(() => loadHeroImageCache());
   const [heroStatsMap, setHeroStatsMap] = useState<Record<number, HeroCommunityBenchmark>>(() => loadHeroStatsCache());
@@ -79,7 +105,9 @@ export default function App() {
   const [resultFilter, setResultFilter] = useState<'ALL' | 'Win' | 'Loss'>('ALL');
   const [heroFilter, setHeroFilter] = useState<string | null>(null);
 
-  const [dictStatusNote, setDictStatusNote] = useState<string>('ヒーロー・アイテム辞書を確認中...');
+  const [dictStatusNote, setDictStatusNote] = useState<string>(() =>
+    tx('ヒーロー・アイテム辞書を確認中...', 'Checking hero & item dictionaries...')
+  );
   const [isSyncingDict, setIsSyncingDict] = useState<boolean>(false);
   const [isFetchingApi, setIsFetchingApi] = useState<boolean>(false);
   const [isLoadingRoster, setIsLoadingRoster] = useState<boolean>(false);
@@ -133,15 +161,18 @@ export default function App() {
 
         if (notify) {
           showToast(
-            '辞書・ヒーロー統計を最新化しました',
-            `ヒーロー ${Object.keys(heroRes.map).length}件 / アイテム ${Object.keys(itemRes.map).length}件 / ロール統計 ${Object.keys(heroStatsRes.map).length}件 を同期しました。`
+            tx('辞書・ヒーロー統計を最新化しました', 'Dictionaries & Hero Stats Synced'),
+            tx(
+              `ヒーロー ${Object.keys(heroRes.map).length}件 / アイテム ${Object.keys(itemRes.map).length}件 / ロール統計 ${Object.keys(heroStatsRes.map).length}件 を同期しました。`,
+              `Synced ${Object.keys(heroRes.map).length} heroes, ${Object.keys(itemRes.map).length} items, and ${Object.keys(heroStatsRes.map).length} hero role benchmarks.`
+            )
           );
         }
       } finally {
         setIsSyncingDict(false);
       }
     },
-    [heroMap, heroImageMap, itemMap, heroStatsMap, showToast]
+    [heroMap, heroImageMap, itemMap, heroStatsMap, showToast, tx]
   );
 
   useEffect(() => {
@@ -201,7 +232,10 @@ export default function App() {
         setPlayerCandidates(list);
         setPlayerSearchNote(
           list.length === 0
-            ? `「${trimmed}」に一致するプレイヤーが見つかりませんでした。`
+            ? tx(
+                `「${trimmed}」に一致するプレイヤーが見つかりませんでした。`,
+                `No players matching "${trimmed}" were found.`
+              )
             : null
         );
       } catch (err) {
@@ -218,7 +252,7 @@ export default function App() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [accountId]);
+  }, [accountId, tx]);
 
   const handleAccountIdChange = (id: string) => {
     setAccountId(id);
@@ -302,6 +336,20 @@ export default function App() {
     setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, ...patch } : m)));
   };
 
+  const translateApiProgress = useCallback(
+    (msg: string) => {
+      if (!isEn) return msg;
+      const historyMatch = msg.match(/^Steam ID \(([^)]+)\) の対戦履歴を取得中/);
+      if (historyMatch) return `Fetching match history for Steam ID (${historyMatch[1]})...`;
+      const detailMatch = msg.match(/^試合詳細・購入ビルドを取得中 \((\d+) \/ (\d+) 試合\)/);
+      if (detailMatch) return `Fetching match details & build timelines (${detailMatch[1]} / ${detailMatch[2]})...`;
+      const itemMatch = msg.match(/^未登録アイテム \((\d+)件\) を照会中/);
+      if (itemMatch) return `Resolving uncached shop items (${itemMatch[1]})...`;
+      return msg;
+    },
+    [isEn]
+  );
+
   const handleFetchAccountHistory = async (
     rawAccId: string,
     limit: number,
@@ -327,9 +375,12 @@ export default function App() {
       resolvedAccId = parsedAcc.accountId;
       wasConverted = parsedAcc.wasConverted;
     } else if (/steamcommunity\.com\/id\//i.test(trimmedInput)) {
-      const errMsg = parsedAcc.error || 'カスタムURLではなく、プレイヤー名または数値の Steam ID を入力してください。';
+      const errMsg = tx(
+        parsedAcc.error || 'カスタムURLではなく、プレイヤー名または数値の Steam ID を入力してください。',
+        'Please enter a player name or numeric Steam ID rather than a custom vanity URL.'
+      );
       setApiStatus({ type: 'error', message: errMsg });
-      showToast('入力エラー', errMsg, true);
+      showToast(tx('入力エラー', 'Input Error'), errMsg, true);
       return;
     } else {
       // Search by player name
@@ -337,17 +388,25 @@ export default function App() {
       setPlayerSearchNote(null);
       setApiStatus({
         type: 'loading',
-        message: `プレイヤー名「${trimmedInput}」を検索中...`,
+        message: tx(`プレイヤー名「${trimmedInput}」を検索中...`, `Searching Steam players for "${trimmedInput}"...`),
       });
       try {
         const candidates = await searchSteamPlayersByName(trimmedInput, { limit: 12 });
         setIsSearchingPlayers(false);
         if (candidates.length === 0) {
-          const msg = `「${trimmedInput}」に一致する Steam プレイヤーが見つかりませんでした。別の表記や Steam ID でお試しください。`;
+          const msg = tx(
+            `「${trimmedInput}」に一致する Steam プレイヤーが見つかりませんでした。別の表記や Steam ID でお試しください。`,
+            `No Steam players matched "${trimmedInput}". Try a different name or numeric Steam ID.`
+          );
           setPlayerCandidates([]);
-          setPlayerSearchNote(`「${trimmedInput}」に一致するプレイヤーが見つかりませんでした。`);
+          setPlayerSearchNote(
+            tx(
+              `「${trimmedInput}」に一致するプレイヤーが見つかりませんでした。`,
+              `No players matching "${trimmedInput}" were found.`
+            )
+          );
           setApiStatus({ type: 'error', message: msg });
-          showToast('プレイヤーが見つかりません', msg, true);
+          showToast(tx('プレイヤーが見つかりません', 'Player Not Found'), msg, true);
           return;
         }
         if (candidates.length === 1) {
@@ -367,9 +426,12 @@ export default function App() {
         }
       } catch (err) {
         setIsSearchingPlayers(false);
-        const msg = err instanceof Error ? err.message : '検索エラー';
-        setApiStatus({ type: 'error', message: `プレイヤー検索に失敗しました (${msg})。` });
-        showToast('プレイヤー検索エラー', msg, true);
+        const msg = err instanceof Error ? err.message : tx('検索エラー', 'Search failed');
+        setApiStatus({
+          type: 'error',
+          message: tx(`プレイヤー検索に失敗しました (${msg})。`, `Player search failed (${msg}).`),
+        });
+        showToast(tx('プレイヤー検索エラー', 'Player Search Error'), msg, true);
         return;
       }
     }
@@ -385,10 +447,19 @@ export default function App() {
     setApiStatus({
       type: 'loading',
       message: resolvedPersonaName
-        ? `${resolvedPersonaName} (ID: ${accId}) の対戦履歴を取得中...`
+        ? tx(
+            `${resolvedPersonaName} (ID: ${accId}) の対戦履歴を取得中...`,
+            `Fetching match history for ${resolvedPersonaName} (ID: ${accId})...`
+          )
         : wasConverted
-          ? `64-bit Steam ID等を 32-bit Account ID (${accId}) に変換し、対戦履歴を取得中...`
-          : `辞書同期と Steam ID (${accId}) の対戦履歴を取得中...`,
+          ? tx(
+              `64-bit Steam ID等を 32-bit Account ID (${accId}) に変換し、対戦履歴を取得中...`,
+              `Converted Steam ID to 32-bit Account ID (${accId}) and fetching match history...`
+            )
+          : tx(
+              `辞書同期と Steam ID (${accId}) の対戦履歴を取得中...`,
+              `Syncing dictionaries & fetching match history for Steam ID (${accId})...`
+            ),
     });
 
     try {
@@ -417,7 +488,7 @@ export default function App() {
           heroMap: currentHeroMap,
           itemMap: currentItemMap,
           existingMatches: matches,
-          onProgress: (msg) => setApiStatus({ type: 'loading', message: msg }),
+          onProgress: (msg) => setApiStatus({ type: 'loading', message: translateApiProgress(msg) }),
         }),
         resolvedPersonaName
           ? Promise.resolve({ [accId]: resolvedPersonaName } as Record<string, string>)
@@ -451,7 +522,10 @@ export default function App() {
 
       const shortageNote =
         result.totalAvailableCount < limit
-          ? `（API側に保存されている履歴自体が ${result.totalAvailableCount} 件のみのため全件を表示中。未収録試合は右側のMatch IDから直接取得できます）`
+          ? tx(
+              `（API側に保存されている履歴自体が ${result.totalAvailableCount} 件のみのため全件を表示中。未収録試合は右側のMatch IDから直接取得できます）`,
+              ` (Only ${result.totalAvailableCount} match(es) available in API history; missing matches can be fetched directly via Match ID.)`
+            )
           : '';
       const playerDisp = finalPersonaName
         ? `${finalPersonaName} (ID: ${result.accountId})`
@@ -459,16 +533,28 @@ export default function App() {
 
       setApiStatus({
         type: 'success',
-        message: `${playerDisp} から ${result.importedCount} 試合の戦績・戦闘ダメージ・購入/売却ビルドを最新順で読み込みました！${shortageNote}`,
+        message: tx(
+          `${playerDisp} から ${result.importedCount} 試合の戦績・戦闘ダメージ・購入/売却ビルドを最新順で読み込みました！${shortageNote}`,
+          `Loaded ${result.importedCount} matches (stats, combat damage & build timelines) from ${playerDisp} newest first!${shortageNote}`
+        ),
       });
-      showToast('API取得成功', `${playerDisp} の ${result.importedCount}試合を表示しました。`);
+      showToast(
+        tx('API取得成功', 'Matches Loaded'),
+        tx(
+          `${playerDisp} の ${result.importedCount}試合を表示しました。`,
+          `Displayed ${result.importedCount} matches for ${playerDisp}.`
+        )
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '不明なエラー';
+      const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
       setApiStatus({
         type: 'error',
-        message: `APIからの取得に失敗しました (${msg})。時間をおいて再試行するか、サンプルデータをご利用ください。`,
+        message: tx(
+          `APIからの取得に失敗しました (${msg})。時間をおいて再試行するか、サンプルデータをご利用ください。`,
+          `Failed to fetch from API (${msg}). Try again later or load sample data.`
+        ),
       });
-      showToast('API取得エラー', msg, true);
+      showToast(tx('API取得エラー', 'API Fetch Error'), msg, true);
     } finally {
       setIsFetchingApi(false);
     }
@@ -484,9 +570,12 @@ export default function App() {
   const handleFetchSingleMatch = async (matchId: string, rawAccId: string) => {
     const parsedMatch = normalizeMatchId(matchId);
     if (!parsedMatch.valid) {
-      const errMsg = parsedMatch.error || '数値形式の Match ID（例: 152981296）を入力してください。';
+      const errMsg = tx(
+        parsedMatch.error || '数値形式の Match ID（例: 152981296）を入力してください。',
+        'Please enter a numeric Match ID (e.g. 152981296).'
+      );
       setApiStatus({ type: 'error', message: errMsg });
-      showToast('入力エラー', errMsg, true);
+      showToast(tx('入力エラー', 'Input Error'), errMsg, true);
       return;
     }
     const cleanMatchId = parsedMatch.matchId;
@@ -500,7 +589,13 @@ export default function App() {
     }
 
     setIsFetchingApi(true);
-    setApiStatus({ type: 'loading', message: `Match ID (${cleanMatchId}) の全参加プレイヤー・メタデータ・ビルドを取得中...` });
+    setApiStatus({
+      type: 'loading',
+      message: tx(
+        `Match ID (${cleanMatchId}) の全参加プレイヤー・メタデータ・ビルドを取得中...`,
+        `Fetching Match ID (${cleanMatchId}) full 12-player metadata & build timelines...`
+      ),
+    });
 
     try {
       let currentHeroMap = heroMap;
@@ -547,24 +642,37 @@ export default function App() {
       setResultFilter('ALL');
       setHeroFilter(null);
 
+      const heroDisp = formatHeroName(match.hero);
       const playerLabel = match.personaName
-        ? `${match.personaName} (${match.hero})`
-        : `${match.hero} / ID: ${match.accountId || '-'}`;
+        ? `${match.personaName} (${heroDisp})`
+        : `${heroDisp} / ID: ${match.accountId || '-'}`;
 
       setApiStatus({
         type: 'success',
         message: matchedByAccountId
-          ? `Match ID: ${cleanMatchId}（${playerLabel}・全${allPlayerRecords.length}人）を読み込みました！すぐ下の「試合スコアボード」から他の参加プレイヤーにも切り替えられます。`
-          : `Match ID: ${cleanMatchId} の全${allPlayerRecords.length}人を取得しました（初期表示: ${playerLabel}）。すぐ下の「試合スコアボード」から任意プレイヤーへ切り替えられます。`,
+          ? tx(
+              `Match ID: ${cleanMatchId}（${playerLabel}・全${allPlayerRecords.length}人）を読み込みました！すぐ下の「試合スコアボード」から他の参加プレイヤーにも切り替えられます。`,
+              `Loaded Match ID: ${cleanMatchId} (${playerLabel} · ${allPlayerRecords.length} players)! Click any participant in the Match Scoreboard below to switch perspective.`
+            )
+          : tx(
+              `Match ID: ${cleanMatchId} の全${allPlayerRecords.length}人を取得しました（初期表示: ${playerLabel}）。すぐ下の「試合スコアボード」から任意プレイヤーへ切り替えられます。`,
+              `Loaded ${allPlayerRecords.length} players for Match ID: ${cleanMatchId} (showing ${playerLabel}). Switch to any participant from the Match Scoreboard below.`
+            ),
       });
-      showToast('試合データ取得完了', `Match ID: ${cleanMatchId}（全${allPlayerRecords.length}人）を表示しました。`);
+      showToast(
+        tx('試合データ取得完了', 'Match Loaded'),
+        tx(
+          `Match ID: ${cleanMatchId}（全${allPlayerRecords.length}人）を表示しました。`,
+          `Loaded Match ID: ${cleanMatchId} (${allPlayerRecords.length} players).`
+        )
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '不明なエラー';
+      const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
       setApiStatus({
         type: 'error',
-        message: `試合メタデータの取得に失敗しました (${msg})。`,
+        message: tx(`試合メタデータの取得に失敗しました (${msg})。`, `Failed to fetch match metadata (${msg}).`),
       });
-      showToast('取得エラー', msg, true);
+      showToast(tx('取得エラー', 'Fetch Error'), msg, true);
     } finally {
       setIsFetchingApi(false);
     }
@@ -612,20 +720,23 @@ export default function App() {
         }));
         if (!options?.silent) {
           showToast(
-            'スコアボード取得完了',
-            `Match ID: ${matchId} の全${allPlayerRecords.length}人を読み込みました。`
+            tx('スコアボード取得完了', 'Scoreboard Loaded'),
+            tx(
+              `Match ID: ${matchId} の全${allPlayerRecords.length}人を読み込みました。`,
+              `Loaded ${allPlayerRecords.length} players for Match ID: ${matchId}.`
+            )
           );
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : '不明なエラー';
+        const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
         if (!options?.silent) {
-          showToast('スコアボード取得エラー', msg, true);
+          showToast(tx('スコアボード取得エラー', 'Scoreboard Load Error'), msg, true);
         }
       } finally {
         setIsLoadingRoster(false);
       }
     },
-    [heroMap, heroImageMap, itemMap, matches, showToast]
+    [heroMap, heroImageMap, itemMap, matches, showToast, tx]
   );
 
   const handleSelectMatchParticipant = (matchId: string, participantAccountId: string) => {
@@ -823,9 +934,86 @@ export default function App() {
 
   const kpi = useMemo(() => computeKpiSummary(matches), [matches]);
   const heroRows = useMemo(() => computeHeroStats(matches), [matches]);
+  const recentAvgRadar = useMemo(
+    () => computeRecentAverageRadar(matches, (m) => evaluateMatch(m, heroStatsMap), 10),
+    [matches, heroStatsMap]
+  );
+
+  const handleExportBackup = useCallback(() => {
+    if (matches.length === 0) {
+      showToast(
+        tx('書き出すデータがありません', 'No Matches to Export'),
+        tx('先に試合データを読み込むか手入力してください。', 'Load sample data or fetch matches first.'),
+        true
+      );
+      return;
+    }
+    const json = exportMatchesBackupJson(matches, accountId);
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `deadlock-analyzer-backup-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    showToast(
+      tx('バックアップJSONを書き出しました', 'Backup JSON Exported'),
+      tx(
+        `${matches.length}試合分の記録をダウンロードしました（PC⇔スマホ移行用）。`,
+        `Downloaded ${matches.length} match record(s) for device backup or migration.`
+      )
+    );
+  }, [matches, accountId, showToast, tx]);
+
+  const handleImportBackup = useCallback(
+    async (file: File) => {
+      try {
+        const rawText = await file.text();
+        const parsed = parseMatchesBackupJson(rawText, heroMap, itemMap);
+        const { merged, addedCount, updatedCount } = mergeImportedMatches(matches, parsed.matches);
+
+        setMatches(merged);
+        if (!selectedMatchId || !merged.some((m) => m.id === selectedMatchId)) {
+          setSelectedMatchId(merged[0]?.id || null);
+        } else if (addedCount > 0 && matches.length === 0) {
+          setSelectedMatchId(merged[0]?.id || null);
+        }
+        if (!accountId.trim() && parsed.accountId) {
+          setAccountId(parsed.accountId);
+        }
+        setResultFilter('ALL');
+        setHeroFilter(null);
+        setActivePage('analyzer');
+
+        showToast(
+          tx('バックアップJSONを復元しました', 'Backup JSON Restored'),
+          tx(
+            `新規追加 ${addedCount}件 / 更新 ${updatedCount}件（合計 ${merged.length}試合）を読み込みました。`,
+            `Added ${addedCount} and updated ${updatedCount} match(es) (${merged.length} total).`
+          )
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : tx('JSON形式が不正です', 'Invalid JSON format');
+        showToast(tx('バックアップ読込エラー', 'Backup Import Error'), msg, true);
+      }
+    },
+    [accountId, heroMap, itemMap, matches, selectedMatchId, showToast, tx]
+  );
+
+  const handleRefreshLatest = useCallback(() => {
+    const trimmed = accountId.trim();
+    if (!trimmed || isFetchingApi) return;
+    setActivePage('analyzer');
+    void handleFetchAccountHistory(trimmed, 10);
+  }, [accountId, isFetchingApi, handleFetchAccountHistory]);
 
   const heroDictCount = Object.keys(heroMap).length || Object.keys(BUILTIN_HERO_ID_MAP).length;
   const itemDictCount = Object.keys(itemMap).length;
+  const hasAccountId = Boolean(accountId.trim());
 
   return (
     <div className="min-h-screen bg-dl-bg text-slate-200">
@@ -856,23 +1044,65 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Navigation Bar */}
-      <header className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sm:sticky sm:top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-              {tx('Deadlock 戦績アナライザー', 'Deadlock Match Analyzer')}
-            </h1>
+      {/* Top Navigation Bar (Compact on Mobile + Collapsible Utility Drawer) */}
+      <header className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4">
+          {/* Row 1 on mobile / Left group on lg */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+                {tx('Deadlock 戦績アナライザー', 'Deadlock Match Analyzer')}
+              </h1>
+
+              {/* Mobile-only right controls: Language toggle + Hamburger drawer */}
+              <div className="flex items-center gap-1.5 md:hidden shrink-0">
+                <div
+                  role="group"
+                  aria-label={tx('表示言語切替', 'Language selector')}
+                  className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-dl-bg border border-dl-border"
+                >
+                  {SUPPORTED_LANGUAGES.map((opt) => (
+                    <button
+                      key={`m-${opt.code}`}
+                      type="button"
+                      aria-pressed={lang === opt.code}
+                      onClick={() => setLang(opt.code)}
+                      className={`px-2 py-1 rounded-md text-[10px] font-bold transition cursor-pointer whitespace-nowrap ${
+                        lang === opt.code
+                          ? 'bg-dl-amber text-black'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {opt.shortLabel}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  id="btn-mobile-menu"
+                  type="button"
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="mobile-action-drawer"
+                  aria-label={tx('メニューを開閉', 'Toggle menu')}
+                  onClick={() => setMobileMenuOpen((prev) => !prev)}
+                  className="p-1.5 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber transition cursor-pointer"
+                >
+                  {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
 
             <nav
               aria-label={tx('メインビュー切替', 'Main navigation')}
-              className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full"
             >
               <button
                 id="nav-analyzer-tab"
                 type="button"
-                onClick={() => setActivePage('analyzer')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                onClick={() => {
+                  setActivePage('analyzer');
+                  setMobileMenuOpen(false);
+                }}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   activePage === 'analyzer'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -884,8 +1114,11 @@ export default function App() {
               <button
                 id="nav-meta-tab"
                 type="button"
-                onClick={() => setActivePage('meta')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                onClick={() => {
+                  setActivePage('meta');
+                  setMobileMenuOpen(false);
+                }}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   activePage === 'meta'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -897,8 +1130,11 @@ export default function App() {
               <button
                 id="nav-items-tab"
                 type="button"
-                onClick={() => setActivePage('items')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                onClick={() => {
+                  setActivePage('items');
+                  setMobileMenuOpen(false);
+                }}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   activePage === 'items'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -910,8 +1146,11 @@ export default function App() {
               <button
                 id="nav-macro-tab"
                 type="button"
-                onClick={() => setActivePage('macro')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                onClick={() => {
+                  setActivePage('macro');
+                  setMobileMenuOpen(false);
+                }}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   activePage === 'macro'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -923,7 +1162,8 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Desktop/Tablet Utility Controls */}
+          <div className="hidden md:flex flex-wrap items-center gap-2 shrink-0">
             {/* Language Switcher */}
             <div
               id="lang-switcher"
@@ -952,6 +1192,19 @@ export default function App() {
               ))}
             </div>
 
+            {hasAccountId && (
+              <button
+                id="btn-header-refresh"
+                type="button"
+                disabled={isFetchingApi}
+                onClick={handleRefreshLatest}
+                className="px-2.5 py-2 rounded-lg text-xs font-semibold bg-dl-card text-dl-spirit border border-dl-spirit/40 hover:bg-dl-spirit/10 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isFetchingApi ? 'animate-spin' : ''}`} />
+                <span>{tx('最新再取得', 'Refresh Latest')}</span>
+              </button>
+            )}
+
             <button
               id="btn-load-sample"
               type="button"
@@ -962,10 +1215,7 @@ export default function App() {
               className="px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="sm:hidden">{tx('サンプル5試合読込', 'Load Sample (5)')}</span>
-              <span className="hidden sm:inline">
-                {tx('サンプル試合データ（5試合分）を読み込む', 'Load Sample Matches (5)')}
-              </span>
+              <span>{tx('サンプル5試合読込', 'Load Sample (5)')}</span>
             </button>
             <button
               id="btn-clear-data"
@@ -978,23 +1228,149 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {/* Collapsible Mobile Utility Drawer */}
+        {mobileMenuOpen && (
+          <div
+            id="mobile-action-drawer"
+            className="md:hidden border-t border-dl-border bg-dl-card/95 px-3 py-3 space-y-2"
+          >
+            <input
+              ref={mobileImportInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  setMobileMenuOpen(false);
+                  void handleImportBackup(file);
+                }
+              }}
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePage('analyzer');
+                  setMobileMenuOpen(false);
+                  handleLoadSample();
+                }}
+                className="px-3 py-2 rounded-lg text-xs font-semibold bg-dl-amber text-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{tx('サンプル5試合読込', 'Load Sample (5)')}</span>
+              </button>
+
+              {hasAccountId ? (
+                <button
+                  type="button"
+                  disabled={isFetchingApi}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleRefreshLatest();
+                  }}
+                  className="px-3 py-2 rounded-lg text-xs font-semibold bg-dl-panel text-dl-spirit border border-dl-spirit/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isFetchingApi ? 'animate-spin' : ''}`} />
+                  <span>{tx('最新戦績を再取得', 'Refresh Latest')}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleClearData();
+                  }}
+                  className="px-3 py-2 rounded-lg text-xs font-medium bg-dl-panel text-slate-300 hover:text-dl-danger border border-dl-border flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{tx('全データ消去', 'Clear Data')}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={matches.length === 0}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleExportBackup();
+                }}
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-dl-panel text-slate-200 border border-dl-border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+              >
+                <Download className="w-3.5 h-3.5 text-dl-amber" />
+                <span>{tx('JSON書出', 'Export JSON')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => mobileImportInputRef.current?.click()}
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-dl-panel text-slate-200 border border-dl-border flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-dl-spirit" />
+                <span>{tx('JSON復元', 'Import JSON')}</span>
+              </button>
+            </div>
+
+            {hasAccountId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleClearData();
+                }}
+                className="w-full px-3 py-2 rounded-lg text-xs font-medium bg-dl-panel text-slate-300 hover:text-dl-danger border border-dl-border flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{tx('全データ消去', 'Clear Data')}</span>
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {activePage === 'meta' ? (
-          <HeroMetaTierView
-            heroMap={heroMap}
-            heroImageMap={heroImageMap}
-            itemMap={itemMap}
-            initialAllRankStats={heroStatsMap}
-          />
+          <Suspense
+            fallback={
+              <div className="bg-dl-panel border border-dl-border rounded-xl p-10 text-center text-xs text-slate-400">
+                {tx('ヒーローTier・統計ビューを読み込み中...', 'Loading Hero Meta & Tiers view...')}
+              </div>
+            }
+          >
+            <HeroMetaTierView
+              heroMap={heroMap}
+              heroImageMap={heroImageMap}
+              itemMap={itemMap}
+              initialAllRankStats={heroStatsMap}
+            />
+          </Suspense>
         ) : activePage === 'items' ? (
-          <ItemEncyclopediaView itemMap={itemMap} />
+          <Suspense
+            fallback={
+              <div className="bg-dl-panel border border-dl-border rounded-xl p-10 text-center text-xs text-slate-400">
+                {tx('アイテム図鑑を読み込み中...', 'Loading Item Encyclopedia...')}
+              </div>
+            }
+          >
+            <ItemEncyclopediaView itemMap={itemMap} />
+          </Suspense>
         ) : activePage === 'macro' ? (
-          <MacroTimelineGuideView
-            selectedMatch={selectedMatch}
-            onJumpToAnalyzer={() => setActivePage('analyzer')}
-          />
+          <Suspense
+            fallback={
+              <div className="bg-dl-panel border border-dl-border rounded-xl p-10 text-center text-xs text-slate-400">
+                {tx('マクロ・時間軸ガイドを読み込み中...', 'Loading Macro & Timeline Guide...')}
+              </div>
+            }
+          >
+            <MacroTimelineGuideView
+              selectedMatch={selectedMatch}
+              onJumpToAnalyzer={() => setActivePage('analyzer')}
+            />
+          </Suspense>
         ) : (
           <>
             <MatchInputSection
@@ -1043,6 +1419,11 @@ export default function App() {
                 resultFilter={resultFilter}
                 heroFilter={heroFilter}
                 heroImageMap={heroImageMap}
+                accountId={accountId}
+                isFetchingApi={isFetchingApi}
+                onRefreshLatest={handleRefreshLatest}
+                onExportBackup={handleExportBackup}
+                onImportBackup={(f) => void handleImportBackup(f)}
                 onResultFilterChange={setResultFilter}
                 onClearHeroFilter={() => setHeroFilter(null)}
                 onSelectMatch={(id) => setSelectedMatchId(id)}
@@ -1059,6 +1440,7 @@ export default function App() {
                 heroItemStats={selectedHeroId ? heroItemStatsByHeroId[selectedHeroId] || null : null}
                 itemMap={itemMap}
                 heroImageMap={heroImageMap}
+                recentAvgRadar={recentAvgRadar}
                 isLoadingRoster={isLoadingRoster}
                 onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
                 onSelectParticipant={handleSelectMatchParticipant}
@@ -1068,6 +1450,7 @@ export default function App() {
                 onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
                 onUpdateMemo={handleUpdateMemo}
                 onUpdateMatch={handleUpdateMatch}
+                onToast={showToast}
               />
             </section>
 

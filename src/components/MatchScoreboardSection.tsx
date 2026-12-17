@@ -24,11 +24,16 @@ import {
   computeRosterMatchContext,
   computeTeamCompositionAnalysis,
   formatDurationMMSS,
-  formatLaneLabel,
   formatSecondsMMSS,
 } from '../utils/deadlockLogic';
 import { HeroIcon } from './DeadlockIcons';
 import { useI18n } from '../i18n';
+import {
+  localizeAccountability,
+  localizeLaneMatchup,
+  localizeMatchTimeline,
+  localizeTeamComposition,
+} from '../i18n/localizeAnalysis';
 
 interface MatchScoreboardSectionProps {
   match: MatchRecord | null;
@@ -71,7 +76,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
   onSelectParticipant,
   onShareMatch,
 }) => {
-  const { tx, formatHeroName } = useI18n();
+  const { lang, tx, isEn, formatHeroName } = useI18n();
   const [isExpanded, setIsExpanded] = useState(true);
   const [subTab, setSubTab] = useState<ScoreboardSubTab>('scoreboard');
   const [rosterSortMode, setRosterSortMode] = useState<'accountability' | 'souls'>('accountability');
@@ -92,27 +97,39 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
   const accountability = useMemo(
     () =>
       match && rosterRecords
-        ? computeRosterAccountabilityBreakdown(match, rosterRecords, heroStatsMap)
+        ? localizeAccountability(
+            computeRosterAccountabilityBreakdown(match, rosterRecords, heroStatsMap),
+            lang
+          ) ?? null
         : null,
-    [match, rosterRecords, heroStatsMap]
+    [match, rosterRecords, heroStatsMap, lang]
   );
 
   const compAnalysis = useMemo(
     () =>
       match && rosterRecords
-        ? computeTeamCompositionAnalysis(match, rosterRecords, heroStatsMap)
+        ? localizeTeamComposition(
+            computeTeamCompositionAnalysis(match, rosterRecords, heroStatsMap),
+            lang
+          )
         : null,
-    [match, rosterRecords, heroStatsMap]
+    [match, rosterRecords, heroStatsMap, lang]
   );
 
   const timelineSummary = useMemo(
-    () => (match && rosterRecords ? computeMatchTimelineComparison(match, rosterRecords) : null),
-    [match, rosterRecords]
+    () =>
+      match && rosterRecords
+        ? localizeMatchTimeline(computeMatchTimelineComparison(match, rosterRecords), lang)
+        : null,
+    [match, rosterRecords, lang]
   );
 
   const laneMatchup = useMemo(
-    () => (match && rosterRecords ? computeLaneMatchupComparison(match, rosterRecords) : null),
-    [match, rosterRecords]
+    () =>
+      match && rosterRecords
+        ? localizeLaneMatchup(computeLaneMatchupComparison(match, rosterRecords), lang)
+        : null,
+    [match, rosterRecords, lang]
   );
 
   if (!match?.matchId) return null;
@@ -208,8 +225,14 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
         <div className="px-4 sm:px-6 py-3 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
           <p>
             {isLoadingRoster
-              ? '全12人分のK/D/A・ダメージ・勝因/敗因＆抗戦スポットライト・レーン対決を自動読み込みしています...'
-              : '全12人のスコアボードを取得できなかった場合は右上の「全12人スコアボードを再読込」から再試行できます。'}
+              ? tx(
+                  '全12人分のK/D/A・ダメージ・勝因/敗因＆抗戦スポットライト・レーン対決を自動読み込みしています...',
+                  'Loading all 12 players (KDA, damage, accountability spotlight & lane matchup)...'
+                )
+              : tx(
+                  '全12人のスコアボードを取得できなかった場合は右上の「全12人スコアボードを再読込」から再試行できます。',
+                  'Could not load the 12-player scoreboard automatically. Click "Load 12-Player Scoreboard" above to retry.'
+                )}
           </p>
         </div>
       ) : (
@@ -222,10 +245,18 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
             >
               <div className="flex items-center gap-2 text-dl-spirit font-semibold">
                 <MousePointerClick className="w-4 h-4 shrink-0" />
-                <span>気になるプレイヤーをクリックすると、下の詳細診断・タイムライン・敵対策・レーン対決がその人視点に切り替わります</span>
+                <span>
+                  {tx(
+                    '気になるプレイヤーをクリックすると、下の詳細診断・タイムライン・敵対策・レーン対決がその人視点に切り替わります',
+                    'Click any player below to switch the Diagnosis Panel, Timeline, Counters & Lane Matchup to their perspective'
+                  )}
+                </span>
               </div>
               <span className="text-[11px] text-slate-300 font-mono">
-                現在表示中: {match.personaName ? `${match.personaName} (${match.hero})` : match.hero}
+                {tx('現在表示中:', 'Viewing:')}{' '}
+                {match.personaName
+                  ? `${match.personaName} (${formatHeroName(match.hero)})`
+                  : formatHeroName(match.hero)}
               </span>
             </div>
 
@@ -233,7 +264,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
             <div
               id="scoreboard-subtabs"
               role="tablist"
-              aria-label="スコアボード表示切替"
+              aria-label={tx('スコアボード表示切替', 'Scoreboard view tabs')}
               className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border"
             >
               <button
@@ -249,7 +280,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>12人スコア・構成有利度</span>
+                <span>{tx('12人スコア・構成有利度', '12-Player Roster & Draft Edge')}</span>
               </button>
               <button
                 id="tab-sb-timeline-lane"
@@ -264,7 +295,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
-                <span>試合中ソウル推移・レーン対決</span>
+                <span>{tx('試合中ソウル推移・レーン対決', 'Soul Timeline & Lane Matchup')}</span>
                 {laneMatchup && (
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
@@ -294,17 +325,20 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-1.5 font-bold text-white">
                         <Trophy className="w-3.5 h-3.5 text-dl-amber shrink-0" />
-                        <span>チーム戦力比較（勝利 vs 敗北）</span>
+                        <span>{tx('チーム戦力比較（勝利 vs 敗北）', 'Team Comparison (Victory vs Defeat)')}</span>
                       </div>
                       <span className="font-mono tabular-nums text-[11px] text-dl-amber">
-                        チーム総ソウル差: +{rosterCtx.soulDiffFromWin.toLocaleString()}
+                        {tx('チーム総ソウル差:', 'Team Soul Gap:')} +{rosterCtx.soulDiffFromWin.toLocaleString()}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] font-mono tabular-nums">
                       <div className="rounded-md bg-dl-vitality/8 border border-dl-vitality/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-sans font-bold text-dl-vitality">
-                          勝利チーム計{compAnalysis?.playerTeamResult === 'Win' ? ' (自軍)' : ' (相手)'}
+                          {tx(
+                            `勝利チーム計${compAnalysis?.playerTeamResult === 'Win' ? ' (自軍)' : ' (相手)'}`,
+                            `Winning Team${compAnalysis?.playerTeamResult === 'Win' ? ' (Ally)' : ' (Enemy)'}`
+                          )}
                         </span>
                         <div className="flex flex-wrap items-center gap-2.5 text-slate-200">
                           <span>{rosterCtx.winTeam.kills} Kills</span>
@@ -315,7 +349,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                       </div>
                       <div className="rounded-md bg-dl-danger/8 border border-dl-danger/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-sans font-bold text-dl-danger">
-                          敗北チーム計{compAnalysis?.playerTeamResult === 'Loss' ? ' (自軍)' : ' (相手)'}
+                          {tx(
+                            `敗北チーム計${compAnalysis?.playerTeamResult === 'Loss' ? ' (自軍)' : ' (相手)'}`,
+                            `Losing Team${compAnalysis?.playerTeamResult === 'Loss' ? ' (Ally)' : ' (Enemy)'}`
+                          )}
                         </span>
                         <div className="flex flex-wrap items-center gap-2.5 text-slate-200">
                           <span>{rosterCtx.lossTeam.kills} Kills</span>
@@ -332,8 +369,8 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         <div style={{ width: `${100 - winSoulSharePct}%` }} className="bg-dl-danger h-full" />
                       </div>
                       <div className="flex justify-between text-[10px] font-mono tabular-nums text-slate-400">
-                        <span>勝利側ソウル占有率 {winSoulSharePct}%</span>
-                        <span>敗北側 {100 - winSoulSharePct}%</span>
+                        <span>{tx(`勝利側ソウル占有率 ${winSoulSharePct}%`, `Win Team Soul Share ${winSoulSharePct}%`)}</span>
+                        <span>{tx(`敗北側 ${100 - winSoulSharePct}%`, `Loss Team ${100 - winSoulSharePct}%`)}</span>
                       </div>
                     </div>
 
@@ -342,16 +379,18 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <div className="flex items-center gap-1.5 text-[11px] font-bold text-white">
                             <Scale className="w-3.5 h-3.5 text-dl-spirit shrink-0" />
-                            <span>構成有利度（時間帯別パワーバランス）</span>
+                            <span>
+                              {tx('構成有利度（時間帯別パワーバランス）', 'Team Composition Power Balance (By Phase)')}
+                            </span>
                           </div>
                           <div className="text-[11px] font-mono tabular-nums text-slate-300">
-                            総合:{' '}
+                            {tx('総合:', 'Overall:')}{' '}
                             <span className="text-dl-vitality font-bold">
-                              勝利側 {compAnalysis.overallWinTeamPct}%
+                              {tx(`勝利側 ${compAnalysis.overallWinTeamPct}%`, `Win ${compAnalysis.overallWinTeamPct}%`)}
                             </span>
                             <span className="text-slate-500 mx-1.5">/</span>
                             <span className="text-dl-danger font-bold">
-                              敗北側 {compAnalysis.overallLossTeamPct}%
+                              {tx(`敗北側 ${compAnalysis.overallLossTeamPct}%`, `Loss ${compAnalysis.overallLossTeamPct}%`)}
                             </span>
                           </div>
                         </div>
@@ -365,10 +404,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           {compAnalysis.phases.map((phase) => {
                             const winLeadText =
                               phase.advantageSide === 'win'
-                                ? '勝利側有利'
+                                ? tx('勝利側有利', 'Win Team Edge')
                                 : phase.advantageSide === 'loss'
-                                  ? '敗北側有利'
-                                  : 'ほぼ互角';
+                                  ? tx('敗北側有利', 'Loss Team Edge')
+                                  : tx('ほぼ互角', 'Even Draft');
                             const leadTextColor =
                               phase.advantageSide === 'win'
                                 ? 'text-dl-vitality'
@@ -390,11 +429,11 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                   </div>
                                   <div className="flex items-center gap-2 font-mono tabular-nums text-[11px]">
                                     <span className="text-dl-vitality font-bold">
-                                      勝利 {phase.winTeamPct}%
+                                      {tx(`勝利 ${phase.winTeamPct}%`, `Win ${phase.winTeamPct}%`)}
                                     </span>
                                     <span className="text-slate-500">vs</span>
                                     <span className="text-dl-danger font-bold">
-                                      {phase.lossTeamPct}% 敗北
+                                      {tx(`${phase.lossTeamPct}% 敗北`, `${phase.lossTeamPct}% Loss`)}
                                     </span>
                                   </div>
                                 </div>
@@ -427,13 +466,19 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           {[
                             {
                               key: 'win',
-                              title: `勝利チーム構成${compAnalysis.playerTeamResult === 'Win' ? ' (自軍)' : ' (相手)'}`,
+                              title: tx(
+                                `勝利チーム構成${compAnalysis.playerTeamResult === 'Win' ? ' (自軍)' : ' (相手)'}`,
+                                `Winning Comp${compAnalysis.playerTeamResult === 'Win' ? ' (Ally)' : ' (Enemy)'}`
+                              ),
                               titleColor: 'text-dl-vitality',
                               profile: compAnalysis.winTeamProfile,
                             },
                             {
                               key: 'loss',
-                              title: `敗北チーム構成${compAnalysis.playerTeamResult === 'Loss' ? ' (自軍)' : ' (相手)'}`,
+                              title: tx(
+                                `敗北チーム構成${compAnalysis.playerTeamResult === 'Loss' ? ' (自軍)' : ' (相手)'}`,
+                                `Losing Comp${compAnalysis.playerTeamResult === 'Loss' ? ' (Ally)' : ' (Enemy)'}`
+                              ),
                               titleColor: 'text-dl-danger',
                               profile: compAnalysis.lossTeamProfile,
                             },
@@ -442,7 +487,8 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                               <div className="flex flex-wrap items-baseline justify-between gap-2">
                                 <span className={`font-bold ${side.titleColor}`}>{side.title}</span>
                                 <span className="font-mono tabular-nums text-[10px] text-slate-400">
-                                  バランス {side.profile.balanceScore}/100 · 平均勝率 {side.profile.avgHeroWinRatePct.toFixed(1)}%
+                                  {tx('バランス', 'Balance')} {side.profile.balanceScore}/100 · {tx('平均勝率', 'Avg WR')}{' '}
+                                  {side.profile.avgHeroWinRatePct.toFixed(1)}%
                                 </span>
                               </div>
                               <div className="text-[10.5px] text-slate-200 font-medium">
@@ -451,13 +497,17 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                               <div className="text-[10.5px] text-slate-400 space-y-0.5 leading-relaxed">
                                 {side.profile.strengths.slice(0, 2).map((s, idx) => (
                                   <div key={idx}>
-                                    <span className="text-dl-vitality font-semibold">+ 強み: </span>
+                                    <span className="text-dl-vitality font-semibold">
+                                      + {tx('強み:', 'Strength:')}{' '}
+                                    </span>
                                     {s}
                                   </div>
                                 ))}
                                 {side.profile.weaknesses.slice(0, 2).map((w, idx) => (
                                   <div key={idx}>
-                                    <span className="text-dl-amber font-semibold">- 課題: </span>
+                                    <span className="text-dl-amber font-semibold">
+                                      - {tx('課題:', 'Weakness:')}{' '}
+                                    </span>
                                     {w}
                                   </div>
                                 ))}
@@ -480,11 +530,17 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                       <div className="flex items-center gap-2">
                         <Scale className="w-4 h-4 text-dl-amber shrink-0" />
                         <h3 className="text-xs sm:text-sm font-bold text-white">
-                          勝因・敗因 ＆ 抗戦スポットライト（誰のおかげで勝ち・誰のせいで負けたか）
+                          {tx(
+                            '勝因・敗因 ＆ 抗戦スポットライト（誰のおかげで勝ち・誰のせいで負けたか）',
+                            'Win / Loss Accountability Spotlight (Carries, Liabilities & Top Resisters)'
+                          )}
                         </h3>
                       </div>
                       <span className="text-[10px] font-mono text-slate-400">
-                        クリックでそのプレイヤー視点の6軸自責診断へ切替
+                        {tx(
+                          'クリックでそのプレイヤー視点の6軸自責診断へ切替',
+                          'Click any card to switch to their 6-Metric Diagnosis'
+                        )}
                       </span>
                     </div>
 
@@ -516,8 +572,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           )}
                           <div className="min-w-0">
                             <span className="font-bold">
-                              あなたの立ち位置（{accountability.currentPlayerVerdict.result === 'Win' ? '勝利側' : '敗北側'} 第
-                              {accountability.currentPlayerVerdict.teamRank}位 / {accountability.currentPlayerVerdict.roleLabel}）:
+                              {tx(
+                                `あなたの立ち位置（${accountability.currentPlayerVerdict.result === 'Win' ? '勝利側' : '敗北側'} 第${accountability.currentPlayerVerdict.teamRank}位 / ${accountability.currentPlayerVerdict.roleLabel}）:`,
+                                `Your Standing (${accountability.currentPlayerVerdict.result === 'Win' ? 'Winning Side' : 'Losing Side'} #${accountability.currentPlayerVerdict.teamRank} / ${accountability.currentPlayerVerdict.roleLabel}):`
+                              )}
                             </span>{' '}
                             <span className="leading-relaxed">
                               {accountability.currentPlayerResistanceSummary}
@@ -527,14 +585,27 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         <div className="font-mono tabular-nums text-[10px] shrink-0 text-right">
                           {accountability.currentPlayerVerdict.result === 'Loss' ? (
                             <>
-                              <span>抗戦 {accountability.currentPlayerVerdict.resistanceScore}点</span>
+                              <span>
+                                {tx(
+                                  `抗戦 ${accountability.currentPlayerVerdict.resistanceScore}点`,
+                                  `Resist ${accountability.currentPlayerVerdict.resistanceScore}`
+                                )}
+                              </span>
                               <span className="text-slate-500 mx-1">·</span>
                               <span className={accountability.currentPlayerIsCulprit ? 'text-dl-danger font-bold' : 'text-slate-300'}>
-                                負荷 {accountability.currentPlayerVerdict.burdenScore}
+                                {tx(
+                                  `負荷 ${accountability.currentPlayerVerdict.burdenScore}`,
+                                  `Burden ${accountability.currentPlayerVerdict.burdenScore}`
+                                )}
                               </span>
                             </>
                           ) : (
-                            <span>勝利寄与 {accountability.currentPlayerVerdict.impactScore}点</span>
+                            <span>
+                              {tx(
+                                `勝利寄与 ${accountability.currentPlayerVerdict.impactScore}点`,
+                                `Win Impact ${accountability.currentPlayerVerdict.impactScore}`
+                              )}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -548,10 +619,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className="font-bold text-dl-vitality flex items-center gap-1.5">
                               <Trophy className="w-3.5 h-3.5 shrink-0" />
-                              勝利側：誰のおかげで勝ったか（立役者 TOP）
+                              {tx('勝利側：誰のおかげで勝ったか（立役者 TOP）', 'Winning Side: Top Win Drivers')}
                             </span>
                             <span className="font-mono text-[10px] text-slate-400">
-                              勝利チーム上位貢献
+                              {tx('勝利チーム上位貢献', 'Top Impact')}
                             </span>
                           </div>
 
@@ -575,18 +646,21 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     <HeroIcon heroId={vp.heroId} heroName={vp.hero} heroImageMap={heroImageMap} size="xs" />
                                     <div className="min-w-0">
                                       <div className="text-[11px] font-bold text-white truncate">
-                                        {vp.hero.split(' (')[0]}
+                                        {formatHeroName(vp.hero)}
                                         {vp.personaName ? ` (${vp.personaName})` : ''}
-                                        {vp.isCurrentPlayer && <span className="ml-1.5 text-[10px] text-dl-amber">[あなた]</span>}
+                                        {vp.isCurrentPlayer && (
+                                          <span className="ml-1.5 text-[10px] text-dl-amber">{tx('[あなた]', '[You]')}</span>
+                                        )}
                                       </div>
                                       <div className="text-[10px] font-mono tabular-nums text-slate-400">
-                                        {vp.kills}/{vp.deaths}/{vp.assists} · 与ダメ{vp.dmgSharePct}% · 対物{vp.objSharePct}% · KP {vp.kpPct}%
+                                        {vp.kills}/{vp.deaths}/{vp.assists} · {tx(`与ダメ${vp.dmgSharePct}%`, `Dmg ${vp.dmgSharePct}%`)} ·{' '}
+                                        {tx(`対物${vp.objSharePct}%`, `Obj ${vp.objSharePct}%`)} · KP {vp.kpPct}%
                                       </div>
                                     </div>
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className="block font-mono tabular-nums text-xs font-bold text-dl-vitality">
-                                      {vp.impactScore}点
+                                      {tx(`${vp.impactScore}点`, `${vp.impactScore} pts`)}
                                     </span>
                                     <span className="block text-[9.5px] text-slate-400">{vp.roleLabel}</span>
                                   </div>
@@ -595,7 +669,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                   <div className="h-full bg-dl-vitality" style={{ width: `${vp.impactScore}%` }} />
                                 </div>
                                 <div className="text-[10.5px] text-slate-200 leading-snug">
-                                  勝因: {vp.primaryReason}
+                                  {tx('勝因:', 'Key Factor:')} {vp.primaryReason}
                                 </div>
                               </button>
                             ))}
@@ -605,7 +679,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         {accountability.winWeakLinks.length > 0 && (
                           <div className="pt-2 border-t border-dl-border/60 text-[10.5px] text-slate-300 space-y-1">
                             <span className="font-semibold text-dl-amber block">
-                              勝利側の要改善・乗り枠（味方キャリーに救われた側）:
+                              {tx(
+                                '勝利側の要改善・乗り枠（味方キャリーに救われた側）:',
+                                'Winning Side Weak Links (Carried to Victory):'
+                              )}
                             </span>
                             {accountability.winWeakLinks.map((wl) => (
                               <button
@@ -615,12 +692,14 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 className="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded bg-dl-card/50 border border-dl-border/60 hover:border-dl-amber cursor-pointer"
                               >
                                 <span className="truncate">
-                                  <strong className="text-white">{wl.hero.split(' (')[0]}</strong>
-                                  {wl.isCurrentPlayer && <span className="ml-1 text-dl-amber font-bold">[あなた]</span>}
+                                  <strong className="text-white">{formatHeroName(wl.hero)}</strong>
+                                  {wl.isCurrentPlayer && (
+                                    <span className="ml-1 text-dl-amber font-bold">{tx('[あなた]', '[You]')}</span>
+                                  )}
                                   <span className="text-slate-400 ml-1.5">· {wl.primaryReason}</span>
                                 </span>
                                 <span className="font-mono tabular-nums text-dl-amber shrink-0">
-                                  負荷 {wl.burdenScore}
+                                  {tx(`負荷 ${wl.burdenScore}`, `Burden ${wl.burdenScore}`)}
                                 </span>
                               </button>
                             ))}
@@ -634,10 +713,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className="font-bold text-dl-danger flex items-center gap-1.5">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                              敗北側：誰のせいで負けたか（敗戦負荷ワースト）
+                              {tx('敗北側：誰のせいで負けたか（敗戦負荷ワースト）', 'Losing Side: Primary Loss Liabilities')}
                             </span>
                             <span className="font-mono text-[10px] text-slate-400">
-                              負荷度・デス占有ベース
+                              {tx('負荷度・デス占有ベース', 'Burden & Death Share')}
                             </span>
                           </div>
 
@@ -656,23 +735,26 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2 min-w-0">
                                     <span className="font-mono tabular-nums text-[10.5px] font-bold text-dl-danger shrink-0">
-                                      要因{idx + 1}
+                                      {tx(`要因${idx + 1}`, `#${idx + 1}`)}
                                     </span>
                                     <HeroIcon heroId={cp.heroId} heroName={cp.hero} heroImageMap={heroImageMap} size="xs" />
                                     <div className="min-w-0">
                                       <div className="text-[11px] font-bold text-white truncate">
-                                        {cp.hero.split(' (')[0]}
+                                        {formatHeroName(cp.hero)}
                                         {cp.personaName ? ` (${cp.personaName})` : ''}
-                                        {cp.isCurrentPlayer && <span className="ml-1.5 text-[10px] text-dl-amber">[あなた]</span>}
+                                        {cp.isCurrentPlayer && (
+                                          <span className="ml-1.5 text-[10px] text-dl-amber">{tx('[あなた]', '[You]')}</span>
+                                        )}
                                       </div>
                                       <div className="text-[10px] font-mono tabular-nums text-slate-400">
-                                        {cp.kills}/{cp.deaths}/{cp.assists} · デス占有{cp.deathSharePct}% · 与ダメ{cp.dmgSharePct}% · KP {cp.kpPct}%
+                                        {cp.kills}/{cp.deaths}/{cp.assists} · {tx(`デス占有${cp.deathSharePct}%`, `Death Share ${cp.deathSharePct}%`)} ·{' '}
+                                        {tx(`与ダメ${cp.dmgSharePct}%`, `Dmg ${cp.dmgSharePct}%`)} · KP {cp.kpPct}%
                                       </div>
                                     </div>
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className="block font-mono tabular-nums text-xs font-bold text-dl-danger">
-                                      負荷 {cp.burdenScore}
+                                      {tx(`負荷 ${cp.burdenScore}`, `Burden ${cp.burdenScore}`)}
                                     </span>
                                     <span className="block text-[9.5px] text-slate-400">{cp.roleLabel}</span>
                                   </div>
@@ -681,7 +763,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                   <div className="h-full bg-dl-danger" style={{ width: `${cp.burdenScore}%` }} />
                                 </div>
                                 <div className="text-[10.5px] text-rose-200/95 leading-snug">
-                                  主な敗因: {cp.primaryReason}
+                                  {tx('主な敗因:', 'Main Factor:')} {cp.primaryReason}
                                 </div>
                               </button>
                             ))}
@@ -693,9 +775,11 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           <div className="flex items-center justify-between text-[10.5px]">
                             <span className="font-bold text-dl-spirit flex items-center gap-1.5">
                               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                              敗北側で最も抗った人（抗戦MVP）
+                              {tx('敗北側で最も抗った人（抗戦MVP）', 'Losing Side Hardest Resisters (Resist MVP)')}
                             </span>
-                            <span className="font-mono text-[10px] text-slate-400">粘り・抗戦スコア</span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {tx('粘り・抗戦スコア', 'Resistance Score')}
+                            </span>
                           </div>
                           {accountability.lossResisters.map((rs, rIdx) => (
                             <button
@@ -713,8 +797,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 <HeroIcon heroId={rs.heroId} heroName={rs.hero} heroImageMap={heroImageMap} size="xs" />
                                 <div className="min-w-0">
                                   <div className="font-semibold truncate">
-                                    {rs.hero.split(' (')[0]}
-                                    {rs.isCurrentPlayer && <span className="ml-1.5 text-dl-amber font-bold">[あなた]</span>}
+                                    {formatHeroName(rs.hero)}
+                                    {rs.isCurrentPlayer && (
+                                      <span className="ml-1.5 text-dl-amber font-bold">{tx('[あなた]', '[You]')}</span>
+                                    )}
                                     <span className="text-slate-400 font-normal ml-1.5">
                                       ({rs.kills}/{rs.deaths}/{rs.assists})
                                     </span>
@@ -723,7 +809,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 </div>
                               </div>
                               <span className="font-mono tabular-nums font-bold text-dl-spirit shrink-0">
-                                抗戦 {rs.resistanceScore}点
+                                {tx(`抗戦 ${rs.resistanceScore}点`, `Resist ${rs.resistanceScore}`)}
                               </span>
                             </button>
                           ))}
@@ -736,7 +822,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                 {/* 12-Player Grid Sort Toggle + 6 vs 6 Roster */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="text-slate-400">
-                    全12人詳細（行クリックでそのプレイヤーの自責6指標に切替）
+                    {tx(
+                      '全12人詳細（行クリックでそのプレイヤーの自責6指標に切替）',
+                      'All 12 Players (click any row to inspect their 6-Metric Diagnosis)'
+                    )}
                   </span>
                   <div className="inline-flex items-center rounded-md bg-dl-card border border-dl-border p-0.5 text-[10px]">
                     <button
@@ -748,7 +837,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           : 'text-slate-300 hover:text-white'
                       }`}
                     >
-                      貢献・戦犯順
+                      {tx('貢献・戦犯順', 'By Impact / Accountability')}
                     </button>
                     <button
                       type="button"
@@ -759,7 +848,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           : 'text-slate-300 hover:text-white'
                       }`}
                     >
-                      ソウル順
+                      {tx('ソウル順', 'By Souls')}
                     </button>
                   </div>
                 </div>
@@ -769,7 +858,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                   {[
                     {
                       key: 'win',
-                      label: '勝利チーム (VICTORY)',
+                      label: tx('勝利チーム (VICTORY)', 'Winning Team (VICTORY)'),
                       list:
                         rosterSortMode === 'accountability' && accountability
                           ? accountability.winDrivers
@@ -783,7 +872,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                     },
                     {
                       key: 'loss',
-                      label: '敗北チーム (DEFEAT)',
+                      label: tx('敗北チーム (DEFEAT)', 'Losing Team (DEFEAT)'),
                       list:
                         rosterSortMode === 'accountability' && accountability
                           ? accountability.lossPlayers
@@ -801,9 +890,13 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                     return (
                     <div key={group.key} className="space-y-1.5">
                       <div className={`px-2.5 py-1 rounded border text-[10px] font-bold flex items-center justify-between ${group.badgeClass}`}>
-                        <span>{group.label} ({group.list.length}人)</span>
+                        <span>
+                          {group.label} ({tx(`${group.list.length}人`, `${group.list.length}`)})
+                        </span>
                         <span className="font-normal opacity-80">
-                          {group.key === 'win' ? '上ほど勝因MVP' : '上ほど抗戦 · 下ほど戦犯要因'}
+                          {group.key === 'win'
+                            ? tx('上ほど勝因MVP', 'Higher = Carry MVP')
+                            : tx('上ほど抗戦 · 下ほど戦犯要因', 'Top = Resisted · Bottom = Liability')}
                         </span>
                       </div>
                       <div className="space-y-1.5">
@@ -812,7 +905,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           const isSoulLead = Boolean(pl.accountId && pl.accountId === topSoulsAllId);
                           const isDmgLead = Boolean(pl.accountId && pl.accountId === topDmgAllId);
                           const isObjLead = Boolean(pl.accountId && pl.accountId === topObjAllId);
-                          const laneTag = getShortLaneTag(pl.assignedLane);
+                          const laneTag = getShortLaneTag(pl.assignedLane, isEn);
                           const v = verdictById.get(pl.id);
                           const roleColor =
                             v?.roleKey === 'win_mvp' || v?.roleKey === 'win_key'
@@ -869,20 +962,20 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                   />
                                   <div className="min-w-0 space-y-0.5">
                                     <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
-                                      <span className="truncate">{pl.hero}</span>
+                                      <span className="truncate">{formatHeroName(pl.hero)}</span>
                                       {isSoulLead && (
                                         <span className="text-[9px] px-1 py-0.2 rounded bg-dl-amber/15 border border-dl-amber/40 text-dl-amber font-semibold shrink-0">
-                                          総ソウル1位
+                                          {tx('総ソウル1位', 'Top Souls')}
                                         </span>
                                       )}
                                       {isDmgLead && (
                                         <span className="text-[9px] px-1 py-0.2 rounded bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit font-semibold shrink-0">
-                                          与ダメ1位
+                                          {tx('与ダメ1位', 'Top Damage')}
                                         </span>
                                       )}
                                       {isObjLead && (
                                         <span className="text-[9px] px-1 py-0.2 rounded bg-dl-weapon/15 border border-dl-weapon/40 text-dl-weapon font-semibold shrink-0">
-                                          対物1位
+                                          {tx('対物1位', 'Top Obj')}
                                         </span>
                                       )}
                                     </div>
@@ -911,11 +1004,11 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                   {isCurrent ? (
                                     <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-dl-amber text-black text-[10px] font-bold shrink-0">
                                       <Check className="w-3 h-3" />
-                                      診断中
+                                      {tx('診断中', 'Active')}
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded bg-dl-panel border border-dl-border text-slate-300 group-hover:border-dl-spirit group-hover:text-dl-spirit text-[10px] font-semibold transition shrink-0">
-                                      <span>切替</span>
+                                      <span>{tx('切替', 'Inspect')}</span>
                                       <ArrowRight className="w-3 h-3" />
                                     </span>
                                   )}
@@ -934,10 +1027,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                   </div>
                                   <span className={`font-mono tabular-nums font-bold shrink-0 ${roleColor}`}>
                                     {v.roleKey === 'loss_culprit'
-                                      ? `負荷${v.burdenScore}`
+                                      ? tx(`負荷${v.burdenScore}`, `Burden ${v.burdenScore}`)
                                       : group.key === 'loss'
-                                        ? `抗戦${v.resistanceScore}`
-                                        : `${v.impactScore}点`}
+                                        ? tx(`抗戦${v.resistanceScore}`, `Resist ${v.resistanceScore}`)
+                                        : tx(`${v.impactScore}点`, `${v.impactScore} pts`)}
                                   </span>
                                 </div>
                               )}
@@ -959,17 +1052,23 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                     <div className="flex items-center gap-2">
                       <Activity className="w-4 h-4 text-dl-amber shrink-0" />
                       <h3 className="text-xs sm:text-sm font-bold text-white">
-                        試合中チーム総ソウル差の推移（勝利チーム基準）
+                        {tx('試合中チーム総ソウル差の推移（勝利チーム基準）', 'Team Soul Lead Timeline (Winning Team Perspective)')}
                       </h3>
                     </div>
                     {timelineSummary && (
                       <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums">
                         <span className="text-dl-vitality">
-                          勝利側最大リード +{timelineSummary.maxWinLeadSouls.toLocaleString()} ({timelineSummary.maxWinLeadMinute})
+                          {tx(
+                            `勝利側最大リード +${timelineSummary.maxWinLeadSouls.toLocaleString()} (${timelineSummary.maxWinLeadMinute})`,
+                            `Win Team Peak Lead +${timelineSummary.maxWinLeadSouls.toLocaleString()} (${timelineSummary.maxWinLeadMinute})`
+                          )}
                         </span>
                         {timelineSummary.maxLossLeadSouls > 0 && (
                           <span className="text-dl-danger">
-                            敗北側最大リード +{timelineSummary.maxLossLeadSouls.toLocaleString()} ({timelineSummary.maxLossLeadMinute})
+                            {tx(
+                              `敗北側最大リード +${timelineSummary.maxLossLeadSouls.toLocaleString()} (${timelineSummary.maxLossLeadMinute})`,
+                              `Loss Team Peak Lead +${timelineSummary.maxLossLeadSouls.toLocaleString()} (${timelineSummary.maxLossLeadMinute})`
+                            )}
                           </span>
                         )}
                       </div>
@@ -978,7 +1077,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
 
                   {!timelineSummary ? (
                     <p className="text-xs text-slate-400 py-4 text-center">
-                      この試合には時間帯別スナップショットデータ（stats[]）が含まれていません。
+                      {tx(
+                        'この試合には時間帯別スナップショットデータ（stats[]）が含まれていません。',
+                        'No periodic match snapshots (stats[]) are available for this match.'
+                      )}
                     </p>
                   ) : (
                     (() => {
@@ -1021,14 +1123,14 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           {/* Active point readout */}
                           <div className="rounded-md bg-dl-panel/85 border border-dl-border/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                             <span className="font-sans font-bold text-white">
-                              {activePt.minuteLabel} 時点の戦況
+                              {tx(`${activePt.minuteLabel} 時点の戦況`, `Match State at ${activePt.minuteLabel}`)}
                             </span>
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                               <span className="text-dl-vitality">
-                                勝利側 {activePt.winTeamSouls.toLocaleString()}
+                                {tx('勝利側', 'Win Side')} {activePt.winTeamSouls.toLocaleString()}
                               </span>
                               <span className="text-dl-danger">
-                                敗北側 {activePt.lossTeamSouls.toLocaleString()}
+                                {tx('敗北側', 'Loss Side')} {activePt.lossTeamSouls.toLocaleString()}
                               </span>
                               <span
                                 className={
@@ -1037,13 +1139,16 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     : 'text-dl-danger font-bold'
                                 }
                               >
-                                差 {activePt.winLeadSouls >= 0 ? `+${activePt.winLeadSouls.toLocaleString()}` : activePt.winLeadSouls.toLocaleString()}
+                                {tx('差', 'Diff')} {activePt.winLeadSouls >= 0 ? `+${activePt.winLeadSouls.toLocaleString()}` : activePt.winLeadSouls.toLocaleString()}
                               </span>
                               {activePt.playerSouls !== null && (
                                 <span className="text-dl-amber">
-                                  対象プレイヤー {activePt.playerSouls.toLocaleString()}
+                                  {tx('対象プレイヤー', 'Selected')} {activePt.playerSouls.toLocaleString()}
                                   {activePt.laneOppAvgSouls !== null
-                                    ? ` vs 対面平均 ${activePt.laneOppAvgSouls.toLocaleString()}`
+                                    ? tx(
+                                        ` vs 対面平均 ${activePt.laneOppAvgSouls.toLocaleString()}`,
+                                        ` vs Lane Opp Avg ${activePt.laneOppAvgSouls.toLocaleString()}`
+                                      )
                                     : ''}
                                 </span>
                               )}
@@ -1055,7 +1160,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                             viewBox={`0 0 ${W} ${H}`}
                             className="w-full h-52 select-none overflow-visible"
                             role="img"
-                            aria-label="試合中のチーム間ソウル差グラフ"
+                            aria-label={tx('試合中のチーム間ソウル差グラフ', 'In-match team soul lead timeline graph')}
                           >
                             <defs>
                               <linearGradient id="timelineLeadGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1150,7 +1255,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                     <div className="flex items-center gap-2">
                       <Swords className="w-4 h-4 text-dl-spirit shrink-0" />
                       <h3 className="text-xs sm:text-sm font-bold text-white">
-                        レーン対面比較（序盤レーニング評価）
+                        {tx('レーン対面比較（序盤レーニング評価）', 'Lane Matchup Comparison (Early Laning)')}
                       </h3>
                     </div>
                     {laneMatchup && (
@@ -1158,7 +1263,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         <span className="text-slate-300">
                           {laneMatchup.laneLabel} · {laneMatchup.snapshotMinuteLabel}
                           {laneMatchup.firstGuardianFallSec
-                            ? ` (1stタワー ${formatSecondsMMSS(laneMatchup.firstGuardianFallSec)})`
+                            ? tx(
+                                ` (1stタワー ${formatSecondsMMSS(laneMatchup.firstGuardianFallSec)})`,
+                                ` (1st Guardian ${formatSecondsMMSS(laneMatchup.firstGuardianFallSec)})`
+                              )
                             : ''}
                         </span>
                         <span
@@ -1179,7 +1287,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
 
                   {!laneMatchup ? (
                     <p className="text-xs text-slate-400 py-3">
-                      この試合には割り当てレーン（assigned_lane）情報が記録されていません。
+                      {tx(
+                        'この試合には割り当てレーン（assigned_lane）情報が記録されていません。',
+                        'Assigned lane metadata is not available for this match.'
+                      )}
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -1189,7 +1300,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         </p>
                         <div className="font-mono tabular-nums text-[11px] text-slate-300 shrink-0 text-right space-y-0.5">
                           <div>
-                            総ソウル(中立・キル込){' '}
+                            {tx('総ソウル(中立・キル込)', 'Total Souls (incl. Neutral/Kills)')}{' '}
                             <strong className="text-dl-vitality">{laneMatchup.allySouls10m.toLocaleString()}</strong>
                             <span className="mx-1.5 text-slate-500">vs</span>
                             <strong className="text-dl-danger">{laneMatchup.enemySouls10m.toLocaleString()}</strong>
@@ -1197,7 +1308,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           {typeof laneMatchup.allyLaneOrbSouls === 'number' &&
                             typeof laneMatchup.enemyLaneOrbSouls === 'number' && (
                               <div className="text-[10px] text-slate-400">
-                                純レーン+オーブ(中立・キル除外){' '}
+                                {tx('純レーン+オーブ(中立・キル除外)', 'Pure Lane + Orbs (excl. Neutral/Kills)')}{' '}
                                 <strong className="text-dl-spirit">
                                   {laneMatchup.allyLaneOrbSouls.toLocaleString()}
                                 </strong>
@@ -1213,12 +1324,12 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {[
                           {
-                            title: `自軍レーン (${formatLaneLabel(laneMatchup.laneId)})`,
+                            title: tx(`自軍レーン (${laneMatchup.laneLabel})`, `Ally Lane (${laneMatchup.laneLabel})`),
                             rows: laneMatchup.allies,
                             accent: 'text-dl-vitality border-dl-vitality/30 bg-dl-vitality/8',
                           },
                           {
-                            title: `相手対面レーン`,
+                            title: tx('相手対面レーン', 'Opposing Lane'),
                             rows: laneMatchup.enemies,
                             accent: 'text-dl-danger border-dl-danger/30 bg-dl-danger/8',
                           },
@@ -1244,10 +1355,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     />
                                     <div className="min-w-0">
                                       <div className="font-semibold text-white truncate flex items-center gap-1.5">
-                                        <span className="truncate">{row.hero.split(' (')[0]}</span>
+                                        <span className="truncate">{formatHeroName(row.hero)}</span>
                                         {row.isCurrent && (
                                           <span className="px-1.5 py-0.2 rounded bg-dl-amber text-black text-[9px] font-bold shrink-0">
-                                            対象
+                                            {tx('対象', 'Selected')}
                                           </span>
                                         )}
                                       </div>
@@ -1265,12 +1376,18 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     </div>
                                     {typeof row.laneCreepOrbSouls10m === 'number' && (
                                       <div className="text-[10px] text-slate-400">
-                                        純レーン {row.laneCreepOrbSouls10m.toLocaleString()}
+                                        {tx('純レーン', 'Lane')} {row.laneCreepOrbSouls10m.toLocaleString()}
                                         {typeof row.neutralKills10m === 'number' && row.neutralKills10m > 0
-                                          ? ` · 中立${row.neutralKills10m}(+${(row.neutralSouls10m || 0).toLocaleString()})`
+                                          ? tx(
+                                              ` · 中立${row.neutralKills10m}(+${(row.neutralSouls10m || 0).toLocaleString()})`,
+                                              ` · Neutrals ${row.neutralKills10m} (+${(row.neutralSouls10m || 0).toLocaleString()})`
+                                            )
                                           : ''}
                                         {typeof row.playerKillSouls10m === 'number' && row.playerKillSouls10m >= 150
-                                          ? ` · キル+${row.playerKillSouls10m.toLocaleString()}`
+                                          ? tx(
+                                              ` · キル+${row.playerKillSouls10m.toLocaleString()}`,
+                                              ` · Kills +${row.playerKillSouls10m.toLocaleString()}`
+                                            )
                                           : ''}
                                       </div>
                                     )}

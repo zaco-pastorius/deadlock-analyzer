@@ -1,5 +1,5 @@
-import React from 'react';
-import { Trash2, X } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Download, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import type { MatchRecord } from '../types/deadlock';
 import { formatDurationMMSS, getDurationMinutesFloat } from '../utils/deadlockLogic';
 import { useI18n } from '../i18n';
@@ -13,6 +13,11 @@ interface MatchListPanelProps {
   resultFilter: 'ALL' | 'Win' | 'Loss';
   heroFilter: string | null;
   heroImageMap?: Record<number, string> | null;
+  accountId?: string;
+  isFetchingApi?: boolean;
+  onRefreshLatest?: () => void;
+  onExportBackup?: () => void;
+  onImportBackup?: (file: File) => void;
   onResultFilterChange: (f: 'ALL' | 'Win' | 'Loss') => void;
   onClearHeroFilter: () => void;
   onSelectMatch: (id: string) => void;
@@ -26,12 +31,18 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
   resultFilter,
   heroFilter,
   heroImageMap,
+  accountId = '',
+  isFetchingApi = false,
+  onRefreshLatest,
+  onExportBackup,
+  onImportBackup,
   onResultFilterChange,
   onClearHeroFilter,
   onSelectMatch,
   onDeleteMatch,
 }) => {
   const { tx, formatHeroName } = useI18n();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uniqueAccountIds = Array.from(
     new Set(matches.map((m) => m.accountId).filter((id): id is string => Boolean(id)))
   );
@@ -40,7 +51,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
 
   return (
     <div className="lg:col-span-5 bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-5 flex flex-col">
-      <div className="flex items-start justify-between gap-3 mb-3">
+      <div className="flex items-start justify-between gap-3 mb-2.5">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-base font-bold text-white">{tx('記録済み試合一覧', 'Recorded Matches')}</h2>
@@ -63,6 +74,65 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
             : tx(`${matches.length} / ${totalCount} 試合`, `${matches.length} / ${totalCount}`)}
         </span>
       </div>
+
+      {/* Sync & JSON Backup Utility Strip */}
+      {(onRefreshLatest || onExportBackup || onImportBackup) && (
+        <div className="flex flex-wrap items-center gap-1.5 pb-2.5 mb-2.5 border-b border-dl-border/60">
+          {onRefreshLatest && accountId.trim().length > 0 && (
+            <button
+              id="btn-refresh-latest"
+              type="button"
+              disabled={isFetchingApi}
+              onClick={onRefreshLatest}
+              className="px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/40 text-[11px] font-semibold text-dl-spirit hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3 h-3 ${isFetchingApi ? 'animate-spin' : ''}`} />
+              <span>{tx('最新戦績を更新', 'Refresh Latest')}</span>
+            </button>
+          )}
+          {onExportBackup && (
+            <button
+              id="btn-export-backup"
+              type="button"
+              disabled={totalCount === 0}
+              onClick={onExportBackup}
+              className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] font-medium text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              title={tx('記録データをJSONファイルに書き出し（PC・スマホ間の引き継ぎ用）', 'Export recorded matches to JSON backup')}
+            >
+              <Download className="w-3 h-3 text-dl-amber" />
+              <span>{tx('バックアップ保存', 'Export JSON')}</span>
+            </button>
+          )}
+          {onImportBackup && (
+            <>
+              <input
+                ref={fileInputRef}
+                id="input-import-backup"
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    onImportBackup(file);
+                  }
+                  e.target.value = '';
+                }}
+              />
+              <button
+                id="btn-import-backup"
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] font-medium text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                title={tx('JSONバックアップファイルから復元・統合', 'Restore or merge matches from JSON backup')}
+              >
+                <Upload className="w-3 h-3 text-dl-vitality" />
+                <span>{tx('復元', 'Import JSON')}</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-dl-border/70">
