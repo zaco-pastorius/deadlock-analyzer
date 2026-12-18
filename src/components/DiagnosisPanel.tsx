@@ -153,6 +153,7 @@ function getSlotDotClass(slot: BuildTimelineItem['slot']): string {
 }
 
 import { useI18n } from '../i18n';
+import { trackEvent } from '../utils/analytics';
 
 export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   match,
@@ -437,7 +438,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           <button
             id="btn-open-share-card"
             type="button"
-            onClick={() => setShowShareModal(true)}
+            onClick={() => { trackEvent('share_card', lang); setShowShareModal(true); }}
             className="px-3 py-2 rounded-lg bg-dl-card border border-dl-amber/45 text-dl-amberLight hover:bg-dl-amber hover:text-black transition flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             <ImageIcon className="w-3.5 h-3.5" />

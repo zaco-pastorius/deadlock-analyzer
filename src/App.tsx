@@ -69,6 +69,7 @@ import { DiagnosisPanel } from './components/DiagnosisPanel';
 import { TrendChartAndHeroTable } from './components/TrendChartAndHeroTable';
 import { GuideArticleSection } from './components/GuideArticleSection';
 import { SiteFooter } from './components/SiteFooter';
+import { trackEvent } from './utils/analytics';
 
 const HeroMetaTierView = lazy(() =>
   import('./components/HeroMetaTierView').then((m) => ({ default: m.HeroMetaTierView }))
@@ -176,6 +177,18 @@ export default function App() {
   );
 
   useEffect(() => {
+    trackEvent('pageview', lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (activePage === 'meta') trackEvent('view_meta', lang);
+    else if (activePage === 'items') trackEvent('view_items', lang);
+    else if (activePage === 'macro') trackEvent('view_macro', lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePage]);
+
+  useEffect(() => {
     clearSavedAccountId();
     clearSavedMatchesStorage();
     void handleSyncDictionaries(false);
@@ -259,6 +272,7 @@ export default function App() {
   };
 
   const handleLoadSample = () => {
+    trackEvent('load_sample', lang);
     const sample = sortMatchesNewestFirst(createSampleMatches());
     setMatches(sample);
     setSelectedMatchId(sample[0]?.id || null);
@@ -319,6 +333,7 @@ export default function App() {
   };
 
   const handleAddManualMatch = (record: MatchRecord) => {
+    trackEvent('manual_submit', lang);
     setMatches((prev) => sortMatchesNewestFirst([record, ...prev]));
     setSelectedMatchId(record.id);
     setResultFilter('ALL');
@@ -355,6 +370,7 @@ export default function App() {
     limit: number,
     knownPersonaName?: string | null
   ) => {
+    trackEvent('api_fetch', lang);
     const trimmedInput = rawAccId.trim();
     if (!trimmedInput) {
       const errMsg = tx(
@@ -568,6 +584,7 @@ export default function App() {
   };
 
   const handleFetchSingleMatch = async (matchId: string, rawAccId: string) => {
+    trackEvent('api_fetch', lang);
     const parsedMatch = normalizeMatchId(matchId);
     if (!parsedMatch.valid) {
       const errMsg = tx(
@@ -760,6 +777,7 @@ export default function App() {
   };
 
   const handleCopyPrompt = async (text: string) => {
+    trackEvent('copy_prompt', lang);
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
@@ -940,6 +958,7 @@ export default function App() {
   );
 
   const handleExportBackup = useCallback(() => {
+    trackEvent('backup_export', lang);
     if (matches.length === 0) {
       showToast(
         tx('書き出すデータがありません', 'No Matches to Export'),
@@ -971,6 +990,7 @@ export default function App() {
 
   const handleImportBackup = useCallback(
     async (file: File) => {
+    trackEvent('backup_import', lang);
       try {
         const rawText = await file.text();
         const parsed = parseMatchesBackupJson(rawText, heroMap, itemMap);
