@@ -776,4 +776,86 @@ export interface ItemGuideEntry {
   commentary: string;
 }
 
+export interface PlayerHeroCareerStats {
+  heroId: number | null;
+  hero: string;
+  games: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  timePlayedSec: number;
+  avgDurationMin: number;
+  lastPlayedSec: number | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  avgKills: number;
+  avgDeaths: number;
+  avgAssists: number;
+  avgKda: string;
+  avgSpm: number;
+  avgObj: number;
+  heroDmgPerMin: number;
+  objDmgPerMin: number;
+  lhPerMin: number;
+  deniesPerMatch: number;
+  deniesPer10: number;
+  deathsPer10: number;
+  kaPer10: number;
+  creepsPerMin: number | null;
+  damagePerSoul: number | null;
+  damageTakenPerMin: number | null;
+  damageMitigatedPerMin: number | null;
+  accuracyPct: number | null;
+  critShotRatePct: number | null;
+  mvpRank1: number;
+  mvpTop3: number;
+  mvpRatedMatches: number;
+  source: 'api' | 'sample' | 'loaded';
+}
 
+export interface HeroCareerMetricComparison {
+  key: 'spm' | 'survival' | 'heroDmg' | 'objDmg' | 'farmLh' | 'combatKa';
+  label: string;
+  playerValueText: string;
+  benchmarkValueText: string;
+  /** Positive is always better (for deaths/10m, lower deaths = positive diffPct). */
+  diffPct: number;
+  /** Visual bar fill 0-100 where 50 = benchmark parity. */
+  scorePct: number;
+  tone: 'good' | 'neutral' | 'warn' | 'bad';
+}
+
+export interface HeroCareerRecentForm {
+  recentGames: number;
+  recentWins: number;
+  recentWinRate: number;
+  winRateDeltaPct: number;
+  recentAvgSpm: number;
+  spmDelta: number;
+  recentAvgKda: string;
+  trend: 'rising' | 'steady' | 'cooling';
+  summary: string;
+}
+
+export interface HeroCareerInsightReport {
+  heroId: number | null;
+  hero: string;
+  roleKey: HeroRoleKey;
+  roleLabel: string;
+  roleShortLabel: string;
+  combatStyleLabel: string;
+  siegeCapabilityLabel: string;
+  confidenceTier: 'high' | 'medium' | 'low';
+  confidenceLabel: string;
+  playstyleTitle: string;
+  playstyleSummary: string;
+  winRateBenchmarkPct: number;
+  winRateDiffPct: number;
+  metrics: HeroCareerMetricComparison[];
+  strengths: string[];
+  weaknesses: string[];
+  adviceList: { title: string; detail: string }[];
+  recentForm: HeroCareerRecentForm | null;
+  aiCoachingPrompt: string;
+}

@@ -17,6 +17,7 @@ import type {
   ItemGuideStat,
   MatchRecord,
   MatchTimeSnapshot,
+  PlayerHeroCareerStats,
   RankTierFilterKey,
   RawItemEntry,
   SteamPlayerSearchCandidate,
@@ -1563,4 +1564,147 @@ export async function fetchAllItemGuidesFromApi(): Promise<ItemGuideEntry[]> {
   });
 
   return entries.sort((a, b) => a.tier - b.tier || a.cost - b.cost || a.displayName.localeCompare(b.displayName));
+}
+
+interface RawPlayerHeroStatsRow {
+  account_id?: number;
+  hero_id?: number;
+  matches_played?: number;
+  last_played?: number;
+  time_played?: number;
+  wins?: number;
+  kills?: number;
+  deaths?: number;
+  assists?: number;
+  total_player_damage?: number;
+  total_player_damage_taken?: number;
+  total_boss_damage?: number;
+  denies_per_match?: number;
+  kills_per_min?: number;
+  deaths_per_min?: number;
+  assists_per_min?: number;
+  denies_per_min?: number;
+  networth_per_min?: number;
+  last_hits_per_min?: number;
+  damage_per_min?: number;
+  damage_per_soul?: number;
+  damage_mitigated_per_min?: number;
+  damage_taken_per_min?: number;
+  creeps_per_min?: number;
+  obj_damage_per_min?: number;
+  accuracy?: number;
+  crit_shot_rate?: number;
+  mvp_rank_counts?: number[];
+  mvp_rated_matches?: number;
+}
+
+export async function fetchPlayerCareerHeroStatsFromApi(params: {
+  accountId: string;
+  heroMap?: Record<number, string>;
+}): Promise<PlayerHeroCareerStats[]> {
+  const parsed = normalizeSteamAccountId(params.accountId);
+  if (!parsed.valid) return [];
+
+  const url = `${API_BASE}/v1/players/hero-stats?account_ids=${encodeURIComponent(parsed.accountId)}`;
+  const raw = await fetchJsonWithTimeout<RawPlayerHeroStatsRow[]>(url, 15000);
+  if (!Array.isArray(raw)) return [];
+
+  const toPct = (v: unknown): number | null => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    const pct = n <= 1.0001 ? n * 100 : n;
+    return Math.round(pct * 10) / 10;
+  };
+
+  const rows: PlayerHeroCareerStats[] = [];
+  for (const r of raw) {
+    const games = Math.max(0, Math.round(Number(r.matches_played) || 0));
+    const heroId = Number(r.hero_id);
+    if (games <= 0 || !Number.isFinite(heroId)) continue;
+
+    const wins = Math.max(0, Math.min(games, Math.round(Number(r.wins) || 0)));
+    const losses = Math.max(0, games - wins);
+    const kills = Math.max(0, Math.round(Number(r.kills) || 0));
+    const deaths = Math.max(0, Math.round(Number(r.deaths) || 0));
+    const assists = Math.max(0, Math.round(Number(r.assists) || 0));
+    const timePlayedSec = Math.max(0, Math.round(Number(r.time_played) || 0));
+    const totalMins = timePlayedSec > 0 ? timePlayedSec / 60 : games * 30;
+    const avgDurationMin = Math.round((totalMins / games) * 10) / 10;
+
+    const totalBossDamage = Math.max(0, Number(r.total_boss_damage) || 0);
+    const totalPlayerDamage = Math.max(0, Number(r.total_player_damage) || 0);
+
+    const kPerMin = Number.isFinite(Number(r.kills_per_min)) ? Number(r.kills_per_min) : kills / Math.max(1, totalMins);
+    const dPerMin = Number.isFinite(Number(r.deaths_per_min)) ? Number(r.deaths_per_min) : deaths / Math.max(1, totalMins);
+    const aPerMin = Number.isFinite(Number(r.assists_per_min)) ? Number(r.assists_per_min) : assists / Math.max(1, totalMins);
+    const deniesPerMin = Number.isFinite(Number(r.denies_per_min)) ? Number(r.denies_per_min) : 0;
+    const deniesPerMatch = Number.isFinite(Number(r.denies_per_match))
+      ? Math.round(Number(r.denies_per_match) * 10) / 10
+      : Math.round(deniesPerMin * avgDurationMin * 10) / 10;
+
+    const avgSpm = Math.round(Number(r.networth_per_min) || 0);
+    const heroDmgPerMin = Math.round(
+      Number.isFinite(Number(r.damage_per_min)) ? Number(r.damage_per_min) : totalPlayerDamage / Math.max(1, totalMins)
+    );
+    const objDmgPerMin = Math.round(
+      Number.isFinite(Number(r.obj_damage_per_min)) ? Number(r.obj_damage_per_min) : totalBossDamage / Math.max(1, totalMins)
+    );
+    const avgObj = Math.round(totalBossDamage > 0 ? totalBossDamage / games : objDmgPerMin * avgDurationMin);
+    const lhPerMin = Math.round((Number(r.last_hits_per_min) || 0) * 100) / 100;
+
+    const mvpCounts = Array.isArray(r.mvp_rank_counts) ? r.mvp_rank_counts : [];
+    const mvpRank1 = Math.max(0, Math.round(Number(mvpCounts[0]) || 0));
+    const mvpTop3 =
+      mvpRank1 +
+      Math.max(0, Math.round(Number(mvpCounts[1]) || 0)) +
+      Math.max(0, Math.round(Number(mvpCounts[2]) || 0));
+    const mvpRatedMatches = Math.max(0, Math.round(Number(r.mvp_rated_matches) || 0));
+
+    const hero = resolveHeroName(
+      { heroId },
+      params.heroMap || BUILTIN_HERO_ID_MAP
+    );
+
+    rows.push({
+      heroId,
+      hero,
+      games,
+      wins,
+      losses,
+      winRate: Math.round((wins / games) * 100),
+      timePlayedSec,
+      avgDurationMin,
+      lastPlayedSec: Number.isFinite(Number(r.last_played)) && Number(r.last_played) > 0 ? Math.round(Number(r.last_played)) : null,
+      kills,
+      deaths,
+      assists,
+      avgKills: Math.round((kills / games) * 10) / 10,
+      avgDeaths: Math.round((deaths / games) * 10) / 10,
+      avgAssists: Math.round((assists / games) * 10) / 10,
+      avgKda: ((kills + assists) / Math.max(1, deaths)).toFixed(2),
+      avgSpm,
+      avgObj,
+      heroDmgPerMin,
+      objDmgPerMin,
+      lhPerMin,
+      deniesPerMatch,
+      deniesPer10: Math.round(deniesPerMin * 100) / 10,
+      deathsPer10: Math.round(dPerMin * 100) / 10,
+      kaPer10: Math.round((kPerMin + aPerMin) * 100) / 10,
+      creepsPerMin: Number.isFinite(Number(r.creeps_per_min)) ? Math.round(Number(r.creeps_per_min) * 10) / 10 : null,
+      damagePerSoul: Number.isFinite(Number(r.damage_per_soul)) ? Math.round(Number(r.damage_per_soul) * 100) / 100 : null,
+      damageTakenPerMin: Number.isFinite(Number(r.damage_taken_per_min)) ? Math.round(Number(r.damage_taken_per_min)) : null,
+      damageMitigatedPerMin: Number.isFinite(Number(r.damage_mitigated_per_min))
+        ? Math.round(Number(r.damage_mitigated_per_min))
+        : null,
+      accuracyPct: toPct(r.accuracy),
+      critShotRatePct: toPct(r.crit_shot_rate),
+      mvpRank1,
+      mvpTop3,
+      mvpRatedMatches,
+      source: 'api',
+    });
+  }
+
+  return rows.sort((a, b) => b.games - a.games || b.winRate - a.winRate || b.avgSpm - a.avgSpm);
 }

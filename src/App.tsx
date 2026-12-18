@@ -14,17 +14,17 @@ import {
 } from 'lucide-react';
 import { BUILTIN_HERO_ID_MAP } from './data/heroes';
 import { resolveBuiltinHeroId } from './data/heroProfiles';
-import { createSampleMatches } from './data/sampleMatches';
+import { createSampleCareerHeroStats, createSampleMatches } from './data/sampleMatches';
 import { SUPPORTED_LANGUAGES, useI18n } from './i18n';
 import type {
   HeroCommunityBenchmark,
   HeroItemStatsSnapshot,
   ItemDictionaryEntry,
   MatchRecord,
+  PlayerHeroCareerStats,
   SteamPlayerSearchCandidate,
 } from './types/deadlock';
 import {
-  computeHeroStats,
   computeKpiSummary,
   evaluateMatch,
   isLikelySteamIdInput,
@@ -32,10 +32,12 @@ import {
   normalizeSteamAccountId,
   sortMatchesNewestFirst,
 } from './utils/deadlockLogic';
+import { buildCareerRowsFromMatches } from './utils/heroCareerInsights';
 import { computeRecentAverageRadar } from './utils/objectives';
 import {
   fetchAccountMatchesFromApi,
   fetchHeroItemStatsFromApi,
+  fetchPlayerCareerHeroStatsFromApi,
   fetchSingleMatchFromApi,
   fetchSteamProfilesByIds,
   searchSteamPlayersByName,
@@ -112,6 +114,9 @@ export default function App() {
   const [isSyncingDict, setIsSyncingDict] = useState<boolean>(false);
   const [isFetchingApi, setIsFetchingApi] = useState<boolean>(false);
   const [isLoadingRoster, setIsLoadingRoster] = useState<boolean>(false);
+  const [careerHeroStats, setCareerHeroStats] = useState<PlayerHeroCareerStats[]>([]);
+  const [isLoadingCareerStats, setIsLoadingCareerStats] = useState<boolean>(false);
+  const [careerPlayerLabel, setCareerPlayerLabel] = useState<string | null>(null);
   const [matchRosters, setMatchRosters] = useState<Record<string, MatchRecord[]>>({});
   const [playerCandidates, setPlayerCandidates] = useState<SteamPlayerSearchCandidate[]>([]);
   const [isSearchingPlayers, setIsSearchingPlayers] = useState<boolean>(false);
@@ -130,6 +135,37 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const autoRosterAttemptedRef = useRef<Set<string>>(new Set());
   const autoProfileEnrichedRef = useRef<Set<string>>(new Set());
+  const careerFetchSeqRef = useRef<number>(0);
+
+  const loadCareerHeroStatsForAccount = useCallback(
+    async (
+      targetAccountId: string,
+      opts?: { heroMapOverride?: Record<number, string>; playerLabel?: string | null }
+    ) => {
+      const parsed = normalizeSteamAccountId(targetAccountId);
+      if (!parsed.valid) return;
+      const seq = ++careerFetchSeqRef.current;
+      setIsLoadingCareerStats(true);
+      try {
+        const rows = await fetchPlayerCareerHeroStatsFromApi({
+          accountId: parsed.accountId,
+          heroMap: opts?.heroMapOverride || heroMap,
+        });
+        if (careerFetchSeqRef.current !== seq) return;
+        setCareerHeroStats(rows);
+        setCareerPlayerLabel(opts?.playerLabel || `ID: ${parsed.accountId}`);
+      } catch {
+        if (careerFetchSeqRef.current !== seq) return;
+        // Silently fall back to loaded-match hero stats when career API fails
+        setCareerHeroStats([]);
+      } finally {
+        if (careerFetchSeqRef.current === seq) {
+          setIsLoadingCareerStats(false);
+        }
+      }
+    },
+    [heroMap]
+  );
 
   const showToast = useCallback((title: string, message: string, isError = false) => {
     setToast({ visible: true, title, message, isError });
@@ -273,22 +309,30 @@ export default function App() {
 
   const handleLoadSample = () => {
     trackEvent('load_sample', lang);
+    careerFetchSeqRef.current += 1;
     const sample = sortMatchesNewestFirst(createSampleMatches());
     setMatches(sample);
+    setCareerHeroStats(createSampleCareerHeroStats());
+    setCareerPlayerLabel(null);
+    setIsLoadingCareerStats(false);
     setSelectedMatchId(sample[0]?.id || null);
     setResultFilter('ALL');
     setHeroFilter(null);
     showToast(
       tx('サンプルデータを読み込みました', 'Sample Matches Loaded'),
       tx(
-        '最新順（#1 ウォーデン 51:04 → #2 ナース・ハロウ 32:29 ...）で表示しています。',
-        'Showing 5 sample matches newest first (#1 Warden 51:04 → #2 Nurse Harrow 32:29 ...).'
+        '最新順（#1 ウォーデン 51:04 → #2 ナース・ハロウ 32:29 ...）と通算ヒーロー戦績を表示しています。',
+        'Showing 5 sample matches newest first (#1 Warden 51:04 → #2 Nurse Harrow 32:29 ...) with career hero stats.'
       )
     );
   };
 
   const handleClearData = () => {
+    careerFetchSeqRef.current += 1;
     setMatches([]);
+    setCareerHeroStats([]);
+    setCareerPlayerLabel(null);
+    setIsLoadingCareerStats(false);
     setSelectedMatchId(null);
     setMatchRosters({});
     autoRosterAttemptedRef.current.clear();
@@ -497,7 +541,9 @@ export default function App() {
         setDictStatusNote(itemRes.note);
       }
 
-      const [result, profileMap] = await Promise.all([
+      const careerSeq = ++careerFetchSeqRef.current;
+      setIsLoadingCareerStats(true);
+      const [result, profileMap, fetchedCareerRows] = await Promise.all([
         fetchAccountMatchesFromApi({
           accountId: accId,
           limit,
@@ -509,9 +555,18 @@ export default function App() {
         resolvedPersonaName
           ? Promise.resolve({ [accId]: resolvedPersonaName } as Record<string, string>)
           : fetchSteamProfilesByIds([accId]),
+        fetchPlayerCareerHeroStatsFromApi({
+          accountId: accId,
+          heroMap: currentHeroMap,
+        }).catch(() => [] as PlayerHeroCareerStats[]),
       ]);
 
       const finalPersonaName = resolvedPersonaName || profileMap[result.accountId] || profileMap[accId] || null;
+      if (careerFetchSeqRef.current === careerSeq) {
+        setCareerHeroStats(fetchedCareerRows);
+        setCareerPlayerLabel(finalPersonaName || `ID: ${result.accountId}`);
+        setIsLoadingCareerStats(false);
+      }
 
       if (result.accountId !== accountId) {
         handleAccountIdChange(result.accountId);
@@ -573,6 +628,7 @@ export default function App() {
       showToast(tx('API取得エラー', 'API Fetch Error'), msg, true);
     } finally {
       setIsFetchingApi(false);
+      setIsLoadingCareerStats(false);
     }
   };
 
@@ -658,6 +714,12 @@ export default function App() {
       setSelectedMatchId(match.id);
       setResultFilter('ALL');
       setHeroFilter(null);
+      if (match.accountId) {
+        void loadCareerHeroStatsForAccount(match.accountId, {
+          heroMapOverride: currentHeroMap,
+          playerLabel: match.personaName || `ID: ${match.accountId}`,
+        });
+      }
 
       const heroDisp = formatHeroName(match.hero);
       const playerLabel = match.personaName
@@ -774,6 +836,11 @@ export default function App() {
     setMatches(nextMatches);
     setSelectedMatchId(replacement.id);
     setHeroFilter(null);
+    if (replacement.accountId) {
+      void loadCareerHeroStatsForAccount(replacement.accountId, {
+        playerLabel: replacement.personaName || `ID: ${replacement.accountId}`,
+      });
+    }
   };
 
   const handleCopyPrompt = async (text: string) => {
@@ -951,7 +1018,7 @@ export default function App() {
   }, [selectedMatch?.matchId, matchRosters]);
 
   const kpi = useMemo(() => computeKpiSummary(matches), [matches]);
-  const heroRows = useMemo(() => computeHeroStats(matches), [matches]);
+  const loadedHeroRows = useMemo(() => buildCareerRowsFromMatches(matches), [matches]);
   const recentAvgRadar = useMemo(
     () => computeRecentAverageRadar(matches, (m) => evaluateMatch(m, heroStatsMap), 10),
     [matches, heroStatsMap]
@@ -1002,8 +1069,12 @@ export default function App() {
         } else if (addedCount > 0 && matches.length === 0) {
           setSelectedMatchId(merged[0]?.id || null);
         }
+        const effectiveAccId = parsed.accountId || accountId.trim();
         if (!accountId.trim() && parsed.accountId) {
           setAccountId(parsed.accountId);
+        }
+        if (effectiveAccId) {
+          void loadCareerHeroStatsForAccount(effectiveAccId);
         }
         setResultFilter('ALL');
         setHeroFilter(null);
@@ -1021,7 +1092,7 @@ export default function App() {
         showToast(tx('バックアップ読込エラー', 'Backup Import Error'), msg, true);
       }
     },
-    [accountId, heroMap, itemMap, matches, selectedMatchId, showToast, tx]
+    [accountId, heroMap, itemMap, loadCareerHeroStatsForAccount, matches, selectedMatchId, showToast, tx, lang]
   );
 
   const handleRefreshLatest = useCallback(() => {
@@ -1477,13 +1548,18 @@ export default function App() {
             <TrendChartAndHeroTable
               matches={matches}
               selectedMatchId={selectedMatchId}
-              heroRows={heroRows}
+              careerHeroRows={careerHeroStats}
+              loadedHeroRows={loadedHeroRows}
+              isLoadingCareerStats={isLoadingCareerStats}
+              careerPlayerLabel={careerPlayerLabel}
+              heroStatsMap={heroStatsMap}
               activeHeroFilter={heroFilter}
               heroImageMap={heroImageMap}
               onSelectMatch={(id) => setSelectedMatchId(id)}
               onToggleHeroFilter={(hero) =>
                 setHeroFilter((prev) => (prev === hero ? null : hero))
               }
+              onCopyPrompt={(text) => void handleCopyPrompt(text)}
             />
 
             <GuideArticleSection
