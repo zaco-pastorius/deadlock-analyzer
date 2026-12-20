@@ -52,7 +52,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     const siteHost =
       typeof window !== 'undefined' && window.location.host
         ? window.location.host
-        : 'deadlock-analyzer.pages.dev';
+        : 'dlaz.win';
 
     void generateMatchShareCard({
       match,

@@ -101,7 +101,7 @@ export async function generateMatchShareCard(params: {
     recentAvgRadar,
     lang,
     includeIdentity = true,
-    siteHost = 'deadlock-analyzer.pages.dev',
+    siteHost = 'dlaz.win',
   } = params;
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {

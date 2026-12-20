@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://deadlock-analyzer.pages.dev/sitemap.xml
+Sitemap: https://dlaz.win/sitemap.xml

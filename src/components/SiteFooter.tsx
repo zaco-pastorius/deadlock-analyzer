@@ -313,11 +313,11 @@ export const SiteFooter: React.FC = () => {
                       </p>
                       <div className="pt-1 flex flex-wrap gap-2">
                         <a
-                          href="mailto:deadlockanalyzer@gmail.com?subject=%5BDeadlock%20Match%20Analyzer%5D%20Inquiry"
+                          href="mailto:support@dlaz.win?subject=%5BDeadlock%20Match%20Analyzer%5D%20Inquiry"
                           className="px-3.5 py-2 rounded-lg bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition inline-flex items-center gap-1.5"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          <span>Email Us (deadlockanalyzer@gmail.com)</span>
+                          <span>Email Us (support@dlaz.win)</span>
                         </a>
                       </div>
                     </div>
@@ -348,11 +348,11 @@ export const SiteFooter: React.FC = () => {
                       </p>
                       <div className="pt-1 flex flex-wrap gap-2">
                         <a
-                          href="mailto:deadlockanalyzer@gmail.com?subject=%5BDeadlock%E6%88%A6%E7%B8%BE%E3%82%A2%E3%83%8A%E3%83%A9%E3%82%A4%E3%82%B6%E3%83%BC%5D%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"
+                          href="mailto:support@dlaz.win?subject=%5BDeadlock%E6%88%A6%E7%B8%BE%E3%82%A2%E3%83%8A%E3%83%A9%E3%82%A4%E3%82%B6%E3%83%BC%5D%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"
                           className="px-3.5 py-2 rounded-lg bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition inline-flex items-center gap-1.5"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          <span>メールで問い合わせる（deadlockanalyzer@gmail.com）</span>
+                          <span>メールで問い合わせる（support@dlaz.win）</span>
                         </a>
                       </div>
                     </div>
