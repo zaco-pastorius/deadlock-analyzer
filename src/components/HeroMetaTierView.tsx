@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Flame, Loader2, Search, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Flame, Loader2, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import {
   getHeroAllRoles,
   getHeroRoleProfile,
@@ -96,6 +96,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
   const [roleFilter, setRoleFilter] = useState<HeroRoleKey | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('tier');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [statsByRank, setStatsByRank] = useState<
     Partial<Record<RankTierFilterKey, Record<number, HeroCommunityBenchmark>>>
@@ -271,19 +272,19 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
   return (
     <section id="hero-meta-tier-view" className="space-y-6">
       {/* Meta Overview & Rank Selector */}
-      <div className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-dl-border/80">
-          <div className="space-y-1">
+      <div className="bg-dl-panel border border-dl-border rounded-xl p-3.5 sm:p-6 space-y-3 sm:space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-dl-border/80">
+          <div className="space-y-0.5 sm:space-y-1">
             <div className="flex items-center gap-2">
               <Flame className="w-4 h-4 text-dl-amber shrink-0" />
-              <h2 className="text-base sm:text-lg font-bold text-white">
+              <h2 className="text-sm sm:text-lg font-bold text-white leading-snug">
                 {tx(
                   'ランク帯別 ヒーローTier表 ＆ メタ人気ビルド統計',
                   'Hero Meta Tier List & Popular Core Items by Rank'
                 )}
               </h2>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="hidden sm:block text-xs text-slate-400">
               {tx(
                 `Deadlock API の最新集計（${activeRankLabel}）から勝率・ピック率・平均スタッツと各ヒーローの人気コア装備（Tier 2〜4）を確認できます。`,
                 `Live Deadlock API stats (${activeRankLabel}) showing win rates, pick rates, per-minute benchmarks, and popular Tier 2–4 items for every hero.`
@@ -299,45 +300,90 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
           )}
         </div>
 
-        {/* Rank Bracket Tabs */}
-        <div className="space-y-3">
-          <div
-            id="meta-rank-tabs"
-            className="flex flex-wrap gap-1.5"
-            role="tablist"
-            aria-label={tx('ランク帯フィルター', 'Rank bracket filter')}
-          >
-            {RANK_FILTER_OPTIONS.map((opt) => {
-              const isActive = rankFilter === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  id={`rank-tab-${opt.key}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setRankFilter(opt.key)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                    isActive
-                      ? 'bg-dl-amber text-black border-dl-amber'
-                      : 'bg-dl-card border-dl-border text-slate-300 hover:border-slate-500 hover:text-white'
-                  }`}
-                >
-                  <span>{isEn ? opt.enLabel : opt.label}</span>
-                  <span
-                    className={`text-[10px] font-mono ${
-                      isActive ? 'text-black/75' : 'text-slate-400'
+        {/* Rank Bracket Tabs (Horizontal Scroll with Edge Fade on Mobile) */}
+        <div className="space-y-2.5 sm:space-y-3">
+          <div className="relative">
+            <div
+              id="meta-rank-tabs"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 pr-6 sm:pr-0"
+              role="tablist"
+              aria-label={tx('ランク帯フィルター', 'Rank bracket filter')}
+            >
+              {RANK_FILTER_OPTIONS.map((opt) => {
+                const isActive = rankFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    id={`rank-tab-${opt.key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setRankFilter(opt.key)}
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-lg border text-[11px] sm:text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'bg-dl-amber text-black border-dl-amber'
+                        : 'bg-dl-card border-dl-border text-slate-300 hover:border-slate-500 hover:text-white'
                     }`}
                   >
-                    {isEn ? opt.enSub : opt.sub}
-                  </span>
-                </button>
-              );
-            })}
+                    <span>{isEn ? opt.enLabel : opt.label}</span>
+                    <span
+                      className={`hidden sm:inline text-[10px] font-mono ${
+                        isActive ? 'text-black/75' : 'text-slate-400'
+                      }`}
+                    >
+                      {isEn ? opt.enSub : opt.sub}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-dl-panel to-transparent sm:hidden"
+            />
           </div>
 
-          {/* Role + Search + Sort Toolbar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          {/* Mobile Compact Filter Toggle Bar */}
+          {(() => {
+            const activeFilterCount =
+              (roleFilter !== 'ALL' ? 1 : 0) + (searchQuery.trim() ? 1 : 0);
+            const activeRoleMeta = ROLE_OPTIONS.find((r) => r.key === roleFilter);
+            return (
+              <div className="flex items-center justify-between gap-2 md:hidden">
+                <button
+                  id="btn-meta-filter-toggle"
+                  type="button"
+                  aria-expanded={showMobileFilters}
+                  onClick={() => setShowMobileFilters((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    showMobileFilters || activeFilterCount > 0
+                      ? 'bg-dl-spirit/15 border-dl-spirit/50 text-dl-spirit'
+                      : 'bg-dl-card border-dl-border text-slate-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tx('絞り込み・検索', 'Filters & Search')}</span>
+                  {activeFilterCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-dl-amber text-black text-[10px] font-mono font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                  {showMobileFilters ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+
+                <span className="text-[11px] text-slate-400 truncate">
+                  {activeRoleMeta && roleFilter !== 'ALL'
+                    ? isEn
+                      ? activeRoleMeta.enLabel
+                      : activeRoleMeta.label
+                    : tx(`${rows.length}ヒーロー`, `${rows.length} heroes`)}
+                </span>
+              </div>
+            );
+          })()}
+
+          {/* Role + Search + Sort Toolbar (Collapsible on Mobile, Always Open on md+) */}
+          <div className={`${showMobileFilters ? 'flex' : 'hidden md:flex'} flex-col md:flex-row md:items-center justify-between gap-2.5`}>
             <div className="flex flex-wrap gap-1.5">
               {ROLE_OPTIONS.map((opt) => (
                 <button
@@ -358,7 +404,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-none">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="meta-hero-search"
@@ -367,7 +413,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={tx('ヒーロー名検索...', 'Search hero...')}
                   aria-label={tx('ヒーロー名検索', 'Search hero')}
-                  className="pl-8 pr-3 py-1.5 rounded-md bg-dl-bg border border-dl-border text-xs text-white placeholder-slate-500 focus:border-dl-amber focus:outline-none w-44"
+                  className="pl-8 pr-3 py-1.5 rounded-md bg-dl-bg border border-dl-border text-xs text-white placeholder-slate-500 focus:border-dl-amber focus:outline-none w-full sm:w-44"
                 />
               </div>
 
@@ -388,22 +434,23 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
           </div>
         </div>
 
-        {/* S-Tier Highlight Strip */}
+        {/* S-Tier Highlight Strip (Single Scroll Row on Mobile) */}
         {sTierHeroes.length > 0 && (
-          <div className="rounded-lg bg-dl-card/75 border border-dl-amber/30 px-3.5 py-2.5 flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1 font-bold text-dl-amber shrink-0">
+          <div className="rounded-lg bg-dl-card/75 border border-dl-amber/30 px-2.5 sm:px-3.5 py-2 flex items-center gap-2 sm:gap-3 text-xs relative">
+            <span className="inline-flex items-center gap-1 font-bold text-dl-amber shrink-0 text-[11px] sm:text-xs">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>
+              <span className="sm:hidden">{tx('注目S', 'Top S')}</span>
+              <span className="hidden sm:inline">
                 {tx(`${activeRankLabel} 注目Sティア:`, `${activeRankLabel} Top S-Tier:`)}
               </span>
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 pr-4 sm:pr-0">
               {sTierHeroes.map((h) => (
                 <button
                   key={h.heroId}
                   type="button"
                   onClick={() => handleToggleHeroExpand(h)}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-dl-panel border border-dl-border hover:border-dl-amber transition cursor-pointer text-[11px]"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-dl-panel border border-dl-border hover:border-dl-amber transition cursor-pointer text-[11px] whitespace-nowrap shrink-0"
                 >
                   <HeroIcon
                     heroId={h.heroId}

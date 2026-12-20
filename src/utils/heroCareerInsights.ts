@@ -670,7 +670,7 @@ export function analyzeHeroCareer(params: {
       pushAdvice(
         isEn ? 'Layer mitigation before engaging' : '敵の主力ダメージ軸に合わせた耐性を先積み',
         isEn
-          ? `Check whether the fed enemy deals Bullet or Spirit damage before 20m and slot the matching armor/barrier early so you can absorb focus without feeding.`
+          ? `Check whether the fed enemy deals Bullet or Spirit damage before 20m and slot the matching armor/barrier early so you can absorb focus without getting caught out.`
           : `20分前に最も育っている敵が銃火力かスピリット火力かを確認し、対応する防具を先に積むことで前線を張りつつデス数を抑えられます。`
       );
     } else if (roleProfile.role === 'assassin_pick') {

@@ -68,6 +68,12 @@ export function formatHeroNameForLang(heroName: string, lang: Language): string 
   return heroName;
 }
 
+export function formatHeroShortNameForLang(heroName: string, lang: Language): string {
+  if (!heroName) return heroName;
+  if (lang === 'en') return formatHeroNameForLang(heroName, 'en');
+  return heroName.replace(/\s*\([^()]+\)\s*$/, '').trim() || heroName;
+}
+
 export function formatItemNameForLang(
   item: MatchItemEntry | ItemDictionaryEntry | { name: string; enName?: string } | string,
   lang: Language
@@ -144,6 +150,7 @@ interface I18nContextValue {
   setLang: (next: Language) => void;
   tx: (ja: string, en: string) => string;
   formatHeroName: (heroName: string) => string;
+  formatHeroShortName: (heroName: string) => string;
   formatItemName: (
     item: MatchItemEntry | ItemDictionaryEntry | { name: string; enName?: string } | string
   ) => string;
@@ -183,6 +190,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLang,
       tx: (ja: string, en: string) => (lang === 'en' ? en : ja),
       formatHeroName: (heroName: string) => formatHeroNameForLang(heroName, lang),
+      formatHeroShortName: (heroName: string) => formatHeroShortNameForLang(heroName, lang),
       formatItemName: (item) => formatItemNameForLang(item, lang),
       formatRoleShort: (role, fallbackJa) => formatRoleShortForLang(role, lang, fallbackJa),
       formatRoleFull: (role, fallbackJa) => formatRoleFullForLang(role, lang, fallbackJa),

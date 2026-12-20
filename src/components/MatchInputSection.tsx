@@ -71,7 +71,7 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
         <div
           role="tablist"
           aria-label={tx('試合データ入力方法', 'Match input mode')}
-          className="inline-flex rounded-lg bg-dl-bg/70 border border-dl-border p-0.5 gap-1"
+          className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-lg bg-dl-bg/70 border border-dl-border p-0.5 gap-1"
         >
           <button
             id="tab-btn-api"
@@ -79,14 +79,15 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
             role="tab"
             aria-selected={inputMode === 'api'}
             onClick={() => setInputMode('api')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            className={`px-2 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
               inputMode === 'api'
                 ? 'bg-dl-spirit text-black shadow-sm'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
             <Globe className="w-3.5 h-3.5 shrink-0" />
-            <span>{tx('Deadlock API 連携取得', 'Deadlock API Lookup')}</span>
+            <span className="sm:hidden truncate">{tx('API 連携取得', 'API Lookup')}</span>
+            <span className="hidden sm:inline">{tx('Deadlock API 連携取得', 'Deadlock API Lookup')}</span>
           </button>
           <button
             id="tab-btn-manual"
@@ -94,14 +95,15 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
             role="tab"
             aria-selected={inputMode === 'manual'}
             onClick={() => setInputMode('manual')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            className={`px-2 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
               inputMode === 'manual'
                 ? 'bg-dl-amber text-black shadow-sm'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
             <ClipboardEdit className="w-3.5 h-3.5 shrink-0" />
-            <span>{tx('手入力・Walker/アイテム記録', 'Manual Entry & Walker Timeline')}</span>
+            <span className="sm:hidden truncate">{tx('手入力・Walker', 'Manual Entry')}</span>
+            <span className="hidden sm:inline">{tx('手入力・Walker/アイテム記録', 'Manual Entry & Walker Timeline')}</span>
           </button>
         </div>
 

@@ -181,3 +181,67 @@ test('localize* presenters return exact JA originals and 0 Japanese characters i
   const matchTlEn = localizeMatchTimeline(matchTlJa, 'en');
   assertNoJapanese(matchTlEn, 'localizeMatchTimeline');
 });
+
+test('EN accountability & contribution copy uses constructive non-toxic phrasing', () => {
+  const roster = makeSyntheticRoster();
+  const worstLoser = roster[roster.length - 1]; // Shiv 3/11/6 on losing team
+  const diagJa = evaluateMatch(worstLoser, null, roster);
+  const diagEn = localizeMatchEvaluation(diagJa, worstLoser, 'en');
+  const accEn = localizeAccountability(computeRosterAccountabilityBreakdown(worstLoser, roster), 'en')!;
+  const contribEn = localizeContribution(
+    computeMatchContributionAssessment(worstLoser, roster, diagJa),
+    diagEn,
+    worstLoser,
+    'en'
+  );
+
+  // Confirm JA original strings are untouched
+  const accJa = computeRosterAccountabilityBreakdown(worstLoser, roster)!;
+  assert.equal(accJa.lossCulprits[0].roleLabel, '敗戦最大戦犯');
+
+  // Confirm EN uses constructive labels and omits harsh blame terms
+  assert.equal(accEn.lossCulprits[0].roleLabel, 'Biggest Struggle');
+  const serializedEn = JSON.stringify({ accEn, contribEn, diagEn });
+  for (const banned of [/\bCulprit\b/i, /\bLiability\b/i, /\bLiabilities\b/i, /\bBlame\b/i, /\bWeak Link\b/i, /\bCarried\b/i, /\bDifficult Teammates\b/i]) {
+    assert.equal(banned.test(serializedEn), false, `EN copy should not contain harsh wording matching ${banned}`);
+  }
+});
+
+test('formatHeroShortNameForLang and getItemQuickTooltipInfo work cleanly in JA and EN', async () => {
+  const { formatHeroShortNameForLang } = await import('./index');
+  const { getItemQuickTooltipInfo } = await import('../utils/itemGuide');
+
+  assert.equal(formatHeroShortNameForLang('ウォーデン (Warden)', 'ja'), 'ウォーデン');
+  assert.equal(formatHeroShortNameForLang('ウォーデン (Warden)', 'en'), 'Warden');
+  assert.equal(formatHeroShortNameForLang('ナース・ハロウ (Nurse Harrow)', 'ja'), 'ナース・ハロウ');
+
+  const tipJa = getItemQuickTooltipInfo({
+    name: 'オープニングラウンド (Opening Rounds)',
+    slot: 'weapon',
+    cost: 1600,
+    lang: 'ja',
+  });
+  assert.equal(tipJa.jaName, 'オープニングラウンド');
+  assert.equal(tipJa.enName, 'Opening Rounds');
+  assert.ok(tipJa.summary.length > 10);
+
+  const tipEn = getItemQuickTooltipInfo({
+    name: 'オープニングラウンド (Opening Rounds)',
+    slot: 'weapon',
+    cost: 1600,
+    lang: 'en',
+  });
+  assert.equal(tipEn.enName, 'Opening Rounds');
+  assertNoJapanese({ summary: tipEn.summary, buyTiming: tipEn.buyTiming }, 'getItemQuickTooltipInfo(en)');
+
+  const fallbackEn = getItemQuickTooltipInfo({
+    name: '謎のテスト装備 (Mystery Item)',
+    slot: 'vitality',
+    tier: 3,
+    cost: 3200,
+    isActive: true,
+    lang: 'en',
+  });
+  assertNoJapanese({ summary: fallbackEn.summary, buyTiming: fallbackEn.buyTiming }, 'getItemQuickTooltipInfo(en fallback)');
+});
+

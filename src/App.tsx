@@ -1184,7 +1184,7 @@ export default function App() {
 
             <nav
               aria-label={tx('メインビュー切替', 'Main navigation')}
-              className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full"
+              className="grid grid-cols-4 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full"
             >
               <button
                 id="nav-analyzer-tab"
@@ -1193,14 +1193,15 @@ export default function App() {
                   setActivePage('analyzer');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                   activePage === 'analyzer'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span>{tx('戦績・試合診断', 'Match Analyzer')}</span>
+                <BarChart3 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="sm:hidden truncate">{tx('戦績診断', 'Analyze')}</span>
+                <span className="hidden sm:inline">{tx('戦績・試合診断', 'Match Analyzer')}</span>
               </button>
               <button
                 id="nav-meta-tab"
@@ -1209,14 +1210,15 @@ export default function App() {
                   setActivePage('meta');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                   activePage === 'meta'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <Flame className="w-3.5 h-3.5" />
-                <span>{tx('ヒーローTier・統計メタ', 'Hero Meta & Tiers')}</span>
+                <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="sm:hidden truncate">{tx('Tier表', 'Meta')}</span>
+                <span className="hidden sm:inline">{tx('ヒーローTier・統計メタ', 'Hero Meta & Tiers')}</span>
               </button>
               <button
                 id="nav-items-tab"
@@ -1225,14 +1227,15 @@ export default function App() {
                   setActivePage('items');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                   activePage === 'items'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>{tx('全アイテム解説', 'Item Encyclopedia')}</span>
+                <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="sm:hidden truncate">{tx('アイテム', 'Items')}</span>
+                <span className="hidden sm:inline">{tx('全アイテム解説', 'Item Encyclopedia')}</span>
               </button>
               <button
                 id="nav-macro-tab"
@@ -1241,14 +1244,15 @@ export default function App() {
                   setActivePage('macro');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                   activePage === 'macro'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <Compass className="w-3.5 h-3.5" />
-                <span>{tx('マクロ・時間軸ガイド', 'Macro & Timeline')}</span>
+                <Compass className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="sm:hidden truncate">{tx('マクロ', 'Macro')}</span>
+                <span className="hidden sm:inline">{tx('マクロ・時間軸ガイド', 'Macro & Timeline')}</span>
               </button>
             </nav>
           </div>
@@ -1489,78 +1493,116 @@ export default function App() {
               onAddManualMatch={handleAddManualMatch}
             />
 
-            <MatchScoreboardSection
-              match={selectedMatch}
-              rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
-              heroStatsMap={heroStatsMap}
-              heroImageMap={heroImageMap}
-              isLoadingRoster={isLoadingRoster}
-              onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
-              onSelectParticipant={handleSelectMatchParticipant}
-              onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
-            />
+            {matches.length > 0 && (
+              <div
+                id="mobile-section-jump"
+                aria-label={tx('セクション移動', 'Quick jump')}
+                className="lg:hidden flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1.5 pb-0.5"
+              >
+                {[
+                  { id: 'diagnosis-panel-anchor', label: tx('診断', 'Diagnosis') },
+                  ...(selectedMatch?.matchId
+                    ? [{ id: 'scoreboard-panel-anchor', label: tx('スコアボード', 'Scoreboard') }]
+                    : []),
+                  { id: 'match-list-anchor', label: tx('試合一覧', 'Matches') },
+                  { id: 'hero-summary-anchor', label: tx('ヒーロー通算', 'Hero Stats') },
+                ].map((jump) => (
+                  <button
+                    key={jump.id}
+                    type="button"
+                    onClick={() => {
+                      document
+                        .getElementById(jump.id)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-dl-panel border border-dl-border text-[11px] font-semibold text-slate-200 hover:border-dl-amber hover:text-dl-amber transition whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {jump.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div id="scoreboard-panel-anchor" className="scroll-mt-24">
+              <MatchScoreboardSection
+                match={selectedMatch}
+                rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
+                heroStatsMap={heroStatsMap}
+                heroImageMap={heroImageMap}
+                isLoadingRoster={isLoadingRoster}
+                onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
+                onSelectParticipant={handleSelectMatchParticipant}
+                onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
+              />
+            </div>
 
             <KpiCards kpi={kpi} />
 
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <MatchListPanel
-                matches={filteredMatches}
-                totalCount={matches.length}
-                selectedMatchId={selectedMatchId}
-                resultFilter={resultFilter}
-                heroFilter={heroFilter}
-                heroImageMap={heroImageMap}
-                accountId={accountId}
-                isFetchingApi={isFetchingApi}
-                onRefreshLatest={handleRefreshLatest}
-                onExportBackup={handleExportBackup}
-                onImportBackup={(f) => void handleImportBackup(f)}
-                onResultFilterChange={setResultFilter}
-                onClearHeroFilter={() => setHeroFilter(null)}
-                onSelectMatch={(id) => setSelectedMatchId(id)}
-                onDeleteMatch={handleDeleteMatch}
-              />
+              <div id="match-list-anchor" className="lg:col-span-5 scroll-mt-24 min-w-0">
+                <MatchListPanel
+                  matches={filteredMatches}
+                  totalCount={matches.length}
+                  selectedMatchId={selectedMatchId}
+                  resultFilter={resultFilter}
+                  heroFilter={heroFilter}
+                  heroImageMap={heroImageMap}
+                  accountId={accountId}
+                  isFetchingApi={isFetchingApi}
+                  onRefreshLatest={handleRefreshLatest}
+                  onExportBackup={handleExportBackup}
+                  onImportBackup={(f) => void handleImportBackup(f)}
+                  onResultFilterChange={setResultFilter}
+                  onClearHeroFilter={() => setHeroFilter(null)}
+                  onSelectMatch={(id) => setSelectedMatchId(id)}
+                  onDeleteMatch={handleDeleteMatch}
+                />
+              </div>
 
-              <DiagnosisPanel
-                match={selectedMatch}
-                matchIndex={selectedMatchIndex}
-                dictStatusNote={dictStatusNote}
-                isSyncingDict={isSyncingDict}
-                rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
-                heroStatsMap={heroStatsMap}
-                heroItemStats={selectedHeroId ? heroItemStatsByHeroId[selectedHeroId] || null : null}
-                itemMap={itemMap}
-                heroImageMap={heroImageMap}
-                recentAvgRadar={recentAvgRadar}
-                isLoadingRoster={isLoadingRoster}
-                onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
-                onSelectParticipant={handleSelectMatchParticipant}
-                onSyncDictionaries={() => void handleSyncDictionaries(true)}
-                onLoadSample={handleLoadSample}
-                onCopyPrompt={(text) => void handleCopyPrompt(text)}
-                onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
-                onUpdateMemo={handleUpdateMemo}
-                onUpdateMatch={handleUpdateMatch}
-                onToast={showToast}
-              />
+              <div id="diagnosis-panel-anchor" className="lg:col-span-7 scroll-mt-24 min-w-0">
+                <DiagnosisPanel
+                  match={selectedMatch}
+                  matchIndex={selectedMatchIndex}
+                  dictStatusNote={dictStatusNote}
+                  isSyncingDict={isSyncingDict}
+                  rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
+                  heroStatsMap={heroStatsMap}
+                  heroItemStats={selectedHeroId ? heroItemStatsByHeroId[selectedHeroId] || null : null}
+                  itemMap={itemMap}
+                  heroImageMap={heroImageMap}
+                  recentAvgRadar={recentAvgRadar}
+                  isLoadingRoster={isLoadingRoster}
+                  onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
+                  onSelectParticipant={handleSelectMatchParticipant}
+                  onSyncDictionaries={() => void handleSyncDictionaries(true)}
+                  onLoadSample={handleLoadSample}
+                  onCopyPrompt={(text) => void handleCopyPrompt(text)}
+                  onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
+                  onUpdateMemo={handleUpdateMemo}
+                  onUpdateMatch={handleUpdateMatch}
+                  onToast={showToast}
+                />
+              </div>
             </section>
 
-            <TrendChartAndHeroTable
-              matches={matches}
-              selectedMatchId={selectedMatchId}
-              careerHeroRows={careerHeroStats}
-              loadedHeroRows={loadedHeroRows}
-              isLoadingCareerStats={isLoadingCareerStats}
-              careerPlayerLabel={careerPlayerLabel}
-              heroStatsMap={heroStatsMap}
-              activeHeroFilter={heroFilter}
-              heroImageMap={heroImageMap}
-              onSelectMatch={(id) => setSelectedMatchId(id)}
-              onToggleHeroFilter={(hero) =>
-                setHeroFilter((prev) => (prev === hero ? null : hero))
-              }
-              onCopyPrompt={(text) => void handleCopyPrompt(text)}
-            />
+            <div id="hero-summary-anchor" className="scroll-mt-24">
+              <TrendChartAndHeroTable
+                matches={matches}
+                selectedMatchId={selectedMatchId}
+                careerHeroRows={careerHeroStats}
+                loadedHeroRows={loadedHeroRows}
+                isLoadingCareerStats={isLoadingCareerStats}
+                careerPlayerLabel={careerPlayerLabel}
+                heroStatsMap={heroStatsMap}
+                activeHeroFilter={heroFilter}
+                heroImageMap={heroImageMap}
+                onSelectMatch={(id) => setSelectedMatchId(id)}
+                onToggleHeroFilter={(hero) =>
+                  setHeroFilter((prev) => (prev === hero ? null : hero))
+                }
+                onCopyPrompt={(text) => void handleCopyPrompt(text)}
+              />
+            </div>
 
             <GuideArticleSection
               onLoadSample={handleLoadSample}

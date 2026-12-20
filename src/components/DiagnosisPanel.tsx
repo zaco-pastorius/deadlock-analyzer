@@ -184,6 +184,12 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const [memoDraft, setMemoDraft] = useState('');
   const [copiedJustNow, setCopiedJustNow] = useState(false);
   const [showDetailedCards, setShowDetailedCards] = useState(false);
+  const [showRadarSection, setShowRadarSection] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
+  const [showDeepSummary, setShowDeepSummary] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
   const [showShareModal, setShowShareModal] = useState(false);
 
   useEffect(() => {
@@ -624,10 +630,43 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             compact
           />
 
-          {/* 5-Axis Performance Radar & Objective Capture Speed */}
-          <MatchRadarChart match={match} diag={diag} recentAvgRadar={recentAvgRadar} />
+          {/* 5-Axis Performance Radar & Objective Capture Speed (Collapsible on Mobile) */}
+          <div className="rounded-xl bg-dl-card/80 border border-dl-border overflow-hidden">
+            <button
+              id="btn-toggle-radar-section"
+              type="button"
+              aria-expanded={showRadarSection}
+              onClick={() => setShowRadarSection((v) => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-dl-panel/60 transition cursor-pointer"
+            >
+              <span className="text-xs font-bold text-white flex items-center gap-2 min-w-0">
+                <Compass className="w-4 h-4 text-dl-spirit shrink-0" />
+                <span className="truncate">
+                  {tx('5大指標レーダー ＆ オブジェクト速度', '5-Axis Radar & Objective Speed')}
+                </span>
+              </span>
+              <span className="text-[11px] text-dl-spirit inline-flex items-center gap-0.5 font-semibold shrink-0">
+                {showRadarSection ? (
+                  <>
+                    {tx('折りたたむ', 'Hide')}
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </>
+                ) : (
+                  <>
+                    {tx('表示する', 'Show')}
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </span>
+            </button>
+            {showRadarSection && (
+              <div className="p-2.5 sm:p-3 border-t border-dl-border/60">
+                <MatchRadarChart match={match} diag={diag} recentAvgRadar={recentAvgRadar} />
+              </div>
+            )}
+          </div>
 
-          {/* Win/Loss Contribution & Teammate Luck Card */}
+          {/* Win/Loss Contribution & Team Context Card */}
           {(() => {
             const toneBadgeClass =
               contribution.verdictBadgeTone === 'vitality'
@@ -656,8 +695,8 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     <Scale className="w-4 h-4 text-dl-amber shrink-0" />
                     <h4 className="text-xs font-bold text-white">
                       {contribution.isWin
-                        ? tx('勝利寄与度 ＆ 味方運診断', 'Win Contribution & Teammate Impact')
-                        : tx('敗北寄与度 ＆ 味方運診断', 'Loss Contribution & Teammate Impact')}
+                        ? tx('勝利寄与度 ＆ 味方運診断', 'Win Contribution & Team Context')
+                        : tx('敗北寄与度 ＆ 味方運診断', 'Loss Factors & Team Context')}
                     </h4>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -741,7 +780,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         <span className="font-bold text-white">
                           {contribution.isWin
                             ? tx('勝利チーム6人の貢献ランキング（誰のおかげで勝ったか）', 'Winning Team Contribution Ranking (6 Players)')
-                            : tx('敗北チーム6人の抗戦 ＆ 敗因ランキング（誰のせいで負け・誰が抗ったか）', 'Losing Team Resistance & Liability Ranking (6 Players)')}
+                            : tx('敗北チーム6人の抗戦 ＆ 敗因ランキング（誰のせいで負け・誰が抗ったか）', 'Losing Team Impact & Tough Matchup Breakdown (6 Players)')}
                         </span>
                         {acc.currentPlayerVerdict && (
                           <span
@@ -851,10 +890,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 </div>
                                 <span className={`font-mono tabular-nums text-[10px] font-bold shrink-0 ${toneText}`}>
                                   {isCulprit
-                                    ? tx(`負荷${p.burdenScore}`, `Burden ${p.burdenScore}`)
+                                    ? tx(`負荷${p.burdenScore}`, `Pressure ${p.burdenScore}`)
                                     : contribution.isWin
                                       ? tx(`${p.impactScore}点`, `${p.impactScore} pts`)
-                                      : tx(`抗戦${p.resistanceScore}`, `Resist ${p.resistanceScore}`)}
+                                      : tx(`抗戦${p.resistanceScore}`, `Effort ${p.resistanceScore}`)}
                                 </span>
                               </div>
                               <div className="h-1 w-full rounded-full bg-dl-panel overflow-hidden">
@@ -906,35 +945,84 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             );
           })()}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2">
-              <Compass className="w-4 h-4 text-dl-amber shrink-0" />
-              <h4 className="text-xs font-bold text-slate-200">
-                {tx(
-                  `自動パフォーマンス診断（${diag.heroRole.roleShortLabel}・同ヒーロー統計比較）`,
-                  `Automated Performance Diagnosis (${diag.heroRole.roleShortLabel} · Hero Benchmark)`
+          {/* Hero Role, Situational Axis & Coaching Summary (Collapsible on Mobile) */}
+          <div className="rounded-lg bg-dl-card/80 border border-dl-border overflow-hidden">
+            <button
+              id="btn-toggle-deep-summary"
+              type="button"
+              aria-expanded={showDeepSummary}
+              onClick={() => setShowDeepSummary((v) => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-dl-panel/60 transition cursor-pointer"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Compass className="w-4 h-4 text-dl-amber shrink-0" />
+                  <span className="text-xs font-bold text-white">
+                    {tx('総合コーチング総括・状況適応軸', 'Coaching Summary & Role Context')}
+                  </span>
+                  <span
+                    className={`hidden sm:inline text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      diag.heroBenchmark.isLiveApi
+                        ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
+                        : 'bg-dl-panel border-dl-border text-slate-300'
+                    }`}
+                  >
+                    {diag.heroBenchmark.isLiveApi
+                      ? tx('Deadlock API統計比較中', 'Live API Benchmarks')
+                      : tx('ヒーロー別基準統計', 'Hero Baseline')}
+                  </span>
+                </div>
+                {!showDeepSummary && (
+                  <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                    {diag.coachingSummary.headline}
+                  </p>
                 )}
-              </h4>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {diag.mitigationPct !== null && (
-                <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-dl-card border border-dl-border text-slate-300">
-                  {tx(`被ダメ軽減率 ${diag.mitigationPct}%`, `Mitigation ${diag.mitigationPct}%`)}
-                </span>
-              )}
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                  diag.heroBenchmark.isLiveApi
-                    ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
-                    : 'bg-dl-card border-dl-border text-slate-300'
-                }`}
-              >
-                {diag.heroBenchmark.isLiveApi
-                  ? tx('Deadlock API統計比較中', 'Live Deadlock API Benchmarks')
-                  : tx('ヒーロー別基準統計で評価中', 'Role & Hero Baseline')}
+              </div>
+              <span className="text-[11px] text-dl-spirit inline-flex items-center gap-0.5 font-semibold shrink-0">
+                {showDeepSummary ? (
+                  <>
+                    {tx('折りたたむ', 'Hide')}
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </>
+                ) : (
+                  <>
+                    {tx('総括を開く', 'Show')}
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </>
+                )}
               </span>
-            </div>
-          </div>
+            </button>
+
+            {showDeepSummary && (
+            <div className="p-3 pt-2.5 space-y-3 border-t border-dl-border/60">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-slate-200">
+                    {tx(
+                      `自動パフォーマンス診断（${diag.heroRole.roleShortLabel}・同ヒーロー統計比較）`,
+                      `Automated Performance Diagnosis (${diag.heroRole.roleShortLabel} · Hero Benchmark)`
+                    )}
+                  </h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {diag.mitigationPct !== null && (
+                    <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300">
+                      {tx(`被ダメ軽減率 ${diag.mitigationPct}%`, `Mitigation ${diag.mitigationPct}%`)}
+                    </span>
+                  )}
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                      diag.heroBenchmark.isLiveApi
+                        ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
+                        : 'bg-dl-panel border-dl-border text-slate-300'
+                    }`}
+                  >
+                    {diag.heroBenchmark.isLiveApi
+                      ? tx('Deadlock API統計比較中', 'Live Deadlock API Benchmarks')
+                      : tx('ヒーロー別基準統計で評価中', 'Role & Hero Baseline')}
+                  </span>
+                </div>
+              </div>
 
           {/* Hero Role & Community Benchmark Banner */}
           <div
@@ -1195,6 +1283,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 ))}
               </div>
             </div>
+          </div>
+          </div>
+            )}
           </div>
 
           {/* 6 Diagnostic Cards (Collapsible Accordion for compact mobile & desktop viewing) */}

@@ -41,7 +41,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
   onSelectMatch,
   onDeleteMatch,
 }) => {
-  const { tx, formatHeroName } = useI18n();
+  const { tx, formatHeroName, formatHeroShortName } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uniqueAccountIds = Array.from(
     new Set(matches.map((m) => m.accountId).filter((id): id is string => Boolean(id)))
@@ -212,19 +212,20 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                   className="w-full text-left p-3.5 pr-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dl-amber rounded-lg"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <span
                         className={`text-[11px] font-mono tabular-nums font-bold shrink-0 ${
                           index === 0 ? 'text-dl-amberLight' : 'text-slate-400'
                         }`}
                       >
-                        {rankLabel}
+                        <span className="sm:hidden">{`#${index + 1}`}</span>
+                        <span className="hidden sm:inline">{rankLabel}</span>
                       </span>
-                      <span aria-hidden="true" className="text-slate-600">
+                      <span aria-hidden="true" className="text-slate-600 hidden sm:inline">
                         ·
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[11px] font-bold shrink-0 ${
+                        className={`px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-bold shrink-0 ${
                           isWin
                             ? 'bg-dl-vitality/15 text-dl-vitality border border-dl-vitality/30'
                             : 'bg-dl-danger/15 text-dl-danger border border-dl-danger/30'
@@ -238,7 +239,10 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                         heroImageMap={heroImageMap}
                         size="xs"
                       />
-                      <span className="font-bold text-sm text-white truncate">{heroDisp}</span>
+                      <span className="font-bold text-sm text-white truncate">
+                        <span className="sm:hidden">{formatHeroShortName(m.hero)}</span>
+                        <span className="hidden sm:inline">{heroDisp}</span>
+                      </span>
                     </div>
                     <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
                       {formatDurationMMSS(m)}
@@ -246,24 +250,24 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                   </div>
 
                   <div className="mt-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
-                    <div className="flex items-center gap-2.5 text-slate-300">
-                      <span className="font-semibold text-white">
-                        {m.kills} / <span className="text-dl-danger">{m.deaths}</span> / {m.assists}
+                    <div className="flex items-center gap-2 sm:gap-2.5 text-slate-300">
+                      <span className="font-semibold text-white whitespace-nowrap">
+                        {m.kills}/{<span className="text-dl-danger">{m.deaths}</span>}/{m.assists}
                       </span>
-                      <span className="text-dl-spirit">{kda} KDA</span>
+                      <span className="text-dl-spirit whitespace-nowrap">{kda} KDA</span>
                       <span className="text-slate-400 hidden sm:inline">
                         {m.playerDamage.toLocaleString()} Dmg
                       </span>
                     </div>
-                    <div className="text-dl-amber font-semibold">
+                    <div className="text-dl-amber font-semibold whitespace-nowrap">
                       {m.souls.toLocaleString()}{' '}
                       <span className="text-[10px] text-slate-400 font-normal">({spm}/m)</span>
                     </div>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-400 truncate">
-                    {m.date}
-                    {m.matchId ? ` · Match ${m.matchId}` : ''}
-                    {m.accountId ? ` · ID ${m.accountId}` : ''}
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] text-slate-400 font-mono tabular-nums">
+                    <span className="whitespace-nowrap">{m.date}</span>
+                    {m.matchId ? <span className="whitespace-nowrap">Match {m.matchId}</span> : null}
+                    {m.accountId ? <span className="whitespace-nowrap">ID {m.accountId}</span> : null}
                   </div>
                 </button>
 

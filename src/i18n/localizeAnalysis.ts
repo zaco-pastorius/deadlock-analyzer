@@ -104,7 +104,7 @@ const ENV_LABEL_EN: Record<MatchEnvironmentKey, { label: string; summary: string
   },
   moderate_disadvantage: {
     label: 'Slight Team Deficit',
-    summary: 'Enemies held a modest map and soul edge; coordinated picks and avoiding solo feeds are required to swing momentum.',
+    summary: 'Enemies held a modest map and soul edge; coordinated picks and avoiding isolated picks are required to swing momentum.',
   },
   even: {
     label: 'Even Match Tempo',
@@ -157,21 +157,21 @@ const ACC_ROLE_EN: Record<RosterAccountabilityRole, string> = {
   win_mvp: 'Win MVP',
   win_key: 'Core Driver',
   win_solid: 'Solid Contributor',
-  win_carried: 'Carried / Low Impact',
+  win_carried: 'Low-Impact Win',
   loss_resisted: 'Top Resister',
   loss_fought: 'Fought Hard',
-  loss_culprit_sub: 'Underperformed',
-  loss_culprit: 'Heavy Liability',
+  loss_culprit_sub: 'Tough Match',
+  loss_culprit: 'Biggest Struggle',
 };
 
 const CONTRIB_VERDICT_EN: Record<ContributionVerdictCode, { label: string; luck: string }> = {
   mvp_carry_win: { label: 'Carry Victory', luck: 'Decisive Personal Impact' },
   solid_team_win: { label: 'Team Effort Win', luck: 'Balanced Team Execution' },
-  carried_win: { label: 'Teammate-Carried Win', luck: 'Strong Teammates' },
-  teammate_gap_loss: { label: 'Strong Individual Effort (Team Gap)', luck: 'Difficult Teammates' },
+  carried_win: { label: 'Team-Driven Win', luck: 'Strong Team Momentum' },
+  teammate_gap_loss: { label: 'Strong Individual Effort', luck: 'Tough Lobby Matchup' },
   close_even_loss: { label: 'Close Even Loss', luck: 'Evenly Matched Lobby' },
-  self_caused_loss: { label: 'Self-Impact Bottleneck Loss', luck: 'Fixable Personal Leaks' },
-  team_collapse_loss: { label: 'Full Team Collapse', luck: 'Snowballed Lobby' },
+  self_caused_loss: { label: 'High-Upside Review Loss', luck: 'Clear Personal Takeaways' },
+  team_collapse_loss: { label: 'Early Snowball Loss', luck: 'Tough Team Tempo' },
 };
 
 const THREAT_EN: Record<string, { title: string }> = {
@@ -512,9 +512,9 @@ export function localizeAccountability(
     if (cur.result === 'Win') {
       summary = `Your Impact Rank: #${cur.teamRank} on Winning Team (${cur.roleLabel} · Impact ${cur.impactScore}/100)`;
     } else if (cur.teamRank <= 2) {
-      summary = `Top Resister on Losing Team: Ranked #${cur.teamRank} (Resistance ${cur.resistanceScore}/100 · ${cur.primaryReason})`;
+      summary = `Standout Effort on Losing Team: Ranked #${cur.teamRank} (Effort ${cur.resistanceScore}/100 · ${cur.primaryReason})`;
     } else {
-      summary = `Losing Team Rank #${cur.teamRank} (${cur.roleLabel} · Burden ${cur.burdenScore}/100 · ${cur.primaryReason})`;
+      summary = `Losing Team Standing #${cur.teamRank} (${cur.roleLabel} · Pressure ${cur.burdenScore}/100 · ${cur.primaryReason})`;
     }
   }
 
@@ -544,10 +544,10 @@ export function localizeContribution(
   const headlineMap: Record<ContributionVerdictCode, string> = {
     mvp_carry_win: `${heroShort} drove the victory with strong combat, economy, and objective execution (${contrib.contributionScore}/100).`,
     solid_team_win: `Solid team win where ${heroShort} fulfilled role duties alongside well-coordinated teammates.`,
-    carried_win: `Teammates carried key skirmishes and objectives while ${heroShort} still has personal efficiency upside.`,
-    teammate_gap_loss: `${heroShort} performed strongly despite heavy team deficits (${contrib.teammateFactorPct}% teammate factor).`,
+    carried_win: `Your team controlled key skirmishes and objectives while ${heroShort} has clear room to scale personal efficiency.`,
+    teammate_gap_loss: `${heroShort} delivered strong individual output despite a difficult team deficit (${contrib.teammateFactorPct}% team context).`,
     close_even_loss: `A tightly contested match where late-game Walker/Mid Boss execution made the difference.`,
-    self_caused_loss: `Personal bottlenecks (deaths, economy pace, or objective conversion) heavily weighed down this match.`,
+    self_caused_loss: `Several fixable personal bottlenecks (deaths, economy pace, or objective conversion) stood out in this match.`,
     team_collapse_loss: `The entire team fell behind across multiple lanes early, making individual recovery difficult.`,
   };
 

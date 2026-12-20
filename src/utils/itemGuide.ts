@@ -1907,3 +1907,140 @@ export function getSpike4800Data(lang: 'ja' | 'en'): {
     presets: SPIKE_4800_PRESETS,
   };
 }
+
+export interface ItemQuickTooltipInfo {
+  jaName: string;
+  enName: string;
+  tags: ItemPurposeTag[];
+  buyTiming: string;
+  summary: string;
+}
+
+const TOOLTIP_TAG_EN_MAP: Record<ItemPurposeTag, string> = {
+  アクティブ: 'Active',
+  回復阻害: 'Anti-Heal',
+  '回復・吸血': 'Heal / Lifesteal',
+  'CC・妨害': 'CC / Disrupt',
+  '対銃・物理防御': 'Bullet Resist',
+  '対スキル・状態異常': 'Spirit / Debuff',
+  '機動力・離脱': 'Mobility / Escape',
+  'ファーム・序盤': 'Farm / Early',
+  持続DPS: 'Sustained DPS',
+  バースト火力: 'Burst Damage',
+  味方支援: 'Team Utility',
+};
+
+function inferTierFromCost(tier?: number, cost?: number): number {
+  if (typeof tier === 'number' && tier >= 1 && tier <= 4) return tier;
+  if (typeof cost === 'number' && cost > 0) {
+    if (cost <= 800) return 1;
+    if (cost <= 1600) return 2;
+    if (cost <= 3200) return 3;
+    return 4;
+  }
+  return 1;
+}
+
+function normalizeSlotEn(slot?: string): 'Weapon' | 'Vitality' | 'Spirit' | 'Item' {
+  const s = (slot || '').toLowerCase();
+  if (s === 'weapon' || s === 'mods_weapon') return 'Weapon';
+  if (s === 'vitality' || s === 'mods_armor') return 'Vitality';
+  if (s === 'spirit' || s === 'mods_tech') return 'Spirit';
+  return 'Item';
+}
+
+function normalizeSlotJa(slot?: string): string {
+  const s = (slot || '').toLowerCase();
+  if (s === 'weapon' || s === 'mods_weapon') return '武器';
+  if (s === 'vitality' || s === 'mods_armor') return 'バイタリティ';
+  if (s === 'spirit' || s === 'mods_tech') return 'スピリット';
+  return 'アイテム';
+}
+
+export function getItemQuickTooltipInfo(params: {
+  name: string;
+  enName?: string;
+  slot?: string;
+  tier?: number;
+  cost?: number;
+  isActive?: boolean;
+  lang: 'ja' | 'en';
+}): ItemQuickTooltipInfo {
+  const rawName = (params.name || '').trim();
+  const parenMatch = rawName.match(/\(([^()]+)\)\s*$/);
+  const extractedEn = parenMatch && /[A-Za-z]/.test(parenMatch[1]) ? parenMatch[1].trim() : '';
+  const extractedJa = parenMatch ? rawName.replace(/\s*\([^()]+\)\s*$/, '').trim() : rawName;
+
+  const enName = (params.enName && params.enName.trim()) || extractedEn || rawName;
+  const jaName = extractedJa || enName;
+  const key = enName.toLowerCase().trim();
+  const curated = CURATED_GUIDE_BY_EN_NAME[key];
+
+  const resolvedTier = inferTierFromCost(params.tier, params.cost);
+  const tags: ItemPurposeTag[] = curated?.tags ? [...curated.tags] : [];
+  if (params.isActive && !tags.includes('アクティブ')) {
+    tags.unshift('アクティブ');
+  }
+
+  if (params.lang === 'en') {
+    const slotEn = normalizeSlotEn(params.slot);
+    const kindEn = params.isActive || tags.includes('アクティブ') ? 'active' : 'passive';
+    const buyTiming =
+      resolvedTier <= 1
+        ? 'Early Lane (0–10m)'
+        : resolvedTier === 2
+          ? 'Early–Mid Game (8–16m)'
+          : resolvedTier === 3
+            ? 'Mid Game (14–24m)'
+            : 'Late Game (20m+)';
+
+    const tagLabelsEn = tags.map((t) => TOOLTIP_TAG_EN_MAP[t] || '').filter(Boolean);
+    const roleHint =
+      slotEn === 'Weapon'
+        ? 'Scales weapon output, ammo flow, or objective DPS.'
+        : slotEn === 'Vitality'
+          ? 'Adds survivability, sustain, or defensive counter coverage.'
+          : slotEn === 'Spirit'
+            ? 'Enhances ability scaling, cooldown flow, or control utility.'
+            : 'Provides specialized combat or utility value for this slot.';
+
+    const summary =
+      tagLabelsEn.length > 0
+        ? `Tier ${resolvedTier} ${slotEn} ${kindEn} item focused on ${tagLabelsEn.join(' / ')}. ${roleHint}`
+        : `Tier ${resolvedTier} ${slotEn} ${kindEn} item. ${roleHint}`;
+
+    return {
+      jaName,
+      enName,
+      tags,
+      buyTiming,
+      summary,
+    };
+  }
+
+  const slotJa = normalizeSlotJa(params.slot);
+  const kindJa = params.isActive || tags.includes('アクティブ') ? 'アクティブ' : 'パッシブ';
+  const fallbackTiming =
+    resolvedTier <= 1
+      ? '序盤レーン (0〜10分)'
+      : resolvedTier === 2
+        ? '序盤〜中盤 (8〜16分)'
+        : resolvedTier === 3
+          ? '中盤スパイク (14〜24分)'
+          : '終盤コア (20分以降)';
+  const fallbackSummary =
+    resolvedTier <= 1
+      ? `${slotJa}のTier ${resolvedTier}（${kindJa}）枠。序盤のテンポ補強に適し、終盤は上位枠への強化・入れ替え候補です。`
+      : resolvedTier === 2
+        ? `${slotJa}のTier ${resolvedTier}（${kindJa}）枠。中盤までの攻防を支える繋ぎ装備です。`
+        : `${slotJa}のTier ${resolvedTier}（${kindJa}）枠。終盤戦まで主軸として機能するコア装備です。`;
+
+  return {
+    jaName,
+    enName,
+    tags,
+    buyTiming: curated?.buyTiming || fallbackTiming,
+    summary: curated?.commentary || fallbackSummary,
+  };
+}
+

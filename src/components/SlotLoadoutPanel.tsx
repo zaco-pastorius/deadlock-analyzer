@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   Clock,
@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Unlock,
+  X,
 } from 'lucide-react';
 import type { BuildItem, ItemDictionaryEntry, MatchRecord } from '../types/deadlock';
 import {
@@ -19,6 +20,7 @@ import {
   type SlotCell,
 } from '../utils/objectives';
 import { formatSecondsMMSS } from '../utils/deadlockLogic';
+import { getItemQuickTooltipInfo } from '../utils/itemGuide';
 import { ItemIcon, ObjectiveIcon } from './DeadlockIcons';
 import { useI18n } from '../i18n';
 
@@ -96,17 +98,34 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
   onUpdateMatch,
   compact = false,
 }) => {
-  const { tx, isEn, formatItemName } = useI18n();
+  const { lang, tx, isEn, formatItemName, formatPurposeTag, formatSlotLabel } = useI18n();
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
+  const [inspectedSlotIdx, setInspectedSlotIdx] = useState<number | null>(null);
   const [dragFromIdx, setDragFromIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [showObjEditor, setShowObjEditor] = useState(false);
+
+  useEffect(() => {
+    setInspectedSlotIdx(null);
+    setSelectedSlotIdx(null);
+  }, [match.id]);
+
+  useEffect(() => {
+    if (inspectedSlotIdx === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInspectedSlotIdx(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectedSlotIdx]);
 
   const loadout = computeSlotLoadout(match);
   const baseCells = loadout.cells.slice(0, 9);
   const flexCells = loadout.cells.slice(9, 12);
   const totalCapacity = 9 + loadout.flexSlots;
   const walkerTimes = Array.isArray(match.walkerDestroyTimesS) ? match.walkerDestroyTimesS : [];
+  const inspectedCell =
+    inspectedSlotIdx !== null ? loadout.cells.find((c) => c.index === inspectedSlotIdx) || null : null;
 
   const canEdit = Boolean(onUpdateMatch);
 
@@ -120,6 +139,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
       objectiveSource: 'manual',
     });
     setSelectedSlotIdx(null);
+    setInspectedSlotIdx(null);
   };
 
   const handleUpdateWalkerTime = (idx: number, raw: string) => {
@@ -136,21 +156,22 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
   };
 
   const handleSlotAction = (cell: SlotCell) => {
-    if (!canEdit || cell.locked) return;
-    if (selectedSlotIdx === null) {
-      if (!cell.item) return;
-      setSelectedSlotIdx(cell.index);
-      return;
-    }
-    if (selectedSlotIdx === cell.index) {
+    if (cell.locked) return;
+    if (selectedSlotIdx !== null && canEdit) {
+      if (selectedSlotIdx === cell.index) {
+        setSelectedSlotIdx(null);
+        return;
+      }
+      const nextLayout = moveSlotItem(match, selectedSlotIdx, cell.index);
+      if (nextLayout && onUpdateMatch) {
+        onUpdateMatch(match.id, { slotLayout: nextLayout });
+      }
       setSelectedSlotIdx(null);
+      setInspectedSlotIdx(null);
       return;
     }
-    const nextLayout = moveSlotItem(match, selectedSlotIdx, cell.index);
-    if (nextLayout && onUpdateMatch) {
-      onUpdateMatch(match.id, { slotLayout: nextLayout });
-    }
-    setSelectedSlotIdx(null);
+    if (!cell.item) return;
+    setInspectedSlotIdx((prev) => (prev === cell.index ? null : cell.index));
   };
 
   const handleDropOnCell = (targetIdx: number) => {
@@ -165,12 +186,14 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
     }
     setDragFromIdx(null);
     setSelectedSlotIdx(null);
+    setInspectedSlotIdx(null);
   };
 
   const handleResetLayout = () => {
     if (!onUpdateMatch) return;
     onUpdateMatch(match.id, { slotLayout: undefined });
     setSelectedSlotIdx(null);
+    setInspectedSlotIdx(null);
   };
 
   const renderSlotCard = (cell: SlotCell) => {
@@ -239,10 +262,10 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
           setDragOverIdx(null);
         }}
         onClick={() => handleSlotAction(cell)}
-        role={canEdit ? 'button' : undefined}
-        tabIndex={canEdit ? 0 : undefined}
+        role={canEdit || item ? 'button' : undefined}
+        tabIndex={canEdit || item ? 0 : undefined}
         onKeyDown={(e) => {
-          if (canEdit && (e.key === 'Enter' || e.key === ' ')) {
+          if ((canEdit || item) && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
             handleSlotAction(cell);
           }
@@ -255,7 +278,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
             : tx('空きスロット（移動先としてクリック可能）', 'Empty slot (click or drop to move item here)')
         }
         className={`relative rounded-lg border px-2 py-1.5 min-h-[66px] sm:min-h-[74px] flex flex-col justify-between transition ${baseClasses} ${highlightClasses} ${
-          canEdit ? 'cursor-pointer' : ''
+          canEdit || item ? 'cursor-pointer' : ''
         }`}
       >
         <div className="flex items-center justify-between gap-1 text-[9px] font-mono tabular-nums">
@@ -335,8 +358,8 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
             </h4>
             <p className="text-[10px] text-slate-400">
               {tx(
-                '敵Walker破壊でFlex枠が解放。アイテムはドラッグまたはタップ2回で基本/Flex枠を入れ替え可能。',
-                'Enemy Walker kills unlock Flex slots. Drag & drop or tap two slots to move items between Base and Flex.'
+                '敵Walker破壊でFlex枠が解放。アイテムをタップで正式名・簡易効果を表示（ドラッグまたは詳細から移動可能）。',
+                'Enemy Walker kills unlock Flex slots. Tap an item for full name & quick summary (drag or use Move to swap slots).'
               )}
             </p>
           </div>
@@ -596,6 +619,165 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
             : `装備アイテムのうち ${loadout.overflow.length}個 が現在の解放上限（${totalCapacity}枠・Walker ${loadout.flexSlots}本）を超過しています。実際に破壊した敵Walker本数を選択してください。`}
         </div>
       )}
+
+      {/* Item Detail Modal / Popover on Tap */}
+      {inspectedCell && inspectedCell.item && (() => {
+        const it = inspectedCell.item;
+        const cat = getSlotCategoryStyle(it.slot);
+        const info = getItemQuickTooltipInfo({
+          name: it.name,
+          enName: it.enName,
+          slot: it.slot,
+          tier: it.tier,
+          cost: it.cost,
+          isActive: it.isActive,
+          lang,
+        });
+        const resolvedTier =
+          typeof it.tier === 'number' && it.tier >= 1
+            ? it.tier
+            : it.cost
+              ? it.cost <= 800
+                ? 1
+                : it.cost <= 1600
+                  ? 2
+                  : it.cost <= 3200
+                    ? 3
+                    : 4
+              : null;
+        const slotPositionLabel =
+          inspectedCell.zone === 'flex'
+            ? tx(`Flexスロット #${inspectedCell.flexNo}`, `Flex Slot #${inspectedCell.flexNo}`)
+            : tx(`基本スロット #${inspectedCell.index + 1}`, `Base Slot #${inspectedCell.index + 1}`);
+        const primaryTitle = isEn ? info.enName : info.jaName;
+        const secondaryTitle = isEn ? (info.jaName !== info.enName ? info.jaName : '') : info.enName !== info.jaName ? info.enName : '';
+
+        return (
+          <div
+            id="slot-item-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={primaryTitle}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-[2px]"
+            onClick={() => setInspectedSlotIdx(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-xl bg-dl-panel border border-dl-border shadow-2xl p-4 space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <ItemIcon
+                    itemMap={itemMap}
+                    itemId={it.id}
+                    name={it.name}
+                    slot={it.slot}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <h5 className="text-sm sm:text-base font-bold text-white leading-snug break-words">
+                      {primaryTitle}
+                    </h5>
+                    {secondaryTitle && (
+                      <p className="text-[11px] text-slate-400 break-words">
+                        {secondaryTitle}
+                      </p>
+                    )}
+                    <p className="text-[10px] font-mono text-dl-amberLight mt-0.5">
+                      {slotPositionLabel}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  id="btn-close-slot-detail"
+                  type="button"
+                  aria-label={tx('閉じる', 'Close')}
+                  onClick={() => setInspectedSlotIdx(null)}
+                  className="p-1.5 rounded-lg bg-dl-card border border-dl-border text-slate-300 hover:text-white cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
+                {it.slot && (
+                  <span className={`px-2 py-0.5 rounded border font-semibold ${cat.border} ${cat.bg} ${cat.text}`}>
+                    {formatSlotLabel(it.slot)}
+                  </span>
+                )}
+                {resolvedTier !== null && (
+                  <span className="px-2 py-0.5 rounded bg-dl-card border border-dl-border text-slate-200 font-semibold">
+                    Tier {resolvedTier}
+                  </span>
+                )}
+                {typeof it.cost === 'number' && it.cost > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-dl-card border border-dl-amber/35 text-dl-amber font-bold">
+                    {it.cost.toLocaleString()} {tx('ソウル', 'Souls')}
+                  </span>
+                )}
+                {(it.isActive || info.tags.includes('アクティブ')) && (
+                  <span className="px-2 py-0.5 rounded bg-dl-spirit/15 border border-dl-spirit/35 text-dl-spirit font-semibold">
+                    Active
+                  </span>
+                )}
+                {typeof it.buyTimeS === 'number' && (
+                  <span className="px-2 py-0.5 rounded bg-dl-card border border-dl-border text-slate-300 inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3 text-slate-400" />
+                    {formatSecondsMMSS(it.buyTimeS)}
+                  </span>
+                )}
+              </div>
+
+              {info.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {info.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2 py-0.5 rounded-full bg-dl-card/90 border border-dl-border text-[10px] text-slate-200"
+                    >
+                      {formatPurposeTag(tag)}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded-lg bg-dl-card/75 border border-dl-border/80 p-3 space-y-1.5">
+                <div className="text-[10px] font-semibold text-slate-400">
+                  {tx('簡易効果・用途', 'Quick Summary')}
+                </div>
+                <p className="text-xs text-slate-200 leading-relaxed">{info.summary}</p>
+                <p className="text-[10px] text-slate-400 font-mono">
+                  {tx('購入目安:', 'Typical timing:')} {info.buyTiming}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                {canEdit && (
+                  <button
+                    id="btn-slot-start-move"
+                    type="button"
+                    onClick={() => {
+                      setSelectedSlotIdx(inspectedCell.index);
+                      setInspectedSlotIdx(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-dl-amber text-black text-xs font-bold hover:bg-dl-amberLight transition inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    <span>{tx('別スロットへ移動', 'Move to another slot')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInspectedSlotIdx(null)}
+                  className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border text-xs font-semibold text-slate-200 hover:text-white transition cursor-pointer"
+                >
+                  {tx('閉じる', 'Close')}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Copy,
   Filter,
@@ -58,10 +60,13 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
   onToggleHeroFilter,
   onCopyPrompt,
 }) => {
-  const { lang, tx, isEn, formatHeroName } = useI18n();
+  const { lang, tx, isEn, formatHeroName, formatHeroShortName } = useI18n();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [scope, setScope] = useState<'career' | 'loaded'>('career');
   const [selectedHeroName, setSelectedHeroName] = useState<string | null>(null);
+  const [showTrendChart, setShowTrendChart] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
 
   const hasCareerRows = careerHeroRows.length > 0;
   const effectiveScope: 'career' | 'loaded' = hasCareerRows ? scope : 'loaded';
@@ -165,33 +170,46 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Interactive Dual-Axis Trend Chart */}
       <div className="lg:col-span-7 bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-5 flex flex-col">
-        <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-          <div>
-            <h2 className="text-base font-bold text-white">
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-white">
               {tx(
                 'ソウル効率 (Souls/分) ＆ KDA 推移（左が最新）',
                 'Souls/min & KDA Trend (Newest Left)'
               )}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 hidden sm:block">
               {tx(
                 'バーをクリックすると該当試合の詳細診断を表示します（最大直近12試合）',
                 'Click any bar to inspect that match diagnosis (up to last 12 matches)'
               )}
             </p>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-300">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-dl-amber inline-block" />
-              {tx('Souls/分', 'Souls/m')}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-dl-spirit inline-block" />
-              KDA
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:flex items-center gap-3 text-[11px] text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-dl-amber inline-block" />
+                {tx('Souls/分', 'Souls/m')}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-dl-spirit inline-block" />
+                KDA
+              </span>
+            </div>
+            <button
+              id="btn-toggle-trend-chart"
+              type="button"
+              aria-expanded={showTrendChart}
+              onClick={() => setShowTrendChart((v) => !v)}
+              className="md:hidden px-2 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] text-dl-spirit font-semibold inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>{showTrendChart ? tx('閉じる', 'Hide') : tx('グラフを開く', 'Show')}</span>
+              {showTrendChart ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </div>
 
+        <div className={showTrendChart ? 'block' : 'hidden md:block'}>
         {chartMatches.length === 0 ? (
           <div className="h-60 flex items-center justify-center rounded-lg border border-dashed border-dl-border text-xs text-slate-400">
             {tx(
@@ -329,6 +347,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
             </svg>
           </div>
         )}
+        </div>
       </div>
 
       {/* Right: All-Time Career Hero Breakdown Table */}
@@ -370,7 +389,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 id="btn-hero-scope-career"
                 type="button"
                 onClick={() => setScope('career')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer whitespace-nowrap ${
                   effectiveScope === 'career'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-400 hover:text-white'
@@ -382,7 +401,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 id="btn-hero-scope-loaded"
                 type="button"
                 onClick={() => setScope('loaded')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer whitespace-nowrap ${
                   effectiveScope === 'loaded'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-400 hover:text-white'
@@ -421,15 +440,15 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
         <div className="overflow-x-auto max-h-[290px] overflow-y-auto rounded-lg border border-dl-border/50">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 bg-dl-panel z-10">
-              <tr className="border-b border-dl-border text-[11px] text-slate-400">
-                <th className="py-2 px-2 font-semibold">{tx('ヒーロー', 'Hero')}</th>
-                <th className="py-2 px-2 text-center font-semibold">{tx('通算', 'Games')}</th>
-                <th className="py-2 px-2 text-center font-semibold">{tx('勝率', 'Win Rate')}</th>
-                <th className="py-2 px-2 text-right font-semibold">{tx('KDA', 'KDA')}</th>
-                <th className="py-2 px-2 text-right font-semibold">{tx('Souls/分', 'Souls/m')}</th>
+              <tr className="border-b border-dl-border text-[10px] sm:text-[11px] text-slate-400">
+                <th className="py-2 px-1.5 sm:px-2 font-semibold whitespace-nowrap">{tx('ヒーロー', 'Hero')}</th>
+                <th className="py-2 px-1.5 sm:px-2 text-center font-semibold whitespace-nowrap">{tx('通算', 'Games')}</th>
+                <th className="py-2 px-1.5 sm:px-2 text-center font-semibold whitespace-nowrap">{tx('勝率', 'WR')}</th>
+                <th className="py-2 px-1.5 sm:px-2 text-right font-semibold whitespace-nowrap">{tx('KDA', 'KDA')}</th>
+                <th className="py-2 px-1.5 sm:px-2 text-right font-semibold whitespace-nowrap">{tx('Souls/分', 'Souls/m')}</th>
               </tr>
             </thead>
-            <tbody id="hero-table-body" className="divide-y divide-dl-border/60 text-xs font-mono tabular-nums">
+            <tbody id="hero-table-body" className="divide-y divide-dl-border/60 text-[11px] sm:text-xs font-mono tabular-nums">
               {activeRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center font-sans text-slate-400">
@@ -451,8 +470,8 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                           : 'hover:bg-dl-card/60'
                       }`}
                     >
-                      <td className="py-2 px-2 font-sans font-bold text-white">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <td className="py-2 px-1.5 sm:px-2 font-sans font-bold text-white whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                           <span
                             className={`w-1 h-5 rounded-full shrink-0 ${
                               isSelected ? 'bg-dl-amber' : 'bg-transparent'
@@ -464,10 +483,13 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                             heroImageMap={heroImageMap}
                             size="xs"
                           />
-                          <span className="truncate">{formatHeroName(row.hero)}</span>
+                          <span className="truncate max-w-[92px] sm:max-w-none">
+                            <span className="sm:hidden">{formatHeroShortName(row.hero)}</span>
+                            <span className="hidden sm:inline">{formatHeroName(row.hero)}</span>
+                          </span>
                           {isFiltered && (
                             <span
-                              className="px-1.5 py-0.2 rounded text-[9px] bg-dl-spirit/20 text-dl-spirit font-semibold shrink-0"
+                              className="hidden sm:inline px-1.5 py-0.2 rounded text-[9px] bg-dl-spirit/20 text-dl-spirit font-semibold shrink-0"
                               title={tx('試合一覧を絞り込み中', 'Filtering match list')}
                             >
                               {tx('絞込', 'Filter')}
@@ -475,16 +497,16 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="py-2 px-2 text-center text-slate-200 font-semibold">{row.games}</td>
+                      <td className="py-2 px-1.5 sm:px-2 text-center text-slate-200 font-semibold whitespace-nowrap">{row.games}</td>
                       <td
-                        className={`py-2 px-2 text-center font-semibold ${
+                        className={`py-2 px-1.5 sm:px-2 text-center font-semibold whitespace-nowrap ${
                           row.winRate >= 50 ? 'text-dl-vitality' : 'text-dl-danger'
                         }`}
                       >
                         {row.winRate}%
                       </td>
-                      <td className="py-2 px-2 text-right text-dl-spirit font-medium">{row.avgKda}</td>
-                      <td className="py-2 px-2 text-right text-dl-amber font-semibold">
+                      <td className="py-2 px-1.5 sm:px-2 text-right text-dl-spirit font-medium whitespace-nowrap">{row.avgKda}</td>
+                      <td className="py-2 px-1.5 sm:px-2 text-right text-dl-amber font-semibold whitespace-nowrap">
                         {row.avgSpm.toLocaleString()}
                       </td>
                     </tr>
