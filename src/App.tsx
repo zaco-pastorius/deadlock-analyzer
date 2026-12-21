@@ -72,6 +72,13 @@ import { TrendChartAndHeroTable } from './components/TrendChartAndHeroTable';
 import { GuideArticleSection } from './components/GuideArticleSection';
 import { SiteFooter } from './components/SiteFooter';
 import { trackEvent } from './utils/analytics';
+import {
+  ROUTE_SEO_MAP,
+  buildPageUrl,
+  buildRelativePageUrl,
+  resolvePageFromLocation,
+  type AppPage,
+} from './seo/routes';
 
 const HeroMetaTierView = lazy(() =>
   import('./components/HeroMetaTierView').then((m) => ({ default: m.HeroMetaTierView }))
@@ -92,7 +99,27 @@ interface ToastState {
 
 export default function App() {
   const { lang, setLang, tx, isEn, formatHeroName } = useI18n();
-  const [activePage, setActivePage] = useState<'analyzer' | 'meta' | 'items' | 'macro'>('analyzer');
+  const [activePage, setActivePageState] = useState<AppPage>(() =>
+    typeof window !== 'undefined'
+      ? resolvePageFromLocation(window.location.pathname, window.location.search)
+      : 'analyzer'
+  );
+  const setActivePage = useCallback(
+    (nextPage: AppPage, options?: { replace?: boolean }) => {
+      setActivePageState(nextPage);
+      if (typeof window === 'undefined') return;
+      const targetUrl = buildRelativePageUrl(nextPage, lang, window.location.search);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (targetUrl !== currentUrl) {
+        if (options?.replace) {
+          window.history.replaceState(null, '', targetUrl);
+        } else {
+          window.history.pushState(null, '', targetUrl);
+        }
+      }
+    },
+    [lang]
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const mobileImportInputRef = useRef<HTMLInputElement | null>(null);
   const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
@@ -225,6 +252,46 @@ export default function App() {
   }, [activePage]);
 
   useEffect(() => {
+    const onPopState = () => {
+      setActivePageState(resolvePageFromLocation(window.location.pathname, window.location.search));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const meta = ROUTE_SEO_MAP[activePage][lang];
+    const canonicalUrl = buildPageUrl(activePage, lang);
+    const jaUrl = buildPageUrl(activePage, 'ja');
+    const enUrl = buildPageUrl(activePage, 'en');
+
+    document.title = meta.title;
+    const setMeta = (selector: string, attr: string, value: string) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute(attr, value);
+    };
+    setMeta('meta[name="description"]', 'content', meta.description);
+    setMeta('meta[property="og:title"]', 'content', meta.ogTitle);
+    setMeta('meta[property="og:description"]', 'content', meta.ogDescription);
+    setMeta('meta[property="og:url"]', 'content', canonicalUrl);
+    setMeta('meta[property="og:locale"]', 'content', lang === 'en' ? 'en_US' : 'ja_JP');
+    setMeta('meta[property="og:locale:alternate"]', 'content', lang === 'en' ? 'ja_JP' : 'en_US');
+    setMeta('meta[name="twitter:title"]', 'content', meta.ogTitle);
+    setMeta('meta[name="twitter:description"]', 'content', meta.ogDescription);
+    setMeta('link[rel="canonical"]', 'href', canonicalUrl);
+    setMeta('link[rel="alternate"][hreflang="ja"]', 'href', jaUrl);
+    setMeta('link[rel="alternate"][hreflang="en"]', 'href', enUrl);
+    setMeta('link[rel="alternate"][hreflang="x-default"]', 'href', jaUrl);
+
+    const targetUrl = buildRelativePageUrl(activePage, lang, window.location.search);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (targetUrl !== currentUrl) {
+      window.history.replaceState(null, '', targetUrl);
+    }
+  }, [activePage, lang]);
+
+  useEffect(() => {
     clearSavedAccountId();
     clearSavedMatchesStorage();
     void handleSyncDictionaries(false);
@@ -235,12 +302,8 @@ export default function App() {
     const accountParam = params.get('account');
     const tabParam = params.get('tab');
 
-    if (tabParam === 'meta') {
-      setActivePage('meta');
-    } else if (tabParam === 'items') {
-      setActivePage('items');
-    } else if (tabParam === 'macro') {
-      setActivePage('macro');
+    if (tabParam === 'meta' || tabParam === 'items' || tabParam === 'macro') {
+      setActivePage(tabParam, { replace: true });
     }
 
     if (matchParam) {
@@ -1186,74 +1249,71 @@ export default function App() {
               aria-label={tx('メインビュー切替', 'Main navigation')}
               className="grid grid-cols-4 sm:flex sm:flex-nowrap sm:overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0"
             >
-              <button
-                id="nav-analyzer-tab"
-                type="button"
-                onClick={() => {
-                  setActivePage('analyzer');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
-                  activePage === 'analyzer'
-                    ? 'bg-dl-amber text-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <BarChart3 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                <span className="sm:hidden truncate">{tx('戦績診断', 'Analyze')}</span>
-                <span className="hidden sm:inline">{tx('戦績・試合診断', 'Match Analyzer')}</span>
-              </button>
-              <button
-                id="nav-meta-tab"
-                type="button"
-                onClick={() => {
-                  setActivePage('meta');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
-                  activePage === 'meta'
-                    ? 'bg-dl-amber text-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                <span className="sm:hidden truncate">{tx('Tier表', 'Meta')}</span>
-                <span className="hidden sm:inline">{tx('ヒーローTier・統計メタ', 'Hero Meta & Tiers')}</span>
-              </button>
-              <button
-                id="nav-items-tab"
-                type="button"
-                onClick={() => {
-                  setActivePage('items');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
-                  activePage === 'items'
-                    ? 'bg-dl-amber text-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                <span className="sm:hidden truncate">{tx('アイテム', 'Items')}</span>
-                <span className="hidden sm:inline">{tx('全アイテム解説', 'Item Encyclopedia')}</span>
-              </button>
-              <button
-                id="nav-macro-tab"
-                type="button"
-                onClick={() => {
-                  setActivePage('macro');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
-                  activePage === 'macro'
-                    ? 'bg-dl-amber text-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Compass className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                <span className="sm:hidden truncate">{tx('マクロ', 'Macro')}</span>
-                <span className="hidden sm:inline">{tx('マクロ・時間軸ガイド', 'Macro & Timeline')}</span>
-              </button>
+              {(
+                [
+                  {
+                    page: 'analyzer' as const,
+                    id: 'nav-analyzer-tab',
+                    icon: BarChart3,
+                    mobileJa: '戦績診断',
+                    mobileEn: 'Analyze',
+                    desktopJa: '戦績・試合診断',
+                    desktopEn: 'Match Analyzer',
+                  },
+                  {
+                    page: 'meta' as const,
+                    id: 'nav-meta-tab',
+                    icon: Flame,
+                    mobileJa: 'Tier表',
+                    mobileEn: 'Meta',
+                    desktopJa: 'ヒーローTier・統計メタ',
+                    desktopEn: 'Hero Meta & Tiers',
+                  },
+                  {
+                    page: 'items' as const,
+                    id: 'nav-items-tab',
+                    icon: BookOpen,
+                    mobileJa: 'アイテム',
+                    mobileEn: 'Items',
+                    desktopJa: '全アイテム解説',
+                    desktopEn: 'Item Encyclopedia',
+                  },
+                  {
+                    page: 'macro' as const,
+                    id: 'nav-macro-tab',
+                    icon: Compass,
+                    mobileJa: 'マクロ',
+                    mobileEn: 'Macro',
+                    desktopJa: 'マクロ・時間軸ガイド',
+                    desktopEn: 'Macro & Timeline',
+                  },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const href = buildRelativePageUrl(tab.page, lang);
+                const isActive = activePage === tab.page;
+                return (
+                  <a
+                    key={tab.page}
+                    id={tab.id}
+                    href={href}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      setActivePage(tab.page);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
+                      isActive ? 'bg-dl-amber text-black' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    <span className="sm:hidden truncate">{tx(tab.mobileJa, tab.mobileEn)}</span>
+                    <span className="hidden sm:inline">{tx(tab.desktopJa, tab.desktopEn)}</span>
+                  </a>
+                );
+              })}
             </nav>
           </div>
 

@@ -1,33 +1,94 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://dlaz.win/</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/" />
     <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://dlaz.win/?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/" />
     <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://dlaz.win/meta</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/meta" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/meta?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/meta" />
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/meta?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/meta" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/meta?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/meta" />
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/items</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/items" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/items?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/items" />
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/items?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/items" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/items?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/items" />
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/macro</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/macro" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/macro?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/macro" />
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/macro?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/macro" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/macro?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/macro" />
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://dlaz.win/privacy.html</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://dlaz.win/contact.html</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://dlaz.win/disclaimer.html</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
 </urlset>

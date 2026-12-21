@@ -1,5 +1,14 @@
-// Cloudflare Worker: anonymous, cookieless usage analytics + token-protected admin stats.
-// Static assets are served through the ASSETS binding; only /api/* runs the Worker first.
+// Cloudflare Worker: anonymous, cookieless usage analytics + token-protected admin stats + edge SEO metadata.
+// Static assets are served through the ASSETS binding; /api/* and SPA routes run the Worker first.
+
+import {
+  ROUTE_SEO_MAP,
+  buildPageUrl,
+  normalizePathname,
+  resolvePageFromLocation,
+  resolvePageFromPath,
+  type SeoLang,
+} from '../src/seo/routes.ts';
 
 interface D1Result<T> { results: T[] }
 interface D1Stmt {
@@ -45,6 +54,83 @@ export function timingSafeEqual(a: string, b: string): boolean {
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function rewriteHtmlForSeo(html: string, url: URL): string {
+  const page = resolvePageFromLocation(url.pathname, url.search);
+  const lang: SeoLang = url.searchParams.get('lang')?.toLowerCase() === 'en' ? 'en' : 'ja';
+  const meta = ROUTE_SEO_MAP[page][lang];
+  const canonicalUrl = buildPageUrl(page, lang);
+  const jaUrl = buildPageUrl(page, 'ja');
+  const enUrl = buildPageUrl(page, 'en');
+
+  return html
+    .replace(/<html\s+lang="[^"]*"/i, `<html lang="${lang}"`)
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`)
+    .replace(
+      /<meta\s+name="description"[\s\S]*?\/>/i,
+      `<meta name="description" content="${escapeHtml(meta.description)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"[\s\S]*?\/>/i,
+      `<meta property="og:title" content="${escapeHtml(meta.ogTitle)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"[\s\S]*?\/>/i,
+      `<meta property="og:description" content="${escapeHtml(meta.ogDescription)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"[\s\S]*?\/>/i,
+      `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/>/i,
+      `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'ja_JP'}" />`
+    )
+    .replace(
+      /<meta\s+property="og:locale:alternate"\s+content="[^"]*"\s*\/>/i,
+      `<meta property="og:locale:alternate" content="${lang === 'en' ? 'ja_JP' : 'en_US'}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"[\s\S]*?\/>/i,
+      `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="ja"[\s\S]*?\/>/i,
+      `<link rel="alternate" hreflang="ja" href="${escapeHtml(jaUrl)}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="en"[\s\S]*?\/>/i,
+      `<link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}" />`
+    )
+    .replace(
+      /<link\s+rel="alternate"\s+hreflang="x-default"[\s\S]*?\/>/i,
+      `<link rel="alternate" hreflang="x-default" href="${escapeHtml(jaUrl)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"[\s\S]*?\/>/i,
+      `<meta name="twitter:title" content="${escapeHtml(meta.ogTitle)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"[\s\S]*?\/>/i,
+      `<meta name="twitter:description" content="${escapeHtml(meta.ogDescription)}" />`
+    )
+    .replace(
+      /<h1\s+id="noscript-heading"[^>]*>[\s\S]*?<\/h1>/i,
+      `<h1 id="noscript-heading" style="color:#fff;margin-top:0;">${escapeHtml(meta.noscriptHeading)}</h1>`
+    )
+    .replace(
+      /<p\s+id="noscript-summary">[\s\S]*?<\/p>/i,
+      `<p id="noscript-summary">${escapeHtml(meta.noscriptSummary)}</p>`
+    );
 }
 
 async function sha256(text: string): Promise<string> {
@@ -111,10 +197,37 @@ async function stats(req: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(req.url);
+    const url = new URL(req.url);
+    const { pathname } = url;
     if (pathname === '/api/collect' && req.method === 'POST') return collect(req, env);
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
     if (pathname.startsWith('/api/')) return json({ error: 'not found' }, 404);
+
+    const norm = normalizePathname(pathname);
+    if ((req.method === 'GET' || req.method === 'HEAD') && norm === '/admin') {
+      const res = await env.ASSETS.fetch(req);
+      const headers = new Headers(res.headers);
+      headers.set('x-robots-tag', 'noindex, nofollow');
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
+
+    if ((req.method === 'GET' || req.method === 'HEAD') && resolvePageFromPath(norm) !== null) {
+      const res = await env.ASSETS.fetch(req);
+      const ct = res.headers.get('content-type') ?? '';
+      if (ct.includes('text/html')) {
+        const rewritten = rewriteHtmlForSeo(await res.text(), url);
+        const headers = new Headers(res.headers);
+        headers.delete('content-length');
+        headers.set('content-type', 'text/html; charset=utf-8');
+        return new Response(req.method === 'HEAD' ? null : rewritten, {
+          status: res.status,
+          statusText: res.statusText,
+          headers,
+        });
+      }
+      return res;
+    }
+
     return env.ASSETS.fetch(req);
   },
 };

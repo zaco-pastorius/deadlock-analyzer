@@ -177,10 +177,6 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.lang = lang;
-    document.title =
-      lang === 'en'
-        ? 'Deadlock Match Analyzer & Post-Game Review'
-        : 'Deadlock 戦績・試合後振り返りアナライザー';
   }, [lang]);
 
   const value = useMemo<I18nContextValue>(

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { cleanToken, timingSafeEqual, type Env } from './index.ts';
+import { readFileSync } from 'node:fs';
+import worker, { cleanToken, rewriteHtmlForSeo, timingSafeEqual, type Env } from './index.ts';
 
-function fakeEnv(withDb = true): { env: Env; rows: unknown[][] } {
+const INDEX_HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+function fakeEnv(withDb = true, htmlAsset = false): { env: Env; rows: unknown[][] } {
   const rows: unknown[][] = [];
   const stmt = (sql: string) => ({
     args: [] as unknown[],
@@ -11,7 +14,12 @@ function fakeEnv(withDb = true): { env: Env; rows: unknown[][] } {
     async all() { return { results: [] }; },
   });
   const env = {
-    ASSETS: { fetch: async () => new Response('asset') },
+    ASSETS: {
+      fetch: async () =>
+        htmlAsset
+          ? new Response(INDEX_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+          : new Response('asset'),
+    },
     ADMIN_TOKEN: 'secret-token',
     DB: withDb ? { prepare: (q: string) => stmt(q), exec: async () => ({}) } : undefined,
   } as unknown as Env;
@@ -50,7 +58,33 @@ test('admin stats requires bearer token', async () => {
   assert.equal((await worker.fetch(new Request('https://x.test/api/admin/stats'), noTok)).status, 503);
 });
 
-test('other paths fall through to assets', async () => {
+test('admin route sets x-robots-tag noindex header', async () => {
   const { env } = fakeEnv();
-  assert.equal(await (await worker.fetch(new Request('https://x.test/admin'), env)).text(), 'asset');
+  const res = await worker.fetch(new Request('https://dlaz.win/admin'), env);
+  assert.equal(await res.text(), 'asset');
+  assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+});
+
+test('rewriteHtmlForSeo rewrites title, canonical, hreflang, and OGP per route and language', () => {
+  const itemsJa = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/items'));
+  assert.match(itemsJa, /<html lang="ja"/);
+  assert.match(itemsJa, /<title>Deadlock 全アイテム解説・効果＆ビルド図鑑/);
+  assert.match(itemsJa, /<link rel="canonical" href="https:\/\/dlaz\.win\/items" \/>/);
+  assert.match(itemsJa, /<link rel="alternate" hreflang="en" href="https:\/\/dlaz\.win\/items\?lang=en" \/>/);
+  assert.match(itemsJa, /<meta property="og:url" content="https:\/\/dlaz\.win\/items" \/>/);
+
+  const macroEn = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/macro?lang=en'));
+  assert.match(macroEn, /<html lang="en"/);
+  assert.match(macroEn, /<title>Deadlock Macro, 4\.8k Spike &amp; Objective Timeline Guide/);
+  assert.match(macroEn, /<link rel="canonical" href="https:\/\/dlaz\.win\/macro\?lang=en" \/>/);
+  assert.match(macroEn, /<meta property="og:locale" content="en_US" \/>/);
+});
+
+test('worker rewrites HTML responses for /meta, /items, /macro', async () => {
+  const { env } = fakeEnv(true, true);
+  const res = await worker.fetch(new Request('https://dlaz.win/meta'), env);
+  const body = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(body, /Deadlock ヒーローTier表・勝率＆統計メタ一覧/);
+  assert.match(body, /<link rel="canonical" href="https:\/\/dlaz\.win\/meta" \/>/);
 });
