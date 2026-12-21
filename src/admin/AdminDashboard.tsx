@@ -137,11 +137,17 @@ export default function AdminDashboard() {
                 <section className="bg-dl-panel border border-dl-border rounded-xl p-4">
                   <h2 className="text-sm font-semibold mb-3">{tx('日別PV / 訪問者', 'Daily views / visitors')}</h2>
                   {stats.daily.length === 0 ? <p className="text-xs text-slate-500">{empty}</p> : (
-                    <div className="flex items-end gap-1 h-32">
+                    <div className="flex items-stretch gap-2 h-36 pt-2">
                       {stats.daily.map((d) => (
-                        <div key={d.day} className="flex-1 flex flex-col justify-end items-center gap-1 min-w-0" title={`${d.day}: ${d.views} / ${d.visitors}`}>
-                          <div className="w-full rounded-t bg-dl-amber/80" style={{ height: `${(d.views / maxDaily) * 100}%` }} />
-                          <span className="text-[9px] text-slate-500">{d.day.slice(5)}</span>
+                        <div key={d.day} className="flex-1 h-full flex flex-col items-center gap-1 min-w-0" title={`${d.day}: ${d.views} PV / ${d.visitors} visitors`}>
+                          <div className="flex-1 w-full flex flex-col justify-end items-center min-h-0">
+                            <span className="text-[10px] font-mono tabular-nums text-dl-amberLight mb-0.5">{d.views}</span>
+                            <div
+                              className="w-full max-w-14 rounded-t bg-dl-amber/85 transition-all"
+                              style={{ height: `${Math.max(4, Math.round((d.views / maxDaily) * 100))}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-400 shrink-0">{d.day.slice(5)}</span>
                         </div>
                       ))}
                     </div>
