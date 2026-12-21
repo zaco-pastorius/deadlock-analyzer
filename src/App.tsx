@@ -1137,11 +1137,11 @@ export default function App() {
 
       {/* Top Navigation Bar (Compact on Mobile + Collapsible Utility Drawer) */}
       <header className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4">
-          {/* Row 1 on mobile / Left group on lg */}
-          <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <h1 className="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 xl:gap-3">
+          {/* Row 1 on mobile / Left group on xl */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between xl:justify-start gap-2 md:gap-3 min-w-0">
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <h1 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0">
                 {tx('Deadlock 戦績アナライザー', 'Deadlock Match Analyzer')}
               </h1>
 
@@ -1184,7 +1184,7 @@ export default function App() {
 
             <nav
               aria-label={tx('メインビュー切替', 'Main navigation')}
-              className="grid grid-cols-4 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full"
+              className="grid grid-cols-4 sm:flex sm:flex-nowrap sm:overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0"
             >
               <button
                 id="nav-analyzer-tab"
@@ -1193,7 +1193,7 @@ export default function App() {
                   setActivePage('analyzer');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                   activePage === 'analyzer'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -1210,7 +1210,7 @@ export default function App() {
                   setActivePage('meta');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                   activePage === 'meta'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -1227,7 +1227,7 @@ export default function App() {
                   setActivePage('items');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                   activePage === 'items'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -1244,7 +1244,7 @@ export default function App() {
                   setActivePage('macro');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-1.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                   activePage === 'macro'
                     ? 'bg-dl-amber text-black'
                     : 'text-slate-300 hover:text-white'
@@ -1258,7 +1258,7 @@ export default function App() {
           </div>
 
           {/* Desktop/Tablet Utility Controls */}
-          <div className="hidden md:flex flex-wrap items-center gap-2 shrink-0">
+          <div className="hidden md:flex flex-wrap items-center md:justify-end gap-1.5 shrink-0">
             {/* Language Switcher */}
             <div
               id="lang-switcher"
@@ -1266,7 +1266,7 @@ export default function App() {
               aria-label={tx('表示言語切替', 'Language selector')}
               className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-dl-bg border border-dl-border shrink-0"
             >
-              <span className="pl-2 pr-1 text-slate-400 flex items-center" aria-hidden="true">
+              <span className="pl-1.5 pr-0.5 text-slate-400 flex items-center" aria-hidden="true">
                 <Globe className="w-3.5 h-3.5" />
               </span>
               {SUPPORTED_LANGUAGES.map((opt) => (
@@ -1276,7 +1276,7 @@ export default function App() {
                   type="button"
                   aria-pressed={lang === opt.code}
                   onClick={() => setLang(opt.code)}
-                  className={`px-2 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                     lang === opt.code
                       ? 'bg-dl-amber text-black'
                       : 'text-slate-300 hover:text-white'
@@ -1293,7 +1293,7 @@ export default function App() {
                 type="button"
                 disabled={isFetchingApi}
                 onClick={handleRefreshLatest}
-                className="px-2.5 py-2 rounded-lg text-xs font-semibold bg-dl-card text-dl-spirit border border-dl-spirit/40 hover:bg-dl-spirit/10 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dl-card text-dl-spirit border border-dl-spirit/40 hover:bg-dl-spirit/10 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isFetchingApi ? 'animate-spin' : ''}`} />
                 <span>{tx('最新再取得', 'Refresh Latest')}</span>
@@ -1307,7 +1307,7 @@ export default function App() {
                 setActivePage('analyzer');
                 handleLoadSample();
               }}
-              className="px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{tx('サンプル5試合読込', 'Load Sample (5)')}</span>
@@ -1316,7 +1316,7 @@ export default function App() {
               id="btn-clear-data"
               type="button"
               onClick={handleClearData}
-              className="px-3 py-2 rounded-lg text-xs font-medium bg-dl-card text-slate-300 hover:text-dl-danger border border-dl-border transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-dl-card text-slate-300 hover:text-dl-danger border border-dl-border transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{tx('全データ消去', 'Clear Data')}</span>
