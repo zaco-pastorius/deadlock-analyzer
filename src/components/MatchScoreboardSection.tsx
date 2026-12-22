@@ -28,6 +28,7 @@ import {
   formatSecondsMMSS,
 } from '../utils/deadlockLogic';
 import { HeroIcon } from './DeadlockIcons';
+import { AwardBadgeList, AwardBadgePill } from './AwardBadge';
 import { useI18n } from '../i18n';
 import {
   localizeAccountability,
@@ -36,6 +37,7 @@ import {
   localizeTeamComposition,
 } from '../i18n/localizeAnalysis';
 import { trackEvent } from '../utils/analytics';
+import { computeMatchTitles, type AwardBadge } from '../utils/awards';
 
 const ShareCardModal = lazy(() =>
   import('./ShareCardModal').then((m) => ({ default: m.ShareCardModal }))
@@ -143,6 +145,28 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
         : null,
     [match, rosterRecords, lang]
   );
+
+  const titlesByPlayerId = useMemo(() => {
+    const map = new Map<string, AwardBadge[]>();
+    if (!rosterRecords || rosterRecords.length === 0) return map;
+    const accMap = new Map<string, RosterPlayerAccountability>();
+    if (accountability) {
+      for (const v of accountability.winDrivers) accMap.set(v.id, v);
+      for (const v of accountability.lossPlayers) accMap.set(v.id, v);
+    }
+    for (const pl of rosterRecords) {
+      map.set(
+        pl.id,
+        computeMatchTitles({
+          player: pl,
+          roster: rosterRecords,
+          accountability: accMap.get(pl.id) ?? null,
+          lang,
+        })
+      );
+    }
+    return map;
+  }, [rosterRecords, accountability, lang]);
 
   if (!match?.matchId) return null;
 
@@ -704,6 +728,14 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     <span className="block text-[9.5px] text-slate-400">{vp.roleLabel}</span>
                                   </div>
                                 </div>
+                                {(() => {
+                                  const topBadge = titlesByPlayerId.get(vp.id)?.[0];
+                                  return topBadge ? (
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <AwardBadgePill badge={topBadge} size="xs" />
+                                    </div>
+                                  ) : null;
+                                })()}
                                 <div className="h-1.5 w-full rounded-full bg-dl-panel overflow-hidden">
                                   <div className="h-full bg-dl-vitality" style={{ width: `${vp.impactScore}%` }} />
                                 </div>
@@ -730,15 +762,21 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 onClick={() => wl.accountId && onSelectParticipant(match.matchId!, wl.accountId)}
                                 className="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded bg-dl-card/50 border border-dl-border/60 hover:border-dl-amber cursor-pointer"
                               >
-                                <span className="truncate">
-                                  <strong className="text-white">
+                                <span className="truncate flex items-center gap-1.5 min-w-0">
+                                  <strong className="text-white shrink-0">
                                     <span className="sm:hidden">{formatHeroShortName(wl.hero)}</span>
                                     <span className="hidden sm:inline">{formatHeroName(wl.hero)}</span>
                                   </strong>
                                   {wl.isCurrentPlayer && (
-                                    <span className="ml-1 text-dl-amber font-bold">{tx('[あなた]', '[You]')}</span>
+                                    <span className="text-dl-amber font-bold shrink-0">{tx('[あなた]', '[You]')}</span>
                                   )}
-                                  <span className="text-slate-400 ml-1.5">· {wl.primaryReason}</span>
+                                  {(() => {
+                                    const topBadge = titlesByPlayerId.get(wl.id)?.[0];
+                                    return topBadge ? (
+                                      <AwardBadgePill badge={topBadge} size="xs" className="shrink-0" />
+                                    ) : null;
+                                  })()}
+                                  <span className="text-slate-400 truncate hidden sm:inline">· {wl.primaryReason}</span>
                                 </span>
                                 <span className="font-mono tabular-nums text-dl-amber shrink-0">
                                   {tx(`負荷 ${wl.burdenScore}`, `Pressure ${wl.burdenScore}`)}
@@ -802,6 +840,14 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     <span className="block text-[9.5px] text-slate-400">{cp.roleLabel}</span>
                                   </div>
                                 </div>
+                                {(() => {
+                                  const topBadge = titlesByPlayerId.get(cp.id)?.[0];
+                                  return topBadge ? (
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <AwardBadgePill badge={topBadge} size="xs" />
+                                    </div>
+                                  ) : null;
+                                })()}
                                 <div className="h-1.5 w-full rounded-full bg-dl-panel overflow-hidden">
                                   <div className="h-full bg-dl-danger" style={{ width: `${cp.burdenScore}%` }} />
                                 </div>
@@ -839,15 +885,21 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 <span className="font-mono font-bold text-dl-spirit shrink-0">#{rIdx + 1}</span>
                                 <HeroIcon heroId={rs.heroId} heroName={rs.hero} heroImageMap={heroImageMap} size="xs" />
                                 <div className="min-w-0">
-                                  <div className="font-semibold truncate">
-                                    <span className="sm:hidden">{formatHeroShortName(rs.hero)}</span>
-                                    <span className="hidden sm:inline">{formatHeroName(rs.hero)}</span>
+                                  <div className="font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                    <span className="truncate">
+                                      <span className="sm:hidden">{formatHeroShortName(rs.hero)}</span>
+                                      <span className="hidden sm:inline">{formatHeroName(rs.hero)}</span>
+                                    </span>
                                     {rs.isCurrentPlayer && (
-                                      <span className="ml-1.5 text-dl-amber font-bold">{tx('[あなた]', '[You]')}</span>
+                                      <span className="text-dl-amber font-bold">{tx('[あなた]', '[You]')}</span>
                                     )}
-                                    <span className="text-slate-400 font-normal ml-1.5">
+                                    <span className="text-slate-400 font-normal">
                                       ({rs.kills}/{rs.deaths}/{rs.assists})
                                     </span>
+                                    {(() => {
+                                      const topBadge = titlesByPlayerId.get(rs.id)?.[0];
+                                      return topBadge ? <AwardBadgePill badge={topBadge} size="xs" /> : null;
+                                    })()}
                                   </div>
                                   <div className="text-[10px] text-slate-300 truncate">{rs.primaryReason}</div>
                                 </div>
@@ -950,6 +1002,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           const isDmgLead = Boolean(pl.accountId && pl.accountId === topDmgAllId);
                           const isObjLead = Boolean(pl.accountId && pl.accountId === topObjAllId);
                           const hasLeadBadge = isSoulLead || isDmgLead || isObjLead;
+                          const playerTitles = titlesByPlayerId.get(pl.id) || [];
                           const laneTag = getShortLaneTag(pl.assignedLane, isEn);
                           const v = verdictById.get(pl.id);
                           const roleColor =
@@ -1057,7 +1110,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                 </div>
                               </div>
 
-                              {hasLeadBadge && (
+                              {(hasLeadBadge || playerTitles.length > 0) && (
                                 <div className="flex flex-wrap items-center gap-1.5 pl-6 sm:pl-7">
                                   {isSoulLead && (
                                     <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/40 text-dl-amber font-semibold whitespace-nowrap">
@@ -1073,6 +1126,9 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-dl-weapon/15 border border-dl-weapon/40 text-dl-weapon font-semibold whitespace-nowrap">
                                       {tx('対物1位', 'Top Obj')}
                                     </span>
+                                  )}
+                                  {playerTitles.length > 0 && (
+                                    <AwardBadgeList badges={playerTitles} size="xs" maxMobile={1} />
                                   )}
                                 </div>
                               )}
@@ -1474,6 +1530,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
           <ShareCardModal
             match={match}
             accountability={accountability}
+            matchTitles={titlesByPlayerId.get(match.id)}
             initialMode="spotlight"
             onClose={() => setShowSpotlightShareModal(false)}
             onToast={onToast}

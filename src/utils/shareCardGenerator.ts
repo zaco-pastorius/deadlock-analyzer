@@ -17,6 +17,24 @@ import {
   formatRoleShortForLang,
   type Language,
 } from '../i18n';
+import { computeMatchTitles, type AwardBadge, type AwardTone } from './awards';
+
+function awardToneColors(tone: AwardTone): { bg: string; border: string; text: string } {
+  switch (tone) {
+    case 'gold':
+      return { bg: 'rgba(217, 155, 38, 0.16)', border: '#d99b26', text: '#f5be4f' };
+    case 'vitality':
+      return { bg: 'rgba(74, 222, 128, 0.14)', border: '#4ade80', text: '#4ade80' };
+    case 'spirit':
+      return { bg: 'rgba(56, 189, 248, 0.14)', border: '#38bdf8', text: '#38bdf8' };
+    case 'weapon':
+      return { bg: 'rgba(251, 146, 60, 0.15)', border: '#fb923c', text: '#fdba74' };
+    case 'danger':
+      return { bg: 'rgba(248, 113, 113, 0.16)', border: '#f87171', text: '#fecdd3' };
+    default:
+      return { bg: 'rgba(148, 163, 184, 0.14)', border: '#64748b', text: '#e2e8f0' };
+  }
+}
 
 export interface ShareCardResult {
   dataUrl: string;
@@ -91,6 +109,7 @@ export async function generateMatchShareCard(params: {
   match: MatchRecord;
   diag: MatchEvaluation;
   contribution: MatchContributionAssessment;
+  matchTitles?: AwardBadge[];
   recentAvgRadar?: RecentAverageRadar | null;
   lang: Language;
   includeIdentity?: boolean;
@@ -100,6 +119,7 @@ export async function generateMatchShareCard(params: {
     match,
     diag,
     contribution,
+    matchTitles,
     recentAvgRadar,
     lang,
     includeIdentity = true,
@@ -343,6 +363,64 @@ export async function generateMatchShareCard(params: {
       ctx.fillText(isEn ? 'Empty Slot' : '空き枠', x + 42, y + 24);
     }
   });
+
+  // Earned Match Titles strip (open area between slot grid bottom y=552 and footer y=634)
+  const resolvedTitles = (
+    matchTitles ?? computeMatchTitles({ player: match, diag, lang })
+  ).slice(0, 2);
+  if (resolvedTitles.length > 0) {
+    ctx.font = `700 10.5px ${FONT_MONO}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.fillText(isEn ? 'EARNED TITLES' : '獲得称号', 40, 566);
+
+    const pillY = 576;
+    const pillH = 34;
+    const gap = 12;
+    const areaW = 660;
+    const pillW = resolvedTitles.length === 1 ? areaW : Math.floor((areaW - gap) / 2);
+
+    resolvedTitles.forEach((title, idx) => {
+      const px = 40 + idx * (pillW + gap);
+      const colors = awardToneColors(title.tone);
+      drawRoundedBox(ctx, px, pillY, pillW, pillH, 8, colors.bg, colors.border, 1.2);
+
+      // Minimal emblem square + diamond glyph (avoids ctx.arc for broad compatibility)
+      drawRoundedBox(ctx, px + 8, pillY + 6, 22, 22, 6, colors.bg, colors.border, 1);
+      const ecx = px + 19;
+      const ecy = pillY + 17;
+      ctx.beginPath();
+      ctx.moveTo(ecx, ecy - 6);
+      ctx.lineTo(ecx + 5.5, ecy);
+      ctx.lineTo(ecx, ecy + 6);
+      ctx.lineTo(ecx - 5.5, ecy);
+      ctx.closePath();
+      ctx.fillStyle = colors.text;
+      ctx.fill();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 13px ${FONT_SANS}`;
+      ctx.fillStyle = colors.text;
+      const labelClip = truncateText(
+        ctx,
+        title.label,
+        resolvedTitles.length === 1 ? 230 : pillW - 46
+      );
+      ctx.fillText(labelClip, px + 38, ecy);
+
+      if (resolvedTitles.length === 1) {
+        const labelW = ctx.measureText(labelClip).width;
+        const subX = px + 38 + labelW + 14;
+        const maxSubW = px + pillW - subX - 14;
+        if (maxSubW > 90) {
+          ctx.font = `500 11.5px ${FONT_SANS}`;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText(truncateText(ctx, `·  ${title.subtitle}`, maxSubW), subX, ecy);
+        }
+      }
+    });
+  }
 
   // 4. Right Column: 5-Axis Radar Chart + Bars + Takeaway
   drawRoundedBox(ctx, 720, 164, 440, 446, 14, '#141820', '#283141', 1.2);

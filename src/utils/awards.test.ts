@@ -1,0 +1,271 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ALL_AWARD_ICON_KEYS,
+  computeHeroMedals,
+  computeMatchTitles,
+  computeProfileMedals,
+  type AwardBadge,
+} from './awards.ts';
+import { computeRosterAccountabilityBreakdown } from './deadlockLogic.ts';
+import { analyzeHeroCareer } from './heroCareerInsights.ts';
+import type { MatchRecord, PlayerHeroCareerStats } from '../types/deadlock.ts';
+
+const JP_RE = /[\u3040-\u30ff\u3400-\u9faf]/;
+
+function assertNoJapanese(badges: AwardBadge[], ctx: string) {
+  for (const b of badges) {
+    assert.ok(!JP_RE.test(b.label), `[${ctx}] JP leaked in label: ${b.label}`);
+    assert.ok(!JP_RE.test(b.subtitle), `[${ctx}] JP leaked in subtitle: ${b.subtitle}`);
+    assert.ok(!JP_RE.test(b.condition), `[${ctx}] JP leaked in condition: ${b.condition}`);
+    assert.ok(
+      ALL_AWARD_ICON_KEYS.includes(b.iconKey),
+      `[${ctx}] Unknown iconKey: ${b.iconKey}`
+    );
+  }
+}
+
+function makePlayer(
+  overrides: Partial<MatchRecord> & {
+    id: string;
+    accountId: string;
+    hero: string;
+    result: 'Win' | 'Loss';
+  }
+): MatchRecord {
+  return {
+    matchId: '111222333',
+    heroId: null,
+    source: 'api',
+    orderIndex: 1,
+    timestamp: Date.now(),
+    duration: 30,
+    durationSec: 1800,
+    kills: 5,
+    deaths: 5,
+    assists: 8,
+    souls: 30000,
+    lastHits: 120,
+    denies: 4,
+    playerDamage: 24000,
+    objectiveDamage: 4000,
+    healing: 3000,
+    items: [],
+    memo: '',
+    date: '2026-12-22',
+    ...overrides,
+  };
+}
+
+function makeHeroRow(
+  overrides: Partial<PlayerHeroCareerStats> & { hero: string }
+): PlayerHeroCareerStats {
+  const games = overrides.games ?? 10;
+  const wins = overrides.wins ?? 5;
+  return {
+    heroId: overrides.heroId ?? 25,
+    games,
+    wins,
+    losses: games - wins,
+    winRate: Math.round((wins / Math.max(1, games)) * 100),
+    timePlayedSec: games * 1800,
+    avgDurationMin: 30,
+    lastPlayedSec: null,
+    kills: games * 6,
+    deaths: games * 5,
+    assists: games * 9,
+    avgKills: 6,
+    avgDeaths: 5,
+    avgAssists: 9,
+    avgKda: '3.00',
+    avgSpm: 950,
+    avgObj: 4000,
+    heroDmgPerMin: 800,
+    objDmgPerMin: 130,
+    lhPerMin: 4.0,
+    deniesPerMatch: 4.0,
+    deniesPer10: 1.3,
+    deathsPer10: 1.8,
+    kaPer10: 5.0,
+    creepsPerMin: null,
+    damagePerSoul: 0.8,
+    damageTakenPerMin: null,
+    damageMitigatedPerMin: null,
+    accuracyPct: null,
+    critShotRatePct: null,
+    mvpRank1: 0,
+    mvpTop3: 0,
+    mvpRatedMatches: 0,
+    source: 'api',
+    ...overrides,
+  };
+}
+
+function makeRichRoster(): MatchRecord[] {
+  return [
+    // Winning team
+    makePlayer({ id: 'w1', accountId: '1', hero: 'ヘイズ (Haze)', result: 'Win', kills: 16, deaths: 2, assists: 10, souls: 46000, playerDamage: 52000, objectiveDamage: 8000, denies: 6 }),
+    makePlayer({ id: 'w2', accountId: '2', hero: 'マクギニス (McGinnis)', result: 'Win', kills: 4, deaths: 3, assists: 11, souls: 39000, playerDamage: 24000, objectiveDamage: 22000, denies: 2 }),
+    makePlayer({ id: 'w3', accountId: '3', hero: 'ダイナモ (Dynamo)', result: 'Win', kills: 2, deaths: 2, assists: 20, souls: 31000, playerDamage: 18000, objectiveDamage: 3000, denies: 3 }),
+    makePlayer({ id: 'w4', accountId: '4', hero: 'ケルビン (Kelvin)', result: 'Win', kills: 1, deaths: 1, assists: 6, souls: 29000, playerDamage: 9000, objectiveDamage: 1200, denies: 2 }),
+    makePlayer({ id: 'w5', accountId: '5', hero: 'エイブラムス (Abrams)', result: 'Win', kills: 5, deaths: 4, assists: 9, souls: 33000, playerDamage: 22000, objectiveDamage: 3000, denies: 18 }),
+    makePlayer({ id: 'w6', accountId: '6', hero: 'ビーバップ (Bebop)', result: 'Win', kills: 2, deaths: 11, assists: 4, souls: 22000, playerDamage: 11000, objectiveDamage: 800, denies: 1 }),
+    // Losing team
+    makePlayer({ id: 'l1', accountId: '7', hero: 'ウォーデン (Warden)', result: 'Loss', kills: 13, deaths: 2, assists: 8, souls: 43000, playerDamage: 48000, objectiveDamage: 12000, denies: 5 }),
+    makePlayer({ id: 'l2', accountId: '8', hero: 'インフェルナス (Infernus)', result: 'Loss', kills: 9, deaths: 10, assists: 4, souls: 34000, playerDamage: 49000, objectiveDamage: 1500, denies: 2 }),
+    makePlayer({ id: 'l3', accountId: '9', hero: 'セブン (Seven)', result: 'Loss', kills: 1, deaths: 3, assists: 2, souls: 38000, playerDamage: 9000, objectiveDamage: 2000, denies: 4 }),
+    makePlayer({ id: 'l4', accountId: '10', hero: 'ポケット (Pocket)', result: 'Loss', kills: 4, deaths: 6, assists: 6, souls: 28000, playerDamage: 20000, objectiveDamage: 2500, denies: 3 }),
+    makePlayer({ id: 'l5', accountId: '11', hero: 'ラッシュ (Lash)', result: 'Loss', kills: 3, deaths: 7, assists: 4, souls: 24000, playerDamage: 16000, objectiveDamage: 1000, denies: 2 }),
+    makePlayer({ id: 'l6', accountId: '12', hero: 'ビンディクタ (Vindicta)', result: 'Loss', kills: 1, deaths: 14, assists: 2, souls: 19000, playerDamage: 8000, objectiveDamage: 400, denies: 1 }),
+  ];
+}
+
+test('ALL_AWARD_ICON_KEYS contains exactly 27 unique icon keys', () => {
+  assert.equal(ALL_AWARD_ICON_KEYS.length, 27);
+  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 27);
+});
+
+test('computeMatchTitles awards key humorous JA titles and constructive EN titles across full roster', () => {
+  const roster = makeRichRoster();
+  const findById = (id: string) => roster.find((p) => p.id === id)!;
+
+  const accFor = (p: MatchRecord) =>
+    computeRosterAccountabilityBreakdown(p, roster)?.winDrivers.find((v) => v.id === p.id) ??
+    computeRosterAccountabilityBreakdown(p, roster)?.lossPlayers.find((v) => v.id === p.id) ??
+    null;
+
+  // tombstone_win: Bebop (w6) died 11 times and won
+  const tombstoneJa = computeMatchTitles({ player: findById('w6'), roster, accountability: accFor(findById('w6')), lang: 'ja' });
+  assert.ok(tombstoneJa.some((b) => b.id === 'tombstone_win'), `Expected tombstone_win, got ${tombstoneJa.map((b) => b.id)}`);
+  assert.equal(tombstoneJa[0].label, '墓石から勝利');
+
+  // bus_passenger: Kelvin (w4) 1/1/6 low dmg/obj win
+  const busJa = computeMatchTitles({ player: findById('w4'), roster, accountability: accFor(findById('w4')), lang: 'ja' });
+  assert.ok(busJa.some((b) => b.id === 'bus_passenger'), `Expected bus_passenger, got ${busJa.map((b) => b.id)}`);
+
+  // siege_foreman: McGinnis (w2) 22000 obj dmg
+  const siegeJa = computeMatchTitles({ player: findById('w2'), roster, accountability: accFor(findById('w2')), lang: 'ja' });
+  assert.ok(siegeJa.some((b) => b.id === 'siege_foreman'), `Expected siege_foreman, got ${siegeJa.map((b) => b.id)}`);
+
+  // shadow_mastermind: Dynamo (w3) 2/2/20
+  const shadowJa = computeMatchTitles({ player: findById('w3'), roster, accountability: accFor(findById('w3')), lang: 'ja' });
+  assert.ok(shadowJa.some((b) => b.id === 'shadow_mastermind'), `Expected shadow_mastermind, got ${shadowJa.map((b) => b.id)}`);
+
+  // deny_thief: Abrams (w5) 18 denies (top in lobby)
+  const denyJa = computeMatchTitles({ player: findById('w5'), roster, accountability: accFor(findById('w5')), lang: 'ja' });
+  assert.ok(denyJa.some((b) => b.id === 'deny_thief'), `Expected deny_thief, got ${denyJa.map((b) => b.id)}`);
+
+  // solo_carry_limit: Warden (l1) rank #1 loss with huge stats
+  const soloJa = computeMatchTitles({ player: findById('l1'), roster, accountability: accFor(findById('l1')), lang: 'ja' });
+  assert.ok(soloJa.some((b) => b.id === 'solo_carry_limit'), `Expected solo_carry_limit, got ${soloJa.map((b) => b.id)}`);
+
+  // glass_cannon: Infernus (l2) top dmg + 10 deaths
+  const glassJa = computeMatchTitles({ player: findById('l2'), roster, accountability: accFor(findById('l2')), lang: 'ja' });
+  assert.ok(glassJa.some((b) => b.id === 'glass_cannon'), `Expected glass_cannon, got ${glassJa.map((b) => b.id)}`);
+
+  // pacifist_tycoon: Seven (l3) souls #2 on team, very low KP & dmg
+  const pacifistJa = computeMatchTitles({ player: findById('l3'), roster, accountability: accFor(findById('l3')), lang: 'ja' });
+  assert.ok(pacifistJa.some((b) => b.id === 'pacifist_tycoon'), `Expected pacifist_tycoon, got ${pacifistJa.map((b) => b.id)}`);
+
+  // seventh_enemy: Vindicta (l6) 1/14/2 loss culprit
+  const seventhJa = computeMatchTitles({ player: findById('l6'), roster, accountability: accFor(findById('l6')), lang: 'ja' });
+  assert.ok(seventhJa.some((b) => b.id === 'seventh_enemy'), `Expected seventh_enemy, got ${seventhJa.map((b) => b.id)}`);
+
+  // Verify zero Japanese characters across ALL 12 players in EN mode
+  for (const p of roster) {
+    const enBadges = computeMatchTitles({ player: p, roster, accountability: accFor(p), lang: 'en' });
+    assert.ok(enBadges.length <= 2, `Should cap match titles at 2 for ${p.hero}`);
+    assertNoJapanese(enBadges, `match:${p.id}`);
+  }
+});
+
+test('computeMatchTitles works cleanly without roster (manual match mode)', () => {
+  const manualSiege = makePlayer({
+    id: 'm1',
+    accountId: 'manual',
+    hero: 'マクギニス (McGinnis)',
+    result: 'Win',
+    duration: 30,
+    durationSec: 1800,
+    kills: 4,
+    deaths: 5,
+    assists: 10,
+    souls: 34000,
+    playerDamage: 16000,
+    objectiveDamage: 18000,
+    denies: 21,
+  });
+  const badgesJa = computeMatchTitles({ player: manualSiege, lang: 'ja' });
+  assert.ok(badgesJa.some((b) => b.id === 'siege_foreman'));
+  assert.ok(badgesJa.some((b) => b.id === 'deny_thief'));
+
+  const badgesEn = computeMatchTitles({ player: manualSiege, lang: 'en' });
+  assertNoJapanese(badgesEn, 'manualSiege');
+});
+
+test('computeProfileMedals awards one_trick, bus_regular, hardship_veteran, flex_master, immortal_cautious, career_veteran without JP leaks in EN', () => {
+  const oneTrickRows = [
+    makeHeroRow({ hero: 'ヘイズ (Haze)', heroId: 13, games: 60, wins: 34, deathsPer10: 1.5, kaPer10: 4.2 }),
+    makeHeroRow({ hero: 'セブン (Seven)', heroId: 2, games: 10, wins: 5, deathsPer10: 1.6, kaPer10: 4.0 }),
+  ];
+  const carriedWins = [1, 2, 3].map((i) =>
+    makePlayer({ id: `cw${i}`, accountId: 'me', hero: 'ヘイズ (Haze)', result: 'Win', kills: 1, deaths: 8, assists: 2, souls: 21000, playerDamage: 10000 })
+  );
+  const strongLosses = [1, 2, 3].map((i) =>
+    makePlayer({ id: `sl${i}`, accountId: 'me', hero: 'ヘイズ (Haze)', result: 'Loss', kills: 10, deaths: 2, assists: 8, souls: 36000, playerDamage: 38000 })
+  );
+
+  const medalsJa = computeProfileMedals({
+    rows: oneTrickRows,
+    recentMatches: [...carriedWins, ...strongLosses],
+    lang: 'ja',
+  });
+  const medalsEn = computeProfileMedals({
+    rows: oneTrickRows,
+    recentMatches: [...carriedWins, ...strongLosses],
+    lang: 'en',
+  });
+
+  assert.equal(medalsJa.length, 3);
+  assert.ok(medalsJa.some((m) => m.id === 'one_trick' && m.label.includes('ヘイズ')));
+  assert.ok(medalsJa.some((m) => m.id === 'bus_regular'));
+  assert.ok(medalsJa.some((m) => m.id === 'hardship_veteran'));
+  assertNoJapanese(medalsEn, 'profile:one_trick');
+
+  const flexRows = Array.from({ length: 12 }, (_, idx) =>
+    makeHeroRow({ hero: `ヒーロー${idx + 1} (Hero${idx + 1})`, heroId: idx + 1, games: 10, wins: 6, deathsPer10: 1.4, kaPer10: 4.5 })
+  );
+  const flexEn = computeProfileMedals({ rows: flexRows, recentMatches: [], lang: 'en' });
+  assert.ok(flexEn.some((m) => m.id === 'flex_master' && m.label === 'Versatile Ace'));
+  assert.ok(flexEn.some((m) => m.id === 'immortal_cautious'));
+  assert.ok(flexEn.some((m) => m.id === 'career_veteran'));
+  assertNoJapanese(flexEn, 'profile:flex');
+});
+
+test('computeHeroMedals awards hero_signature, love_no_wins, secret_weapon, siege_specialist, farm_demon, and unsinkable', () => {
+  const sigRow = makeHeroRow({ hero: 'ウォーデン (Warden)', heroId: 25, games: 30, wins: 19, avgSpm: 1150, avgObj: 9000, objDmgPerMin: 300, deathsPer10: 1.1, avgKda: '4.50' });
+  const loveRow = makeHeroRow({ hero: 'ラッシュ (Lash)', heroId: 31, games: 20, wins: 7, avgSpm: 880, avgObj: 2000, objDmgPerMin: 66, deathsPer10: 2.3, avgKda: '1.90' });
+  const pocketRow = makeHeroRow({ hero: 'ビンディクタ (Vindicta)', heroId: 3, games: 6, wins: 5, avgSpm: 960, avgObj: 3500, objDmgPerMin: 115, deathsPer10: 1.7, avgKda: '3.20' });
+  const allRows = [sigRow, loveRow, pocketRow];
+
+  const sigInsightJa = analyzeHeroCareer({ row: sigRow, lang: 'ja' });
+  const sigMedalsJa = computeHeroMedals({ row: sigRow, allRows, heroInsight: sigInsightJa, lang: 'ja' });
+  assert.ok(sigMedalsJa.some((m) => m.id === 'hero_signature'));
+  assert.ok(!sigMedalsJa.some((m) => m.id === 'secret_weapon'));
+
+  const loveInsightEn = analyzeHeroCareer({ row: loveRow, lang: 'en' });
+  const loveMedalsEn = computeHeroMedals({ row: loveRow, allRows, heroInsight: loveInsightEn, lang: 'en' });
+  assert.ok(loveMedalsEn.some((m) => m.id === 'love_no_wins'));
+  assertNoJapanese(loveMedalsEn, 'hero:love');
+
+  const pocketInsightEn = analyzeHeroCareer({ row: pocketRow, lang: 'en' });
+  const pocketMedalsEn = computeHeroMedals({ row: pocketRow, allRows, heroInsight: pocketInsightEn, lang: 'en' });
+  assert.ok(pocketMedalsEn.some((m) => m.id === 'secret_weapon'));
+  assertNoJapanese(pocketMedalsEn, 'hero:pocket');
+
+  const siegeFarmRow = makeHeroRow({ hero: 'マクギニス (McGinnis)', heroId: 8, games: 2, wins: 1, avgSpm: 1200, avgObj: 12000, objDmgPerMin: 400, deathsPer10: 1.0, avgKda: '4.20' });
+  const sfInsightEn = analyzeHeroCareer({ row: siegeFarmRow, lang: 'en' });
+  const sfMedalsEn = computeHeroMedals({ row: siegeFarmRow, allRows: [sigRow, loveRow, pocketRow, siegeFarmRow], heroInsight: sfInsightEn, lang: 'en' });
+  assert.ok(sfMedalsEn.some((m) => m.id === 'siege_specialist'));
+  assertNoJapanese(sfMedalsEn, 'hero:siege');
+});

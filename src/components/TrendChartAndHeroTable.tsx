@@ -20,8 +20,10 @@ import type {
 } from '../types/deadlock';
 import { getDurationMinutesFloat, resolveHeroName } from '../utils/deadlockLogic';
 import { analyzeHeroCareer } from '../utils/heroCareerInsights';
+import { computeHeroMedals, computeProfileMedals } from '../utils/awards';
 import { useI18n } from '../i18n';
 import { HeroIcon } from './DeadlockIcons';
+import { AwardBadgeList } from './AwardBadge';
 
 interface TrendChartAndHeroTableProps {
   matches: MatchRecord[];
@@ -134,6 +136,21 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
       lang,
     });
   }, [selectedRow, heroStatsMap, matches, lang]);
+
+  const profileMedals = useMemo(
+    () => computeProfileMedals({ rows: activeRows, recentMatches: matches, lang }),
+    [activeRows, matches, lang]
+  );
+
+  const heroMedals = useMemo(() => {
+    if (!selectedRow || !heroInsight) return [];
+    return computeHeroMedals({
+      row: selectedRow,
+      allRows: activeRows,
+      heroInsight,
+      lang,
+    });
+  }, [selectedRow, activeRows, heroInsight, lang]);
 
   // Trend chart data (unchanged: up to latest 12 loaded matches)
   const chartMatches = matches.slice(0, 12);
@@ -437,6 +454,21 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
           </div>
         )}
 
+        {profileMedals.length > 0 && (
+          <div
+            id="profile-medals-bar"
+            className="mb-3 px-3 py-2 rounded-lg bg-dl-bg/75 border border-dl-amber/25 flex flex-wrap items-center gap-2"
+          >
+            <span className="text-[10px] font-bold text-dl-amberLight uppercase tracking-wide shrink-0">
+              {tx('プロフィール勲章', 'Profile Medals')}
+            </span>
+            <AwardBadgeList badges={profileMedals} size="sm" />
+            <span className="text-[9.5px] text-slate-500 ml-auto hidden sm:inline">
+              {tx('ホバー/タップで説明', 'Hover/tap for info')}
+            </span>
+          </div>
+        )}
+
         <div className="overflow-x-auto max-h-[290px] overflow-y-auto rounded-lg border border-dl-border/50">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 bg-dl-panel z-10">
@@ -562,6 +594,15 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                     {heroInsight.confidenceLabel}
                   </span>
                 </div>
+
+                {heroMedals.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                      {tx('ヒーロー勲章:', 'Hero Medals:')}
+                    </span>
+                    <AwardBadgeList badges={heroMedals} size="md" />
+                  </div>
+                )}
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-300">
                   <span>

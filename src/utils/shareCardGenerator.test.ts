@@ -1,9 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeRosterAccountabilityBreakdown } from './deadlockLogic.ts';
-import { localizeAccountability } from '../i18n/localizeAnalysis.ts';
+import {
+  computeMatchContributionAssessment,
+  computeRosterAccountabilityBreakdown,
+  evaluateMatch,
+} from './deadlockLogic.ts';
+import {
+  localizeAccountability,
+  localizeContribution,
+  localizeMatchEvaluation,
+} from '../i18n/localizeAnalysis.ts';
 import {
   buildSpotlightXShareIntentUrl,
+  generateMatchShareCard,
   generateSpotlightShareCard,
 } from './shareCardGenerator.ts';
 import type { MatchRecord } from '../types/deadlock.ts';
@@ -176,6 +185,73 @@ test('generateSpotlightShareCard and buildSpotlightXShareIntentUrl have zero Jap
     assert.ok(!/[\u3040-\u30ff\u3400-\u9faf]/.test(textParam), `EN X intent leaked Japanese: ${textParam}`);
     assert.match(textParam, /Top Win Driver/);
     assert.match(textParam, /Top Losing Effort/);
+  } finally {
+    mock.restore();
+  }
+});
+
+test('generateMatchShareCard renders earned match titles in JA and has zero Japanese in EN mode', async () => {
+  const roster = makeSampleRoster();
+  const focus = roster[5]; // QuietFrank (Bebop 1/11/3 Win -> tombstone_win)
+  const rawDiag = evaluateMatch(focus, null, roster);
+  const rawContrib = computeMatchContributionAssessment(focus, roster, rawDiag, null);
+
+  const diagJa = localizeMatchEvaluation(rawDiag, focus, 'ja');
+  const contribJa = localizeContribution(rawContrib, rawDiag, focus, 'ja');
+  const diagEn = localizeMatchEvaluation(rawDiag, focus, 'en');
+  const contribEn = localizeContribution(rawContrib, rawDiag, focus, 'en');
+
+  const mock = installMockCanvas();
+  try {
+    await generateMatchShareCard({
+      match: focus,
+      diag: diagJa,
+      contribution: contribJa,
+      matchTitles: [
+        {
+          id: 'tombstone_win',
+          scope: 'match',
+          iconKey: 'tombstone_win',
+          tone: 'weapon',
+          label: '墓石から勝利',
+          subtitle: 'デス画面を眺めている間に味方がパトロンを割ってくれた。結果オーライ！',
+          condition: '勝利かつ11デス',
+          priority: 95,
+        },
+      ],
+      lang: 'ja',
+      includeIdentity: false,
+      siteHost: 'dlaz.win',
+    });
+    const joinedJa = mock.drawnTexts.join('\n');
+    assert.match(joinedJa, /獲得称号/);
+    assert.match(joinedJa, /墓石から勝利/);
+
+    mock.drawnTexts.length = 0;
+    await generateMatchShareCard({
+      match: focus,
+      diag: diagEn,
+      contribution: contribEn,
+      matchTitles: [
+        {
+          id: 'tombstone_win',
+          scope: 'match',
+          iconKey: 'tombstone_win',
+          tone: 'weapon',
+          label: 'Victorious Decoy',
+          subtitle: 'Drew heavy enemy focus while teammates sealed the Patron. A win is a win!',
+          condition: 'Win with 11 deaths',
+          priority: 95,
+        },
+      ],
+      lang: 'en',
+      includeIdentity: false,
+      siteHost: 'dlaz.win',
+    });
+    const joinedEn = mock.drawnTexts.join('\n');
+    assert.match(joinedEn, /EARNED TITLES/);
+    assert.match(joinedEn, /Victorious Decoy/);
+    assert.ok(!/[\u3040-\u30ff\u3400-\u9faf]/.test(joinedEn), `EN diagnosis card leaked Japanese:\n${joinedEn}`);
   } finally {
     mock.restore();
   }

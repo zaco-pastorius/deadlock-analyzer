@@ -1,0 +1,851 @@
+import type {
+  HeroCareerInsightReport,
+  MatchEvaluation,
+  MatchRecord,
+  PlayerHeroCareerStats,
+  RosterPlayerAccountability,
+} from '../types/deadlock';
+import { getDurationMinutesFloat } from './deadlockLogic';
+
+export type AwardLang = 'ja' | 'en';
+export type AwardTone = 'gold' | 'vitality' | 'spirit' | 'weapon' | 'danger' | 'neutral';
+export type AwardScope = 'match' | 'profile' | 'hero';
+
+export const ALL_AWARD_ICON_KEYS = [
+  // Match titles (14)
+  'tombstone_win',
+  'bus_passenger',
+  'solo_carry_limit',
+  'seventh_enemy',
+  'soul_donor',
+  'siege_foreman',
+  'pacifist_tycoon',
+  'glass_cannon',
+  'house_on_fire',
+  'deny_thief',
+  'shadow_mastermind',
+  'immortal_wall',
+  'patron_guardian',
+  'lane_tyrant',
+  // Profile medals (7)
+  'one_trick',
+  'flex_master',
+  'bus_regular',
+  'hardship_veteran',
+  'immortal_cautious',
+  'brawl_maniac',
+  'career_veteran',
+  // Hero medals (6)
+  'hero_signature',
+  'love_no_wins',
+  'secret_weapon',
+  'siege_specialist',
+  'farm_demon',
+  'unsinkable',
+] as const;
+
+export type AwardIconKey = (typeof ALL_AWARD_ICON_KEYS)[number];
+
+export interface AwardBadge {
+  id: string;
+  scope: AwardScope;
+  iconKey: AwardIconKey;
+  tone: AwardTone;
+  label: string;
+  subtitle: string;
+  condition: string;
+  priority: number;
+}
+
+function formatShortHeroName(hero: string, lang: AwardLang): string {
+  const trimmed = (hero || '').trim();
+  if (!trimmed) return lang === 'en' ? 'Hero' : 'ヒーロー';
+  if (lang === 'en') {
+    const paren = trimmed.match(/\(([^)]+)\)\s*$/);
+    if (paren?.[1]) return paren[1].trim();
+    const ascii = trimmed.replace(/[\u3040-\u30ff\u4e00-\u9faf・]+/g, '').trim();
+    return ascii || 'Hero';
+  }
+  const jp = trimmed.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return jp || trimmed;
+}
+
+function calcKda(kills: number, deaths: number, assists: number): number {
+  return (kills + assists) / Math.max(1, deaths);
+}
+
+function getDurationMin(match: MatchRecord): number {
+  return Math.max(1, getDurationMinutesFloat(match));
+}
+
+function getTeamKey(p: MatchRecord): string {
+  return p.result === 'Win' ? 'Win' : 'Loss';
+}
+
+export function computeMatchTitles(params: {
+  player: MatchRecord;
+  roster?: MatchRecord[] | null;
+  accountability?: RosterPlayerAccountability | null;
+  diag?: MatchEvaluation | null;
+  lang: AwardLang;
+}): AwardBadge[] {
+  const { player, roster, accountability, diag, lang } = params;
+  const isEn = lang === 'en';
+  const isWin = player.result === 'Win';
+  const durMin = getDurationMin(player);
+
+  const hasRoster = Boolean(roster && roster.length >= 2);
+  const team = hasRoster
+    ? (roster as MatchRecord[]).filter((r) => getTeamKey(r) === getTeamKey(player))
+    : [];
+  const validTeam = team.length >= 2;
+
+  const kdaRatio = accountability?.kdaRatio ?? diag?.kdaRatio ?? calcKda(player.kills, player.deaths, player.assists);
+  const dpm10 = accountability?.dpm10 ?? diag?.dpm10 ?? (player.deaths / durMin) * 10;
+  const spm = diag?.spm ?? Math.round(player.souls / durMin);
+  const heroDmgPerMin = diag?.heroDmgPerMin ?? Math.round(player.playerDamage / durMin);
+  const objDmgPerMin = Math.round(player.objectiveDamage / durMin);
+  const totalDmg = Math.max(1, player.playerDamage + player.objectiveDamage);
+  const objRatio = diag?.objRatio ?? Math.round((player.objectiveDamage / totalDmg) * 100);
+
+  let dmgSharePct = accountability?.dmgSharePct ?? 0;
+  let objSharePct = accountability?.objSharePct ?? 0;
+  let deathSharePct = accountability?.deathSharePct ?? 0;
+  let kpPct = accountability?.kpPct ?? 0;
+
+  let isMostDeathsOnTeam = false;
+  let isTopDmgOnTeam = false;
+  let isTopSoulsOnTeam = false;
+  let isTopAssistsOnTeam = false;
+  let isTopDeniesAll = false;
+  let soulsRankOnTeam = 3;
+  let teamAvgDeaths = player.deaths;
+
+  if (validTeam) {
+    const teamDmgSum = Math.max(1, team.reduce((s, r) => s + r.playerDamage, 0));
+    const teamObjSum = Math.max(1, team.reduce((s, r) => s + r.objectiveDamage, 0));
+    const teamDeathSum = Math.max(1, team.reduce((s, r) => s + r.deaths, 0));
+    const teamKillSum = Math.max(1, team.reduce((s, r) => s + r.kills, 0));
+
+    if (!accountability) {
+      dmgSharePct = Math.round((player.playerDamage / teamDmgSum) * 100);
+      objSharePct = Math.round((player.objectiveDamage / teamObjSum) * 100);
+      deathSharePct = Math.round((player.deaths / teamDeathSum) * 100);
+      kpPct = Math.round(((player.kills + player.assists) / teamKillSum) * 100);
+    }
+
+    const maxDeaths = Math.max(...team.map((r) => r.deaths));
+    const maxDmg = Math.max(...team.map((r) => r.playerDamage));
+    const maxSouls = Math.max(...team.map((r) => r.souls));
+    const maxAssists = Math.max(...team.map((r) => r.assists));
+    const maxDeniesAll = Math.max(...(roster as MatchRecord[]).map((r) => r.denies));
+
+    isMostDeathsOnTeam = player.deaths === maxDeaths && maxDeaths > 0;
+    isTopDmgOnTeam = player.playerDamage === maxDmg && maxDmg > 0;
+    isTopSoulsOnTeam = player.souls === maxSouls && maxSouls > 0;
+    isTopAssistsOnTeam = player.assists === maxAssists && maxAssists > 0;
+    isTopDeniesAll = player.denies === maxDeniesAll && maxDeniesAll > 0;
+
+    const sortedSouls = [...team].sort((a, b) => b.souls - a.souls);
+    const sIdx = sortedSouls.findIndex(
+      (r) => r.id === player.id || (player.accountId && r.accountId === player.accountId)
+    );
+    soulsRankOnTeam = sIdx >= 0 ? sIdx + 1 : 3;
+    teamAvgDeaths = team.reduce((s, r) => s + r.deaths, 0) / team.length;
+  }
+
+  const candidates: AwardBadge[] = [];
+
+  // 1. tombstone_win
+  if (
+    isWin &&
+    player.deaths >= 7 &&
+    (isMostDeathsOnTeam || deathSharePct >= 26 || dpm10 >= 2.8) &&
+    (accountability ? accountability.teamRank >= 4 : kdaRatio < 2.2)
+  ) {
+    candidates.push({
+      id: 'tombstone_win',
+      scope: 'match',
+      iconKey: 'tombstone_win',
+      tone: 'weapon',
+      label: isEn ? 'Victorious Decoy' : '墓石から勝利',
+      subtitle: isEn
+        ? 'Drew heavy enemy focus while teammates sealed the Patron. A win is a win!'
+        : 'デス画面を眺めている間に味方がパトロンを割ってくれた。結果オーライ！',
+      condition: isEn
+        ? `Win with ${player.deaths} deaths (${validTeam ? `${deathSharePct}% team share` : `${dpm10.toFixed(1)}/10m`})`
+        : `勝利かつ${player.deaths}デス（${validTeam ? `チーム占有${deathSharePct}%` : `${dpm10.toFixed(1)}死/10分`}）`,
+      priority: 95,
+    });
+  }
+
+  // 2. bus_passenger
+  const isQuietWin = validTeam
+    ? dmgSharePct <= 12 && objSharePct <= 12 && kpPct <= 45
+    : heroDmgPerMin < 550 && objDmgPerMin < 140 && player.kills + player.assists <= 8;
+  if (isWin && player.deaths <= 2 && durMin >= 15 && isQuietWin) {
+    candidates.push({
+      id: 'bus_passenger',
+      scope: 'match',
+      iconKey: 'bus_passenger',
+      tone: 'spirit',
+      label: isEn ? 'Clean Passenger' : '無傷のバス乗り',
+      subtitle: isEn
+        ? 'Barely took a scratch while cruising smoothly to victory with the squad.'
+        : 'ほとんど傷ひとつ負わず、味方の高速バスで快適に勝利へ到着。',
+      condition: isEn
+        ? validTeam
+          ? `Win · ${player.deaths}D · Dmg ${dmgSharePct}% · Obj ${objSharePct}% · KP ${kpPct}%`
+          : `Win · ${player.deaths}D · Low combat & objective output`
+        : validTeam
+          ? `勝利・${player.deaths}デス・与ダメ${dmgSharePct}%・対物${objSharePct}%・KP ${kpPct}%`
+          : `勝利・${player.deaths}デス・低火力/低対物で快適到着`,
+      priority: 92,
+    });
+  }
+
+  // 3. solo_carry_limit
+  const isSoloLimit = validTeam
+    ? Boolean(
+        accountability?.teamRank === 1 &&
+          accountability.resistanceScore >= 68 &&
+          (dmgSharePct >= 24 || objSharePct >= 28) &&
+          deathSharePct <= 18 &&
+          teamAvgDeaths >= 5.5
+      )
+    : dpm10 <= 1.5 && spm >= 1050 && player.playerDamage >= 30000;
+  if (!isWin && isSoloLimit) {
+    candidates.push({
+      id: 'solo_carry_limit',
+      scope: 'match',
+      iconKey: 'solo_carry_limit',
+      tone: 'spirit',
+      label: isEn ? 'Unstoppable Effort' : '孤軍奮闘・介護限界',
+      subtitle: isEn
+        ? 'Left everything on the map — top impact on the losing side under heavy pressure.'
+        : 'やれることは全部やった。これ以上は物理的に背負いきれない！',
+      condition: isEn
+        ? validTeam
+          ? `Loss #1 · Effort ${accountability?.resistanceScore ?? 0} · Dmg ${dmgSharePct}% / Obj ${objSharePct}%`
+          : `Loss · ${dpm10.toFixed(1)}D/10m · ${spm.toLocaleString()} Souls/m`
+        : validTeam
+          ? `敗北1位・抗戦${accountability?.resistanceScore ?? 0}点・与ダメ${dmgSharePct}%/対物${objSharePct}%`
+          : `敗北・${dpm10.toFixed(1)}死/10分・分速${spm.toLocaleString()}`,
+      priority: 96,
+    });
+  }
+
+  // 4. seventh_enemy
+  const isSeventhEnemy =
+    !isWin &&
+    player.deaths >= 9 &&
+    (validTeam ? isMostDeathsOnTeam || deathSharePct >= 25 : dpm10 >= 3.0) &&
+    (kdaRatio <= 1.2 || accountability?.roleKey === 'loss_culprit');
+  if (isSeventhEnemy) {
+    candidates.push({
+      id: 'seventh_enemy',
+      scope: 'match',
+      iconKey: 'seventh_enemy',
+      tone: 'danger',
+      label: isEn ? 'Rough Outing' : '敵チーム第7の選手',
+      subtitle: isEn
+        ? 'Caught in relentless focus fire all match — a rough game to bounce back from.'
+        : '敵チームに惜しみなくソウルを献上。向こうのMVPに感謝されているはず。',
+      condition: isEn
+        ? `Loss · ${player.deaths} deaths (${kdaRatio.toFixed(2)} KDA${validTeam ? `, ${deathSharePct}% share` : ''})`
+        : `敗北・${player.deaths}デス（KDA ${kdaRatio.toFixed(2)}${validTeam ? `・デス占有${deathSharePct}%` : ''}）`,
+      priority: 94,
+    });
+  }
+
+  // 5. soul_donor
+  if (
+    !isWin &&
+    !isSeventhEnemy &&
+    player.deaths >= 7 &&
+    (deathSharePct >= 22 || dpm10 >= 2.7) &&
+    (validTeam ? soulsRankOnTeam >= 5 : spm < 800)
+  ) {
+    candidates.push({
+      id: 'soul_donor',
+      scope: 'match',
+      iconKey: 'soul_donor',
+      tone: 'danger',
+      label: isEn ? 'Heavy Focus Target' : 'ソウル配給係',
+      subtitle: isEn
+        ? 'Repeated pickoffs made it tough to keep pace with enemy soul scaling.'
+        : '序盤から何度もキャッチされ、気づけば敵キャリーのスポンサーに。',
+      condition: isEn
+        ? `Loss · ${player.deaths}D (${dpm10.toFixed(1)}/10m) · ${spm.toLocaleString()} Souls/m`
+        : `敗北・${player.deaths}デス（${dpm10.toFixed(1)}死/10分）・分速${spm.toLocaleString()}`,
+      priority: 84,
+    });
+  }
+
+  // 6. siege_foreman
+  if (
+    (validTeam && objSharePct >= 34 && player.objectiveDamage >= 9000) ||
+    (!validTeam && player.objectiveDamage >= 14000 && objRatio >= 32)
+  ) {
+    candidates.push({
+      id: 'siege_foreman',
+      scope: 'match',
+      iconKey: 'siege_foreman',
+      tone: 'weapon',
+      label: isEn ? 'Siege Specialist' : '工事現場の親方',
+      subtitle: isEn
+        ? 'Prioritized structures over skirmishes, shredding Guardians and Walkers for map control.'
+        : 'キルより建築解体。戦場ではなく現場で黙々とWalkerを更地にした職人。',
+      condition: isEn
+        ? validTeam
+          ? `${player.objectiveDamage.toLocaleString()} Obj Dmg (${objSharePct}% team share)`
+          : `${player.objectiveDamage.toLocaleString()} Obj Dmg (${objRatio}% of total dmg)`
+        : validTeam
+          ? `対物${player.objectiveDamage.toLocaleString()}（チーム占有${objSharePct}%）`
+          : `対物${player.objectiveDamage.toLocaleString()}（総火力比${objRatio}%）`,
+      priority: 90,
+    });
+  }
+
+  // 7. lane_tyrant
+  if (
+    isWin &&
+    (accountability?.roleKey === 'win_mvp' || (!validTeam && kdaRatio >= 5.0 && spm >= 1050)) &&
+    (isTopDmgOnTeam || isTopSoulsOnTeam || !validTeam) &&
+    player.deaths <= 4
+  ) {
+    candidates.push({
+      id: 'lane_tyrant',
+      scope: 'match',
+      iconKey: 'lane_tyrant',
+      tone: 'gold',
+      label: isEn ? 'Match Dominator' : '試合の支配者',
+      subtitle: isEn
+        ? 'Commanded economy and combat from start to finish with clinical execution.'
+        : 'ソウルも火力も盤面もすべて掌握。相手からすれば災害レベルの存在感。',
+      condition: isEn
+        ? `Win MVP · ${player.kills}/${player.deaths}/${player.assists} · ${spm.toLocaleString()} Souls/m`
+        : `勝利MVP・${player.kills}/${player.deaths}/${player.assists}・分速${spm.toLocaleString()}`,
+      priority: 89,
+    });
+  }
+
+  // 8. glass_cannon
+  const isHighDmg = isTopDmgOnTeam || dmgSharePct >= 24 || (!validTeam && heroDmgPerMin >= 1150);
+  const isHighDeath =
+    isMostDeathsOnTeam || (player.deaths >= 8 && (deathSharePct >= 20 || dpm10 >= 2.7));
+  if (isHighDmg && isHighDeath) {
+    candidates.push({
+      id: 'glass_cannon',
+      scope: 'match',
+      iconKey: 'glass_cannon',
+      tone: 'danger',
+      label: isEn ? 'Glass Cannon' : 'ガラスの大砲',
+      subtitle: isEn
+        ? 'Top-tier damage output paired with fearless, high-risk positioning.'
+        : '火力は最強、装甲は紙。撃ち抜くか撃ち抜かれるかの全力ロマン砲。',
+      condition: isEn
+        ? `Top damage (${player.playerDamage.toLocaleString()}) & high deaths (${player.deaths}D)`
+        : `高火力（${player.playerDamage.toLocaleString()}）× 多デス（${player.deaths}デス）`,
+      priority: 88,
+    });
+  }
+
+  // 9. pacifist_tycoon
+  if (
+    durMin >= 18 &&
+    ((validTeam && soulsRankOnTeam <= 2) || spm >= 1080) &&
+    (validTeam ? kpPct <= 32 : player.kills + player.assists <= 7) &&
+    (validTeam ? dmgSharePct <= 14 : heroDmgPerMin < 650)
+  ) {
+    candidates.push({
+      id: 'pacifist_tycoon',
+      scope: 'match',
+      iconKey: 'pacifist_tycoon',
+      tone: 'gold',
+      label: isEn ? 'Macro Farmer' : '平和主義の富豪',
+      subtitle: isEn
+        ? 'Prioritized side-lane waves and jungle camps over skirmishes, stacking huge souls.'
+        : '争いを避けてずっと一人旅。静かにソウルだけを貯め続けた資産家。',
+      condition: isEn
+        ? validTeam
+          ? `Souls #${soulsRankOnTeam} · KP ${kpPct}% · Dmg ${dmgSharePct}%`
+          : `${spm.toLocaleString()} Souls/m · ${player.kills + player.assists} K+A`
+        : validTeam
+          ? `ソウルチーム${soulsRankOnTeam}位・KP ${kpPct}%・与ダメ${dmgSharePct}%`
+          : `分速${spm.toLocaleString()}・関与${player.kills + player.assists}`,
+      priority: 86,
+    });
+  }
+
+  // 10. house_on_fire
+  if (
+    !isWin &&
+    (isTopDmgOnTeam || dmgSharePct >= 24 || (!validTeam && heroDmgPerMin >= 1100)) &&
+    ((validTeam && objSharePct <= 11) || player.objectiveDamage < 2500) &&
+    durMin >= 18
+  ) {
+    candidates.push({
+      id: 'house_on_fire',
+      scope: 'match',
+      iconKey: 'house_on_fire',
+      tone: 'weapon',
+      label: isEn ? 'Relentless Brawler' : '家が燃えても殴り合うマン',
+      subtitle: isEn
+        ? 'Dominated hero-vs-hero skirmishes, though enemy structure pressure closed out the map.'
+        : '対人火力は文句なしの主役級。ただ殴り合っている間に拠点が燃え尽きた。',
+      condition: isEn
+        ? `Loss · Hero Dmg ${player.playerDamage.toLocaleString()} vs Obj ${player.objectiveDamage.toLocaleString()}`
+        : `敗北・対人${player.playerDamage.toLocaleString()} vs 対物${player.objectiveDamage.toLocaleString()}`,
+      priority: 85,
+    });
+  }
+
+  // 11. shadow_mastermind
+  if (
+    player.assists >= 12 &&
+    player.assists >= Math.max(4, player.kills * 2) &&
+    player.deaths <= 5 &&
+    (isTopAssistsOnTeam || player.assists >= 16)
+  ) {
+    candidates.push({
+      id: 'shadow_mastermind',
+      scope: 'match',
+      iconKey: 'shadow_mastermind',
+      tone: 'spirit',
+      label: isEn ? 'Shadow Playmaker' : '影の黒幕',
+      subtitle: isEn
+        ? 'Controlled teamfights from the shadows with huge assist volume and minimal deaths.'
+        : 'キルは味方に譲り、死なずに裏から全集団戦を操った完璧なフィクサー。',
+      condition: isEn
+        ? `${player.kills}/${player.deaths}/${player.assists} (${player.assists} assists)`
+        : `${player.kills}/${player.deaths}/${player.assists}（${player.assists}アシスト・低デス）`,
+      priority: 83,
+    });
+  }
+
+  // 12. deny_thief
+  if (player.denies >= 14 && (isTopDeniesAll || player.denies >= 20)) {
+    candidates.push({
+      id: 'deny_thief',
+      scope: 'match',
+      iconKey: 'deny_thief',
+      tone: 'gold',
+      label: isEn ? 'Orb Thief' : 'オレンジ泥棒',
+      subtitle: isEn
+        ? 'Relentlessly stole soul orbs in lane, starving opponents of early economy.'
+        : '対面の目の前からオレンジオーブを片っ端から強奪。レーン戦のメンタル破壊者。',
+      condition: isEn
+        ? `${player.denies} denies${isTopDeniesAll && hasRoster ? ' (#1 in lobby)' : ''}`
+        : `${player.denies} Deny${isTopDeniesAll && hasRoster ? '（試合全体1位）' : ''}`,
+      priority: 82,
+    });
+  }
+
+  // 13. immortal_wall
+  if (
+    player.deaths <= 3 &&
+    durMin >= 18 &&
+    ((player.healing || 0) >= 12000 ||
+      ((player.damageTaken || 0) >= 28000 && player.deaths <= 2) ||
+      (isWin && player.kills + player.assists >= 14 && player.deaths === 0))
+  ) {
+    candidates.push({
+      id: 'immortal_wall',
+      scope: 'match',
+      iconKey: 'immortal_wall',
+      tone: 'vitality',
+      label: isEn ? 'Unbreakable Wall' : '不死身の肉壁',
+      subtitle: isEn
+        ? 'Absorbed immense pressure without folding, anchoring every prolonged fight.'
+        : 'どれだけ撃たれても絶対に倒れない鉄壁。敵のスキルを吸い続けた要塞。',
+      condition: isEn
+        ? `${player.deaths}D · Heal ${(player.healing || 0).toLocaleString()}${player.damageTaken ? ` · Taken ${player.damageTaken.toLocaleString()}` : ''}`
+        : `${player.deaths}デス・回復${(player.healing || 0).toLocaleString()}${player.damageTaken ? `・被ダメ${player.damageTaken.toLocaleString()}` : ''}`,
+      priority: 81,
+    });
+  }
+
+  // 14. patron_guardian
+  if (
+    isWin &&
+    durMin >= 36 &&
+    ((accountability?.teamRank && accountability.teamRank <= 2) || kdaRatio >= 3.0)
+  ) {
+    candidates.push({
+      id: 'patron_guardian',
+      scope: 'match',
+      iconKey: 'patron_guardian',
+      tone: 'vitality',
+      label: isEn ? 'Clutch Defender' : 'パトロンの守護神',
+      subtitle: isEn
+        ? 'Kept composure through a grueling late-game marathon to clinch the Patron.'
+        : '泥沼の長期戦を耐え抜き、最後の集団戦で勝ち切った頼れる守護神。',
+      condition: isEn
+        ? `Win in ${Math.round(durMin)}m marathon · ${kdaRatio.toFixed(2)} KDA`
+        : `${Math.round(durMin)}分の長期戦を勝利（KDA ${kdaRatio.toFixed(2)}）`,
+      priority: 80,
+    });
+  }
+
+  // Sort by priority desc and enforce contradiction exclusions
+  candidates.sort((a, b) => b.priority - a.priority);
+  const ids = new Set(candidates.map((c) => c.id));
+  const filtered = candidates.filter((c) => {
+    if (ids.has('tombstone_win') && (c.id === 'lane_tyrant' || c.id === 'immortal_wall')) {
+      return false;
+    }
+    if (ids.has('bus_passenger') && c.id === 'lane_tyrant') {
+      return false;
+    }
+    if (ids.has('seventh_enemy') && (c.id === 'solo_carry_limit' || c.id === 'immortal_wall')) {
+      return false;
+    }
+    return true;
+  });
+
+  return filtered.slice(0, 2);
+}
+
+export function computeProfileMedals(params: {
+  rows: PlayerHeroCareerStats[];
+  recentMatches: MatchRecord[];
+  lang: AwardLang;
+}): AwardBadge[] {
+  const { rows, recentMatches, lang } = params;
+  const isEn = lang === 'en';
+  if (rows.length === 0) return [];
+
+  const totalGames = rows.reduce((s, r) => s + r.games, 0);
+  const totalWins = rows.reduce((s, r) => s + r.wins, 0);
+  if (totalGames <= 0) return [];
+
+  const overallWr = Math.round((totalWins / totalGames) * 100);
+  const sortedByGames = [...rows].sort((a, b) => b.games - a.games || b.winRate - a.winRate);
+  const topRow = sortedByGames[0];
+  const topShare = topRow.games / totalGames;
+
+  const weightedDeathsPer10 =
+    rows.reduce((s, r) => s + r.deathsPer10 * r.games, 0) / totalGames;
+  const weightedKaPer10 = rows.reduce((s, r) => s + r.kaPer10 * r.games, 0) / totalGames;
+
+  const medals: AwardBadge[] = [];
+
+  // 1. one_trick
+  if (totalGames >= 10 && topShare >= 0.45) {
+    const heroShort = formatShortHeroName(topRow.hero, lang);
+    const sharePct = Math.round(topShare * 100);
+    medals.push({
+      id: 'one_trick',
+      scope: 'profile',
+      iconKey: 'one_trick',
+      tone: 'gold',
+      label: isEn ? `${heroShort} One-Trick` : `一途な${heroShort}専`,
+      subtitle: isEn
+        ? `Locked in ${heroShort} for ${sharePct}% of all matches — true dedication to a signature pick.`
+        : `全試合の${sharePct}%を${heroShort}に捧げる筋金入りの職人。`,
+      condition: isEn
+        ? `${topRow.games}/${totalGames} games (${sharePct}%) on ${heroShort}`
+        : `通算${totalGames}戦中 ${topRow.games}戦（${sharePct}%）を${heroShort}でプレイ`,
+      priority: 95,
+    });
+  }
+
+  // 2. bus_regular (from recentMatches wins)
+  const recentWins = recentMatches.filter((m) => m.result === 'Win');
+  if (recentWins.length >= 3) {
+    const carriedWins = recentWins.filter((m) => {
+      const dm = getDurationMin(m);
+      const dpm10 = (m.deaths / dm) * 10;
+      const kda = calcKda(m.kills, m.deaths, m.assists);
+      const spm = m.souls / dm;
+      return (
+        (dpm10 >= 2.4 && kda < 2.5) ||
+        (m.deaths >= 7 && m.kills <= 3) ||
+        (spm < 820 && m.playerDamage < 14000)
+      );
+    }).length;
+    if (carriedWins / recentWins.length >= 0.5) {
+      medals.push({
+        id: 'bus_regular',
+        scope: 'profile',
+        iconKey: 'bus_regular',
+        tone: 'weapon',
+        label: isEn ? 'Lucky Charm' : '乗り勝利常連',
+        subtitle: isEn
+          ? 'Consistently ends up on the winning side even in quieter or tougher personal games.'
+          : '控えめなスタッツでも不思議と勝ててしまう強運の持ち主。愛されている証拠！',
+        condition: isEn
+          ? `${carriedWins}/${recentWins.length} recent wins were quiet or high-death wins`
+          : `直近勝利${recentWins.length}戦中 ${carriedWins}戦が乗り勝利傾向`,
+        priority: 93,
+      });
+    }
+  }
+
+  // 3. hardship_veteran (from recentMatches losses)
+  const recentLosses = recentMatches.filter((m) => m.result === 'Loss');
+  if (recentLosses.length >= 3) {
+    const strongLosses = recentLosses.filter((m) => {
+      const dm = getDurationMin(m);
+      const dpm10 = (m.deaths / dm) * 10;
+      const kda = calcKda(m.kills, m.deaths, m.assists);
+      const spm = m.souls / dm;
+      return (kda >= 2.5 && dpm10 <= 2.1) || (spm >= 980 && dpm10 <= 2.2);
+    }).length;
+    if (strongLosses / recentLosses.length >= 0.5) {
+      medals.push({
+        id: 'hardship_veteran',
+        scope: 'profile',
+        iconKey: 'hardship_veteran',
+        tone: 'spirit',
+        label: isEn ? 'Unbreakable Grinder' : '苦労人（抗戦の鬼）',
+        subtitle: isEn
+          ? 'Delivers consistent individual performances even in losses that slip away.'
+          : '敗北試合でも高スコアを叩き出し続ける不屈の努力家。報われる日は近い。',
+        condition: isEn
+          ? `${strongLosses}/${recentLosses.length} recent losses had strong personal stats`
+          : `直近敗北${recentLosses.length}戦中 ${strongLosses}戦が高パフォーマンス抗戦`,
+        priority: 91,
+      });
+    }
+  }
+
+  // 4. flex_master
+  if (rows.length >= 10 && topShare < 0.3) {
+    const isAce = overallWr >= 52;
+    medals.push({
+      id: 'flex_master',
+      scope: 'profile',
+      iconKey: 'flex_master',
+      tone: isAce ? 'vitality' : 'spirit',
+      label: isEn
+        ? isAce
+          ? 'Versatile Ace'
+          : 'Wide Hero Pool'
+        : isAce
+          ? '万能の才'
+          : 'なんでも屋',
+      subtitle: isEn
+        ? isAce
+          ? `Plays ${rows.length} heroes smoothly while holding a ${overallWr}% win rate.`
+          : `Comfortable experimenting across ${rows.length} heroes without leaning on a single main.`
+        : isAce
+          ? `${rows.length}体を使い分けながら勝率${overallWr}%を維持する恐るべき柔軟性。`
+          : `1キャラに頼らず${rows.length}体ものヒーローを渡り歩くオールラウンダー。`,
+      condition: isEn
+        ? `${rows.length} heroes played · top pick ${Math.round(topShare * 100)}% · ${overallWr}% WR`
+        : `${rows.length}ヒーロー使用・最多ピック${Math.round(topShare * 100)}%・勝率${overallWr}%`,
+      priority: 88,
+    });
+  }
+
+  // 5. immortal_cautious
+  if (totalGames >= 5 && weightedDeathsPer10 <= 1.65) {
+    medals.push({
+      id: 'immortal_cautious',
+      scope: 'profile',
+      iconKey: 'immortal_cautious',
+      tone: 'vitality',
+      label: isEn ? 'Survivalist' : '不死身の慎重派',
+      subtitle: isEn
+        ? 'Exceptional positioning and disengage discipline keep deaths remarkably low.'
+        : '徹底した位置取りで簡単には落ちない。敵からすれば最も掴みづらい存在。',
+      condition: isEn
+        ? `Weighted avg ${weightedDeathsPer10.toFixed(2)} deaths/10m across ${totalGames} games`
+        : `通算${totalGames}戦で平均 ${weightedDeathsPer10.toFixed(2)}デス/10分`,
+      priority: 86,
+    });
+  }
+
+  // 6. brawl_maniac
+  if (totalGames >= 5 && weightedKaPer10 >= 5.2 && weightedDeathsPer10 >= 2.25) {
+    medals.push({
+      id: 'brawl_maniac',
+      scope: 'profile',
+      iconKey: 'brawl_maniac',
+      tone: 'danger',
+      label: isEn ? 'Fearless Brawler' : '乱戦の申し子',
+      subtitle: isEn
+        ? 'Thrives in nonstop teamfights — high kill participation paired with bold risks.'
+        : '平和なファームより殴り合い。K+Aもデスも全力で叩き出す戦闘狂。',
+      condition: isEn
+        ? `${weightedKaPer10.toFixed(1)} K+A/10m & ${weightedDeathsPer10.toFixed(2)} deaths/10m`
+        : `平均 ${weightedKaPer10.toFixed(1)} K+A/10分・${weightedDeathsPer10.toFixed(2)}デス/10分`,
+      priority: 84,
+    });
+  }
+
+  // 7. career_veteran
+  if (totalGames >= 50) {
+    const isOldGuard = totalGames >= 100;
+    medals.push({
+      id: 'career_veteran',
+      scope: 'profile',
+      iconKey: 'career_veteran',
+      tone: 'gold',
+      label: isEn
+        ? isOldGuard
+          ? 'Seasoned Veteran'
+          : 'Experienced Player'
+        : isOldGuard
+          ? '歴戦の古参'
+          : '熟練プレイヤー',
+      subtitle: isEn
+        ? `Logged ${totalGames.toLocaleString()} matches in the Cursed Apple and still climbing.`
+        : `通算${totalGames.toLocaleString()}戦を戦い抜いた百戦錬磨のプレイヤー。`,
+      condition: isEn
+        ? `${totalGames.toLocaleString()} total matches recorded (${overallWr}% WR)`
+        : `通算${totalGames.toLocaleString()}戦記録（勝率${overallWr}%）`,
+      priority: 75,
+    });
+  }
+
+  medals.sort((a, b) => b.priority - a.priority);
+  return medals.slice(0, 3);
+}
+
+export function computeHeroMedals(params: {
+  row: PlayerHeroCareerStats;
+  allRows: PlayerHeroCareerStats[];
+  heroInsight: HeroCareerInsightReport;
+  lang: AwardLang;
+}): AwardBadge[] {
+  const { row, allRows, heroInsight, lang } = params;
+  const isEn = lang === 'en';
+  const heroShort = formatShortHeroName(row.hero, lang);
+
+  const sortedByGames = [...allRows].sort((a, b) => b.games - a.games || b.winRate - a.winRate);
+  const rankIdx = sortedByGames.findIndex((r) => r.hero === row.hero);
+  const rankByGames = rankIdx >= 0 ? rankIdx + 1 : 99;
+
+  const spmMetric = heroInsight.metrics.find((m) => m.key === 'spm');
+  const survivalMetric = heroInsight.metrics.find((m) => m.key === 'survival');
+  const objMetric = heroInsight.metrics.find((m) => m.key === 'objDmg');
+
+  const medals: AwardBadge[] = [];
+
+  // 1. hero_signature
+  const sigMinGames = row.source !== 'loaded' ? 15 : 4;
+  if (row.games >= sigMinGames && row.winRate >= 55 && rankByGames <= 3) {
+    medals.push({
+      id: 'hero_signature',
+      scope: 'hero',
+      iconKey: 'hero_signature',
+      tone: 'gold',
+      label: isEn ? 'Signature Hero' : '看板ヒーロー',
+      subtitle: isEn
+        ? `A proven main pick — reliable win rate across ${row.games} games on ${heroShort}.`
+        : `自信を持って出せるエース枠。${heroShort}でしっかり勝ち切れる信頼の主力。`,
+      condition: isEn
+        ? `Top #${rankByGames} picked · ${row.games}G · ${row.winRate}% WR`
+        : `使用数${rankByGames}位・${row.games}戦・勝率${row.winRate}%`,
+      priority: 95,
+    });
+  }
+
+  // 2. love_no_wins
+  const loveMinGames = row.source !== 'loaded' ? 8 : 3;
+  if (row.games >= loveMinGames && row.winRate <= 44 && rankByGames <= 3) {
+    medals.push({
+      id: 'love_no_wins',
+      scope: 'hero',
+      iconKey: 'love_no_wins',
+      tone: 'danger',
+      label: isEn ? 'Heart Over Meta' : '愛はある（勝率はお察し）',
+      subtitle: isEn
+        ? `Win rate has room to grow, yet you keep picking ${heroShort} — respect the passion.`
+        : `数字は少し切ないが、それでも${heroShort}を選び続ける一途な愛を感じる。`,
+      condition: isEn
+        ? `Top #${rankByGames} picked · ${row.games}G · ${row.winRate}% WR`
+        : `使用数${rankByGames}位・${row.games}戦・勝率${row.winRate}%`,
+      priority: 94,
+    });
+  }
+
+  // 3. secret_weapon
+  if (
+    row.games >= 3 &&
+    row.games <= 20 &&
+    row.winRate >= 65 &&
+    (rankByGames > 1 || row.winRate >= 70)
+  ) {
+    medals.push({
+      id: 'secret_weapon',
+      scope: 'hero',
+      iconKey: 'secret_weapon',
+      tone: 'vitality',
+      label: isEn ? 'Pocket Pick' : '秘密兵器',
+      subtitle: isEn
+        ? `Rarely brought out, yet devastatingly effective whenever ${heroShort} hits the lobby.`
+        : `出番は多くないのに出すと高確率で勝ってしまう、ここ一番の切り札枠。`,
+      condition: isEn
+        ? `${row.games}G played · ${row.winRate}% WR`
+        : `${row.games}戦・勝率${row.winRate}%`,
+      priority: 90,
+    });
+  }
+
+  // 4. siege_specialist
+  if (objMetric && objMetric.diffPct >= 20 && row.avgObj >= 4500) {
+    medals.push({
+      id: 'siege_specialist',
+      scope: 'hero',
+      iconKey: 'siege_specialist',
+      tone: 'weapon',
+      label: isEn ? 'Structure Wrecker' : '現場の親方',
+      subtitle: isEn
+        ? `Consistently puts out far more Guardian/Walker damage than the ${heroShort} average.`
+        : `${heroShort}平均を大きく上回る対物火力。気づけばいつも敵タワーを解体している。`,
+      condition: isEn
+        ? `Obj Dmg/m +${objMetric.diffPct}% vs avg · ${row.avgObj.toLocaleString()} avg/G`
+        : `対物効率 平均比+${objMetric.diffPct}%・平均${row.avgObj.toLocaleString()}`,
+      priority: 88,
+    });
+  }
+
+  // 5. farm_demon
+  if ((spmMetric && spmMetric.diffPct >= 10) || row.avgSpm >= 1080) {
+    medals.push({
+      id: 'farm_demon',
+      scope: 'hero',
+      iconKey: 'farm_demon',
+      tone: 'gold',
+      label: isEn ? 'Economy Engine' : 'ファームの鬼',
+      subtitle: isEn
+        ? `Out-farms the average ${heroShort} player to hit key item power spikes early.`
+        : `圧倒的なソウル収集速度。誰よりも早くコアアイテムに到達する稼ぎ頭。`,
+      condition: isEn
+        ? `${row.avgSpm.toLocaleString()} Souls/m${spmMetric ? ` (${spmMetric.diffPct >= 0 ? '+' : ''}${spmMetric.diffPct}% vs avg)` : ''}`
+        : `平均 ${row.avgSpm.toLocaleString()} Souls/分${spmMetric ? `（平均比${spmMetric.diffPct >= 0 ? '+' : ''}${spmMetric.diffPct}%）` : ''}`,
+      priority: 86,
+    });
+  }
+
+  // 6. unsinkable
+  if (survivalMetric && survivalMetric.diffPct >= 18 && Number(row.avgKda) >= 3.0) {
+    medals.push({
+      id: 'unsinkable',
+      scope: 'hero',
+      iconKey: 'unsinkable',
+      tone: 'spirit',
+      label: isEn ? 'Unsinkable' : '不沈艦',
+      subtitle: isEn
+        ? `Stays alive far longer than average on ${heroShort} while maintaining strong impact.`
+        : `驚異的な生存力と安定KDA。相手からすると落とすのが面倒すぎる難攻不落の1体。`,
+      condition: isEn
+        ? `Deaths/10m ${row.deathsPer10.toFixed(2)} (+${survivalMetric.diffPct}% survival) · ${row.avgKda} KDA`
+        : `${row.deathsPer10.toFixed(2)}デス/10分（生存+${survivalMetric.diffPct}%）・KDA ${row.avgKda}`,
+      priority: 85,
+    });
+  }
+
+  medals.sort((a, b) => b.priority - a.priority);
+  const ids = new Set(medals.map((m) => m.id));
+  const filtered = medals.filter((m) => {
+    if (ids.has('hero_signature') && m.id === 'secret_weapon') return false;
+    return true;
+  });
+
+  return filtered.slice(0, 2);
+}

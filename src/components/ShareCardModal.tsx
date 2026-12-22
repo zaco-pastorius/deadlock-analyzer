@@ -15,6 +15,7 @@ import type {
   MatchEvaluation,
   MatchRecord,
 } from '../types/deadlock';
+import type { AwardBadge } from '../utils/awards';
 import type { RecentAverageRadar } from '../utils/objectives';
 import {
   buildSpotlightXShareIntentUrl,
@@ -32,6 +33,7 @@ interface ShareCardModalProps {
   diag?: MatchEvaluation | null;
   contribution?: MatchContributionAssessment | null;
   accountability?: MatchAccountabilityBreakdown | null;
+  matchTitles?: AwardBadge[];
   recentAvgRadar?: RecentAverageRadar | null;
   initialMode?: ShareCardMode;
   onClose: () => void;
@@ -43,6 +45,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   diag,
   contribution,
   accountability,
+  matchTitles,
   recentAvgRadar,
   initialMode = 'diagnosis',
   onClose,
@@ -91,6 +94,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               match,
               diag,
               contribution,
+              matchTitles,
               recentAvgRadar,
               lang,
               includeIdentity: includeDiagnosisIdentity,
@@ -120,6 +124,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     match,
     diag,
     contribution,
+    matchTitles,
     effectiveAccountability,
     recentAvgRadar,
     lang,

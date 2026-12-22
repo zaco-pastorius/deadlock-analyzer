@@ -29,9 +29,11 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { HeroIcon, ItemIcon } from './DeadlockIcons';
+import { AwardBadgeList } from './AwardBadge';
 import { SlotLoadoutPanel } from './SlotLoadoutPanel';
 import { MatchRadarChart } from './MatchRadarChart';
 import { summarizeObjectivesForPrompt, type RecentAverageRadar } from '../utils/objectives';
+import { computeMatchTitles } from '../utils/awards';
 import {
   LATE_GAME_CATEGORY_PRINCIPLES_EN,
   localizeBuildEvaluation,
@@ -239,6 +241,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const timeline = localizeBuildTimeline(rawTimeline, lang);
   const enemyCounters = localizeEnemyCounters(rawEnemyCounters, lang);
   const contribution = localizeContribution(rawContribution, rawDiag, match, lang);
+  const matchTitles = computeMatchTitles({
+    player: match,
+    roster: rosterRecords,
+    accountability: contribution.accountability?.currentPlayerVerdict ?? null,
+    diag: rawDiag,
+    lang,
+  });
   const categoryPrinciples = isEn ? LATE_GAME_CATEGORY_PRINCIPLES_EN : LATE_GAME_CATEGORY_PRINCIPLES;
   const displayMemo = isEn && match.enMemo ? match.enMemo : match.memo;
 
@@ -437,6 +446,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               {formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)}
             </span>
           </div>
+          {matchTitles.length > 0 && (
+            <div className="pt-1 flex flex-wrap items-center gap-1.5">
+              <AwardBadgeList badges={matchTitles} size="md" />
+              <span className="text-[10px] text-slate-500">
+                {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
+              </span>
+            </div>
+          )}
           <p className="text-xs text-slate-400 font-mono tabular-nums">
             {tx('記録日時', 'Recorded')}: {match.date}
             {match.matchId ? ` · Match ID: ${match.matchId}` : ''}
@@ -2557,6 +2574,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             match={match}
             diag={diag}
             contribution={contribution}
+            matchTitles={matchTitles}
             recentAvgRadar={recentAvgRadar}
             onClose={() => setShowShareModal(false)}
             onToast={onToast}
