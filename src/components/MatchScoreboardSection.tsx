@@ -545,7 +545,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         <Scale className="w-4 h-4 text-dl-amber shrink-0" />
                         <h3 className="text-xs sm:text-sm font-bold text-white leading-snug">
                           {tx(
-                            '勝因・敗因 ＆ 抗戦スポットライト（誰のおかげで勝ち・誰のせいで負けたか）',
+                            '勝因・敗因 ＆ 抗戦スポットライト',
                             'Match Impact Spotlight (Win Drivers, Loss Factors & Top Performers)'
                           )}
                         </h3>
@@ -657,7 +657,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className="font-bold text-dl-vitality flex items-center gap-1.5">
                               <Trophy className="w-3.5 h-3.5 shrink-0" />
-                              {tx('勝利側：誰のおかげで勝ったか（立役者 TOP）', 'Winning Side: Top Win Drivers')}
+                              {tx('勝利側：勝利の立役者 TOP', 'Winning Side: Top Win Drivers')}
                             </span>
                             <span className="font-mono text-[10px] text-slate-400 shrink-0">
                               {tx('勝利チーム上位貢献', 'Top Impact')}
@@ -755,7 +755,7 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className="font-bold text-dl-danger flex items-center gap-1.5">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                              {tx('敗北側：誰のせいで負けたか（敗戦負荷ワースト）', 'Losing Side: Loss Factors & Tough Matchups')}
+                              {tx('敗北側：主な敗因・負荷ワースト', 'Losing Side: Loss Factors & Tough Matchups')}
                             </span>
                             <span className="font-mono text-[10px] text-slate-400 shrink-0">
                               {tx('負荷度・デス占有ベース', 'Deaths & Pressure Share')}

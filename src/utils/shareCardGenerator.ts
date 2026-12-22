@@ -685,7 +685,7 @@ export async function generateSpotlightShareCard(params: {
       ctx,
       isEn
         ? 'Match Impact Spotlight — Win Drivers, Loss Factors & Top Effort'
-        : '勝因・敗因 ＆ 抗戦スポットライト（誰のおかげで勝ち・誰のせいで負けたか）',
+        : '勝因・敗因 ＆ 抗戦スポットライト',
       1116
     ),
     40,
@@ -759,7 +759,7 @@ export async function generateSpotlightShareCard(params: {
   ctx.font = `700 14px ${FONT_SANS}`;
   ctx.fillStyle = '#4ade80';
   ctx.fillText(
-    isEn ? 'WINNING SIDE — Top Win Drivers' : '勝利側：誰のおかげで勝ったか（立役者 TOP）',
+    isEn ? 'WINNING SIDE — Top Win Drivers' : '勝利側：勝利の立役者 TOP',
     leftX + 16,
     splitTopY + 24
   );
@@ -882,7 +882,7 @@ export async function generateSpotlightShareCard(params: {
   ctx.fillText(
     isEn
       ? 'LOSING SIDE — Loss Factors & Tough Matchups'
-      : '敗北側：誰のせいで負けたか（敗戦負荷ワースト）',
+      : '敗北側：主な敗因・負荷ワースト',
     rightX + 16,
     splitTopY + 24
   );

@@ -119,9 +119,10 @@ test('generateSpotlightShareCard hides player names and Match ID by default (her
     assert.equal(anonRes.filename, 'deadlock-spotlight-999888777.png');
     const joinedAnon = mock.drawnTexts.join('\n');
     assert.match(joinedAnon, /勝因・敗因 ＆ 抗戦スポットライト/);
-    assert.match(joinedAnon, /誰のおかげで勝ったか/);
-    assert.match(joinedAnon, /誰のせいで負けたか/);
+    assert.match(joinedAnon, /勝利側：勝利の立役者 TOP/);
+    assert.match(joinedAnon, /敗北側：主な敗因・負荷ワースト/);
     assert.match(joinedAnon, /抗戦MVP/);
+    assert.ok(!joinedAnon.includes('誰のおかげ') && !joinedAnon.includes('誰のせい'));
     assert.ok(!joinedAnon.includes('CarryAlice'), 'Anon mode must hide win MVP player name');
     assert.ok(!joinedAnon.includes('FeedLeo'), 'Anon mode must hide culprit player name');
     assert.ok(!joinedAnon.includes('999888777'), 'Anon mode must hide Match ID');

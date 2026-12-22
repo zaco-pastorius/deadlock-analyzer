@@ -779,8 +779,8 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
                         <span className="font-bold text-white">
                           {contribution.isWin
-                            ? tx('勝利チーム6人の貢献ランキング（誰のおかげで勝ったか）', 'Winning Team Contribution Ranking (6 Players)')
-                            : tx('敗北チーム6人の抗戦 ＆ 敗因ランキング（誰のせいで負け・誰が抗ったか）', 'Losing Team Impact & Tough Matchup Breakdown (6 Players)')}
+                            ? tx('勝利チーム6人の貢献ランキング', 'Winning Team Contribution Ranking (6 Players)')
+                            : tx('敗北チーム6人の抗戦 ＆ 敗因ランキング', 'Losing Team Impact & Tough Matchup Breakdown (6 Players)')}
                         </span>
                         {acc.currentPlayerVerdict && (
                           <span
