@@ -27,7 +27,7 @@ export const ALL_AWARD_ICON_KEYS = [
   'immortal_wall',
   'patron_guardian',
   'lane_tyrant',
-  // Profile medals (7)
+  // Profile medals (12)
   'one_trick',
   'flex_master',
   'bus_regular',
@@ -35,13 +35,23 @@ export const ALL_AWARD_ICON_KEYS = [
   'immortal_cautious',
   'brawl_maniac',
   'career_veteran',
-  // Hero medals (6)
+  'walking_atm',
+  'building_allergy',
+  'solo_farming_sim',
+  'lost_wanderer',
+  'grey_screen_regular',
+  // Hero medals (11)
   'hero_signature',
   'love_no_wins',
   'secret_weapon',
   'siege_specialist',
   'farm_demon',
   'unsinkable',
+  'seal_recommended',
+  'walking_bonus_stage',
+  'skill_practice_dummy',
+  'window_shopper',
+  'tourist',
 ] as const;
 
 export type AwardIconKey = (typeof ALL_AWARD_ICON_KEYS)[number];
@@ -168,10 +178,10 @@ export function computeMatchTitles(params: {
       scope: 'match',
       iconKey: 'tombstone_win',
       tone: 'weapon',
-      label: isEn ? 'Victorious Decoy' : '墓石から勝利',
+      label: isEn ? 'Benchwarmer Win' : '観戦席から勝利',
       subtitle: isEn
-        ? 'Drew heavy enemy focus while teammates sealed the Patron. A win is a win!'
-        : 'デス画面を眺めている間に味方がパトロンを割ってくれた。結果オーライ！',
+        ? 'Watched the squad seal the Patron from the respawn bench. A win is a win!'
+        : 'デス画面のベンチから味方のキャリーを特等席で観戦している間に勝利！結果オーライ！',
       condition: isEn
         ? `Win with ${player.deaths} deaths (${validTeam ? `${deathSharePct}% team share` : `${dpm10.toFixed(1)}/10m`})`
         : `勝利かつ${player.deaths}デス（${validTeam ? `チーム占有${deathSharePct}%` : `${dpm10.toFixed(1)}死/10分`}）`,
@@ -528,6 +538,12 @@ export function computeProfileMedals(params: {
   const weightedDeathsPer10 =
     rows.reduce((s, r) => s + r.deathsPer10 * r.games, 0) / totalGames;
   const weightedKaPer10 = rows.reduce((s, r) => s + r.kaPer10 * r.games, 0) / totalGames;
+  const weightedSpm = rows.reduce((s, r) => s + r.avgSpm * r.games, 0) / totalGames;
+  const weightedHeroDmgPerMin =
+    rows.reduce((s, r) => s + r.heroDmgPerMin * r.games, 0) / totalGames;
+  const weightedObjPerMin =
+    rows.reduce((s, r) => s + r.objDmgPerMin * r.games, 0) / totalGames;
+  const weightedAvgObj = rows.reduce((s, r) => s + r.avgObj * r.games, 0) / totalGames;
 
   const medals: AwardBadge[] = [];
 
@@ -612,7 +628,7 @@ export function computeProfileMedals(params: {
   }
 
   // 4. flex_master
-  if (rows.length >= 10 && topShare < 0.3) {
+  if (rows.length >= 10 && topShare < 0.3 && overallWr >= 46) {
     const isAce = overallWr >= 52;
     medals.push({
       id: 'flex_master',
@@ -701,8 +717,119 @@ export function computeProfileMedals(params: {
     });
   }
 
+  // 8. walking_atm
+  if (totalGames >= 5 && weightedDeathsPer10 >= 2.4 && overallWr <= 47) {
+    medals.push({
+      id: 'walking_atm',
+      scope: 'profile',
+      iconKey: 'walking_atm',
+      tone: 'danger',
+      label: isEn ? 'High-Risk Stylist' : '歩くATM',
+      subtitle: isEn
+        ? 'Constantly takes bold fights across every hero, keeping enemy wallets busy.'
+        : 'どのキャラを握っても敵の財布を潤す博愛主義者。敵チームからの支持率No.1。',
+      condition: isEn
+        ? `${totalGames}G · ${weightedDeathsPer10.toFixed(2)} deaths/10m · ${overallWr}% WR`
+        : `通算${totalGames}戦・平均${weightedDeathsPer10.toFixed(2)}デス/10分・勝率${overallWr}%`,
+      priority: 94,
+    });
+  }
+
+  // 9. grey_screen_regular
+  if (recentMatches.length >= 3) {
+    const heavyDeathCount = recentMatches.filter((m) => {
+      const dm = getDurationMin(m);
+      return m.deaths >= 8 || (m.deaths / dm) * 10 >= 2.8;
+    }).length;
+    if (heavyDeathCount >= Math.max(3, Math.ceil(recentMatches.length * 0.6))) {
+      medals.push({
+        id: 'grey_screen_regular',
+        scope: 'profile',
+        iconKey: 'grey_screen_regular',
+        tone: 'danger',
+        label: isEn ? 'Trial by Fire' : '白黒画面の常連',
+        subtitle: isEn
+          ? 'Spent plenty of time on the respawn timer lately — prime room to tighten positioning.'
+          : '試合時間の半分はリスポーン待ち。観戦モードのプロフェッショナル。',
+        condition: isEn
+          ? `${heavyDeathCount}/${recentMatches.length} recent matches had 8+ deaths`
+          : `直近${recentMatches.length}戦中 ${heavyDeathCount}戦で多デス（8死以上/高ペース）`,
+        priority: 92,
+      });
+    }
+  }
+
+  // 10. lost_wanderer
+  if (rows.length >= 10 && topShare < 0.3 && overallWr < 46) {
+    medals.push({
+      id: 'lost_wanderer',
+      scope: 'profile',
+      iconKey: 'lost_wanderer',
+      tone: 'danger',
+      label: isEn ? 'Meta Explorer' : '浮気性の迷子',
+      subtitle: isEn
+        ? `Testing ${rows.length} different heroes — narrowing down to 2-3 mains can jumpstart your win rate.`
+        : '負けるたびに別キャラへ逃亡。そろそろ1人に腰を据えてみては？',
+      condition: isEn
+        ? `${rows.length} heroes played · top pick ${Math.round(topShare * 100)}% · ${overallWr}% WR`
+        : `${rows.length}ヒーロー使用・最多ピック${Math.round(topShare * 100)}%・勝率${overallWr}%`,
+      priority: 90,
+    });
+  }
+
+  // 11. solo_farming_sim
+  if (
+    totalGames >= 5 &&
+    weightedSpm >= 980 &&
+    weightedKaPer10 <= 3.6 &&
+    weightedHeroDmgPerMin <= 650
+  ) {
+    medals.push({
+      id: 'solo_farming_sim',
+      scope: 'profile',
+      iconKey: 'solo_farming_sim',
+      tone: 'gold',
+      label: isEn ? 'Economy First' : '一人用農業ゲーム勢',
+      subtitle: isEn
+        ? 'Exceptional soul income paired with quiet fight involvement — ready to bring that gold to teamfights.'
+        : 'Deadlockを穏やかな農場シミュレーションだと思っている節がある。',
+      condition: isEn
+        ? `${Math.round(weightedSpm).toLocaleString()} Souls/m · ${weightedKaPer10.toFixed(1)} K+A/10m · ${Math.round(weightedHeroDmgPerMin)} Hero Dmg/m`
+        : `平均${Math.round(weightedSpm).toLocaleString()} Souls/分・K+A ${weightedKaPer10.toFixed(1)}/10分・対人${Math.round(weightedHeroDmgPerMin)}/分`,
+      priority: 89,
+    });
+  }
+
+  // 12. building_allergy
+  if (
+    totalGames >= 5 &&
+    weightedObjPerMin < 75 &&
+    weightedAvgObj < 2200 &&
+    weightedHeroDmgPerMin >= 450
+  ) {
+    medals.push({
+      id: 'building_allergy',
+      scope: 'profile',
+      iconKey: 'building_allergy',
+      tone: 'weapon',
+      label: isEn ? 'Teamfight Focused' : '建築アレルギー',
+      subtitle: isEn
+        ? 'Prefers hero skirmishes over hitting Guardians and Walkers — adding siege pressure unlocks more Flex slots.'
+        : 'Walkerに近づくと発疹が出る体質。タワー折るのは基本ぜんぶ味方任せ。',
+      condition: isEn
+        ? `Avg ${Math.round(weightedAvgObj).toLocaleString()} Obj Dmg (${Math.round(weightedObjPerMin)}/m)`
+        : `平均対物${Math.round(weightedAvgObj).toLocaleString()}（${Math.round(weightedObjPerMin)}/分）`,
+      priority: 87,
+    });
+  }
+
   medals.sort((a, b) => b.priority - a.priority);
-  return medals.slice(0, 3);
+  const profileIds = new Set(medals.map((m) => m.id));
+  const filteredMedals = medals.filter((m) => {
+    if (profileIds.has('walking_atm') && m.id === 'immortal_cautious') return false;
+    return true;
+  });
+  return filteredMedals.slice(0, 3);
 }
 
 export function computeHeroMedals(params: {
@@ -722,6 +849,8 @@ export function computeHeroMedals(params: {
   const spmMetric = heroInsight.metrics.find((m) => m.key === 'spm');
   const survivalMetric = heroInsight.metrics.find((m) => m.key === 'survival');
   const objMetric = heroInsight.metrics.find((m) => m.key === 'objDmg');
+  const heroDmgMetric = heroInsight.metrics.find((m) => m.key === 'heroDmg');
+  const lhMetric = heroInsight.metrics.find((m) => m.key === 'farmLh');
 
   const medals: AwardBadge[] = [];
 
@@ -840,10 +969,108 @@ export function computeHeroMedals(params: {
     });
   }
 
+  // 7. seal_recommended
+  const sealMinGames = row.source !== 'loaded' ? 10 : 4;
+  if (row.games >= sealMinGames && row.winRate < 35) {
+    medals.push({
+      id: 'seal_recommended',
+      scope: 'hero',
+      iconKey: 'seal_recommended',
+      tone: 'danger',
+      label: isEn ? 'Under Construction' : '封印推奨',
+      subtitle: isEn
+        ? `${heroShort} is currently a tough climb at ${row.winRate}% WR — worth a build or playstyle reset.`
+        : 'もはや敵チームの勝利条件。ピックした瞬間、味方が静かに祈り始める。',
+      condition: isEn
+        ? `${row.games}G · ${row.winRate}% WR (${row.wins}W-${row.losses}L)`
+        : `${row.games}戦・勝率${row.winRate}%（${row.wins}勝${row.losses}敗）`,
+      priority: 96,
+    });
+  }
+
+  // 8. walking_bonus_stage
+  if (
+    row.games >= (row.source !== 'loaded' ? 5 : 2) &&
+    Number(row.avgKda) < 1.3 &&
+    survivalMetric &&
+    survivalMetric.diffPct <= -18
+  ) {
+    medals.push({
+      id: 'walking_bonus_stage',
+      scope: 'hero',
+      iconKey: 'walking_bonus_stage',
+      tone: 'danger',
+      label: isEn ? 'Steep Learning Curve' : '歩くボーナスステージ',
+      subtitle: isEn
+        ? `Tough KDA (${row.avgKda}) and frequent deaths on ${heroShort} — defensive items can stabilize your lane.`
+        : 'このキャラを出すと敵キャリーが爆速で育つ。優しさでできたプレゼント箱。',
+      condition: isEn
+        ? `Avg KDA ${row.avgKda} · Survival ${survivalMetric.diffPct}% (${row.deathsPer10.toFixed(2)}D/10m)`
+        : `平均KDA ${row.avgKda}・生存${survivalMetric.diffPct}%（${row.deathsPer10.toFixed(2)}デス/10分）`,
+      priority: 92,
+    });
+  }
+
+  // 9. skill_practice_dummy
+  if (survivalMetric && survivalMetric.diffPct <= -25 && Number(row.avgKda) < 1.8) {
+    medals.push({
+      id: 'skill_practice_dummy',
+      scope: 'hero',
+      iconKey: 'skill_practice_dummy',
+      tone: 'danger',
+      label: isEn ? 'Limit Tester' : 'スキル練習台',
+      subtitle: isEn
+        ? `Deaths on ${heroShort} are well above the hero average — dialing back aggression will pay off fast.`
+        : '同キャラ平均より圧倒的に多く倒されている。敵ウルトの最高の的。',
+      condition: isEn
+        ? `Survival ${survivalMetric.diffPct}% vs avg (${row.deathsPer10.toFixed(2)}D/10m) · ${row.avgKda} KDA`
+        : `生存平均比 ${survivalMetric.diffPct}%（${row.deathsPer10.toFixed(2)}デス/10分）・KDA ${row.avgKda}`,
+      priority: 89,
+    });
+  }
+
+  // 10. window_shopper
+  if (spmMetric && spmMetric.diffPct <= -15 && lhMetric && lhMetric.diffPct <= -10) {
+    medals.push({
+      id: 'window_shopper',
+      scope: 'hero',
+      iconKey: 'window_shopper',
+      tone: 'weapon',
+      label: isEn ? 'Low-Econ Roamer' : 'ショップ眺めるだけ勢',
+      subtitle: isEn
+        ? `Souls/min and last-hits lag behind the ${heroShort} average — clearing side waves will speed up item spikes.`
+        : '中盤になっても装備がスカスカ。ソウル不足でいつも店先をうろついている。',
+      condition: isEn
+        ? `Souls/m ${spmMetric.diffPct}% · LH/m ${lhMetric.diffPct}% vs avg`
+        : `Souls/分 ${spmMetric.diffPct}%・LH/分 ${lhMetric.diffPct}%`,
+      priority: 87,
+    });
+  }
+
+  // 11. tourist
+  if (heroDmgMetric && heroDmgMetric.diffPct <= -20 && objMetric && objMetric.diffPct <= -20) {
+    medals.push({
+      id: 'tourist',
+      scope: 'hero',
+      iconKey: 'tourist',
+      tone: 'neutral',
+      label: isEn ? 'Supportive Presence' : '観光勢',
+      subtitle: isEn
+        ? `Both hero and objective damage sit well below the ${heroShort} average — look for earlier fight and siege windows.`
+        : 'マップの景色を楽しむ優雅なプレイスタイル。試合にいたか記憶が曖昧。',
+      condition: isEn
+        ? `Hero Dmg ${heroDmgMetric.diffPct}% · Obj Dmg ${objMetric.diffPct}% vs avg`
+        : `対人火力 ${heroDmgMetric.diffPct}%・対物圧力 ${objMetric.diffPct}%`,
+      priority: 86,
+    });
+  }
+
   medals.sort((a, b) => b.priority - a.priority);
   const ids = new Set(medals.map((m) => m.id));
   const filtered = medals.filter((m) => {
     if (ids.has('hero_signature') && m.id === 'secret_weapon') return false;
+    if (ids.has('seal_recommended') && m.id === 'love_no_wins') return false;
+    if (ids.has('walking_bonus_stage') && m.id === 'skill_practice_dummy') return false;
     return true;
   });
 

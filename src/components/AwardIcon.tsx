@@ -26,18 +26,19 @@ export const AwardIcon: React.FC<AwardIconProps> = ({ iconKey, className = 'w-4 
 
 function renderIconPaths(iconKey: AwardIconKey): React.ReactNode {
   switch (iconKey) {
-    // 1. Tombstone + floating victory crown/star
+    // 1. Spectator bench/seat + floating victory crown/star
     case 'tombstone_win':
       return (
         <>
+          <rect x="4" y="10.2" width="16" height="3.8" rx="1" fill="currentColor" fillOpacity={0.22} />
+          <path d="M3.5 16.5h17" />
+          <path d="M5.8 14v2.5M18.2 14v2.5" />
+          <path d="M5.8 16.5v4M18.2 16.5v4M5.8 18.8h12.4" />
           <path
-            d="M6.5 20V12a5.5 5.5 0 0 1 11 0v8"
+            d="m12 2.2.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.3l2-.3Z"
             fill="currentColor"
-            fillOpacity={0.2}
+            fillOpacity={0.38}
           />
-          <path d="M4.5 20h15" />
-          <path d="M12 10.5v5.5M9.5 12.8h5" />
-          <path d="m12 2.2.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.3l2-.3Z" fill="currentColor" fillOpacity={0.35} />
         </>
       );
 
@@ -404,6 +405,141 @@ function renderIconPaths(iconKey: AwardIconKey): React.ReactNode {
             fillOpacity={0.35}
           />
           <path d="M16.2 7.2l2.2-1.8M17.2 9.8l2.5-.2" />
+        </>
+      );
+
+    // 28. ATM cabinet spurting bills and soul orbs
+    case 'walking_atm':
+      return (
+        <>
+          <rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fillOpacity={0.18} />
+          <rect x="7" y="6.5" width="10" height="4.2" rx="1" fill="currentColor" fillOpacity={0.28} />
+          <path d="M7.5 13.5h9" />
+          <path d="M9.5 13.5v4.5h5v-4.5" fill="currentColor" fillOpacity={0.35} />
+          <path d="M12 14.5v2.5M10.5 16h3" />
+          <circle cx="19.8" cy="4.2" r="1.3" fill="currentColor" fillOpacity={0.45} />
+        </>
+      );
+
+    // 29. Tower silhouette with diagonal prohibition sign
+    case 'building_allergy':
+      return (
+        <>
+          <path d="M8.5 18.5v-8.5h7v8.5Z" fill="currentColor" fillOpacity={0.2} />
+          <path d="M9.5 10V7.5h1.8V9h1.4V7.5h1.8V10" />
+          <circle cx="12" cy="12" r="9" />
+          <path d="m5.8 5.8 12.4 12.4" />
+        </>
+      );
+
+    // 30. Farming hoe crossing a sprouted soul field row
+    case 'solo_farming_sim':
+      return (
+        <>
+          <path d="M3.5 19.5c2.2-1.2 4.3-1.2 6.5 0s4.3 1.2 6.5 0c1.4-.8 2.8-1 4-.5" />
+          <path d="M12 16.5V10" />
+          <path d="M12 12.5c-2.5-.2-4-1.8-4.2-3.8 2.2.1 3.8 1.5 4.2 3.8Z" fill="currentColor" fillOpacity={0.32} />
+          <path d="M12 11c2.4-.2 3.8-1.7 4-3.7-2.2.1-3.6 1.4-4 3.7Z" fill="currentColor" fillOpacity={0.32} />
+          <path d="m5 15.5 11.5-11.5" />
+          <path d="M16.5 4h3.5l-1.5 3.5" fill="currentColor" fillOpacity={0.28} />
+        </>
+      );
+
+    // 31. Erratic compass with spinning arrows pointing off-course
+    case 'lost_wanderer':
+      return (
+        <>
+          <circle cx="12" cy="12" r="8.5" fill="currentColor" fillOpacity={0.16} />
+          <path d="m12 6.5 2 5.2-2 1.8-2-1.8Z" fill="currentColor" fillOpacity={0.38} />
+          <path d="m16.5 14.5-4.5-.8 1.2-2.6Z" fill="currentColor" fillOpacity={0.28} />
+          <path d="M6.8 15.8c-.4-1-.4-2 .2-3" />
+          <path d="M18.6 6.2c1.1 1.3 1.6 3 1.4 4.8" />
+          <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+        </>
+      );
+
+    // 32. Respawn hourglass framing a tiny skull inside
+    case 'grey_screen_regular':
+      return (
+        <>
+          <path d="M6 3.5h12M6 20.5h12" />
+          <path
+            d="M7.5 3.5c0 4 2.2 6.5 4.5 8.5 2.3-2 4.5-4.5 4.5-8.5"
+            fill="currentColor"
+            fillOpacity={0.18}
+          />
+          <path
+            d="M7.5 20.5c0-4 2.2-6.5 4.5-8.5 2.3 2 4.5 4.5 4.5 8.5"
+            fill="currentColor"
+            fillOpacity={0.22}
+          />
+          <circle cx="12" cy="6.8" r="1.8" fill="currentColor" fillOpacity={0.42} />
+          <path d="M9.8 18.8c1.2-1 3.2-1 4.4 0" />
+        </>
+      );
+
+    // 33. Warning triangle/badge bound with chain links and padlock
+    case 'seal_recommended':
+      return (
+        <>
+          <path d="M12 3.2 20.5 18.5H3.5Z" fill="currentColor" fillOpacity={0.2} />
+          <path d="M4.5 10.5 19.5 14M19.5 10.5 4.5 14" strokeDasharray="2 1.5" />
+          <rect x="9" y="12.2" width="6" height="4.8" rx="1" fill="currentColor" fillOpacity={0.4} />
+          <path d="M10.2 12.2v-1.4a1.8 1.8 0 0 1 3.6 0v1.4" />
+        </>
+      );
+
+    // 34. Ribbon-wrapped gift box with a cheeky skull tag
+    case 'walking_bonus_stage':
+      return (
+        <>
+          <rect x="4" y="9.5" width="16" height="10.5" rx="1.5" fill="currentColor" fillOpacity={0.2} />
+          <rect x="3" y="6.8" width="18" height="3.2" rx="1" fill="currentColor" fillOpacity={0.28} />
+          <path d="M12 6.8V20" />
+          <path d="M12 6.8c-1.8-2.6-5-2.6-5-.5 0 1.4 2.2 1.4 5 .5Z" fill="currentColor" fillOpacity={0.35} />
+          <path d="M12 6.8c1.8-2.6 5-2.6 5-.5 0 1.4-2.2 1.4-5 .5Z" fill="currentColor" fillOpacity={0.35} />
+          <circle cx="15.8" cy="14.8" r="2" fill="currentColor" fillOpacity={0.38} />
+        </>
+      );
+
+    // 35. Bullseye target rings pierced by an incoming arrow
+    case 'skill_practice_dummy':
+      return (
+        <>
+          <circle cx="11" cy="13" r="7.5" fill="currentColor" fillOpacity={0.14} />
+          <circle cx="11" cy="13" r="4.5" fill="currentColor" fillOpacity={0.22} />
+          <circle cx="11" cy="13" r="1.6" fill="currentColor" fillOpacity={0.5} />
+          <path d="m11 13 8.5-8.5" />
+          <path d="M16.5 4.5h3v3" />
+          <path d="m11 13 .5-2.5 2 2Z" fill="currentColor" />
+        </>
+      );
+
+    // 36. Upside-down empty wallet with air puffs
+    case 'window_shopper':
+      return (
+        <>
+          <path
+            d="M4.5 5.5h15a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2Z"
+            fill="currentColor"
+            fillOpacity={0.2}
+          />
+          <path d="M2.5 10.5h19" />
+          <path d="M8.5 15v2.2M12 15v3.2M15.5 15v2.2" />
+          <circle cx="9.2" cy="19.5" r="0.9" fill="currentColor" />
+          <circle cx="14.8" cy="19.2" r="0.9" fill="currentColor" />
+        </>
+      );
+
+    // 37. Twin binoculars lenses with scenic glint
+    case 'tourist':
+      return (
+        <>
+          <circle cx="7.2" cy="15.2" r="3.8" fill="currentColor" fillOpacity={0.24} />
+          <circle cx="16.8" cy="15.2" r="3.8" fill="currentColor" fillOpacity={0.24} />
+          <path d="M5.2 12 7.2 6h3v5.5M18.8 12 16.8 6h-3v5.5" />
+          <path d="M10.2 10.2h3.6M10.2 14h3.6" />
+          <path d="m12 2.2.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5Z" fill="currentColor" fillOpacity={0.45} />
         </>
       );
   }

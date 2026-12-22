@@ -120,9 +120,9 @@ function makeRichRoster(): MatchRecord[] {
   ];
 }
 
-test('ALL_AWARD_ICON_KEYS contains exactly 27 unique icon keys', () => {
-  assert.equal(ALL_AWARD_ICON_KEYS.length, 27);
-  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 27);
+test('ALL_AWARD_ICON_KEYS contains exactly 37 unique icon keys', () => {
+  assert.equal(ALL_AWARD_ICON_KEYS.length, 37);
+  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 37);
 });
 
 test('computeMatchTitles awards key humorous JA titles and constructive EN titles across full roster', () => {
@@ -137,7 +137,7 @@ test('computeMatchTitles awards key humorous JA titles and constructive EN title
   // tombstone_win: Bebop (w6) died 11 times and won
   const tombstoneJa = computeMatchTitles({ player: findById('w6'), roster, accountability: accFor(findById('w6')), lang: 'ja' });
   assert.ok(tombstoneJa.some((b) => b.id === 'tombstone_win'), `Expected tombstone_win, got ${tombstoneJa.map((b) => b.id)}`);
-  assert.equal(tombstoneJa[0].label, '墓石から勝利');
+  assert.equal(tombstoneJa[0].label, '観戦席から勝利');
 
   // bus_passenger: Kelvin (w4) 1/1/6 low dmg/obj win
   const busJa = computeMatchTitles({ player: findById('w4'), roster, accountability: accFor(findById('w4')), lang: 'ja' });
@@ -268,4 +268,108 @@ test('computeHeroMedals awards hero_signature, love_no_wins, secret_weapon, sieg
   const sfMedalsEn = computeHeroMedals({ row: siegeFarmRow, allRows: [sigRow, loveRow, pocketRow, siegeFarmRow], heroInsight: sfInsightEn, lang: 'en' });
   assert.ok(sfMedalsEn.some((m) => m.id === 'siege_specialist'));
   assertNoJapanese(sfMedalsEn, 'hero:siege');
+});
+
+test('computeProfileMedals awards all 5 spicy medals (walking_atm, grey_screen_regular, lost_wanderer, solo_farming_sim, building_allergy) with zero JP in EN', () => {
+  // walking_atm + grey_screen_regular + lost_wanderer
+  const atmRows = Array.from({ length: 12 }, (_, idx) =>
+    makeHeroRow({
+      hero: `キャラ${idx + 1} (Char${idx + 1})`,
+      heroId: idx + 1,
+      games: 5,
+      wins: 2,
+      deathsPer10: 2.8,
+      kaPer10: 4.0,
+      avgSpm: 800,
+      heroDmgPerMin: 600,
+      objDmgPerMin: 100,
+      avgObj: 3000,
+    })
+  );
+  const heavyRecent = [1, 2, 3, 4].map((i) =>
+    makePlayer({ id: `hr${i}`, accountId: 'me', hero: 'ヘイズ (Haze)', result: 'Loss', deaths: 10 })
+  );
+  const atmJa = computeProfileMedals({ rows: atmRows, recentMatches: heavyRecent, lang: 'ja' });
+  const atmEn = computeProfileMedals({ rows: atmRows, recentMatches: heavyRecent, lang: 'en' });
+  assert.ok(atmJa.some((m) => m.id === 'walking_atm' && m.label === '歩くATM'));
+  assert.ok(atmJa.some((m) => m.id === 'grey_screen_regular' && m.label === '白黒画面の常連'));
+  assert.ok(atmJa.some((m) => m.id === 'lost_wanderer' && m.label === '浮気性の迷子'));
+  assert.ok(!atmJa.some((m) => m.id === 'flex_master'));
+  assert.ok(!atmJa.some((m) => m.id === 'immortal_cautious'));
+  assertNoJapanese(atmEn, 'profile:atm');
+
+  // solo_farming_sim + building_allergy
+  const farmNoBuildRows = [
+    makeHeroRow({
+      hero: 'セブン (Seven)',
+      heroId: 2,
+      games: 10,
+      wins: 5,
+      deathsPer10: 1.8,
+      kaPer10: 2.8,
+      avgSpm: 1120,
+      heroDmgPerMin: 520,
+      objDmgPerMin: 40,
+      avgObj: 1200,
+    }),
+  ];
+  const farmJa = computeProfileMedals({ rows: farmNoBuildRows, recentMatches: [], lang: 'ja' });
+  const farmEn = computeProfileMedals({ rows: farmNoBuildRows, recentMatches: [], lang: 'en' });
+  assert.ok(farmJa.some((m) => m.id === 'solo_farming_sim' && m.label === '一人用農業ゲーム勢'));
+  assert.ok(farmJa.some((m) => m.id === 'building_allergy' && m.label === '建築アレルギー'));
+  assertNoJapanese(farmEn, 'profile:farm');
+});
+
+test('computeHeroMedals awards all 5 spicy medals (seal_recommended, walking_bonus_stage, skill_practice_dummy, window_shopper, tourist) with exclusions and zero JP in EN', () => {
+  // seal_recommended (excludes love_no_wins) + walking_bonus_stage (excludes skill_practice_dummy)
+  const cursedRow = makeHeroRow({
+    hero: 'ラッシュ (Lash)',
+    heroId: 31,
+    games: 15,
+    wins: 4, // 27% WR < 35%
+    avgKda: '1.05',
+    deathsPer10: 3.6,
+    avgSpm: 900,
+    lhPerMin: 3.5,
+  });
+  const cursedInsightJa = analyzeHeroCareer({ row: cursedRow, lang: 'ja' });
+  const cursedJa = computeHeroMedals({ row: cursedRow, allRows: [cursedRow], heroInsight: cursedInsightJa, lang: 'ja' });
+  assert.ok(cursedJa.some((m) => m.id === 'seal_recommended' && m.label === '封印推奨'));
+  assert.ok(!cursedJa.some((m) => m.id === 'love_no_wins'));
+  assert.ok(cursedJa.some((m) => m.id === 'walking_bonus_stage' && m.label === '歩くボーナスステージ'));
+  assert.ok(!cursedJa.some((m) => m.id === 'skill_practice_dummy'));
+  const cursedEn = computeHeroMedals({ row: cursedRow, allRows: [cursedRow], heroInsight: analyzeHeroCareer({ row: cursedRow, lang: 'en' }), lang: 'en' });
+  assertNoJapanese(cursedEn, 'hero:cursed');
+
+  // skill_practice_dummy (KDA 1.5 >= 1.3 so walking_bonus_stage does NOT trigger)
+  const dummyRow = makeHeroRow({
+    hero: 'ヘイズ (Haze)',
+    heroId: 13,
+    games: 12,
+    wins: 5, // 42% WR
+    avgKda: '1.50',
+    deathsPer10: 3.8,
+  });
+  const dummyJa = computeHeroMedals({ row: dummyRow, allRows: [dummyRow], heroInsight: analyzeHeroCareer({ row: dummyRow, lang: 'ja' }), lang: 'ja' });
+  assert.ok(dummyJa.some((m) => m.id === 'skill_practice_dummy' && m.label === 'スキル練習台'));
+  assertNoJapanese(computeHeroMedals({ row: dummyRow, allRows: [dummyRow], heroInsight: analyzeHeroCareer({ row: dummyRow, lang: 'en' }), lang: 'en' }), 'hero:dummy');
+
+  // window_shopper + tourist
+  const touristRow = makeHeroRow({
+    hero: 'ビンディクタ (Vindicta)',
+    heroId: 3,
+    games: 10,
+    wins: 5,
+    avgKda: '2.20',
+    deathsPer10: 1.9,
+    avgSpm: 600,
+    lhPerMin: 2.0,
+    heroDmgPerMin: 350,
+    objDmgPerMin: 40,
+    avgObj: 1200,
+  });
+  const touristJa = computeHeroMedals({ row: touristRow, allRows: [touristRow], heroInsight: analyzeHeroCareer({ row: touristRow, lang: 'ja' }), lang: 'ja' });
+  assert.ok(touristJa.some((m) => m.id === 'window_shopper' && m.label === 'ショップ眺めるだけ勢'));
+  assert.ok(touristJa.some((m) => m.id === 'tourist' && m.label === '観光勢'));
+  assertNoJapanese(computeHeroMedals({ row: touristRow, allRows: [touristRow], heroInsight: analyzeHeroCareer({ row: touristRow, lang: 'en' }), lang: 'en' }), 'hero:tourist');
 });

@@ -213,8 +213,8 @@ test('generateMatchShareCard renders earned match titles in JA and has zero Japa
           scope: 'match',
           iconKey: 'tombstone_win',
           tone: 'weapon',
-          label: '墓石から勝利',
-          subtitle: 'デス画面を眺めている間に味方がパトロンを割ってくれた。結果オーライ！',
+          label: '観戦席から勝利',
+          subtitle: 'デス画面のベンチから味方のキャリーを特等席で観戦している間に勝利！結果オーライ！',
           condition: '勝利かつ11デス',
           priority: 95,
         },
@@ -225,7 +225,7 @@ test('generateMatchShareCard renders earned match titles in JA and has zero Japa
     });
     const joinedJa = mock.drawnTexts.join('\n');
     assert.match(joinedJa, /獲得称号/);
-    assert.match(joinedJa, /墓石から勝利/);
+    assert.match(joinedJa, /観戦席から勝利/);
 
     mock.drawnTexts.length = 0;
     await generateMatchShareCard({
@@ -238,8 +238,8 @@ test('generateMatchShareCard renders earned match titles in JA and has zero Japa
           scope: 'match',
           iconKey: 'tombstone_win',
           tone: 'weapon',
-          label: 'Victorious Decoy',
-          subtitle: 'Drew heavy enemy focus while teammates sealed the Patron. A win is a win!',
+          label: 'Benchwarmer Win',
+          subtitle: 'Watched the squad seal the Patron from the respawn bench. A win is a win!',
           condition: 'Win with 11 deaths',
           priority: 95,
         },
@@ -250,7 +250,7 @@ test('generateMatchShareCard renders earned match titles in JA and has zero Japa
     });
     const joinedEn = mock.drawnTexts.join('\n');
     assert.match(joinedEn, /EARNED TITLES/);
-    assert.match(joinedEn, /Victorious Decoy/);
+    assert.match(joinedEn, /Benchwarmer Win/);
     assert.ok(!/[\u3040-\u30ff\u3400-\u9faf]/.test(joinedEn), `EN diagnosis card leaked Japanese:\n${joinedEn}`);
   } finally {
     mock.restore();
