@@ -1288,49 +1288,78 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             )}
           </div>
 
-          {/* 6 Diagnostic Cards (Collapsible Accordion for compact mobile & desktop viewing) */}
-          <div className="rounded-lg bg-dl-card/80 border border-dl-border overflow-hidden">
+          {/* 6 Diagnostic Cards (Collapsible Accordion with clear toggle affordance & labeled summary tiles) */}
+          <div className="rounded-lg bg-dl-card/80 border border-dl-border hover:border-dl-spirit/40 transition overflow-hidden">
             <button
               id="btn-toggle-detailed-cards"
               type="button"
               onClick={() => setShowDetailedCards((v) => !v)}
               aria-expanded={showDetailedCards}
-              className="w-full px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-dl-panel/60 transition cursor-pointer"
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-dl-panel/70 transition cursor-pointer"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Compass className="w-4 h-4 text-dl-amber shrink-0" />
-                <span className="text-xs font-bold text-white">
-                  {tx('6指標の詳細診断カード（折りたたみ切替）', 'Detailed 6-Metric Diagnosis Cards')}
-                </span>
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
+                  <Compass className="w-4 h-4 text-dl-amber" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-white leading-tight">
+                    {tx('6指標の詳細診断', 'Detailed 6-Metric Diagnosis')}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    {showDetailedCards
+                      ? tx('6項目の詳細・次戦アクションを表示中', 'Showing full breakdown & next-match actions')
+                      : tx(
+                          'タップで6項目の詳細解説・次戦アクションを表示',
+                          'Tap to expand full breakdown & next-match actions'
+                        )}
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {!showDetailedCards &&
-                  diag.cards.map((c) => (
+              <span
+                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] font-bold border transition whitespace-nowrap ${
+                  showDetailedCards
+                    ? 'bg-dl-panel border-dl-border text-slate-200'
+                    : 'bg-dl-spirit/15 border-dl-spirit/50 text-dl-spirit'
+                }`}
+              >
+                {showDetailedCards ? (
+                  <>
+                    {tx('閉じる', 'Collapse')}
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </>
+                ) : (
+                  <>
+                    {tx('詳細を開く', 'Expand (6)')}
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </span>
+            </button>
+
+            {!showDetailedCards && (
+              <div className="px-3.5 pb-3 pt-0.5 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {diag.cards.map((c) => (
+                  <button
+                    key={`summary-${c.title}`}
+                    type="button"
+                    onClick={() => setShowDetailedCards(true)}
+                    className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
+                  >
+                    <span className="text-[11px] text-slate-200 font-medium truncate">
+                      {c.title}
+                    </span>
                     <span
-                      key={`pill-${c.title}`}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
                     >
                       {c.level}
                     </span>
-                  ))}
-                <span className="text-[11px] text-dl-spirit inline-flex items-center gap-0.5 font-semibold ml-1">
-                  {showDetailedCards ? (
-                    <>
-                      {tx('折りたたむ', 'Collapse')}
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    </>
-                  ) : (
-                    <>
-                      {tx('詳細を開く', 'Expand')}
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </>
-                  )}
-                </span>
+                  </button>
+                ))}
               </div>
-            </button>
+            )}
 
             {showDetailedCards && (
-              <div className="p-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-dl-border/60">
+              <div className="p-3 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-dl-border/60">
                 {diag.cards.map((c) => (
                   <div key={c.title} className="rounded-lg bg-dl-panel/60 border border-dl-border p-3.5 space-y-2.5 flex flex-col justify-between">
                     <div className="space-y-2">
