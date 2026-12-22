@@ -584,45 +584,56 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
       )}
 
-      {/* Section Tabs (Symmetric 2x3 mobile / 3x2 desktop grid without truncating labels) */}
-      <div
-        id="diagnosis-tabs"
-        role="tablist"
-        aria-label={tx('詳細分析タブ', 'Detailed analysis tabs')}
-        className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-lg bg-dl-card border border-dl-border"
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              id={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-2 sm:px-2.5 py-2 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
-                isActive
-                  ? 'bg-dl-amber text-black shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-dl-panel/80'
-              }`}
-            >
-              {tab.icon}
-              <span className="whitespace-nowrap">{tab.label}</span>
-              {tab.badge && (
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 inline-flex items-center leading-none ${
-                    isActive
-                      ? 'bg-black/15 text-black'
-                      : 'bg-dl-panel border border-dl-border text-dl-amber'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Section Tabs (Prominent 6-Tab Switcher Bar: 2x3 mobile / 3x2 desktop) */}
+      <div className="rounded-xl bg-dl-bg/90 border border-dl-amber/35 p-2 space-y-1.5">
+        <div className="flex items-center justify-between px-1 text-[10.5px]">
+          <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-dl-amber" aria-hidden="true" />
+            {tx('分析メニュー切替（6ビュー）', 'Switch Analysis View (6 Tabs)')}
+          </span>
+          <span className="hidden sm:inline font-mono text-[10px] text-slate-400">
+            {tx('タブをタップして切替', 'Click any tab')}
+          </span>
+        </div>
+        <div
+          id="diagnosis-tabs"
+          role="tablist"
+          aria-label={tx('詳細分析タブ', 'Detailed analysis tabs')}
+          className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"
+        >
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                id={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-2 sm:px-2.5 py-2 rounded-lg text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 border ${
+                  isActive
+                    ? 'bg-dl-amber border-dl-amber text-black font-bold shadow-md shadow-dl-amber/20'
+                    : 'bg-dl-card border-dl-border/90 text-slate-200 hover:text-white hover:border-dl-amber/70 hover:bg-dl-panel'
+                }`}
+              >
+                {tab.icon}
+                <span className="whitespace-nowrap">{tab.label}</span>
+                {tab.badge && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 inline-flex items-center leading-none border ${
+                      isActive
+                        ? 'bg-black/15 border-black/10 text-black'
+                        : 'bg-dl-bg/80 border-dl-border text-dl-amber'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* TAB 1: Overview (Slot Loadout + 5-Axis Radar + Contribution Verdict & Coaching) */}
