@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Image as ImageIcon,
   MousePointerClick,
   RefreshCw,
   Scale,
@@ -34,6 +35,11 @@ import {
   localizeMatchTimeline,
   localizeTeamComposition,
 } from '../i18n/localizeAnalysis';
+import { trackEvent } from '../utils/analytics';
+
+const ShareCardModal = lazy(() =>
+  import('./ShareCardModal').then((m) => ({ default: m.ShareCardModal }))
+);
 
 interface MatchScoreboardSectionProps {
   match: MatchRecord | null;
@@ -44,6 +50,7 @@ interface MatchScoreboardSectionProps {
   onLoadMatchRoster: (matchId: string, preferredAccountId?: string | null) => void;
   onSelectParticipant: (matchId: string, accountId: string) => void;
   onShareMatch?: (matchId: string, accountId?: string | null) => void;
+  onToast?: (title: string, msg: string, isError?: boolean) => void;
 }
 
 type ScoreboardSubTab = 'scoreboard' | 'timeline_lane';
@@ -75,12 +82,14 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
   onLoadMatchRoster,
   onSelectParticipant,
   onShareMatch,
+  onToast,
 }) => {
   const { lang, tx, isEn, formatHeroName, formatHeroShortName } = useI18n();
   const [isExpanded, setIsExpanded] = useState(true);
   const [subTab, setSubTab] = useState<ScoreboardSubTab>('scoreboard');
   const [rosterSortMode, setRosterSortMode] = useState<'accountability' | 'souls'>('accountability');
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
+  const [showSpotlightShareModal, setShowSpotlightShareModal] = useState(false);
   const [showSpotlight, setShowSpotlight] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
@@ -542,12 +551,24 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                         </h3>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="hidden sm:inline text-[10px] font-mono text-slate-400">
+                        <span className="hidden lg:inline text-[10px] font-mono text-slate-400">
                           {tx(
                             'クリックでそのプレイヤー視点の6軸自責診断へ切替',
                             'Click any card to switch to their 6-Metric Diagnosis'
                           )}
                         </span>
+                        <button
+                          id="btn-open-spotlight-share-card"
+                          type="button"
+                          onClick={() => {
+                            trackEvent('share_card', lang);
+                            setShowSpotlightShareModal(true);
+                          }}
+                          className="px-2.5 py-1 rounded bg-dl-amber/15 border border-dl-amber/50 text-[10.5px] text-dl-amber hover:bg-dl-amber hover:text-black font-semibold inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{tx('投稿用画像', 'Share Image')}</span>
+                        </button>
                         <button
                           id="btn-toggle-spotlight"
                           type="button"
@@ -1446,6 +1467,18 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
             )}
           </div>
         )
+      )}
+
+      {showSpotlightShareModal && match && accountability && (
+        <Suspense fallback={null}>
+          <ShareCardModal
+            match={match}
+            accountability={accountability}
+            initialMode="spotlight"
+            onClose={() => setShowSpotlightShareModal(false)}
+            onToast={onToast}
+          />
+        </Suspense>
       )}
     </section>
   );

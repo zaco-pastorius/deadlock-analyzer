@@ -6,26 +6,34 @@ import {
   ExternalLink,
   Image as ImageIcon,
   Loader2,
+  Scale,
   X,
 } from 'lucide-react';
 import type {
+  MatchAccountabilityBreakdown,
   MatchContributionAssessment,
   MatchEvaluation,
   MatchRecord,
 } from '../types/deadlock';
 import type { RecentAverageRadar } from '../utils/objectives';
 import {
+  buildSpotlightXShareIntentUrl,
   buildXShareIntentUrl,
   generateMatchShareCard,
+  generateSpotlightShareCard,
   type ShareCardResult,
 } from '../utils/shareCardGenerator';
 import { useI18n } from '../i18n';
 
+export type ShareCardMode = 'diagnosis' | 'spotlight';
+
 interface ShareCardModalProps {
   match: MatchRecord;
-  diag: MatchEvaluation;
-  contribution: MatchContributionAssessment;
+  diag?: MatchEvaluation | null;
+  contribution?: MatchContributionAssessment | null;
+  accountability?: MatchAccountabilityBreakdown | null;
   recentAvgRadar?: RecentAverageRadar | null;
+  initialMode?: ShareCardMode;
   onClose: () => void;
   onToast?: (title: string, msg: string, isError?: boolean) => void;
 }
@@ -34,16 +42,31 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   match,
   diag,
   contribution,
+  accountability,
   recentAvgRadar,
+  initialMode = 'diagnosis',
   onClose,
   onToast,
 }) => {
   const { lang, tx } = useI18n();
-  const [includeIdentity, setIncludeIdentity] = useState(true);
+  const effectiveAccountability = accountability ?? contribution?.accountability ?? null;
+  const canShowDiagnosis = Boolean(diag && contribution);
+  const canShowSpotlight = Boolean(effectiveAccountability);
+
+  const [mode, setMode] = useState<ShareCardMode>(() => {
+    if (initialMode === 'spotlight' && canShowSpotlight) return 'spotlight';
+    if (canShowDiagnosis) return 'diagnosis';
+    return 'spotlight';
+  });
+  const [includeDiagnosisIdentity, setIncludeDiagnosisIdentity] = useState(true);
+  // Default to hero-only (anonymous) on Spotlight cards to avoid exposing random teammates' names
+  const [includeSpotlightIdentity, setIncludeSpotlightIdentity] = useState(false);
   const [isGenerating, setIsGenerating] = useState(true);
   const [card, setCard] = useState<ShareCardResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedImg, setCopiedImg] = useState(false);
+
+  const includeIdentity = mode === 'spotlight' ? includeSpotlightIdentity : includeDiagnosisIdentity;
 
   useEffect(() => {
     let cancelled = false;
@@ -54,15 +77,28 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         ? window.location.host
         : 'dlaz.win';
 
-    void generateMatchShareCard({
-      match,
-      diag,
-      contribution,
-      recentAvgRadar,
-      lang,
-      includeIdentity,
-      siteHost,
-    })
+    const task =
+      mode === 'spotlight' && effectiveAccountability
+        ? generateSpotlightShareCard({
+            match,
+            accountability: effectiveAccountability,
+            lang,
+            includeIdentity: includeSpotlightIdentity,
+            siteHost,
+          })
+        : diag && contribution
+          ? generateMatchShareCard({
+              match,
+              diag,
+              contribution,
+              recentAvgRadar,
+              lang,
+              includeIdentity: includeDiagnosisIdentity,
+              siteHost,
+            })
+          : Promise.reject(new Error('Card data is unavailable'));
+
+    void task
       .then((res) => {
         if (!cancelled) {
           setCard(res);
@@ -79,7 +115,17 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [match, diag, contribution, recentAvgRadar, lang, includeIdentity]);
+  }, [
+    mode,
+    match,
+    diag,
+    contribution,
+    effectiveAccountability,
+    recentAvgRadar,
+    lang,
+    includeDiagnosisIdentity,
+    includeSpotlightIdentity,
+  ]);
 
   const handleDownload = () => {
     if (!card) return;
@@ -88,7 +134,9 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     a.download = card.filename;
     a.click();
     onToast?.(
-      tx('診断カード画像を保存しました', 'Share Card Saved'),
+      mode === 'spotlight'
+        ? tx('スポットライト画像を保存しました', 'Spotlight Image Saved')
+        : tx('診断カード画像を保存しました', 'Share Card Saved'),
       card.filename
     );
   };
@@ -126,33 +174,56 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     );
   };
 
-  const xIntentUrl = buildXShareIntentUrl({
-    match,
-    diag,
-    contribution,
-    lang,
-    shareUrl:
-      typeof window !== 'undefined' ? window.location.origin : undefined,
-  });
+  const shareOrigin = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const xIntentUrl =
+    mode === 'spotlight' && effectiveAccountability
+      ? buildSpotlightXShareIntentUrl({
+          match,
+          accountability: effectiveAccountability,
+          lang,
+          shareUrl: shareOrigin,
+        })
+      : diag && contribution
+        ? buildXShareIntentUrl({
+            match,
+            diag,
+            contribution,
+            lang,
+            shareUrl: shareOrigin,
+          })
+        : 'https://twitter.com/intent/tweet';
 
   return (
     <div
       id="share-card-modal"
       role="dialog"
       aria-modal="true"
-      aria-label={tx('戦績診断カード画像（PNG）', 'Match Diagnosis Share Card')}
+      aria-label={
+        mode === 'spotlight'
+          ? tx('勝因・敗因＆抗戦スポットライト画像（PNG）', 'Match Impact Spotlight Share Card')
+          : tx('戦績診断カード画像（PNG）', 'Match Diagnosis Share Card')
+      }
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
     >
       <div className="w-full max-w-4xl rounded-xl bg-dl-panel border border-dl-border shadow-2xl overflow-hidden my-auto">
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-dl-border flex items-center justify-between gap-2 bg-dl-card/60">
-          <div className="flex items-center gap-2">
-            <ImageIcon className="w-4 h-4 text-dl-amber shrink-0" />
-            <h3 className="text-sm font-bold text-white">
-              {tx(
-                '戦績診断カード画像（X / Discord シェア用 PNG）',
-                'Match Diagnosis Share Card (PNG for X / Discord)'
-              )}
+          <div className="flex items-center gap-2 min-w-0">
+            {mode === 'spotlight' ? (
+              <Scale className="w-4 h-4 text-dl-amber shrink-0" />
+            ) : (
+              <ImageIcon className="w-4 h-4 text-dl-amber shrink-0" />
+            )}
+            <h3 className="text-sm font-bold text-white truncate">
+              {mode === 'spotlight'
+                ? tx(
+                    '勝因・敗因 ＆ 抗戦スポットライト画像（X / Discord シェア用 PNG）',
+                    'Match Impact Spotlight Card (PNG for X / Discord)'
+                  )
+                : tx(
+                    '戦績診断カード画像（X / Discord シェア用 PNG）',
+                    'Match Diagnosis Share Card (PNG for X / Discord)'
+                  )}
             </h3>
           </div>
           <button
@@ -160,7 +231,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={tx('閉じる', 'Close')}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-dl-panel transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-dl-panel transition cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -168,19 +239,62 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
         {/* Body */}
         <div className="p-4 sm:p-5 space-y-4">
+          {canShowDiagnosis && canShowSpotlight && (
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border text-xs">
+              <button
+                id="btn-share-mode-diagnosis"
+                type="button"
+                onClick={() => setMode('diagnosis')}
+                className={`px-3 py-1.5 rounded-md font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  mode === 'diagnosis'
+                    ? 'bg-dl-amber text-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>{tx('個人戦績・レーダーカード', 'Personal Match Card')}</span>
+              </button>
+              <button
+                id="btn-share-mode-spotlight"
+                type="button"
+                onClick={() => setMode('spotlight')}
+                className={`px-3 py-1.5 rounded-md font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  mode === 'spotlight'
+                    ? 'bg-dl-amber text-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Scale className="w-3.5 h-3.5" />
+                <span>{tx('勝因・敗因＆抗戦スポットライト', 'Match Impact Spotlight')}</span>
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
               <input
+                id="chk-share-include-identity"
                 type="checkbox"
                 checked={includeIdentity}
-                onChange={(e) => setIncludeIdentity(e.target.checked)}
+                onChange={(e) => {
+                  if (mode === 'spotlight') {
+                    setIncludeSpotlightIdentity(e.target.checked);
+                  } else {
+                    setIncludeDiagnosisIdentity(e.target.checked);
+                  }
+                }}
                 className="accent-dl-amber"
               />
               <span>
-                {tx(
-                  'プレイヤー名・Match IDを画像に含める',
-                  'Show Player Name & Match ID on card'
-                )}
+                {mode === 'spotlight'
+                  ? tx(
+                      '他プレイヤー名・Match IDを含める（OFFならヒーロー名のみで匿名共有）',
+                      'Show Player Names & Match ID (OFF = hero names only)'
+                    )
+                  : tx(
+                      'プレイヤー名・Match IDを画像に含める',
+                      'Show Player Name & Match ID on card'
+                    )}
               </span>
             </label>
             <span className="text-[11px] font-mono text-slate-400">1200 × 675 PNG</span>
@@ -190,7 +304,11 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             {isGenerating ? (
               <div className="py-12 flex items-center gap-2 text-xs text-slate-300">
                 <Loader2 className="w-4 h-4 animate-spin text-dl-amber" />
-                <span>{tx('診断カード画像を生成中...', 'Generating diagnosis card...')}</span>
+                <span>
+                  {mode === 'spotlight'
+                    ? tx('スポットライト画像を生成中...', 'Generating spotlight card...')
+                    : tx('診断カード画像を生成中...', 'Generating diagnosis card...')}
+                </span>
               </div>
             ) : error ? (
               <p className="p-6 text-xs text-dl-danger">{error}</p>
@@ -198,7 +316,11 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               <img
                 id="share-card-preview-img"
                 src={card.dataUrl}
-                alt={tx('戦績診断カード画像', 'Match diagnosis share card')}
+                alt={
+                  mode === 'spotlight'
+                    ? tx('勝因・敗因＆抗戦スポットライト画像', 'Match impact spotlight card')
+                    : tx('戦績診断カード画像', 'Match diagnosis share card')
+                }
                 className="w-full h-auto block"
               />
             ) : null}

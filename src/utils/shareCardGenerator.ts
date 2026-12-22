@@ -1,4 +1,5 @@
 import type {
+  MatchAccountabilityBreakdown,
   MatchContributionAssessment,
   MatchEvaluation,
   MatchRecord,
@@ -11,6 +12,7 @@ import {
 } from './objectives';
 import {
   formatHeroNameForLang,
+  formatHeroShortNameForLang,
   formatItemNameForLang,
   formatRoleShortForLang,
   type Language,
@@ -525,6 +527,542 @@ export function buildXShareIntentUrl(params: {
     lang === 'en'
       ? `[Deadlock] ${hero} (${match.result === 'Win' ? 'VICTORY' : 'DEFEAT'} · ${formatDurationMMSS(match)}) | ${match.kills}/${match.deaths}/${match.assists} · ${diag.spm.toLocaleString()} Souls/min · Score ${contribution.contributionScore}/100 (${contribution.verdictLabel}) #Deadlock`
       : `【Deadlock戦績診断】${hero} (${match.result === 'Win' ? '勝利' : '敗北'} · ${formatDurationMMSS(match)}) | ${match.kills}/${match.deaths}/${match.assists} · 分速${diag.spm.toLocaleString()} · 貢献スコア${contribution.contributionScore}/100 (${contribution.verdictLabel}) #Deadlock`;
+
+  const url = new URL('https://twitter.com/intent/tweet');
+  url.searchParams.set('text', text);
+  if (shareUrl) url.searchParams.set('url', shareUrl);
+  return url.toString();
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned || maxLines <= 0) return [];
+  if (ctx.measureText(cleaned).width <= maxWidth) return [cleaned];
+
+  const lines: string[] = [];
+  let remaining = cleaned;
+
+  while (remaining.length > 0 && lines.length < maxLines) {
+    if (lines.length === maxLines - 1) {
+      lines.push(truncateText(ctx, remaining, maxWidth));
+      break;
+    }
+
+    let cut = remaining.length;
+    while (cut > 1 && ctx.measureText(remaining.slice(0, cut)).width > maxWidth) {
+      cut -= 1;
+    }
+
+    // Prefer breaking on a space for Latin text if close enough to the end
+    const slice = remaining.slice(0, cut);
+    const lastSpace = slice.lastIndexOf(' ');
+    if (lastSpace > Math.floor(cut * 0.55) && remaining[cut] !== ' ') {
+      cut = lastSpace;
+    }
+
+    lines.push(remaining.slice(0, cut).trimEnd());
+    remaining = remaining.slice(cut).trimStart();
+  }
+
+  return lines;
+}
+
+export async function generateSpotlightShareCard(params: {
+  match: MatchRecord;
+  accountability: MatchAccountabilityBreakdown;
+  lang: Language;
+  includeIdentity?: boolean;
+  siteHost?: string;
+}): Promise<ShareCardResult> {
+  const {
+    match,
+    accountability,
+    lang,
+    includeIdentity = false,
+    siteHost = 'dlaz.win',
+  } = params;
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await Promise.race([
+      document.fonts.ready,
+      new Promise<void>((resolve) => setTimeout(resolve, 400)),
+    ]);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 675;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas 2D context is unavailable');
+  }
+
+  const isEn = lang === 'en';
+  const isWin = match.result === 'Win';
+  const durStr = formatDurationMMSS(match);
+
+  const formatPlayerTitle = (p: { hero: string; personaName?: string | null; isCurrentPlayer: boolean }) => {
+    const heroLabel = formatHeroShortNameForLang(p.hero, lang);
+    const namePart = includeIdentity && p.personaName ? ` (${p.personaName})` : '';
+    const youPart = p.isCurrentPlayer ? (isEn ? ' [You]' : ' [あなた]') : '';
+    return `${heroLabel}${namePart}${youPart}`;
+  };
+
+  // 1. Background & Subtle Dual-Tone Glows
+  const bg = ctx.createLinearGradient(0, 0, 1200, 675);
+  bg.addColorStop(0, '#090b10');
+  bg.addColorStop(0.5, '#101521');
+  bg.addColorStop(1, '#0c0e14');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1200, 675);
+
+  const leftGlow = ctx.createRadialGradient(260, 320, 10, 260, 320, 360);
+  leftGlow.addColorStop(0, 'rgba(74, 222, 128, 0.09)');
+  leftGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = leftGlow;
+  ctx.fillRect(0, 0, 1200, 675);
+
+  const rightGlow = ctx.createRadialGradient(940, 320, 10, 940, 320, 360);
+  rightGlow.addColorStop(0, 'rgba(248, 113, 113, 0.10)');
+  rightGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = rightGlow;
+  ctx.fillRect(0, 0, 1200, 675);
+
+  // Outer Frame
+  drawRoundedBox(ctx, 20, 20, 1160, 635, 18, 'rgba(20, 24, 32, 0.78)', '#283141', 1.5);
+
+  // 2. Top Header
+  ctx.textBaseline = 'middle';
+  drawRoundedBox(ctx, 40, 36, 152, 28, 6, 'rgba(217, 155, 38, 0.16)', '#d99b26', 1.2);
+  ctx.font = `700 12px ${FONT_MONO}`;
+  ctx.fillStyle = '#f5be4f';
+  ctx.textAlign = 'center';
+  ctx.fillText(isEn ? 'MATCH SPOTLIGHT' : '勝敗スポットライト', 116, 50);
+
+  ctx.textAlign = 'left';
+  ctx.font = `600 13px ${FONT_MONO}`;
+  ctx.fillStyle = '#94a3b8';
+  const idStr = includeIdentity && match.matchId ? `  ·  Match #${match.matchId}` : '';
+  const anonTag = !includeIdentity
+    ? isEn
+      ? '  ·  Hero-Only Mode'
+      : '  ·  匿名モード（ヒーロー名のみ）'
+    : '';
+  ctx.fillText(`${durStr}${idStr}${anonTag}`, 206, 50);
+
+  // Top-right player result pill
+  drawRoundedBox(
+    ctx,
+    1024,
+    36,
+    136,
+    30,
+    7,
+    isWin ? 'rgba(74, 222, 128, 0.16)' : 'rgba(248, 113, 113, 0.16)',
+    isWin ? '#4ade80' : '#f87171',
+    1.2
+  );
+  ctx.font = `700 13px ${FONT_MONO}`;
+  ctx.fillStyle = isWin ? '#4ade80' : '#f87171';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    isWin ? (isEn ? 'YOUR SIDE: WIN' : 'あなた：勝利側') : isEn ? 'YOUR SIDE: LOSS' : 'あなた：敗北側',
+    1092,
+    51
+  );
+
+  // Main Heading
+  ctx.textAlign = 'left';
+  ctx.font = `800 24px ${FONT_SANS}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(
+    truncateText(
+      ctx,
+      isEn
+        ? 'Match Impact Spotlight — Win Drivers, Loss Factors & Top Effort'
+        : '勝因・敗因 ＆ 抗戦スポットライト（誰のおかげで勝ち・誰のせいで負けたか）',
+      1116
+    ),
+    40,
+    88
+  );
+
+  // 3. Current Player Standing Banner
+  const cur = accountability.currentPlayerVerdict;
+  let splitTopY = 114;
+  if (cur) {
+    const isCulprit = accountability.currentPlayerIsCulprit;
+    const isLossTop = cur.result === 'Loss' && cur.teamRank <= 2;
+    const bannerFill = isCulprit
+      ? 'rgba(248, 113, 113, 0.11)'
+      : isLossTop
+        ? 'rgba(56, 189, 248, 0.11)'
+        : cur.result === 'Win'
+          ? 'rgba(74, 222, 128, 0.10)'
+          : '#161c27';
+    const bannerStroke = isCulprit
+      ? 'rgba(248, 113, 113, 0.55)'
+      : isLossTop
+        ? 'rgba(56, 189, 248, 0.55)'
+        : cur.result === 'Win'
+          ? 'rgba(74, 222, 128, 0.45)'
+          : '#334155';
+
+    drawRoundedBox(ctx, 40, 112, 1120, 62, 10, bannerFill, bannerStroke, 1.2);
+
+    ctx.textAlign = 'left';
+    ctx.font = `700 13px ${FONT_SANS}`;
+    ctx.fillStyle = isCulprit ? '#fca5a5' : isLossTop ? '#7dd3fc' : cur.result === 'Win' ? '#86efac' : '#e2e8f0';
+    const standingHeader = isEn
+      ? `Your Standing (${cur.result === 'Win' ? 'Winning Side' : 'Losing Side'} #${cur.teamRank} · ${formatHeroShortNameForLang(cur.hero, lang)} · ${cur.roleLabel})`
+      : `あなたの立ち位置（${cur.result === 'Win' ? '勝利側' : '敗北側'} 第${cur.teamRank}位 · ${formatHeroShortNameForLang(cur.hero, lang)} · ${cur.roleLabel}）`;
+    ctx.fillText(truncateText(ctx, standingHeader, 880), 56, 132);
+
+    ctx.font = `500 12.5px ${FONT_SANS}`;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(truncateText(ctx, accountability.currentPlayerResistanceSummary, 880), 56, 155);
+
+    // Right metric pill inside banner
+    ctx.textAlign = 'right';
+    if (cur.result === 'Loss') {
+      ctx.font = `700 15px ${FONT_MONO}`;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(isEn ? `Effort ${cur.resistanceScore}` : `抗戦 ${cur.resistanceScore}点`, 1142, 134);
+      ctx.font = `700 13px ${FONT_MONO}`;
+      ctx.fillStyle = isCulprit ? '#f87171' : '#94a3b8';
+      ctx.fillText(isEn ? `Pressure ${cur.burdenScore}` : `負荷 ${cur.burdenScore}`, 1142, 155);
+    } else {
+      ctx.font = `700 12px ${FONT_SANS}`;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(isEn ? 'WIN IMPACT' : '勝利寄与', 1142, 131);
+      ctx.font = `800 19px ${FONT_MONO}`;
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(isEn ? `${cur.impactScore} pts` : `${cur.impactScore}点`, 1142, 154);
+    }
+    ctx.textAlign = 'left';
+    splitTopY = 188;
+  }
+
+  // 4. Two-Column Split Panel
+  const colH = 610 - splitTopY;
+  const colW = 550;
+  const leftX = 40;
+  const rightX = 610;
+
+  // --- LEFT COLUMN: WINNING SIDE ---
+  drawRoundedBox(ctx, leftX, splitTopY, colW, colH, 12, '#131822', 'rgba(74, 222, 128, 0.35)', 1.2);
+  ctx.font = `700 14px ${FONT_SANS}`;
+  ctx.fillStyle = '#4ade80';
+  ctx.fillText(
+    isEn ? 'WINNING SIDE — Top Win Drivers' : '勝利側：誰のおかげで勝ったか（立役者 TOP）',
+    leftX + 16,
+    splitTopY + 24
+  );
+  ctx.font = `600 11px ${FONT_MONO}`;
+  ctx.fillStyle = '#64748b';
+  ctx.textAlign = 'right';
+  ctx.fillText(isEn ? 'IMPACT' : '勝利貢献', leftX + colW - 16, splitTopY + 24);
+  ctx.textAlign = 'left';
+
+  const winMvps = accountability.winMvps.slice(0, 2);
+  const winWeakLinks = accountability.winWeakLinks.slice(0, 2);
+  const mvpCardH = winWeakLinks.length > 0 ? 124 : 152;
+  let curY = splitTopY + 44;
+
+  winMvps.forEach((vp, idx) => {
+    const cardX = leftX + 14;
+    const cardW = colW - 28;
+    drawRoundedBox(
+      ctx,
+      cardX,
+      curY,
+      cardW,
+      mvpCardH,
+      9,
+      vp.isCurrentPlayer ? 'rgba(217, 155, 38, 0.10)' : '#1a202b',
+      vp.isCurrentPlayer ? '#d99b26' : 'rgba(74, 222, 128, 0.32)',
+      1.2
+    );
+
+    // Rank + Hero Name
+    ctx.font = `800 15px ${FONT_MONO}`;
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText(`#${idx + 1}`, cardX + 12, curY + 22);
+
+    ctx.font = `700 16px ${FONT_SANS}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(truncateText(ctx, formatPlayerTitle(vp), 330), cardX + 42, curY + 22);
+
+    // Right Score & Role
+    ctx.textAlign = 'right';
+    ctx.font = `800 17px ${FONT_MONO}`;
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText(isEn ? `${vp.impactScore} pts` : `${vp.impactScore}点`, cardX + cardW - 12, curY + 20);
+    ctx.font = `600 11px ${FONT_SANS}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(truncateText(ctx, vp.roleLabel, 130), cardX + cardW - 12, curY + 38);
+    ctx.textAlign = 'left';
+
+    // Stats line
+    ctx.font = `600 11.5px ${FONT_MONO}`;
+    ctx.fillStyle = '#94a3b8';
+    const vpStats = isEn
+      ? `${vp.kills}/${vp.deaths}/${vp.assists}  ·  Dmg ${vp.dmgSharePct}%  ·  Obj ${vp.objSharePct}%  ·  KP ${vp.kpPct}%`
+      : `${vp.kills}/${vp.deaths}/${vp.assists}  ·  与ダメ${vp.dmgSharePct}%  ·  対物${vp.objSharePct}%  ·  KP ${vp.kpPct}%`;
+    ctx.fillText(vpStats, cardX + 12, curY + 46);
+
+    // Progress bar
+    drawRoundedBox(ctx, cardX + 12, curY + 60, cardW - 24, 6, 3, '#0c0e12');
+    drawRoundedBox(
+      ctx,
+      cardX + 12,
+      curY + 60,
+      Math.max(8, Math.round(((cardW - 24) * Math.min(100, vp.impactScore)) / 100)),
+      6,
+      3,
+      '#4ade80'
+    );
+
+    // Wrapped reason (up to 2 lines)
+    ctx.font = `500 12px ${FONT_SANS}`;
+    ctx.fillStyle = '#e2e8f0';
+    const reasonPrefix = isEn ? 'Key Factor: ' : '勝因: ';
+    const reasonLines = wrapTextLines(ctx, `${reasonPrefix}${vp.primaryReason}`, cardW - 24, 2);
+    reasonLines.forEach((line, lIdx) => {
+      ctx.fillText(line, cardX + 12, curY + 83 + lIdx * 18);
+    });
+
+    curY += mvpCardH + 10;
+  });
+
+  // Winning side weak links / carried section (or 3rd contributor)
+  if (winWeakLinks.length > 0) {
+    const wlTop = Math.max(curY + 2, splitTopY + colH - (winWeakLinks.length === 2 ? 104 : 66));
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(leftX + 14, wlTop - 6);
+    ctx.lineTo(leftX + colW - 14, wlTop - 6);
+    ctx.stroke();
+
+    ctx.font = `700 11.5px ${FONT_SANS}`;
+    ctx.fillStyle = '#f5be4f';
+    ctx.fillText(
+      isEn
+        ? 'Winning Side Quiet Games (Room to Scale):'
+        : '勝利側の要改善・乗り枠（味方キャリーに救われた側）:',
+      leftX + 16,
+      wlTop + 10
+    );
+
+    winWeakLinks.forEach((wl, wIdx) => {
+      const ry = wlTop + 26 + wIdx * 36;
+      drawRoundedBox(ctx, leftX + 14, ry, colW - 28, 30, 6, '#1a202b', 'rgba(217, 155, 38, 0.3)', 1);
+      ctx.font = `700 12px ${FONT_SANS}`;
+      ctx.fillStyle = '#ffffff';
+      const label = `${formatPlayerTitle(wl)}  ·  ${wl.primaryReason}`;
+      ctx.fillText(truncateText(ctx, label, colW - 130), leftX + 24, ry + 15);
+      ctx.textAlign = 'right';
+      ctx.font = `700 11.5px ${FONT_MONO}`;
+      ctx.fillStyle = '#f5be4f';
+      ctx.fillText(isEn ? `Pressure ${wl.burdenScore}` : `負荷 ${wl.burdenScore}`, leftX + colW - 24, ry + 15);
+      ctx.textAlign = 'left';
+    });
+  }
+
+  // --- RIGHT COLUMN: LOSING SIDE (Culprits + Resisters) ---
+  drawRoundedBox(ctx, rightX, splitTopY, colW, colH, 12, '#131822', 'rgba(248, 113, 113, 0.35)', 1.2);
+  ctx.font = `700 14px ${FONT_SANS}`;
+  ctx.fillStyle = '#f87171';
+  ctx.fillText(
+    isEn
+      ? 'LOSING SIDE — Loss Factors & Tough Matchups'
+      : '敗北側：誰のせいで負けたか（敗戦負荷ワースト）',
+    rightX + 16,
+    splitTopY + 24
+  );
+  ctx.font = `600 11px ${FONT_MONO}`;
+  ctx.fillStyle = '#64748b';
+  ctx.textAlign = 'right';
+  ctx.fillText(isEn ? 'PRESSURE' : '敗戦負荷', rightX + colW - 16, splitTopY + 24);
+  ctx.textAlign = 'left';
+
+  const lossCulprits = accountability.lossCulprits.slice(0, 2);
+  const lossResisters = accountability.lossResisters.slice(0, 2);
+  const culpritCardH = 108;
+  let rY = splitTopY + 44;
+
+  lossCulprits.forEach((cp, idx) => {
+    const cardX = rightX + 14;
+    const cardW = colW - 28;
+    drawRoundedBox(
+      ctx,
+      cardX,
+      rY,
+      cardW,
+      culpritCardH,
+      9,
+      cp.isCurrentPlayer ? 'rgba(217, 155, 38, 0.10)' : '#1a202b',
+      cp.isCurrentPlayer ? '#d99b26' : 'rgba(248, 113, 113, 0.38)',
+      1.2
+    );
+
+    ctx.font = `800 13px ${FONT_MONO}`;
+    ctx.fillStyle = '#f87171';
+    ctx.fillText(isEn ? `#${idx + 1}` : `要因${idx + 1}`, cardX + 12, rY + 20);
+
+    ctx.font = `700 15px ${FONT_SANS}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(truncateText(ctx, formatPlayerTitle(cp), 310), cardX + (isEn ? 40 : 54), rY + 20);
+
+    ctx.textAlign = 'right';
+    ctx.font = `800 15px ${FONT_MONO}`;
+    ctx.fillStyle = '#f87171';
+    ctx.fillText(isEn ? `Pressure ${cp.burdenScore}` : `負荷 ${cp.burdenScore}`, cardX + cardW - 12, rY + 18);
+    ctx.font = `600 10.5px ${FONT_SANS}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(truncateText(ctx, cp.roleLabel, 130), cardX + cardW - 12, rY + 35);
+    ctx.textAlign = 'left';
+
+    ctx.font = `600 11px ${FONT_MONO}`;
+    ctx.fillStyle = '#94a3b8';
+    const cpStats = isEn
+      ? `${cp.kills}/${cp.deaths}/${cp.assists}  ·  Death ${cp.deathSharePct}%  ·  Dmg ${cp.dmgSharePct}%  ·  KP ${cp.kpPct}%`
+      : `${cp.kills}/${cp.deaths}/${cp.assists}  ·  デス占有${cp.deathSharePct}%  ·  与ダメ${cp.dmgSharePct}%  ·  KP ${cp.kpPct}%`;
+    ctx.fillText(cpStats, cardX + 12, rY + 42);
+
+    // Progress bar
+    drawRoundedBox(ctx, cardX + 12, rY + 55, cardW - 24, 5.5, 3, '#0c0e12');
+    drawRoundedBox(
+      ctx,
+      cardX + 12,
+      rY + 55,
+      Math.max(8, Math.round(((cardW - 24) * Math.min(100, cp.burdenScore)) / 100)),
+      5.5,
+      3,
+      '#f87171'
+    );
+
+    // Wrapped reason (up to 2 lines)
+    ctx.font = `500 11.5px ${FONT_SANS}`;
+    ctx.fillStyle = '#fecdd3';
+    const prefix = isEn ? 'Main Factor: ' : '主な敗因: ';
+    const lines = wrapTextLines(ctx, `${prefix}${cp.primaryReason}`, cardW - 24, 2);
+    lines.forEach((line, lIdx) => {
+      ctx.fillText(line, cardX + 12, rY + 75 + lIdx * 16.5);
+    });
+
+    rY += culpritCardH + 8;
+  });
+
+  // Hardest Resisters (抗戦MVP)
+  const resTop = Math.max(rY + 4, splitTopY + colH - (lossResisters.length === 2 ? 128 : 80));
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rightX + 14, resTop - 6);
+  ctx.lineTo(rightX + colW - 14, resTop - 6);
+  ctx.stroke();
+
+  ctx.font = `700 12.5px ${FONT_SANS}`;
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText(
+    isEn ? 'LOSING SIDE STANDOUTS (Top Effort)' : '敗北側で最も抗った人（抗戦MVP）',
+    rightX + 16,
+    resTop + 10
+  );
+  ctx.font = `600 10.5px ${FONT_MONO}`;
+  ctx.fillStyle = '#64748b';
+  ctx.textAlign = 'right';
+  ctx.fillText(isEn ? 'EFFORT' : '抗戦スコア', rightX + colW - 16, resTop + 10);
+  ctx.textAlign = 'left';
+
+  lossResisters.forEach((rs, rIdx) => {
+    const ry = resTop + 26 + rIdx * 48;
+    const cardX = rightX + 14;
+    const cardW = colW - 28;
+    drawRoundedBox(
+      ctx,
+      cardX,
+      ry,
+      cardW,
+      42,
+      8,
+      rs.isCurrentPlayer ? 'rgba(56, 189, 248, 0.14)' : '#18212f',
+      rs.isCurrentPlayer ? '#d99b26' : 'rgba(56, 189, 248, 0.35)',
+      1.1
+    );
+
+    ctx.font = `800 12.5px ${FONT_MONO}`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(`#${rIdx + 1}`, cardX + 10, ry + 15);
+
+    ctx.font = `700 13px ${FONT_SANS}`;
+    ctx.fillStyle = '#ffffff';
+    const titleStr = `${formatPlayerTitle(rs)}  (${rs.kills}/${rs.deaths}/${rs.assists})`;
+    ctx.fillText(truncateText(ctx, titleStr, cardW - 140), cardX + 34, ry + 15);
+
+    ctx.font = `500 11px ${FONT_SANS}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(truncateText(ctx, rs.primaryReason, cardW - 140), cardX + 34, ry + 31);
+
+    ctx.textAlign = 'right';
+    ctx.font = `800 13.5px ${FONT_MONO}`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(
+      isEn ? `Effort ${rs.resistanceScore}` : `抗戦 ${rs.resistanceScore}点`,
+      cardX + cardW - 12,
+      ry + 21
+    );
+    ctx.textAlign = 'left';
+  });
+
+  // 5. Footer Watermark
+  ctx.font = `600 12px ${FONT_MONO}`;
+  ctx.fillStyle = '#64748b';
+  ctx.fillText(`Deadlock Match Analyzer  ·  ${siteHost}`, 40, 634);
+  ctx.textAlign = 'right';
+  ctx.fillText(
+    isEn ? 'Match Impact Spotlight Card for X / Discord' : '勝因・敗因＆抗戦スポットライト（X / Discord シェア用）',
+    1160,
+    634
+  );
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => {
+      if (b) resolve(b);
+      else reject(new Error('Failed to encode PNG'));
+    }, 'image/png');
+  });
+
+  const dataUrl = canvas.toDataURL('image/png');
+  const safeId = match.matchId ? String(match.matchId).replace(/[^0-9a-zA-Z_-]/g, '') : 'match';
+  const filename = `deadlock-spotlight-${safeId}.png`;
+  return { dataUrl, blob, filename };
+}
+
+export function buildSpotlightXShareIntentUrl(params: {
+  match: MatchRecord;
+  accountability: MatchAccountabilityBreakdown;
+  lang: Language;
+  shareUrl?: string;
+}): string {
+  const { match, accountability, lang, shareUrl } = params;
+  const topWin = accountability.winMvps[0];
+  const topResister = accountability.lossResisters[0];
+  const winHero = topWin ? formatHeroShortNameForLang(topWin.hero, lang) : '';
+  const resHero = topResister ? formatHeroShortNameForLang(topResister.hero, lang) : '';
+  const dur = formatDurationMMSS(match);
+
+  const text =
+    lang === 'en'
+      ? `[Deadlock Match Spotlight · ${dur}] Top Win Driver: ${winHero} (${topWin?.impactScore ?? 0} pts) | Top Losing Effort: ${resHero} (${topResister?.resistanceScore ?? 0}) #Deadlock`
+      : `【Deadlock 勝因・敗因＆抗戦スポットライト · ${dur}】勝利立役者: ${winHero}(${topWin?.impactScore ?? 0}点) / 敗北側抗戦MVP: ${resHero}(抗戦${topResister?.resistanceScore ?? 0}点) #Deadlock`;
 
   const url = new URL('https://twitter.com/intent/tweet');
   url.searchParams.set('text', text);

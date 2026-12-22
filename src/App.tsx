@@ -1593,6 +1593,7 @@ export default function App() {
                 onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
                 onSelectParticipant={handleSelectMatchParticipant}
                 onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
+                onToast={showToast}
               />
             </div>
 
