@@ -578,14 +578,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
       )}
 
-      {/* Section Tabs (Keep panel compact & scannable) */}
+      {/* Section Tabs (Keep panel compact & scannable without truncating labels) */}
       <div
         id="diagnosis-tabs"
         role="tablist"
         aria-label={tx('詳細分析タブ', 'Detailed analysis tabs')}
-        className="grid grid-cols-2 sm:grid-cols-5 gap-1 p-1 rounded-lg bg-dl-card border border-dl-border"
+        className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 p-1 rounded-lg bg-dl-card border border-dl-border"
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, idx) => {
           const isActive = activeTab === tab.key;
           return (
             <button
@@ -595,17 +595,19 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-2 py-2 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1 cursor-pointer min-w-0 ${
+              className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer sm:flex-auto whitespace-nowrap ${
+                idx === tabs.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+              } ${
                 isActive
                   ? 'bg-dl-amber text-black shadow-sm'
                   : 'text-slate-300 hover:text-white hover:bg-dl-panel/80'
               }`}
             >
               {tab.icon}
-              <span className="truncate">{tab.label}</span>
+              <span className="whitespace-nowrap">{tab.label}</span>
               {tab.badge && (
                 <span
-                  className={`px-1 py-0.5 rounded text-[9.5px] font-mono font-bold shrink-0 hidden xl:inline ${
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 inline-flex items-center leading-none ${
                     isActive
                       ? 'bg-black/15 text-black'
                       : 'bg-dl-panel border border-dl-border text-dl-amber'

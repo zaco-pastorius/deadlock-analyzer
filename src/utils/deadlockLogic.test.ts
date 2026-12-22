@@ -2226,3 +2226,161 @@ test('computeRosterAccountabilityBreakdown identifies Win MVPs, Loss Culprits (e
   assert.ok(carriedAcc!.currentPlayerResistanceSummary.includes('足を引っ張ったポジション'));
 });
 
+test('buildLateGameReplacements respects hero suitability, build axis, and death rate (no Ricochet on Deadman Danny / Support / Spirit, no Glass Cannon on high deaths)', () => {
+  const baseLateMatch = (overrides: Partial<MatchRecord>): MatchRecord => ({
+    id: 'test-late-suitability',
+    matchId: null,
+    heroId: 78,
+    hero: 'デッドマン・ダニー (Deadman Danny)',
+    result: 'Loss',
+    orderIndex: 1,
+    timestamp: Date.now(),
+    durationSec: 38 * 60,
+    duration: 38,
+    kills: 8,
+    deaths: 4,
+    assists: 9,
+    souls: 42000,
+    lastHits: 170,
+    denies: 5,
+    playerDamage: 38000,
+    objectiveDamage: 4000,
+    healing: 6000,
+    items: [],
+    memo: '',
+    date: '2026/12/22',
+    ...overrides,
+  });
+
+  // 1. Deadman Danny (Spirit build: sPct >= 45%) holding Opening Rounds + Monster Rounds
+  const dannySpirit = baseLateMatch({
+    heroId: 78,
+    hero: 'デッドマン・ダニー (Deadman Danny)',
+    items: [
+      { name: 'オープニングラウンド (Opening Rounds)', enName: 'Opening Rounds', slot: 'weapon', tier: 2, cost: 1600, sold: false },
+      { name: 'モンスターラウンド (Monster Rounds)', enName: 'Monster Rounds', slot: 'weapon', tier: 1, cost: 800, sold: false },
+      { name: 'インプルーブドスピリット (Improved Spirit)', enName: 'Improved Spirit', slot: 'spirit', tier: 2, cost: 1600, sold: false },
+      { name: 'グレーターエクスパンダー (Greater Expansion)', enName: 'Greater Expansion', slot: 'spirit', tier: 3, cost: 3200, sold: false },
+      { name: 'コールドフロント (Cold Front)', enName: 'Cold Front', slot: 'spirit', tier: 2, cost: 1600, sold: false },
+      { name: 'スピリットバーン (Spirit Burn)', enName: 'Spirit Burn', slot: 'spirit', tier: 4, cost: 6400, sold: false },
+      { name: 'フォルティチュード (Fortitude)', enName: 'Fortitude', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      { name: 'ベールウォーカー (Veil Walker)', enName: 'Veil Walker', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      { name: 'マジックカーペット (Magic Carpet)', enName: 'Magic Carpet', slot: 'spirit', tier: 4, cost: 6400, isActive: true, sold: false },
+    ],
+  });
+  const dannySpiritEval = evaluateItemBuild(dannySpirit);
+  assert.ok(dannySpiritEval.lateGameReplacements.length >= 2);
+  for (const r of dannySpiritEval.lateGameReplacements) {
+    assert.ok(!r.replacements.some((rep) => rep.includes('Ricochet')), `Spirit Danny must not get Ricochet for ${r.currentItemName}`);
+    assert.ok(!r.replacements.some((rep) => rep.includes('Glass Cannon')), `Spirit Danny must not get Glass Cannon for ${r.currentItemName}`);
+  }
+  const dannySpiritAllReps = dannySpiritEval.lateGameReplacements.flatMap((r) => r.replacements);
+  assert.ok(
+    dannySpiritAllReps.some((rep) =>
+      /Boundless Spirit|Tankbuster|Superior Cooldown|Debuff Remover|Unstoppable/.test(rep)
+    ),
+    `Expected Spirit/Survival upgrades for Spirit Danny, got: ${dannySpiritAllReps.join(', ')}`
+  );
+
+  // 2. Deadman Danny (Hybrid build: wPct ~35%, sPct ~38%) holding Opening Rounds
+  const dannyHybrid = baseLateMatch({
+    heroId: 78,
+    hero: 'デッドマン・ダニー (Deadman Danny)',
+    items: [
+      { name: 'オープニングラウンド (Opening Rounds)', enName: 'Opening Rounds', slot: 'weapon', tier: 2, cost: 1600, sold: false },
+      { name: 'ホロウポイント (Hollow Point)', enName: 'Hollow Point', slot: 'weapon', tier: 3, cost: 3200, sold: false },
+      { name: 'ウェポンバースト (Burst Fire)', enName: 'Burst Fire', slot: 'weapon', tier: 3, cost: 3200, sold: false },
+      { name: 'タンクバスター (Tankbuster)', enName: 'Tankbuster', slot: 'spirit', tier: 3, cost: 3200, sold: false },
+      { name: 'グレーターエクスパンダー (Greater Expansion)', enName: 'Greater Expansion', slot: 'spirit', tier: 3, cost: 3200, sold: false },
+      { name: 'スピリットスナッチ (Spirit Snatch)', enName: 'Spirit Snatch', slot: 'spirit', tier: 3, cost: 3200, sold: false },
+      { name: 'フォルティチュード (Fortitude)', enName: 'Fortitude', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      { name: 'ベールウォーカー (Veil Walker)', enName: 'Veil Walker', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      { name: 'ワープストーン (Warp Stone)', enName: 'Warp Stone', slot: 'vitality', tier: 3, cost: 3200, isActive: true, sold: false },
+    ],
+  });
+  const dannyHybridEval = evaluateItemBuild(dannyHybrid);
+  const dannyHybridOpening = dannyHybridEval.lateGameReplacements.find((r) =>
+    r.currentItemName.includes('Opening Rounds')
+  );
+  assert.ok(dannyHybridOpening);
+  assert.ok(!dannyHybridOpening!.replacements.some((rep) => rep.includes('Ricochet')));
+  assert.ok(
+    dannyHybridOpening!.replacements.some((rep) => /Sharpshooter|Express Shot/.test(rep)),
+    `Expected Sharpshooter or Express Shot for Hybrid Danny, got: ${dannyHybridOpening!.replacements.join(', ')}`
+  );
+
+  // 3. Dynamo (Support) and Pocket (Spirit) holding Opening Rounds / Monster Rounds
+  for (const [hId, hName] of [
+    [11, 'ダイナモ (Dynamo)'],
+    [50, 'ポケット (Pocket)'],
+  ] as const) {
+    const m = baseLateMatch({
+      heroId: hId,
+      hero: hName,
+      items: [
+        { name: 'オープニングラウンド (Opening Rounds)', enName: 'Opening Rounds', slot: 'weapon', tier: 2, cost: 1600, sold: false },
+        { name: 'モンスターラウンド (Monster Rounds)', enName: 'Monster Rounds', slot: 'weapon', tier: 1, cost: 800, sold: false },
+        { name: 'マジェスティックリープ (Majestic Leap)', enName: 'Majestic Leap', slot: 'vitality', tier: 3, cost: 3200, isActive: true, sold: false },
+        { name: 'スピリットバーン (Spirit Burn)', enName: 'Spirit Burn', slot: 'spirit', tier: 4, cost: 6400, sold: false },
+        { name: 'エクスポージャー (Escalating Exposure)', enName: 'Escalating Exposure', slot: 'spirit', tier: 4, cost: 6400, sold: false },
+        { name: 'コールドフロント (Cold Front)', enName: 'Cold Front', slot: 'spirit', tier: 2, cost: 1600, sold: false },
+        { name: 'アーケインサージ (Arcane Surge)', enName: 'Arcane Surge', slot: 'spirit', tier: 2, cost: 1600, sold: false },
+        { name: 'エンチャンターズエンブレム (Enchanter\'s Emblem)', enName: 'Enchanter\'s Emblem', slot: 'vitality', tier: 2, cost: 1600, sold: false },
+        { name: 'フォルティチュード (Fortitude)', enName: 'Fortitude', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      ],
+    });
+    const ev = evaluateItemBuild(m);
+    assert.ok(ev.lateGameReplacements.length >= 2);
+    for (const r of ev.lateGameReplacements) {
+      assert.ok(!r.replacements.some((rep) => rep.includes('Ricochet')), `${hName} must not get Ricochet`);
+      assert.ok(!r.replacements.some((rep) => rep.includes('Glass Cannon')), `${hName} must not get Glass Cannon`);
+      assert.ok(!r.replacements.some((rep) => rep.includes('Sharpshooter')), `${hName} must not get Sharpshooter`);
+    }
+  }
+
+  // 4. Gun Haze (heroId: 13, wPct >= 50%, low deaths: 2) -> Ricochet IS allowed and recommended
+  const hazeGun = baseLateMatch({
+    heroId: 13,
+    hero: 'ヘイズ (Haze)',
+    result: 'Win',
+    deaths: 2,
+    items: [
+      { name: 'オープニングラウンド (Opening Rounds)', enName: 'Opening Rounds', slot: 'weapon', tier: 2, cost: 1600, sold: false },
+      { name: 'モンスターラウンド (Monster Rounds)', enName: 'Monster Rounds', slot: 'weapon', tier: 1, cost: 800, sold: false },
+      { name: 'ラッキーショット (Lucky Shot)', enName: 'Lucky Shot', slot: 'weapon', tier: 4, cost: 6400, sold: false },
+      { name: 'サイレンサー (Silencer)', enName: 'Silencer', slot: 'weapon', tier: 4, cost: 6400, sold: false },
+      { name: 'バーストファイア (Burst Fire)', enName: 'Burst Fire', slot: 'weapon', tier: 3, cost: 3200, sold: false },
+      { name: 'トキシックバレット (Toxic Bullets)', enName: 'Toxic Bullets', slot: 'weapon', tier: 3, cost: 3200, sold: false },
+      { name: 'ワープストーン (Warp Stone)', enName: 'Warp Stone', slot: 'vitality', tier: 3, cost: 3200, isActive: true, sold: false },
+      { name: 'フォルティチュード (Fortitude)', enName: 'Fortitude', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      { name: 'インプルーブドスピリット (Improved Spirit)', enName: 'Improved Spirit', slot: 'spirit', tier: 2, cost: 1600, sold: false },
+    ],
+  });
+  const hazeGunEval = evaluateItemBuild(hazeGun);
+  assert.ok(
+    hazeGunEval.lateGameReplacements.some((r) => r.replacements.some((rep) => rep.includes('Ricochet'))),
+    'Gun Haze with low deaths should receive Ricochet recommendation'
+  );
+
+  // 5. High-death Gun Haze (12 deaths in 35m -> dpm10 > 2.4) -> Glass Cannon MUST NOT be recommended
+  const hazeHighDeath = baseLateMatch({
+    heroId: 13,
+    hero: 'ヘイズ (Haze)',
+    durationSec: 35 * 60,
+    duration: 35,
+    deaths: 12,
+    items: hazeGun.items,
+  });
+  const hazeHighDeathEval = evaluateItemBuild(hazeHighDeath);
+  for (const r of hazeHighDeathEval.lateGameReplacements) {
+    assert.ok(
+      !r.replacements.some((rep) => rep.includes('Glass Cannon')),
+      'High-death Gun Haze must not be recommended Glass Cannon (-13% Max HP)'
+    );
+  }
+  const hazeHighDeathAllReps = hazeHighDeathEval.lateGameReplacements.flatMap((r) => r.replacements);
+  assert.ok(
+    hazeHighDeathAllReps.some((rep) => /Debuff Remover|Unstoppable|Spellbreaker|Plated Armor/.test(rep)),
+    'High-death Gun Haze should receive survival recommendations'
+  );
+});

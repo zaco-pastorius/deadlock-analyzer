@@ -1,5 +1,5 @@
 import { BUILTIN_HERO_ID_MAP, HERO_ALIAS_MAP } from '../data/heroes';
-import { getHeroCommunityBenchmark, getHeroRoleProfile } from '../data/heroProfiles';
+import { getHeroCommunityBenchmark, getHeroRoleProfile, resolveBuiltinHeroId } from '../data/heroProfiles';
 import { summarizeObjectivesForPrompt } from './objectives';
 import type {
   BuildCorrectnessPillar,
@@ -3475,10 +3475,17 @@ export function evaluateItemBuild(
   }
 
   if (mins >= 35 && m.souls >= 38000 && tierCounts.t4 === 0 && knownSpend > 0) {
+    const t4Examples = diag.isSupportProfile
+      ? 'Unstoppable / Divine Kevlar / Refresher / Rescue Beam等'
+      : sPct >= 42
+        ? 'Boundless Spirit / Escalating Exposure / Refresher / Unstoppable等'
+        : wPct >= 42
+          ? 'Unstoppable / Leech / Crippling Headshot / Glass Cannon等'
+          : 'Unstoppable / Leech / Boundless Spirit / Spellbreaker等';
     insights.push({
       kind: 'warn',
       title: '35分超え・高ソウル帯で Tier 4 (6,400) が0個',
-      detail: `中盤装備（1,600〜3,200）で枠が埋まり切っています。終盤は小物を整理して6,400枠（Unstoppable / Leech / Boundless Spirit / Glass Cannon等）へ集約すると決着力が跳ね上がります。`,
+      detail: `中盤装備（1,600〜3,200）で枠が埋まり切っています。終盤は小物を整理して6,400枠（${t4Examples}）へ集約すると決着力が跳ね上がります。`,
     });
   } else if (firstT3BuyS !== null) {
     if (firstT3BuyS <= 960) {
@@ -3536,6 +3543,8 @@ export function evaluateItemBuild(
     wPct,
     vPct,
     sPct,
+    heroItemStats,
+    itemMap,
   });
 
   return {
@@ -3633,6 +3642,12 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     category: 'weapon',
     rationale:
       '弾速+60%と射程+18%を備え、15m以遠の武器ダメ+60%＆武器ダメ+10%で中遠距離からの当て感と火力を高水準で両立する',
+  },
+  'エクスプレスショット (Express Shot)': {
+    cost: 3200,
+    category: 'weapon',
+    rationale:
+      '単発・チャージ射撃型の強みを直結強化。初弾の瞬間バースト火力を引き上げ、スキル連携やマーク起爆の決定力を高める',
   },
   'ヴァンパイアバースト (Vampiric Burst)': {
     cost: 6400,
@@ -3741,6 +3756,12 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     category: 'spirit',
     rationale:
       'スピリット力+18に加えHP+75・スプリント+1m・リジェネ+1.5が付き、純粋な係数強化の繋ぎとして安定する',
+  },
+  'スーペリアクールダウン (Superior Cooldown)': {
+    cost: 3200,
+    category: 'spirit',
+    rationale:
+      '主要スキルのクールダウンを大幅に短縮し、移動・マーク・範囲バーストの回転率を引き上げて終盤の継続戦闘力を安定させる',
   },
   'エクスポージャー (Escalating Exposure)': {
     cost: 6400,
@@ -4015,10 +4036,17 @@ const LATE_GAME_REPLACEMENT_RULES: {
       '1,600ソウルで弾速+60%と初弾バースト(敵HP50%以上+25%)を両立する強装備ですが、12枠が埋まる終盤では戦闘後半(敵HP50%以下)でも腐らない6,400枠や3,200上位枠へ切り替えると安定します。',
     tradeoff:
       '手放すと「弾速+60%・スピリット+7・敵HP50%以上への武器ダメ+25%」が丸ごと消えるため、遠距離キャラは弾速低下による命中率ダウンに注意が必要です。',
-    upgrades: ['シャープシューター (Sharpshooter)', 'グラスキャノン (Glass Cannon)', 'リコシェ (Ricochet)'],
+    upgrades: [
+      'シャープシューター (Sharpshooter)',
+      'エクスプレスショット (Express Shot)',
+      'グラスキャノン (Glass Cannon)',
+      'リコシェ (Ricochet)',
+    ],
     optionRationales: {
       'シャープシューター (Sharpshooter)':
         '失う「弾速+60%」を完全維持したまま射程+18%＆15m以遠の武器ダメ+60%へ転換でき、命中率を落とさず遠距離火力を引き上げられる',
+      'エクスプレスショット (Express Shot)':
+        '弾速+60%は落ちるが、単発・チャージ射撃の初弾バースト火力を大きく伸ばし、マーク起爆やスキル連携の決定力を引き上げられる',
       'グラスキャノン (Glass Cannon)':
         '弾速+60%とスピリット+7は落ちるが、敵HP条件なしで常時武器ダメ+85%＆キルスタックが乗り、終盤の継続火力で大きく上回る',
     },
@@ -4179,6 +4207,13 @@ const LATE_GAME_REPLACEMENT_RULES: {
   },
 ];
 
+// Rapid-fire / bullet-proc gun carries where Ricochet genuinely excels
+const RICOCHET_SUITABLE_HERO_IDS = new Set([1, 2, 7, 8, 13, 20, 25, 52, 58, 64, 65, 76, 80, 84]);
+// Melee / close-range brawlers & spellcasters where long-range Sharpshooter is a mismatch
+const CLOSE_RANGE_HERO_IDS = new Set([6, 11, 15, 16, 18, 19, 27, 31, 50, 66, 72]);
+// Single-shot / charged-shot / burst marksman heroes suited to Express Shot
+const CHARGED_OR_BURST_SHOT_HERO_IDS = new Set([3, 10, 14, 17, 78]);
+
 function buildLateGameReplacements(ctx: {
   m: MatchRecord;
   diag: MatchEvaluation;
@@ -4191,12 +4226,42 @@ function buildLateGameReplacements(ctx: {
   wPct: number;
   vPct: number;
   sPct: number;
+  heroItemStats?: HeroItemStatsSnapshot | null;
+  itemMap?: Record<string, ItemDictionaryEntry> | null;
 }): BuildReplacementSuggestion[] {
-  const { m, diag, mins, equipped, activeItemCount, hasDefenseOrCounter, hasAntiHealOrControl, hasMobility, wPct, vPct, sPct } = ctx;
+  const {
+    m,
+    diag,
+    mins,
+    equipped,
+    activeItemCount,
+    hasDefenseOrCounter,
+    hasAntiHealOrControl,
+    hasMobility,
+    wPct,
+    vPct,
+    sPct,
+    heroItemStats,
+    itemMap,
+  } = ctx;
 
   // Only suggest late-game replacements once the match actually reached mid-to-late economy/slots
   const isMidLateContext = mins >= 24 || m.souls >= 26000 || equipped.length >= 9;
   if (!isMidLateContext) return [];
+
+  const heroId = resolveBuiltinHeroId(m.heroId, m.hero);
+  const heroRole = diag.heroRole.role;
+  const isSupportBuild = diag.isSupportProfile && wPct < 42;
+  const isSpiritBuild = !isSupportBuild && (sPct >= 42 || (heroRole === 'spirit_burst' && sPct >= wPct + 8));
+  const isVitalityBuild = !isSupportBuild && !isSpiritBuild && vPct >= 42 && wPct < 38;
+  const isGunBuild = !isSupportBuild && !isSpiritBuild && (wPct >= 38 || (heroRole === 'gun_carry' && wPct >= sPct));
+  const isHybridBuild = !isSupportBuild && !isSpiritBuild && !isVitalityBuild && !isGunBuild;
+
+  const hasReliableHeroStats = Boolean(
+    heroItemStats &&
+      heroItemStats.totalHeroMatches >= 200 &&
+      Object.keys(heroItemStats.byItemId).length >= 20
+  );
 
   const ownedKeys = equipped.map((it) => it.searchKey.toLowerCase());
   const isAlreadyOwned = (candidateLabel: string): boolean => {
@@ -4206,7 +4271,81 @@ function buildLateGameReplacements(ctx: {
     return ownedKeys.some((k) => (enPart && k.includes(enPart)) || (jaPart && k.includes(jaPart)));
   };
 
-  // Context-aware late-game replacement pool matched to actual performance gaps
+  const isReplacementSuitable = (repName: string): boolean => {
+    if (repName === 'リコシェ (Ricochet)') {
+      if (
+        heroId === null ||
+        !RICOCHET_SUITABLE_HERO_IDS.has(heroId) ||
+        wPct < 30 ||
+        sPct >= 48 ||
+        diag.isSupportProfile
+      ) {
+        return false;
+      }
+    } else if (repName === 'グラスキャノン (Glass Cannon)') {
+      if (isSupportBuild || isSpiritBuild || diag.dpm10 > 2.4 || (!isGunBuild && wPct < 34)) {
+        return false;
+      }
+    } else if (repName === 'シャープシューター (Sharpshooter)') {
+      if (
+        (heroId !== null && CLOSE_RANGE_HERO_IDS.has(heroId)) ||
+        isSupportBuild ||
+        (isSpiritBuild && wPct < 28)
+      ) {
+        return false;
+      }
+    } else if (repName === 'エクスプレスショット (Express Shot)') {
+      if (
+        heroId === null ||
+        !CHARGED_OR_BURST_SHOT_HERO_IDS.has(heroId) ||
+        isSupportBuild ||
+        wPct < 22 ||
+        sPct >= 55
+      ) {
+        return false;
+      }
+    } else if (
+      repName === 'フレンジー (Frenzy)' ||
+      repName === 'ヴァンパイアバースト (Vampiric Burst)' ||
+      repName === 'クリップリングショット (Crippling Headshot)' ||
+      repName === 'ヘッドハンター (Headhunter)'
+    ) {
+      if (isSupportBuild || (isSpiritBuild && wPct < 28)) {
+        return false;
+      }
+    } else if (repName === 'スピリットオーバーフロー (Spiritual Overflow)') {
+      if (
+        isSupportBuild ||
+        (isSpiritBuild && wPct < 22) ||
+        (heroId !== null && !RICOCHET_SUITABLE_HERO_IDS.has(heroId) && wPct < 35)
+      ) {
+        return false;
+      }
+    } else if (repName === 'サクリファイス (Cultist Sacrifice)') {
+      if (isSupportBuild) return false;
+    } else if (repName === 'ポイントブランク (Point Blank)') {
+      if (
+        isSupportBuild ||
+        (isSpiritBuild && wPct < 25 && !(heroId !== null && CLOSE_RANGE_HERO_IDS.has(heroId)))
+      ) {
+        return false;
+      }
+    }
+
+    if (hasReliableHeroStats) {
+      const catalogEntry = REPLACEMENT_OPTION_CATALOG[repName];
+      if (catalogEntry?.category === 'weapon') {
+        const stat = lookupHeroItemStat(undefined, repName, heroItemStats, itemMap);
+        if (stat && stat.pickRatePct !== null && stat.pickRatePct < 1.2) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
+  // Context-aware late-game replacement pool matched to actual performance gaps & build axis
   const contextualEntries: { name: string; contextRationale: string }[] = [];
   if (diag.dpm10 > 2.0 || m.deaths >= 6 || !hasDefenseOrCounter) {
     contextualEntries.push(
@@ -4272,7 +4411,8 @@ function buildLateGameReplacements(ctx: {
       }
     );
   }
-  if (diag.isSupportProfile) {
+
+  if (isSupportBuild) {
     contextualEntries.push(
       {
         name: 'レスキュービーム (Rescue Beam)',
@@ -4285,36 +4425,33 @@ function buildLateGameReplacements(ctx: {
       {
         name: 'リフレッシャー (Refresher)',
         contextRationale: '決定力の高い支援ウルトを1回の集団戦で2連発できるため、終盤戦の勝敗に直結します。',
+      },
+      {
+        name: 'スーペリアクールダウン (Superior Cooldown)',
+        contextRationale: '支援・CCスキルの回転率を引き上げ、終盤の集団戦で味方保護と起点作りの回数を増やせます。',
       }
     );
-  } else if (wPct >= 42) {
-    contextualEntries.push(
-      {
-        name: 'リコシェ (Ricochet)',
-        contextRationale: `武器比重(${Math.round(wPct)}%)の高いガンビルドのため、跳弾効果で集団戦の複数ターゲットへ火力を拡散できます。`,
-      },
-      {
-        name: 'グラスキャノン (Glass Cannon)',
-        contextRationale: `武器軸(${Math.round(wPct)}%)の最終スケール枠として、基礎武器ダメ+85%＆キル毎スタックでキャリー火力を最大化します。`,
-      },
-      {
-        name: 'クリップリングショット (Crippling Headshot)',
-        contextRationale: `武器キャリー軸において、HSで弾＆スピリット耐性-16%・回復阻害-40%を付与し硬い前線も溶かせるようになります。`,
-      },
-      {
-        name: 'スピリットオーバーフロー (Spiritual Overflow)',
-        contextRationale: '連射+25%とスキル火力を同時に底上げし、銃とアビリティの両方で継続プレッシャーを掛けられます。',
-      }
-    );
-  } else if (sPct >= 42) {
+  } else if (isSpiritBuild) {
     contextualEntries.push(
       {
         name: 'バウンドレススピリット (Boundless Spirit)',
-        contextRationale: `スピリット比重(${Math.round(sPct)}%)の高い構成のため、スピリット+30＆全体+15%乗算でスキル火力の天井を大きく押し上げます。`,
+        contextRationale: `スピリット軸（比重${Math.round(sPct)}%）の王道コア。スピリット+30＆全体+15%乗算でスキル火力の天井を大きく押し上げます。`,
+      },
+      {
+        name: 'タンクバスター (Tankbuster)',
+        contextRationale: `スピリット軸（比重${Math.round(sPct)}%）において、対象現在HPの割合追加ダメージで終盤の高HP帯にもしっかり火力が通ります。`,
       },
       {
         name: 'エクスポージャー (Escalating Exposure)',
-        contextRationale: `スピリット軸(${Math.round(sPct)}%)の敵耐性対策として、最大+54%の魔法被ダメ増加スタックで長期戦でも火力が落ちません。`,
+        contextRationale: `スピリット軸（比重${Math.round(sPct)}%）の敵耐性対策として、最大+54%の魔法被ダメ増加スタックで長期戦でも火力が落ちません。`,
+      },
+      {
+        name: 'スーペリアクールダウン (Superior Cooldown)',
+        contextRationale: '主力スキルや移動スキルの回転率を大幅に改善し、集団戦での継続プレッシャーを高められます。',
+      },
+      {
+        name: 'グレーターエクスパンダー (Greater Expansion)',
+        contextRationale: '範囲・射程+30%とスピリット耐性+10%を両立し、複数人へのスキル命中率をさらに引き上げられます。',
       },
       {
         name: 'エコーシャード (Echo Shard)',
@@ -4325,7 +4462,80 @@ function buildLateGameReplacements(ctx: {
         contextRationale: 'ウルトと主要スキルをすべて再発動し、終盤集団戦の決定打を2回作れます。',
       }
     );
-  } else if (vPct >= 42) {
+  } else if (isHybridBuild) {
+    if (heroId !== null && CHARGED_OR_BURST_SHOT_HERO_IDS.has(heroId)) {
+      contextualEntries.push(
+        {
+          name: 'エクスプレスショット (Express Shot)',
+          contextRationale: 'ハイブリッド・単発/チャージ射撃型と相性抜群。スキル連携やマーク起爆の初弾バースト火力を引き上げます。',
+        },
+        {
+          name: 'シャープシューター (Sharpshooter)',
+          contextRationale: '弾速+60%と射程+18%で中遠距離の当て感とポーク火力を底上げし、ハイブリッド運用の安定感を高めます。',
+        },
+        {
+          name: 'バウンドレススピリット (Boundless Spirit)',
+          contextRationale: 'スキル火力の天井を大きく伸ばしつつHP+75＆リジェネを確保し、ハイブリッド構成の終盤決定力を引き上げます。',
+        },
+        {
+          name: 'タンクバスター (Tankbuster)',
+          contextRationale: '終盤の高HP相手に対して割合スピリットダメージが刺さり、単発・爆発系スキルとの噛み合いが良好です。',
+        },
+        {
+          name: 'スーペリアクールダウン (Superior Cooldown)',
+          contextRationale: '機動・マーク・範囲バーストの回転率を上げて、ハイブリッド運用の手数不足を解消します。',
+        },
+        {
+          name: 'ライフドレイン (Leech)',
+          contextRationale: '銃とスキルの両方で30%吸血＋HP+180を得られ、ハイブリッド構成の強みをそのまま耐久力へ変換できます。',
+        }
+      );
+    } else {
+      contextualEntries.push(
+        {
+          name: 'バウンドレススピリット (Boundless Spirit)',
+          contextRationale: 'ハイブリッド構成のスキル側火力を大きく引き上げつつ、HP+75＆リジェネで安定感も補えます。',
+        },
+        {
+          name: 'ライフドレイン (Leech)',
+          contextRationale: '銃・スキル両方の30%吸血と両攻撃補正がハイブリッド構成に綺麗に噛み合います。',
+        },
+        {
+          name: 'スピリットオーバーフロー (Spiritual Overflow)',
+          contextRationale: '連射+25%とスピリット+30を同時に底上げし、銃とスキルの両軸で継続プレッシャーを掛けられます。',
+        },
+        {
+          name: 'クリップリングショット (Crippling Headshot)',
+          contextRationale: 'HSで弾＆スピリット両耐性-16%・回復阻害-40%を付与し、ハイブリッド火力をチーム全体で引き上げます。',
+        }
+      );
+    }
+  } else if (isGunBuild) {
+    if (isReplacementSuitable('リコシェ (Ricochet)')) {
+      contextualEntries.push({
+        name: 'リコシェ (Ricochet)',
+        contextRationale: `武器比重(${Math.round(wPct)}%)の高いガンビルドのため、跳弾効果で集団戦の複数ターゲットへ火力を拡散できます。`,
+      });
+    }
+    contextualEntries.push(
+      {
+        name: 'クリップリングショット (Crippling Headshot)',
+        contextRationale: `武器キャリー軸において、HSで弾＆スピリット耐性-16%・回復阻害-40%を付与し硬い前線も溶かせるようになります。`,
+      },
+      {
+        name: 'グラスキャノン (Glass Cannon)',
+        contextRationale: `武器軸(${Math.round(wPct)}%)の最終スケール枠として、基礎武器ダメ+85%＆キル毎スタックでキャリー火力を最大化します。`,
+      },
+      {
+        name: 'フレンジー (Frenzy)',
+        contextRationale: 'HP+160・連射+15%・低HP時強化を併せ持ち、終盤の殴り合いで火力と生存力を両立できます。',
+      },
+      {
+        name: 'スピリットオーバーフロー (Spiritual Overflow)',
+        contextRationale: '連射+25%とスキル火力を同時に底上げし、銃とアビリティの両方で継続プレッシャーを掛けられます。',
+      }
+    );
+  } else if (isVitalityBuild) {
     contextualEntries.push(
       {
         name: 'ライフドレイン (Leech)',
@@ -4344,11 +4554,12 @@ function buildLateGameReplacements(ctx: {
 
   const fallbackHighTierPool = [
     'アンストッパブル (Unstoppable)',
-    'ライフドレイン (Leech)',
-    'リコシェ (Ricochet)',
-    'バウンドレススピリット (Boundless Spirit)',
     'デバフリムーバー (Debuff Remover)',
+    'ライフドレイン (Leech)',
+    'スペルブレイカー (Spellbreaker)',
+    'ワープストーン (Warp Stone)',
     'ノックダウン (Knockdown)',
+    'バウンドレススピリット (Boundless Spirit)',
   ];
 
   const contextRationaleMap = new Map<string, string>();
@@ -4372,16 +4583,41 @@ function buildLateGameReplacements(ctx: {
     }
 
     const matchedRule = LATE_GAME_REPLACEMENT_RULES.find((r) => r.pattern.test(item.searchKey));
-    const rawCandidateNames = [
-      ...(matchedRule ? matchedRule.upgrades : []),
-      ...contextualEntries.map((e) => e.name),
-      ...fallbackHighTierPool,
-    ];
+    const itemCat: 'weapon' | 'vitality' | 'spirit' | 'other' =
+      item.slot !== 'other' ? item.slot : matchedRule?.category || 'other';
+    const isChargedShotEarlyWeapon =
+      heroId !== null &&
+      CHARGED_OR_BURST_SHOT_HERO_IDS.has(heroId) &&
+      /opening rounds|high-velocity|long range/i.test(item.searchKey);
+
+    let rawCandidateNames: string[];
+    if (itemCat === 'weapon' && (isSpiritBuild || isSupportBuild || isVitalityBuild)) {
+      // Spirit/Support/Tank selling an early weapon lane item is freeing the slot for their actual core
+      rawCandidateNames = [
+        ...contextualEntries.map((e) => e.name),
+        ...(matchedRule ? matchedRule.upgrades : []),
+        ...fallbackHighTierPool,
+      ];
+    } else if (isChargedShotEarlyWeapon && isHybridBuild) {
+      rawCandidateNames = [
+        'エクスプレスショット (Express Shot)',
+        'シャープシューター (Sharpshooter)',
+        ...contextualEntries.map((e) => e.name),
+        ...(matchedRule ? matchedRule.upgrades : []),
+        ...fallbackHighTierPool,
+      ];
+    } else {
+      rawCandidateNames = [
+        ...(matchedRule ? matchedRule.upgrades : []),
+        ...contextualEntries.map((e) => e.name),
+        ...fallbackHighTierPool,
+      ];
+    }
 
     const replacementDetails: BuildReplacementOption[] = [];
     const seen = new Set<string>();
     for (const repName of rawCandidateNames) {
-      if (seen.has(repName) || isAlreadyOwned(repName)) continue;
+      if (seen.has(repName) || isAlreadyOwned(repName) || !isReplacementSuitable(repName)) continue;
       seen.add(repName);
       const catalogEntry = REPLACEMENT_OPTION_CATALOG[repName];
       const ruleSpecificRationale = matchedRule?.optionRationales?.[repName];
@@ -4404,8 +4640,7 @@ function buildLateGameReplacements(ctx: {
 
     if (replacementDetails.length === 0) continue;
 
-    const currentCategory: 'weapon' | 'vitality' | 'spirit' | 'other' =
-      item.slot !== 'other' ? item.slot : matchedRule?.category || 'other';
+    const currentCategory: 'weapon' | 'vitality' | 'spirit' | 'other' = itemCat;
 
     const genericTradeoffBySlot =
       currentCategory === 'weapon'
