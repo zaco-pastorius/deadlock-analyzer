@@ -498,6 +498,9 @@ export async function syncItemDictionaryFromApi(
       en?.image ||
       undefined;
 
+    const rawDisabled = Boolean(ja?.disabled ?? en?.disabled ?? false);
+    const rawShopable = (ja?.shopable ?? en?.shopable) !== false;
+
     const entry: ItemDictionaryEntry = {
       name: displayName,
       enName: enDisplay || undefined,
@@ -509,6 +512,8 @@ export async function syncItemDictionaryFromApi(
       isUpgrade: true,
       isActive: rawActive,
       imageUrl,
+      disabled: rawDisabled || undefined,
+      shopable: rawShopable,
     };
 
     nextMap[String(id)] = entry;

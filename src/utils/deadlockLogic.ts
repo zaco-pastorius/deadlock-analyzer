@@ -3475,12 +3475,15 @@ export function evaluateItemBuild(
   }
 
   if (mins >= 35 && m.souls >= 38000 && tierCounts.t4 === 0 && knownSpend > 0) {
+    const buildHeroId = resolveBuiltinHeroId(m.heroId, m.hero);
     const t4Examples = diag.isSupportProfile
       ? 'Unstoppable / Divine Kevlar / Refresher / Rescue Beam等'
       : sPct >= 42
         ? 'Boundless Spirit / Escalating Exposure / Refresher / Unstoppable等'
         : wPct >= 42
-          ? 'Unstoppable / Leech / Crippling Headshot / Glass Cannon等'
+          ? buildHeroId !== null && NO_HEADSHOT_HERO_IDS.has(buildHeroId)
+            ? 'Unstoppable / Leech / Frenzy / Glass Cannon等'
+            : 'Unstoppable / Leech / Crippling Headshot / Glass Cannon等'
           : 'Unstoppable / Leech / Boundless Spirit / Spellbreaker等';
     insights.push({
       kind: 'warn',
@@ -4208,11 +4211,91 @@ const LATE_GAME_REPLACEMENT_RULES: {
 ];
 
 // Rapid-fire / bullet-proc gun carries where Ricochet genuinely excels
-const RICOCHET_SUITABLE_HERO_IDS = new Set([1, 2, 7, 8, 13, 20, 25, 52, 58, 64, 65, 76, 80, 84]);
+const RICOCHET_SUITABLE_HERO_IDS = new Set([1, 2, 7, 8, 13, 20, 25, 52, 58, 64, 65, 80, 84]);
 // Melee / close-range brawlers & spellcasters where long-range Sharpshooter is a mismatch
 const CLOSE_RANGE_HERO_IDS = new Set([6, 11, 15, 16, 18, 19, 27, 31, 50, 66, 72]);
 // Single-shot / charged-shot / burst marksman heroes suited to Express Shot
 const CHARGED_OR_BURST_SHOT_HERO_IDS = new Set([3, 10, 14, 17, 78]);
+
+// Heroes whose weapon cannot headshot / cannot purchase headshot items in the Curiosity Shop
+const NO_HEADSHOT_HERO_IDS = new Set([67, 76, 78]); // Paige, Graves, Deadman Danny
+// Heroes confirmed to have no charged abilities (Extra Charge / Rapid Recharge / Recharging Rush disabled in shop)
+const NO_CHARGE_ABILITY_HERO_IDS = new Set([4, 6, 25, 80]); // Lady Geist, Abrams, Warden, Silver
+// Heroes confirmed unable to buy Lightning Scroll in shop
+const NO_LIGHTNING_SCROLL_HERO_IDS = new Set([12]); // Kelvin
+// Heroes confirmed unable to buy Ricochet in shop (subset also enforced by RICOCHET_SUITABLE_HERO_IDS)
+const NO_RICOCHET_HERO_IDS = new Set([67, 76, 78]); // Paige, Graves, Deadman Danny
+
+const HEADSHOT_ITEM_PATTERN = /headshot booster|weakening headshot|headhunter|crippling headshot|ヘッドショットブースター|ウィークニングヘッドショット|ヘッドハンター|クリップリングショット/i;
+const CHARGE_ITEM_PATTERN = /extra charge|rapid recharge|recharging rush|エクストラチャージ|ラピッドリチャージ|リチャージングラッシュ/i;
+const LIGHTNING_SCROLL_PATTERN = /lightning scroll|ライトニングスクロール/i;
+const RICOCHET_ITEM_PATTERN = /ricochet|リコシェ/i;
+
+export function isItemUsableByHero(params: {
+  heroId: number | null;
+  itemName: string;
+  itemId?: number | null;
+  heroItemStats?: HeroItemStatsSnapshot | null;
+  itemMap?: Record<string, ItemDictionaryEntry> | null;
+}): boolean {
+  const { heroId, itemName, itemId, heroItemStats, itemMap } = params;
+
+  // 1. Static known in-game shop restrictions (works offline & before API stats load)
+  if (heroId !== null) {
+    if (NO_HEADSHOT_HERO_IDS.has(heroId) && HEADSHOT_ITEM_PATTERN.test(itemName)) return false;
+    if (NO_RICOCHET_HERO_IDS.has(heroId) && RICOCHET_ITEM_PATTERN.test(itemName)) return false;
+    if (NO_CHARGE_ABILITY_HERO_IDS.has(heroId) && CHARGE_ITEM_PATTERN.test(itemName)) return false;
+    if (NO_LIGHTNING_SCROLL_HERO_IDS.has(heroId) && LIGHTNING_SCROLL_PATTERN.test(itemName)) return false;
+  }
+
+  // 2. Live dictionary disabled / unshopable check
+  const liveItemId = findItemIdInDictionary(itemName, itemMap);
+  if (liveItemId !== null && itemMap) {
+    const dictEntry = itemMap[String(liveItemId)] || itemMap[String(liveItemId >>> 0)];
+    if (dictEntry && (dictEntry.disabled === true || dictEntry.shopable === false)) {
+      return false;
+    }
+  }
+  if (typeof itemId === 'number' && itemId > 0 && itemMap) {
+    const dictEntry = itemMap[String(itemId)] || itemMap[String(itemId >>> 0)];
+    if (dictEntry && (dictEntry.disabled === true || dictEntry.shopable === false)) {
+      return false;
+    }
+  }
+
+  // 3. Automatic live API zero-purchase / unpurchasable guard
+  const hasReliableHeroStats = Boolean(
+    heroItemStats &&
+      heroItemStats.totalHeroMatches >= 200 &&
+      Object.keys(heroItemStats.byItemId).length >= 25 &&
+      (heroId === null || heroItemStats.heroId === heroId)
+  );
+  if (hasReliableHeroStats && heroItemStats) {
+    const resolvedId =
+      liveItemId !== null
+        ? liveItemId
+        : typeof itemId === 'number' &&
+            itemId > 0 &&
+            itemMap &&
+            (itemMap[String(itemId)] || itemMap[String(itemId >>> 0)])
+          ? itemId
+          : null;
+
+    if (resolvedId !== null) {
+      const stat = heroItemStats.byItemId[resolvedId] || heroItemStats.byItemId[resolvedId >>> 0] || null;
+      if (!stat || stat.matches < 5 || (stat.pickRatePct !== null && stat.pickRatePct < 0.15)) {
+        return false;
+      }
+    } else if (typeof itemId === 'number' && itemId > 0) {
+      const stat = heroItemStats.byItemId[itemId] || heroItemStats.byItemId[itemId >>> 0] || null;
+      if (stat && (stat.matches < 5 || (stat.pickRatePct !== null && stat.pickRatePct < 0.15))) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
 
 function buildLateGameReplacements(ctx: {
   m: MatchRecord;
@@ -4272,6 +4355,10 @@ function buildLateGameReplacements(ctx: {
   };
 
   const isReplacementSuitable = (repName: string): boolean => {
+    if (!isItemUsableByHero({ heroId, itemName: repName, heroItemStats, itemMap })) {
+      return false;
+    }
+
     if (repName === 'リコシェ (Ricochet)') {
       if (
         heroId === null ||
@@ -5930,6 +6017,7 @@ export function analyzeEnemyTeamCounters(
   if (enemies.length === 0) return [];
 
   const diag = diagInput || evaluateMatch(myRecord, null, rosterRecords);
+  const myHeroId = resolveBuiltinHeroId(myRecord.heroId, myRecord.hero);
   const myRole = diag.heroRole.role;
   const mins = getDurationMinutesFloat(myRecord);
 
@@ -6025,8 +6113,21 @@ export function analyzeEnemyTeamCounters(
       matchedEnemies.length >= 2 ||
       matchedEnemies.some((e) => e.triggers.length >= 2);
 
+    // Filter out items this hero cannot buy or mechanically use (keeping anything already equipped visible)
+    const usableCounters = rule.counters.filter((c) => {
+      if (c.ownedMatch.test(ownedNames)) return true;
+      return isItemUsableByHero({
+        heroId: myHeroId,
+        itemName: c.name,
+        itemId: c.itemId,
+        heroItemStats,
+        itemMap,
+      });
+    });
+    if (usableCounters.length === 0) continue;
+
     // Score each candidate counter using player's hero role, build focus, AND live hero item stats
-    const scoredCandidates = rule.counters.map((c) => {
+    const scoredCandidates = usableCounters.map((c) => {
       const alreadyOwned = c.ownedMatch.test(ownedNames);
       const roleScore = c.roleWeights[myRole] ?? 14;
       const buildSyncBonus = primarySlot && c.category === primarySlot ? 6 : 0;

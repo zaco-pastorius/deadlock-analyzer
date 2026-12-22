@@ -18,6 +18,7 @@ import {
   extractPlayerCombatStats,
   extractPurchasedItems,
   formatBilingualHeroName,
+  isItemUsableByHero,
   isLikelySteamIdInput,
   isRawClassName,
   LATE_GAME_CATEGORY_PRINCIPLES,
@@ -2384,3 +2385,175 @@ test('buildLateGameReplacements respects hero suitability, build axis, and death
     'High-death Gun Haze should receive survival recommendations'
   );
 });
+
+test('isItemUsableByHero blocks unpurchasable/incompatible items across static rules, disabled flags, live zero-purchase stats, and enemy counters', () => {
+  // 1. Static shop restrictions
+  for (const noHsHeroId of [67, 76, 78]) {
+    assert.equal(isItemUsableByHero({ heroId: noHsHeroId, itemName: 'クリップリングショット (Crippling Headshot)' }), false);
+    assert.equal(isItemUsableByHero({ heroId: noHsHeroId, itemName: 'ヘッドハンター (Headhunter)' }), false);
+    assert.equal(isItemUsableByHero({ heroId: noHsHeroId, itemName: 'リコシェ (Ricochet)' }), false);
+  }
+  for (const noChargeHeroId of [4, 6, 25, 80]) {
+    assert.equal(isItemUsableByHero({ heroId: noChargeHeroId, itemName: 'エクストラチャージ (Extra Charge)' }), false);
+    assert.equal(isItemUsableByHero({ heroId: noChargeHeroId, itemName: 'ラピッドリチャージ (Rapid Recharge)' }), false);
+  }
+  assert.equal(isItemUsableByHero({ heroId: 12, itemName: 'ライトニングスクロール (Lightning Scroll)' }), false);
+
+  // Positive checks for heroes that CAN use these items
+  assert.equal(isItemUsableByHero({ heroId: 13, itemName: 'リコシェ (Ricochet)' }), true);
+  assert.equal(isItemUsableByHero({ heroId: 13, itemName: 'クリップリングショット (Crippling Headshot)' }), true);
+  assert.equal(isItemUsableByHero({ heroId: 11, itemName: 'ラピッドリチャージ (Rapid Recharge)' }), true);
+
+  // 2. Live API zero-purchase guard & dictionary disabled/shopable flags
+  const mockItemMap: Record<string, ItemDictionaryEntry> = {
+    '3884003354': { name: 'クリップリングショット (Crippling Headshot)', enName: 'Crippling Headshot', type: 'upgrade', slot: 'weapon', tier: 4, cost: 6400, isUpgrade: true, shopable: true },
+    '3144988365': { name: 'ディケイ (Decay)', enName: 'Decay', type: 'upgrade', slot: 'spirit', tier: 3, cost: 3200, isUpgrade: true, shopable: true },
+    '1111111111': { name: '無効テスト (Disabled Item)', enName: 'Disabled Item', type: 'upgrade', slot: 'weapon', tier: 3, cost: 3200, isUpgrade: true, disabled: true, shopable: true },
+    '2222222222': { name: '非販売テスト (Unshopable Item)', enName: 'Unshopable Item', type: 'upgrade', slot: 'spirit', tier: 3, cost: 3200, isUpgrade: true, shopable: false },
+  };
+  const byItemId: HeroItemStatsSnapshot['byItemId'] = {
+    3144988365: { itemId: 3144988365, matches: 600, wins: 310, losses: 290, winRatePct: 51.7, pickRatePct: 12, avgBuyTimeS: 1200, soldRatePct: 5 },
+  };
+  for (let i = 1; i <= 29; i++) {
+    const id = 9000 + i;
+    byItemId[id] = { itemId: id, matches: 200, wins: 100, losses: 100, winRatePct: 50, pickRatePct: 4, avgBuyTimeS: 1000, soldRatePct: 10 };
+  }
+  const mockHeroItemStats: HeroItemStatsSnapshot = {
+    heroId: 999,
+    totalHeroMatches: 5000,
+    byItemId,
+    tierAvgWinRatePct: { 1: 47, 2: 48, 3: 50, 4: 55 },
+    fetchedAt: Date.now(),
+  };
+
+  // Absent from byItemId (0 purchases on hero 999) -> blocked automatically
+  assert.equal(
+    isItemUsableByHero({
+      heroId: 999,
+      itemName: 'クリップリングショット (Crippling Headshot)',
+      itemId: 3884003354,
+      heroItemStats: mockHeroItemStats,
+      itemMap: mockItemMap,
+    }),
+    false
+  );
+  // Present with real matches -> allowed
+  assert.equal(
+    isItemUsableByHero({
+      heroId: 999,
+      itemName: 'ディケイ (Decay)',
+      itemId: 3144988365,
+      heroItemStats: mockHeroItemStats,
+      itemMap: mockItemMap,
+    }),
+    true
+  );
+  // Disabled / unshopable dictionary entries -> blocked
+  assert.equal(
+    isItemUsableByHero({ heroId: 13, itemName: '無効テスト (Disabled Item)', itemId: 1111111111, itemMap: mockItemMap }),
+    false
+  );
+  assert.equal(
+    isItemUsableByHero({ heroId: 13, itemName: '非販売テスト (Unshopable Item)', itemId: 2222222222, itemMap: mockItemMap }),
+    false
+  );
+
+  // 3. End-to-end analyzeEnemyTeamCounters check for Graves (76) and Deadman Danny (78) vs heavy sustain
+  const sustainEnemies: MatchRecord[] = [
+    {
+      id: 'e-abrams',
+      matchId: '777',
+      accountId: 'e1',
+      heroId: 6,
+      hero: 'エイブラムス (Abrams)',
+      result: 'Win',
+      orderIndex: 1,
+      timestamp: Date.now(),
+      durationSec: 32 * 60,
+      duration: 32,
+      kills: 9,
+      deaths: 3,
+      assists: 10,
+      souls: 36000,
+      lastHits: 140,
+      denies: 4,
+      playerDamage: 30000,
+      objectiveDamage: 6000,
+      healing: 18500,
+      items: [
+        { name: 'ライフドレイン (Leech)', enName: 'Leech', slot: 'vitality', tier: 4, cost: 6400, sold: false },
+        { name: 'バレットライフスティール (Bullet Lifesteal)', enName: 'Bullet Lifesteal', slot: 'vitality', tier: 2, cost: 1600, sold: false },
+      ],
+      memo: '',
+      date: '2026/12/22',
+    },
+    {
+      id: 'e-geist',
+      matchId: '777',
+      accountId: 'e2',
+      heroId: 4,
+      hero: 'レディガイスト (Lady Geist)',
+      result: 'Win',
+      orderIndex: 2,
+      timestamp: Date.now(),
+      durationSec: 32 * 60,
+      duration: 32,
+      kills: 8,
+      deaths: 4,
+      assists: 8,
+      souls: 34000,
+      lastHits: 130,
+      denies: 3,
+      playerDamage: 35000,
+      objectiveDamage: 4000,
+      healing: 16000,
+      items: [
+        { name: 'ライフドレイン (Leech)', enName: 'Leech', slot: 'vitality', tier: 4, cost: 6400, sold: false },
+      ],
+      memo: '',
+      date: '2026/12/22',
+    },
+  ];
+
+  for (const [heroId, heroName] of [
+    [76, 'グレイブス (Graves)'],
+    [78, 'デッドマン・ダニー (Deadman Danny)'],
+  ] as const) {
+    const me: MatchRecord = {
+      id: `me-${heroId}`,
+      matchId: '777',
+      accountId: 'me',
+      heroId,
+      hero: heroName,
+      result: 'Loss',
+      orderIndex: 3,
+      timestamp: Date.now(),
+      durationSec: 32 * 60,
+      duration: 32,
+      kills: 6,
+      deaths: 5,
+      assists: 7,
+      souls: 31000,
+      lastHits: 120,
+      denies: 4,
+      playerDamage: 28000,
+      objectiveDamage: 5000,
+      healing: 3000,
+      items: [],
+      memo: '',
+      date: '2026/12/22',
+    };
+    const threats = analyzeEnemyTeamCounters(me, [me, ...sustainEnemies]);
+    const sustainThreat = threats.find((t) => t.id === 'sustain');
+    assert.ok(sustainThreat, `Expected sustain threat detected for ${heroName}`);
+    assert.ok(
+      !sustainThreat!.counters.some((c) => c.name.includes('Crippling Headshot')),
+      `${heroName} must never be recommended Crippling Headshot as an anti-heal counter`
+    );
+    assert.ok(
+      sustainThreat!.counters.some((c) => /Toxic Bullets|Healbane|Decay|Inhibitor|Spirit Burn/.test(c.name)),
+      `Expected usable anti-heal counters for ${heroName}`
+    );
+  }
+});
+

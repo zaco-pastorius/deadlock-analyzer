@@ -43,6 +43,8 @@ export interface ItemDictionaryEntry {
   isUpgrade: boolean;
   isActive?: boolean;
   imageUrl?: string;
+  disabled?: boolean;
+  shopable?: boolean;
 }
 
 export interface MatchTimeSnapshot {
