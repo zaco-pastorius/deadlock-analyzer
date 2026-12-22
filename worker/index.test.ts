@@ -78,13 +78,29 @@ test('rewriteHtmlForSeo rewrites title, canonical, hreflang, and OGP per route a
   assert.match(macroEn, /<title>Deadlock Macro, 4\.8k Spike &amp; Objective Timeline Guide/);
   assert.match(macroEn, /<link rel="canonical" href="https:\/\/dlaz\.win\/macro\?lang=en" \/>/);
   assert.match(macroEn, /<meta property="og:locale" content="en_US" \/>/);
+
+  const guideJa = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/guide'));
+  assert.match(guideJa, /<html lang="ja"/);
+  assert.match(guideJa, /<title>Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ/);
+  assert.match(guideJa, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide" \/>/);
+
+  const guideEn = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/guide?lang=en'));
+  assert.match(guideEn, /<html lang="en"/);
+  assert.match(guideEn, /<title>Deadlock Match Analyzer User Guide, Metrics &amp; FAQ/);
+  assert.match(guideEn, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide\?lang=en" \/>/);
 });
 
-test('worker rewrites HTML responses for /meta, /items, /macro', async () => {
+test('worker rewrites HTML responses for /meta, /items, /macro, /guide', async () => {
   const { env } = fakeEnv(true, true);
   const res = await worker.fetch(new Request('https://dlaz.win/meta'), env);
   const body = await res.text();
   assert.equal(res.status, 200);
   assert.match(body, /Deadlock ヒーローTier表・勝率＆統計メタ一覧/);
   assert.match(body, /<link rel="canonical" href="https:\/\/dlaz\.win\/meta" \/>/);
+
+  const guideRes = await worker.fetch(new Request('https://dlaz.win/guide'), env);
+  const guideBody = await guideRes.text();
+  assert.equal(guideRes.status, 200);
+  assert.match(guideBody, /Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ/);
+  assert.match(guideBody, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide" \/>/);
 });

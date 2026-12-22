@@ -1,7 +1,7 @@
 // Anonymous, cookieless usage events. No identifiers are stored client-side.
 export type AnalyticsEvent =
   | 'pageview' | 'load_sample' | 'api_fetch' | 'manual_submit' | 'share_card'
-  | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_items' | 'view_macro' | 'lang_switch';
+  | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_items' | 'view_macro' | 'view_guide' | 'lang_switch';
 
 export function trackEvent(event: AnalyticsEvent, lang: 'ja' | 'en'): void {
   try {

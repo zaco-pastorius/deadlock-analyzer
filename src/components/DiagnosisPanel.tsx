@@ -24,6 +24,7 @@ import {
   Scale,
   Share2,
   Users,
+  UserSearch,
   ChevronDown,
   ChevronUp,
   Image as ImageIcon,
@@ -80,6 +81,7 @@ interface DiagnosisPanelProps {
   dictStatusNote: string;
   isSyncingDict: boolean;
   isLoadingRoster: boolean;
+  isFetchingApi?: boolean;
   rosterRecords: MatchRecord[] | null;
   heroStatsMap: Record<number, HeroCommunityBenchmark> | null;
   heroItemStats: HeroItemStatsSnapshot | null;
@@ -89,6 +91,7 @@ interface DiagnosisPanelProps {
   onSyncDictionaries: () => void;
   onLoadMatchRoster: (matchId: string, preferredAccountId?: string | null) => void;
   onSelectParticipant?: (matchId: string, accountId: string) => void;
+  onFetchPlayerProfile?: (accountId: string, personaName?: string | null) => void;
   onLoadSample: () => void;
   onCopyPrompt: (text: string) => void;
   onShareMatch?: (matchId: string, accountId?: string | null) => void;
@@ -163,6 +166,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   dictStatusNote,
   isSyncingDict,
   isLoadingRoster,
+  isFetchingApi = false,
   rosterRecords,
   heroStatsMap,
   heroItemStats,
@@ -172,6 +176,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   onSyncDictionaries,
   onLoadMatchRoster,
   onSelectParticipant,
+  onFetchPlayerProfile,
   onLoadSample,
   onCopyPrompt,
   onShareMatch,
@@ -464,6 +469,24 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onFetchPlayerProfile &&
+            match.accountId &&
+            /^\d{4,}$/.test(match.accountId.trim()) && (
+              <button
+                id="btn-fetch-player-profile"
+                type="button"
+                disabled={isFetchingApi}
+                onClick={() => onFetchPlayerProfile(match.accountId!.trim(), match.personaName)}
+                className="px-3 py-2 rounded-lg bg-dl-spirit/15 border border-dl-spirit/50 text-dl-spirit hover:bg-dl-spirit hover:text-black transition flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                {isFetchingApi ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <UserSearch className="w-3.5 h-3.5" />
+                )}
+                <span>{tx('この人の戦績を取得', 'Load Player Stats')}</span>
+              </button>
+            )}
           <button
             id="btn-open-share-card"
             type="button"

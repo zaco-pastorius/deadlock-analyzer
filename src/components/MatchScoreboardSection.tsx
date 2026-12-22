@@ -16,6 +16,7 @@ import {
   Swords,
   Trophy,
   Users,
+  UserSearch,
 } from 'lucide-react';
 import type { HeroCommunityBenchmark, MatchRecord, RosterPlayerAccountability } from '../types/deadlock';
 import {
@@ -49,8 +50,10 @@ interface MatchScoreboardSectionProps {
   heroStatsMap?: Record<number, HeroCommunityBenchmark> | null;
   heroImageMap?: Record<number, string> | null;
   isLoadingRoster: boolean;
+  isFetchingApi?: boolean;
   onLoadMatchRoster: (matchId: string, preferredAccountId?: string | null) => void;
   onSelectParticipant: (matchId: string, accountId: string) => void;
+  onFetchPlayerProfile?: (accountId: string, personaName?: string | null) => void;
   onShareMatch?: (matchId: string, accountId?: string | null) => void;
   onToast?: (title: string, msg: string, isError?: boolean) => void;
 }
@@ -81,8 +84,10 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
   heroStatsMap,
   heroImageMap,
   isLoadingRoster,
+  isFetchingApi = false,
   onLoadMatchRoster,
   onSelectParticipant,
+  onFetchPlayerProfile,
   onShareMatch,
   onToast,
 }) => {
@@ -1090,6 +1095,42 @@ export const MatchScoreboardSection: React.FC<MatchScoreboardSectionProps> = ({
                                     </div>
                                   </div>
 
+                                  {onFetchPlayerProfile &&
+                                    pl.accountId &&
+                                    /^\d{4,}$/.test(pl.accountId.trim()) && (
+                                      <span
+                                        role="button"
+                                        tabIndex={0}
+                                        title={tx('この人の全戦績を取得', 'Load player full history')}
+                                        aria-label={tx(
+                                          `${pl.personaName || pl.accountId}の全戦績を取得`,
+                                          `Load stats for ${pl.personaName || pl.accountId}`
+                                        )}
+                                        aria-disabled={isFetchingApi}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          e.preventDefault();
+                                          if (!isFetchingApi) {
+                                            onFetchPlayerProfile(pl.accountId!.trim(), pl.personaName);
+                                          }
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.stopPropagation();
+                                            e.preventDefault();
+                                            if (!isFetchingApi) {
+                                              onFetchPlayerProfile(pl.accountId!.trim(), pl.personaName);
+                                            }
+                                          }
+                                        }}
+                                        className={`inline-flex items-center gap-1 p-1 sm:px-2 sm:py-1 rounded bg-dl-spirit/12 border border-dl-spirit/40 text-dl-spirit hover:bg-dl-spirit hover:text-black text-[10px] font-semibold transition shrink-0 ${
+                                          isFetchingApi ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                                        }`}
+                                      >
+                                        <UserSearch className="w-3 h-3" />
+                                        <span className="hidden lg:inline">{tx('戦績', 'Stats')}</span>
+                                      </span>
+                                    )}
                                   {isCurrent ? (
                                     <span
                                       aria-label={tx('診断中', 'Active')}

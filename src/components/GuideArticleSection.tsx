@@ -15,10 +15,11 @@ import {
   Target,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import type { AppPage } from '../seo/routes';
 
 interface GuideArticleSectionProps {
   onLoadSample: () => void;
-  onNavigateTab: (tab: 'analyzer' | 'meta' | 'items' | 'macro') => void;
+  onNavigateTab: (tab: AppPage) => void;
 }
 
 export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
@@ -31,7 +32,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
     <section
       id="deadlock-analyzer-guide"
       aria-labelledby="guide-main-heading"
-      className="pt-4 border-t border-dl-border/80 space-y-6"
+      className="space-y-6"
     >
       {/* Article Container */}
       <article className="bg-dl-panel border border-dl-border rounded-2xl overflow-hidden">

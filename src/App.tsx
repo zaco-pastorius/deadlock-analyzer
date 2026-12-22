@@ -6,6 +6,7 @@ import {
   Download,
   Flame,
   Globe,
+  HelpCircle,
   Menu,
   RefreshCw,
   Trash2,
@@ -248,6 +249,7 @@ export default function App() {
     if (activePage === 'meta') trackEvent('view_meta', lang);
     else if (activePage === 'items') trackEvent('view_items', lang);
     else if (activePage === 'macro') trackEvent('view_macro', lang);
+    else if (activePage === 'guide') trackEvent('view_guide', lang);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePage]);
 
@@ -700,6 +702,16 @@ export default function App() {
     setPlayerSearchNote(null);
     setAccountId(cand.accountId);
     void handleFetchAccountHistory(cand.accountId, limit, cand.personaName);
+  };
+
+  const handleFetchPlayerProfile = (targetAccountId: string, personaName?: string | null) => {
+    const cleanId = targetAccountId.trim();
+    if (!cleanId || isFetchingApi) return;
+    setActivePage('analyzer');
+    void handleFetchAccountHistory(cleanId, 10, personaName);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleFetchSingleMatch = async (matchId: string, rawAccId: string) => {
@@ -1247,7 +1259,7 @@ export default function App() {
 
             <nav
               aria-label={tx('メインビュー切替', 'Main navigation')}
-              className="grid grid-cols-4 sm:flex sm:flex-nowrap sm:overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0"
+              className="grid grid-cols-5 sm:flex sm:flex-nowrap sm:overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0"
             >
               {(
                 [
@@ -1287,6 +1299,15 @@ export default function App() {
                     desktopJa: 'マクロ・時間軸ガイド',
                     desktopEn: 'Macro & Timeline',
                   },
+                  {
+                    page: 'guide' as const,
+                    id: 'nav-guide-tab',
+                    icon: HelpCircle,
+                    mobileJa: '使い方',
+                    mobileEn: 'Guide',
+                    desktopJa: '使い方・解説',
+                    desktopEn: 'Guide & FAQ',
+                  },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -1304,11 +1325,11 @@ export default function App() {
                       setActivePage(tab.page);
                       setMobileMenuOpen(false);
                     }}
-                    className={`px-1.5 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
+                    className={`px-1 sm:px-2.5 py-1.5 rounded-md text-[10px] sm:text-xs font-semibold transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                       isActive ? 'bg-dl-amber text-black' : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span className="sm:hidden truncate">{tx(tab.mobileJa, tab.mobileEn)}</span>
                     <span className="hidden sm:inline">{tx(tab.desktopJa, tab.desktopEn)}</span>
                   </a>
@@ -1526,6 +1547,17 @@ export default function App() {
               onJumpToAnalyzer={() => setActivePage('analyzer')}
             />
           </Suspense>
+        ) : activePage === 'guide' ? (
+          <GuideArticleSection
+            onLoadSample={() => {
+              handleLoadSample();
+              setActivePage('analyzer');
+              if (typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            onNavigateTab={(tab) => setActivePage(tab)}
+          />
         ) : (
           <>
             <MatchInputSection
@@ -1590,8 +1622,10 @@ export default function App() {
                 heroStatsMap={heroStatsMap}
                 heroImageMap={heroImageMap}
                 isLoadingRoster={isLoadingRoster}
+                isFetchingApi={isFetchingApi}
                 onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
                 onSelectParticipant={handleSelectMatchParticipant}
+                onFetchPlayerProfile={handleFetchPlayerProfile}
                 onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
                 onToast={showToast}
               />
@@ -1633,8 +1667,10 @@ export default function App() {
                   heroImageMap={heroImageMap}
                   recentAvgRadar={recentAvgRadar}
                   isLoadingRoster={isLoadingRoster}
+                  isFetchingApi={isFetchingApi}
                   onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
                   onSelectParticipant={handleSelectMatchParticipant}
+                  onFetchPlayerProfile={handleFetchPlayerProfile}
                   onSyncDictionaries={() => void handleSyncDictionaries(true)}
                   onLoadSample={handleLoadSample}
                   onCopyPrompt={(text) => void handleCopyPrompt(text)}
@@ -1664,11 +1700,6 @@ export default function App() {
                 onCopyPrompt={(text) => void handleCopyPrompt(text)}
               />
             </div>
-
-            <GuideArticleSection
-              onLoadSample={handleLoadSample}
-              onNavigateTab={(tab) => setActivePage(tab)}
-            />
           </>
         )}
       </main>

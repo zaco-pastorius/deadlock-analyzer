@@ -1,9 +1,9 @@
-export type AppPage = 'analyzer' | 'meta' | 'items' | 'macro';
+export type AppPage = 'analyzer' | 'meta' | 'items' | 'macro' | 'guide';
 export type SeoLang = 'ja' | 'en';
 
 export interface RouteSeoMeta {
   page: AppPage;
-  path: '/' | '/meta' | '/items' | '/macro';
+  path: '/' | '/meta' | '/items' | '/macro' | '/guide';
   ja: {
     title: string;
     description: string;
@@ -129,13 +129,40 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
         'Timeline-based Deadlock macro guide covering the 4.8k investment spike, Guardian/Walker Flex slots, Soul Urn, and Mid Boss timings.',
     },
   },
+  guide: {
+    page: 'guide',
+    path: '/guide',
+    ja: {
+      title: 'Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ | Deadlock Match Analyzer',
+      description:
+        'Deadlock戦績アナライザーの基本的な使い方、4大KPI・6指標診断・称号＆勲章の見方、試合振り返りのコツとよくある質問（FAQ）をまとめた完全ガイド。',
+      ogTitle: 'Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ',
+      ogDescription:
+        'プレイヤー名・Steam ID・Match IDからの戦績取得手順、診断項目の見方、振り返りのコツとFAQを分かりやすく解説。',
+      noscriptHeading: 'Deadlock 戦績アナライザーの使い方＆FAQ',
+      noscriptSummary:
+        'Deadlock戦績アナライザーの基本操作、4大KPI・6指標の見方、試合振り返りのコツとFAQガイドです。',
+    },
+    en: {
+      title: 'Deadlock Match Analyzer User Guide, Metrics & FAQ | Deadlock Match Analyzer',
+      description:
+        'Complete guide to Deadlock Match Analyzer: how to fetch matches by Steam name/ID or Match ID, understand KPIs & medals, review matches effectively, and FAQ.',
+      ogTitle: 'Deadlock Match Analyzer User Guide, Metrics & FAQ',
+      ogDescription:
+        'Step-by-step guide to fetching matches, reading 6-metric diagnostics, reviewing games, and common FAQs.',
+      noscriptHeading: 'Deadlock Match Analyzer User Guide & FAQ',
+      noscriptSummary:
+        'How to use Deadlock Match Analyzer, interpret KPIs and match diagnostics, and frequently asked questions.',
+    },
+  },
 };
 
-export const PAGE_PATHS: Record<AppPage, '/' | '/meta' | '/items' | '/macro'> = {
+export const PAGE_PATHS: Record<AppPage, '/' | '/meta' | '/items' | '/macro' | '/guide'> = {
   analyzer: '/',
   meta: '/meta',
   items: '/items',
   macro: '/macro',
+  guide: '/guide',
 };
 
 export function normalizePathname(pathname: string): string {
@@ -149,6 +176,7 @@ export function resolvePageFromPath(pathname: string): AppPage | null {
   if (norm === '/meta') return 'meta';
   if (norm === '/items') return 'items';
   if (norm === '/macro') return 'macro';
+  if (norm === '/guide') return 'guide';
   return null;
 }
 
@@ -157,7 +185,7 @@ export function resolvePageFromLocation(pathname: string, search = ''): AppPage 
   if (byPath && byPath !== 'analyzer') return byPath;
   const params = new URLSearchParams(search);
   const tab = params.get('tab');
-  if (tab === 'meta' || tab === 'items' || tab === 'macro') return tab;
+  if (tab === 'meta' || tab === 'items' || tab === 'macro' || tab === 'guide') return tab;
   return 'analyzer';
 }
 

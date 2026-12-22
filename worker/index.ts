@@ -27,7 +27,7 @@ export interface Env {
 
 export const ALLOWED_EVENTS = new Set([
   'pageview', 'load_sample', 'api_fetch', 'manual_submit', 'share_card',
-  'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_items', 'view_macro', 'lang_switch',
+  'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_items', 'view_macro', 'view_guide', 'lang_switch',
 ]);
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS events (

@@ -25,6 +25,7 @@ const EVENT_LABELS: Record<string, [string, string]> = {
   view_meta: ['メタ画面', 'Meta view'],
   view_items: ['アイテム図鑑', 'Items view'],
   view_macro: ['マクロ解説', 'Macro guide'],
+  view_guide: ['使い方ガイド', 'Usage guide'],
   lang_switch: ['言語切替', 'Language switch'],
 };
 
