@@ -95,7 +95,7 @@ interface DiagnosisPanelProps {
   onToast?: (title: string, message: string, isError?: boolean) => void;
 }
 
-type DiagnosisTabKey = 'overview' | 'build' | 'scoreboard' | 'counters' | 'notes';
+type DiagnosisTabKey = 'overview' | 'metrics' | 'build' | 'scoreboard' | 'counters' | 'notes';
 type BuildViewMode = 'timeline' | 'status';
 
 function getSlotAccentClasses(slot: string): string {
@@ -183,7 +183,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const [isEditingMemo, setIsEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState('');
   const [copiedJustNow, setCopiedJustNow] = useState(false);
-  const [showDetailedCards, setShowDetailedCards] = useState(false);
   const [showRadarSection, setShowRadarSection] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
@@ -356,6 +355,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
       label: tx('総合診断', 'Overview'),
       badge: tx('5軸', '5-Axis'),
       icon: <Compass className="w-3.5 h-3.5 shrink-0" />,
+    },
+    {
+      key: 'metrics',
+      id: 'tab-diag-metrics',
+      label: tx('6指標詳細', '6 Metrics'),
+      badge: tx(`${diag.cards.length}項目`, `${diag.cards.length}`),
+      icon: <BarChart2 className="w-3.5 h-3.5 shrink-0" />,
     },
     {
       key: 'build',
@@ -578,14 +584,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
       )}
 
-      {/* Section Tabs (Keep panel compact & scannable without truncating labels) */}
+      {/* Section Tabs (Symmetric 2x3 mobile / 3x2 desktop grid without truncating labels) */}
       <div
         id="diagnosis-tabs"
         role="tablist"
         aria-label={tx('詳細分析タブ', 'Detailed analysis tabs')}
-        className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 p-1 rounded-lg bg-dl-card border border-dl-border"
+        className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-lg bg-dl-card border border-dl-border"
       >
-        {tabs.map((tab, idx) => {
+        {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
             <button
@@ -595,9 +601,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer sm:flex-auto whitespace-nowrap ${
-                idx === tabs.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-              } ${
+              className={`px-2 sm:px-2.5 py-2 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                 isActive
                   ? 'bg-dl-amber text-black shadow-sm'
                   : 'text-slate-300 hover:text-white hover:bg-dl-panel/80'
@@ -1290,161 +1294,45 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             )}
           </div>
 
-          {/* 6 Diagnostic Cards (Collapsible Accordion with clear toggle affordance & labeled summary tiles) */}
-          <div className="rounded-lg bg-dl-card/80 border border-dl-border hover:border-dl-spirit/40 transition overflow-hidden">
-            <button
-              id="btn-toggle-detailed-cards"
-              type="button"
-              onClick={() => setShowDetailedCards((v) => !v)}
-              aria-expanded={showDetailedCards}
-              className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-dl-panel/70 transition cursor-pointer"
-            >
-              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-                <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
-                  <Compass className="w-4 h-4 text-dl-amber" />
+          {/* Compact 6-Metric Grade Summary Card (links directly to dedicated 6 Metrics tab) */}
+          <div id="overview-metrics-summary" className="rounded-lg bg-dl-card/80 border border-dl-border p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="h-6 w-6 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
+                  <BarChart2 className="w-3.5 h-3.5 text-dl-amber" />
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-white leading-tight">
-                    {tx('6指標の詳細診断', 'Detailed 6-Metric Diagnosis')}
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-                    {showDetailedCards
-                      ? tx('6項目の詳細・次戦アクションを表示中', 'Showing full breakdown & next-match actions')
-                      : tx(
-                          'タップで6項目の詳細解説・次戦アクションを表示',
-                          'Tap to expand full breakdown & next-match actions'
-                        )}
-                  </div>
-                </div>
+                <span className="text-xs font-bold text-white">
+                  {tx('6指標サマリー', '6-Metric Summary')}
+                </span>
               </div>
-              <span
-                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] font-bold border transition whitespace-nowrap ${
-                  showDetailedCards
-                    ? 'bg-dl-panel border-dl-border text-slate-200'
-                    : 'bg-dl-spirit/15 border-dl-spirit/50 text-dl-spirit'
-                }`}
+              <button
+                id="btn-open-metrics-tab"
+                type="button"
+                onClick={() => setActiveTab('metrics')}
+                className="shrink-0 px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/50 text-[11px] font-bold text-dl-spirit hover:bg-dl-spirit hover:text-black transition cursor-pointer whitespace-nowrap"
               >
-                {showDetailedCards ? (
-                  <>
-                    {tx('閉じる', 'Collapse')}
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  </>
-                ) : (
-                  <>
-                    {tx('詳細を開く', 'Expand (6)')}
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </>
-                )}
-              </span>
-            </button>
-
-            {!showDetailedCards && (
-              <div className="px-3.5 pb-3 pt-0.5 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {diag.cards.map((c) => (
-                  <button
-                    key={`summary-${c.title}`}
-                    type="button"
-                    onClick={() => setShowDetailedCards(true)}
-                    className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
+                {tx('6指標詳細タブで開く →', 'Open 6 Metrics →')}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {diag.cards.map((c) => (
+                <button
+                  key={`summary-${c.title}`}
+                  type="button"
+                  onClick={() => setActiveTab('metrics')}
+                  className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
+                >
+                  <span className="text-[11px] text-slate-200 font-medium truncate">
+                    {c.title}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
                   >
-                    <span className="text-[11px] text-slate-200 font-medium truncate">
-                      {c.title}
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
-                    >
-                      {c.level}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {showDetailedCards && (
-              <div className="p-3 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-dl-border/60">
-                {diag.cards.map((c) => (
-                  <div key={c.title} className="rounded-lg bg-dl-panel/60 border border-dl-border p-3.5 space-y-2.5 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-white">{c.title}</span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}>
-                          {c.grade}
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-mono tabular-nums text-dl-amber">
-                        {c.metricSummary}
-                      </div>
-                      {c.benchmarkNote && (
-                        <div className="text-[10px] font-mono tabular-nums text-slate-400">
-                          {tx('比較:', 'Bench:')} {c.benchmarkNote}
-                        </div>
-                      )}
-
-                      {c.subMetrics && c.subMetrics.length > 0 && (
-                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                          {c.subMetrics.map((sm) => {
-                            const toneClass =
-                              sm.tone === 'good'
-                                ? 'text-dl-vitality'
-                                : sm.tone === 'warn'
-                                  ? 'text-dl-amber'
-                                  : sm.tone === 'bad'
-                                    ? 'text-dl-danger'
-                                    : 'text-slate-200';
-                            return (
-                              <div
-                                key={sm.label}
-                                className="rounded bg-dl-panel/85 border border-dl-border/70 px-2 py-1 flex items-center justify-between gap-1.5 text-[10px]"
-                              >
-                                <span className="text-slate-400 truncate">{sm.label}</span>
-                                <span className={`font-mono font-semibold tabular-nums shrink-0 ${toneClass}`}>
-                                  {sm.value}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      <p className="text-xs text-slate-300 leading-relaxed">{c.desc}</p>
-
-                      {c.diagnosisFactors && c.diagnosisFactors.length > 0 && (
-                        <div className="rounded bg-dl-card/70 border border-dl-border/60 px-2.5 py-1.5 space-y-1">
-                          <span className="block text-[10px] font-bold text-slate-300">
-                            {tx('多角的評価ポイント', 'Key Factors')}
-                          </span>
-                          <ul className="space-y-0.5 text-[10px] text-slate-300 leading-relaxed">
-                            {c.diagnosisFactors.map((factor, fIdx) => (
-                              <li key={fIdx} className="flex items-start gap-1.5">
-                                <span className="text-dl-amber shrink-0">▪</span>
-                                <span>{factor}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="rounded bg-dl-card/85 border-l-2 border-dl-spirit/80 px-2.5 py-2 space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-                      <div>
-                        <span className="font-bold text-dl-spirit">{tx('次戦アクション: ', 'Next Action: ')}</span>
-                        {c.coachingTip}
-                      </div>
-                      {c.actionChecklist && c.actionChecklist.length > 0 && (
-                        <ul className="space-y-1 pt-1 border-t border-dl-border/50 text-[10px] text-slate-300">
-                          {c.actionChecklist.map((step, sIdx) => (
-                            <li key={sIdx} className="flex items-start gap-1.5">
-                              <Check className="w-3 h-3 text-dl-spirit shrink-0 mt-0.5" />
-                              <span>{step}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                    {c.level}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Quick Jump Strip to Build, Scoreboard & Counter Tabs */}
@@ -1497,7 +1385,129 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
       )}
 
-      {/* TAB 2: Slot Loadout, Purchase Timeline & Item Build Evaluation */}
+      {/* TAB 2: Dedicated Detailed 6-Metric Diagnosis */}
+      {activeTab === 'metrics' && (
+        <div id="detailed-metrics-section" className="space-y-3">
+          <div className="rounded-lg bg-dl-card/80 border border-dl-border px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
+                <BarChart2 className="w-4 h-4 text-dl-amber" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-xs sm:text-sm font-bold text-white leading-tight">
+                  {tx(
+                    `6指標の詳細診断（${diag.heroRole.roleShortLabel}基準）`,
+                    `Detailed 6-Metric Diagnosis (${formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)} Benchmark)`
+                  )}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                  {tx(
+                    '各指標の数値根拠・多角的評価ポイント・次戦アクションチェックリストを確認できます。',
+                    'Review metric breakdowns, key factors, and next-match action checklists.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 flex-wrap shrink-0">
+              {diag.cards.map((c) => (
+                <span
+                  key={`pill-${c.title}`}
+                  title={c.title}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
+                >
+                  {c.level}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {diag.cards.map((c) => (
+              <div key={c.title} className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white">{c.title}</span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}>
+                      {c.grade}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono tabular-nums text-dl-amber">
+                    {c.metricSummary}
+                  </div>
+                  {c.benchmarkNote && (
+                    <div className="text-[10px] font-mono tabular-nums text-slate-400">
+                      {tx('比較:', 'Bench:')} {c.benchmarkNote}
+                    </div>
+                  )}
+
+                  {c.subMetrics && c.subMetrics.length > 0 && (
+                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                      {c.subMetrics.map((sm) => {
+                        const toneClass =
+                          sm.tone === 'good'
+                            ? 'text-dl-vitality'
+                            : sm.tone === 'warn'
+                              ? 'text-dl-amber'
+                              : sm.tone === 'bad'
+                                ? 'text-dl-danger'
+                                : 'text-slate-200';
+                        return (
+                          <div
+                            key={sm.label}
+                            className="rounded bg-dl-panel/85 border border-dl-border/70 px-2 py-1 flex items-center justify-between gap-1.5 text-[10px]"
+                          >
+                            <span className="text-slate-400 truncate">{sm.label}</span>
+                            <span className={`font-mono font-semibold tabular-nums shrink-0 ${toneClass}`}>
+                              {sm.value}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <p className="text-xs text-slate-300 leading-relaxed">{c.desc}</p>
+
+                  {c.diagnosisFactors && c.diagnosisFactors.length > 0 && (
+                    <div className="rounded bg-dl-panel/70 border border-dl-border/60 px-2.5 py-1.5 space-y-1">
+                      <span className="block text-[10px] font-bold text-slate-300">
+                        {tx('多角的評価ポイント', 'Key Factors')}
+                      </span>
+                      <ul className="space-y-0.5 text-[10px] text-slate-300 leading-relaxed">
+                        {c.diagnosisFactors.map((factor, fIdx) => (
+                          <li key={fIdx} className="flex items-start gap-1.5">
+                            <span className="text-dl-amber shrink-0">▪</span>
+                            <span>{factor}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded bg-dl-panel/85 border-l-2 border-dl-spirit/80 px-2.5 py-2 space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
+                  <div>
+                    <span className="font-bold text-dl-spirit">{tx('次戦アクション: ', 'Next Action: ')}</span>
+                    {c.coachingTip}
+                  </div>
+                  {c.actionChecklist && c.actionChecklist.length > 0 && (
+                    <ul className="space-y-1 pt-1 border-t border-dl-border/50 text-[10px] text-slate-300">
+                      {c.actionChecklist.map((step, sIdx) => (
+                        <li key={sIdx} className="flex items-start gap-1.5">
+                          <Check className="w-3 h-3 text-dl-spirit shrink-0 mt-0.5" />
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Slot Loadout, Purchase Timeline & Item Build Evaluation */}
       {activeTab === 'build' && (
         <div className="space-y-4">
           {/* Primary Visual 9 Base + 3 Flex Slot Loadout */}
