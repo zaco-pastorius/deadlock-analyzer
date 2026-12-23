@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Clock,
   Crown,
+  Gift,
   GripVertical,
   Lock,
   RotateCcw,
@@ -13,6 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import type { BuildItem, ItemDictionaryEntry, MatchRecord } from '../types/deadlock';
+import {
+  BROKER_TIER_UNLOCK_MIN,
+  getBrokerImageUrl,
+  lookupBrokerHolidayItem,
+  type BrokerTier,
+} from '../data/brokerHolidayItems';
 import {
   computeSlotLoadout,
   MAX_FLEX_SLOTS,
@@ -101,23 +108,28 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
   const { lang, tx, isEn, formatItemName, formatPurposeTag, formatSlotLabel } = useI18n();
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
   const [inspectedSlotIdx, setInspectedSlotIdx] = useState<number | null>(null);
+  const [inspectedBrokerItem, setInspectedBrokerItem] = useState<BuildItem | null>(null);
   const [dragFromIdx, setDragFromIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [showObjEditor, setShowObjEditor] = useState(false);
 
   useEffect(() => {
     setInspectedSlotIdx(null);
+    setInspectedBrokerItem(null);
     setSelectedSlotIdx(null);
   }, [match.id]);
 
   useEffect(() => {
-    if (inspectedSlotIdx === null) return;
+    if (inspectedSlotIdx === null && !inspectedBrokerItem) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInspectedSlotIdx(null);
+      if (e.key === 'Escape') {
+        setInspectedSlotIdx(null);
+        setInspectedBrokerItem(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inspectedSlotIdx]);
+  }, [inspectedSlotIdx, inspectedBrokerItem]);
 
   const loadout = computeSlotLoadout(match);
   const baseCells = loadout.cells.slice(0, 9);
@@ -604,6 +616,74 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
         </div>
       </div>
 
+      {/* Holiday Broker Slots (0 Souls / Up to 4, shown only when match has Broker items) */}
+      {loadout.brokerItems.length > 0 && (
+        <div
+          id="broker-slots-section"
+          className="space-y-1.5 pt-2 border-t border-emerald-500/30"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
+            <span className="text-emerald-300 font-bold flex items-center gap-1">
+              <Gift className="w-3 h-3 text-rose-300" />
+              {tx(
+                'ブローカー専用枠 (ホリデー / 0ソウル)',
+                'BROKER SLOTS (Holiday / 0 Souls)'
+              )}
+            </span>
+            <span className="text-emerald-300/90 font-bold tabular-nums">
+              {loadout.brokerItems.length} / 4 {tx('装備中', 'filled')}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+            {loadout.brokerItems.map((it, idx) => {
+              const meta = lookupBrokerHolidayItem({
+                id: it.id,
+                className: it.className,
+                name: it.name,
+                enName: it.enName,
+              });
+              const cat = getSlotCategoryStyle(it.slot || meta?.slot);
+              const label = isEn
+                ? meta?.enName || it.enName || it.name
+                : meta?.jaName || formatItemName(it.name);
+              const tierNum = (meta?.tier || it.tier || 1) as BrokerTier;
+              const unlockMin =
+                tierNum >= 1 && tierNum <= 4 ? BROKER_TIER_UNLOCK_MIN[tierNum] : '';
+              return (
+                <button
+                  key={`broker-${it.id ?? it.name}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setInspectedSlotIdx(null);
+                    setInspectedBrokerItem(it);
+                  }}
+                  className={`rounded-lg border border-emerald-500/35 bg-gradient-to-br from-emerald-500/10 via-dl-panel to-rose-500/10 hover:brightness-110 px-2 py-2 flex items-center gap-2 text-left transition cursor-pointer min-w-0`}
+                >
+                  <ItemIcon
+                    itemMap={itemMap}
+                    itemId={it.id}
+                    name={label}
+                    imageUrl={meta ? getBrokerImageUrl(meta) : undefined}
+                    slot={it.slot || meta?.slot}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10.5px] font-bold text-white leading-tight truncate">
+                      {label}
+                    </div>
+                    <div className="flex items-center gap-1 mt-0.5 text-[9px] font-mono">
+                      <span className={cat.text}>T{tierNum}</span>
+                      {unlockMin && <span className="text-slate-400">{unlockMin}</span>}
+                      <span className="text-emerald-300 font-semibold">0</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Actionable Flex Feedback */}
       {loadout.emptyFlexUnlocked > 0 && loadout.activeCount > 0 && (
         <div className="rounded-md bg-dl-amber/10 border border-dl-amber/30 px-2.5 py-1.5 text-[11px] text-amber-200 leading-snug">
@@ -621,20 +701,30 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
       )}
 
       {/* Item Detail Modal / Popover on Tap */}
-      {inspectedCell && inspectedCell.item && (() => {
-        const it = inspectedCell.item;
-        const cat = getSlotCategoryStyle(it.slot);
+      {((inspectedCell && inspectedCell.item) || inspectedBrokerItem) && (() => {
+        const isBrokerModal = Boolean(inspectedBrokerItem);
+        const it = (inspectedBrokerItem || inspectedCell!.item!) as BuildItem;
+        const brokerMeta = isBrokerModal
+          ? lookupBrokerHolidayItem({
+              id: it.id,
+              className: it.className,
+              name: it.name,
+              enName: it.enName,
+            })
+          : null;
+        const cat = getSlotCategoryStyle(it.slot || brokerMeta?.slot);
         const info = getItemQuickTooltipInfo({
           name: it.name,
-          enName: it.enName,
-          slot: it.slot,
-          tier: it.tier,
-          cost: it.cost,
-          isActive: it.isActive,
+          enName: it.enName || brokerMeta?.enName,
+          slot: it.slot || brokerMeta?.slot,
+          tier: it.tier || brokerMeta?.tier,
+          cost: isBrokerModal ? 0 : it.cost,
+          isActive: it.isActive ?? brokerMeta?.isActive,
           lang,
         });
         const resolvedTier =
-          typeof it.tier === 'number' && it.tier >= 1
+          brokerMeta?.tier ??
+          (typeof it.tier === 'number' && it.tier >= 1
             ? it.tier
             : it.cost
               ? it.cost <= 800
@@ -644,13 +734,18 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                   : it.cost <= 3200
                     ? 3
                     : 4
-              : null;
-        const slotPositionLabel =
-          inspectedCell.zone === 'flex'
-            ? tx(`Flexスロット #${inspectedCell.flexNo}`, `Flex Slot #${inspectedCell.flexNo}`)
-            : tx(`基本スロット #${inspectedCell.index + 1}`, `Base Slot #${inspectedCell.index + 1}`);
+              : null);
+        const slotPositionLabel = isBrokerModal
+          ? tx('🎁 ホリデー・ブローカー専用枠', '🎁 Holiday Broker Slot')
+          : inspectedCell!.zone === 'flex'
+            ? tx(`Flexスロット #${inspectedCell!.flexNo}`, `Flex Slot #${inspectedCell!.flexNo}`)
+            : tx(`基本スロット #${inspectedCell!.index + 1}`, `Base Slot #${inspectedCell!.index + 1}`);
         const primaryTitle = isEn ? info.enName : info.jaName;
         const secondaryTitle = isEn ? (info.jaName !== info.enName ? info.jaName : '') : info.enName !== info.jaName ? info.enName : '';
+        const closeModal = () => {
+          setInspectedSlotIdx(null);
+          setInspectedBrokerItem(null);
+        };
 
         return (
           <div
@@ -659,7 +754,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
             aria-modal="true"
             aria-label={primaryTitle}
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-[2px]"
-            onClick={() => setInspectedSlotIdx(null)}
+            onClick={closeModal}
           >
             <div
               className="w-full max-w-md rounded-xl bg-dl-panel border border-dl-border shadow-2xl p-4 space-y-3"
@@ -671,7 +766,8 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     itemMap={itemMap}
                     itemId={it.id}
                     name={it.name}
-                    slot={it.slot}
+                    imageUrl={brokerMeta ? getBrokerImageUrl(brokerMeta) : undefined}
+                    slot={it.slot || brokerMeta?.slot}
                     size="md"
                   />
                   <div className="min-w-0">
@@ -683,7 +779,11 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                         {secondaryTitle}
                       </p>
                     )}
-                    <p className="text-[10px] font-mono text-dl-amberLight mt-0.5">
+                    <p
+                      className={`text-[10px] font-mono mt-0.5 ${
+                        isBrokerModal ? 'text-emerald-300' : 'text-dl-amberLight'
+                      }`}
+                    >
                       {slotPositionLabel}
                     </p>
                   </div>
@@ -692,7 +792,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                   id="btn-close-slot-detail"
                   type="button"
                   aria-label={tx('閉じる', 'Close')}
-                  onClick={() => setInspectedSlotIdx(null)}
+                  onClick={closeModal}
                   className="p-1.5 rounded-lg bg-dl-card border border-dl-border text-slate-300 hover:text-white cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
@@ -700,9 +800,9 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
-                {it.slot && (
+                {(it.slot || brokerMeta?.slot) && (
                   <span className={`px-2 py-0.5 rounded border font-semibold ${cat.border} ${cat.bg} ${cat.text}`}>
-                    {formatSlotLabel(it.slot)}
+                    {formatSlotLabel(it.slot || brokerMeta?.slot || '')}
                   </span>
                 )}
                 {resolvedTier !== null && (
@@ -710,10 +810,17 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     Tier {resolvedTier}
                   </span>
                 )}
-                {typeof it.cost === 'number' && it.cost > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-dl-card border border-dl-amber/35 text-dl-amber font-bold">
-                    {it.cost.toLocaleString()} {tx('ソウル', 'Souls')}
+                {isBrokerModal ? (
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-bold">
+                    {tx('🎁 0ソウル (ブローカー枠)', '🎁 0 Souls (Broker)')}
                   </span>
+                ) : (
+                  typeof it.cost === 'number' &&
+                  it.cost > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-dl-card border border-dl-amber/35 text-dl-amber font-bold">
+                      {it.cost.toLocaleString()} {tx('ソウル', 'Souls')}
+                    </span>
+                  )
                 )}
                 {(it.isActive || info.tags.includes('アクティブ')) && (
                   <span className="px-2 py-0.5 rounded bg-dl-spirit/15 border border-dl-spirit/35 text-dl-spirit font-semibold">
@@ -747,18 +854,18 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed">{info.summary}</p>
                 <p className="text-[10px] text-slate-400 font-mono">
-                  {tx('購入目安:', 'Typical timing:')} {info.buyTiming}
+                  {tx('取得目安:', 'Typical timing:')} {info.buyTiming}
                 </p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
-                {canEdit && (
+                {canEdit && !isBrokerModal && inspectedCell && (
                   <button
                     id="btn-slot-start-move"
                     type="button"
                     onClick={() => {
                       setSelectedSlotIdx(inspectedCell.index);
-                      setInspectedSlotIdx(null);
+                      closeModal();
                     }}
                     className="px-3 py-1.5 rounded-lg bg-dl-amber text-black text-xs font-bold hover:bg-dl-amberLight transition inline-flex items-center gap-1.5 cursor-pointer"
                   >
@@ -768,7 +875,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => setInspectedSlotIdx(null)}
+                  onClick={closeModal}
                   className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border text-xs font-semibold text-slate-200 hover:text-white transition cursor-pointer"
                 >
                   {tx('閉じる', 'Close')}

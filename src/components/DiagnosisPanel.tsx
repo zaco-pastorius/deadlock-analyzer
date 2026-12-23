@@ -1699,11 +1699,15 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 >
                                   {item.name}
                                 </span>
-                                {item.cost > 0 && (
+                                {item.isBroker ? (
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-semibold shrink-0">
+                                    {tx('🎁 0ソウル', '🎁 Broker (0)')}
+                                  </span>
+                                ) : item.cost > 0 ? (
                                   <span className="text-[10px] font-mono tabular-nums text-slate-400 shrink-0">
                                     {item.cost.toLocaleString()}
                                   </span>
-                                )}
+                                ) : null}
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {item.tier > 0 && (

@@ -4,6 +4,10 @@ import type {
   ItemGuideStat,
   ItemPurposeTag,
 } from '../types/deadlock';
+import {
+  BROKER_TIER_UNLOCK_MIN,
+  lookupBrokerHolidayItem,
+} from '../data/brokerHolidayItems';
 
 export interface RawItemPropertyLike {
   value?: string | number;
@@ -1973,6 +1977,29 @@ export function getItemQuickTooltipInfo(params: {
 
   const enName = (params.enName && params.enName.trim()) || extractedEn || rawName;
   const jaName = extractedJa || enName;
+  const brokerHit = lookupBrokerHolidayItem({ name: rawName, enName });
+  if (brokerHit) {
+    const tags: ItemPurposeTag[] = brokerHit.isActive ? ['アクティブ'] : [];
+    const unlockMin = BROKER_TIER_UNLOCK_MIN[brokerHit.tier];
+    if (params.lang === 'en') {
+      const catchPart = brokerHit.catchEn ? ` Catch: ${brokerHit.catchEn}` : '';
+      return {
+        jaName: brokerHit.jaName,
+        enName: brokerHit.enName,
+        summary: `${brokerHit.enSummary} (${brokerHit.statsEn})${catchPart}`,
+        buyTiming: `${unlockMin} (Tier ${brokerHit.tier} · Holiday Broker, 0 Souls)`,
+        tags,
+      };
+    }
+    const catchPart = brokerHit.catchJa ? ` ※注意: ${brokerHit.catchJa}` : '';
+    return {
+      jaName: brokerHit.jaName,
+      enName: brokerHit.enName,
+      summary: `${brokerHit.jaSummary}（${brokerHit.statsJa}）${catchPart}`,
+      buyTiming: `${unlockMin}（Tier ${brokerHit.tier} · ブローカー無料枠 / 0ソウル）`,
+      tags,
+    };
+  }
   const key = enName.toLowerCase().trim();
   const curated = CURATED_GUIDE_BY_EN_NAME[key];
 

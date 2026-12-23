@@ -1,4 +1,5 @@
 import type { BuildItem, MatchEvaluation, MatchItemEntry, MatchRecord } from '../types/deadlock';
+import { isBrokerHolidayItem } from '../data/brokerHolidayItems';
 
 /** Number of always-available item slots. */
 export const BASE_SLOT_COUNT = 9;
@@ -94,12 +95,30 @@ export function toBuildItem(entry: MatchItemEntry): BuildItem | null {
   return entry && entry.name ? entry : null;
 }
 
+export function getBrokerBuildItems(m: Pick<MatchRecord, 'items'>): BuildItem[] {
+  const list = Array.isArray(m.items) ? m.items : [];
+  const out: BuildItem[] = [];
+  for (const e of list) {
+    const it = toBuildItem(e);
+    if (!it || it.sold) continue;
+    if (!isBrokerHolidayItem(it)) continue;
+    out.push(it);
+  }
+  return out.sort((a, b) => {
+    const ta = a.tier ?? 99;
+    const tb = b.tier ?? 99;
+    if (ta !== tb) return ta - tb;
+    return (a.buyTimeS ?? 999999) - (b.buyTimeS ?? 999999);
+  });
+}
+
 export function getActiveBuildItems(m: Pick<MatchRecord, 'items'>): BuildItem[] {
   const list = Array.isArray(m.items) ? m.items : [];
   const out: BuildItem[] = [];
   for (const e of list) {
     const it = toBuildItem(e);
     if (!it || it.sold) continue;
+    if (isBrokerHolidayItem(it)) continue;
     out.push(it);
   }
   return out;
@@ -130,6 +149,7 @@ export interface SlotLoadout {
   flexSlots: number;
   inferred: boolean;
   overflow: BuildItem[];
+  brokerItems: BuildItem[];
   activeCount: number;
   emptyBase: number;
   emptyFlexUnlocked: number;
@@ -145,6 +165,7 @@ function defaultOrder(items: BuildItem[]): BuildItem[] {
 export function computeSlotLoadout(m: MatchRecord): SlotLoadout {
   const { flexSlots, inferred } = resolveFlexSlots(m);
   const active = getActiveBuildItems(m);
+  const brokerItems = getBrokerBuildItems(m);
   const times = Array.isArray(m.walkerDestroyTimesS) ? m.walkerDestroyTimesS : [];
 
   const cells: SlotCell[] = Array.from({ length: TOTAL_SLOT_COUNT }, (_, i) => {
@@ -194,6 +215,7 @@ export function computeSlotLoadout(m: MatchRecord): SlotLoadout {
     flexSlots,
     inferred,
     overflow,
+    brokerItems,
     activeCount: active.length,
     emptyBase: baseCells.filter((c) => !c.item).length,
     emptyFlexUnlocked: flexCells.filter((c) => !c.item).length,

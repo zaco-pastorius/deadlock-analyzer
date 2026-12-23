@@ -2557,3 +2557,63 @@ test('isItemUsableByHero blocks unpurchasable/incompatible items across static r
   }
 });
 
+test('evaluateItemBuild, computeBuildTimeline, and buildCoachingPrompt isolate 0-soul Holiday Broker items', () => {
+  const match: MatchRecord = {
+    id: 'broker-iso-1',
+    matchId: '888',
+    accountId: 'me',
+    heroId: 25,
+    hero: 'ウォーデン (Warden)',
+    result: 'Win',
+    orderIndex: 1,
+    timestamp: Date.now(),
+    durationSec: 36 * 60,
+    duration: 36,
+    kills: 8,
+    deaths: 3,
+    assists: 10,
+    souls: 36000,
+    lastHits: 150,
+    denies: 5,
+    playerDamage: 32000,
+    objectiveDamage: 9000,
+    healing: 4000,
+    walkerKills: 3,
+    items: [
+      { id: 101, name: 'モンスターラウンド (Monster Rounds)', slot: 'weapon', tier: 1, cost: 800, buyTimeS: 120 },
+      { id: 102, name: 'アクティブ・リロード (Active Reload)', slot: 'weapon', tier: 2, cost: 1600, buyTimeS: 700 },
+      { id: 103, name: 'アルケミカルファイア (Alchemical Fire)', slot: 'weapon', tier: 3, cost: 3200, buyTimeS: 1320, isActive: true },
+      { id: 104, name: 'リーチ (Leech)', slot: 'vitality', tier: 4, cost: 6400, buyTimeS: 1860 },
+      // Broker gifts acquired earlier with placeholder costs passed in to verify cost=0 enforcement
+      { id: 1761002877, name: '石炭のかたまり (Lump of Coal)', className: 'upgrade_lump_of_coal', slot: 'weapon', tier: 1, cost: 800, isActive: true, buyTimeS: 420 },
+      { id: 471745408, name: 'シークレットサンタ (Secret Santa)', className: 'upgrade_secret_santa', slot: 'weapon', tier: 3, cost: 3200, buyTimeS: 1020 },
+      { id: 2090559952, name: 'スノードームを振れ (Shake The Globe)', className: 'upgrade_shake_the_globe', slot: 'spirit', tier: 4, cost: 6400, isActive: true, buyTimeS: 1500 },
+    ],
+    memo: '',
+    date: '2026/12/23',
+  };
+
+  const buildEval = evaluateItemBuild(match);
+  assert.equal(buildEval.totalEquippedCost, 800 + 1600 + 3200 + 6400);
+  assert.equal(buildEval.equippedCount, 4);
+  assert.equal(buildEval.slotSpend.spirit, 0);
+  assert.ok(
+    !buildEval.lateGameReplacements.some((r) => r.currentItemName.includes('石炭のかたまり')),
+    'Broker items must never appear in lateGameReplacements'
+  );
+
+  const timeline = computeBuildTimeline(match);
+  const coalItem = timeline.phases.flatMap((p) => p.items).find((it) => it.itemId === 1761002877);
+  assert.ok(coalItem?.isBroker);
+  assert.equal(coalItem?.cost, 0);
+  const t3Milestone = timeline.milestones.find((ms) => ms.label.includes('Tier3'));
+  assert.equal(t3Milestone?.timeS, 1320, 'T3 milestone must come from shop purchase, not free Broker gift');
+  const t4Milestone = timeline.milestones.find((ms) => ms.label.includes('Tier4'));
+  assert.equal(t4Milestone?.timeS, 1860, 'T4 milestone must come from shop purchase, not free Broker gift');
+
+  const prompt = buildCoachingPrompt(match, evaluateMatch(match), buildEval);
+  assert.match(prompt, /ホリデー・ブローカー枠\(0ソウル別枠\):.*石炭のかたまり/);
+  assert.ok(!/最終所持ビルド:.*石炭のかたまり/.test(prompt));
+});
+
+

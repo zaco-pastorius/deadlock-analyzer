@@ -5,6 +5,7 @@ import {
   BookOpen,
   Clock,
   Flame,
+  Gift,
   Loader2,
   RefreshCw,
   Search,
@@ -26,6 +27,7 @@ import { fetchAllItemGuidesFromApi } from '../utils/deadlockApi';
 import { formatSecondsMMSS } from '../utils/deadlockLogic';
 import { ItemIcon } from './DeadlockIcons';
 import { Spike4800BuildsSection } from './Spike4800BuildsSection';
+import { BrokerHolidayItemsSection } from './BrokerHolidayItemsSection';
 import { useI18n, type Language } from '../i18n';
 
 interface ItemEncyclopediaViewProps {
@@ -206,13 +208,25 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
   const [isLoading, setIsLoading] = useState<boolean>(() => cachedItemGuidesMemory === null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [subTab, setSubTab] = useState<'catalog' | 'builds4800'>(() => {
+  const [subTab, setSubTab] = useState<'catalog' | 'broker' | 'builds4800'>(() => {
     if (typeof window !== 'undefined') {
-      const sub = new URLSearchParams(window.location.search).get('sub');
+      const sub = new URLSearchParams(window.location.search).get('sub')?.toLowerCase();
+      if (sub === 'broker') return 'broker';
       if (sub === '4800') return 'builds4800';
     }
     return 'catalog';
   });
+
+  const handleSelectSubTab = (next: 'catalog' | 'broker' | 'builds4800') => {
+    setSubTab(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (next === 'broker') url.searchParams.set('sub', 'broker');
+      else if (next === 'builds4800') url.searchParams.set('sub', '4800');
+      else url.searchParams.delete('sub');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
+  };
 
   const [slotFilter, setSlotFilter] = useState<SlotFilter>('ALL');
   const [tierFilter, setTierFilter] = useState<TierFilter>('STD');
@@ -657,7 +671,7 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
             type="button"
             role="tab"
             aria-selected={subTab === 'catalog'}
-            onClick={() => setSubTab('catalog')}
+            onClick={() => handleSelectSubTab('catalog')}
             className={`px-3.5 py-2 rounded-lg border text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
               subTab === 'catalog'
                 ? 'bg-dl-amber text-black border-dl-amber'
@@ -672,11 +686,36 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
           </button>
 
           <button
+            id="items-subtab-broker"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'broker'}
+            onClick={() => handleSelectSubTab('broker')}
+            className={`px-3.5 py-2 rounded-lg border text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+              subTab === 'broker'
+                ? 'bg-emerald-400 text-black border-emerald-400'
+                : 'bg-emerald-500/10 border-emerald-400/45 text-emerald-200 hover:bg-emerald-500/20 hover:text-white'
+            }`}
+          >
+            <Gift className={`w-3.5 h-3.5 ${subTab === 'broker' ? 'text-black' : 'text-rose-300'}`} />
+            <span>{tx('ブローカー限定67種', 'Holiday Broker (67)')}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                subTab === 'broker'
+                  ? 'bg-black/20 text-black'
+                  : 'bg-rose-500/25 text-rose-200'
+              }`}
+            >
+              {tx('期間限定', 'Limited')}
+            </span>
+          </button>
+
+          <button
             id="items-subtab-builds4800"
             type="button"
             role="tab"
             aria-selected={subTab === 'builds4800'}
-            onClick={() => setSubTab('builds4800')}
+            onClick={() => handleSelectSubTab('builds4800')}
             className={`px-3.5 py-2 rounded-lg border text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
               subTab === 'builds4800'
                 ? 'bg-dl-amber text-black border-dl-amber'
@@ -689,14 +728,16 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
         </div>
 
         {/* Status / Error */}
-        {loadError && (
+        {loadError && subTab !== 'broker' && (
           <div className="rounded-lg bg-dl-danger/10 border border-dl-danger/40 px-3.5 py-2.5 text-xs text-dl-danger flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 shrink-0" />
             <span>{loadError}</span>
           </div>
         )}
 
-        {isLoading && items.length === 0 ? (
+        {subTab === 'broker' ? (
+          <BrokerHolidayItemsSection />
+        ) : isLoading && items.length === 0 ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400 text-xs">
             <Loader2 className="w-6 h-6 animate-spin text-dl-amber" />
             <span>

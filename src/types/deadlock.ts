@@ -15,6 +15,7 @@ export interface BuildItem {
   soldTimeS?: number | null;
   sold?: boolean;
   upgraded?: boolean;
+  isBroker?: boolean;
 }
 
 export type MatchItemEntry = string | BuildItem;
@@ -45,6 +46,7 @@ export interface ItemDictionaryEntry {
   imageUrl?: string;
   disabled?: boolean;
   shopable?: boolean;
+  isBroker?: boolean;
 }
 
 export interface MatchTimeSnapshot {
@@ -443,6 +445,7 @@ export interface BuildTimelineItem {
   soldTimeS: number | null;
   status: 'active' | 'upgraded' | 'sold';
   isActive: boolean;
+  isBroker?: boolean;
 }
 
 export interface BuildTimelinePhase {

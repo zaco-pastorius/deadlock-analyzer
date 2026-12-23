@@ -156,6 +156,18 @@ test('rewriteHtmlForSeo rewrites title, canonical, hreflang, and OGP per route a
   assert.match(guideEn, /<html lang="en"/);
   assert.match(guideEn, /<title>Deadlock Match Analyzer User Guide, Metrics &amp; FAQ/);
   assert.match(guideEn, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide\?lang=en" \/>/);
+
+  const brokerJa = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/items?sub=broker'));
+  assert.match(brokerJa, /<html lang="ja"/);
+  assert.match(brokerJa, /ホリデー・ブローカー限定67種/);
+  assert.match(brokerJa, /<link rel="canonical" href="https:\/\/dlaz\.win\/items\?sub=broker" \/>/);
+
+  const brokerEn = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/items?sub=broker&lang=en'));
+  assert.match(brokerEn, /<html lang="en"/);
+  assert.match(brokerEn, /<title>Deadlock Holiday Broker Items \(All 67 Free Gifts\)/);
+  assert.match(brokerEn, /<link rel="canonical" href="https:\/\/dlaz\.win\/items\?lang=en&amp;sub=broker" \/>/);
+  assert.ok(!/[\u3040-\u30ff\u3400-\u9faf]/.test(brokerEn.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || ''));
+  assert.ok(!/[\u3040-\u30ff\u3400-\u9faf]/.test(brokerEn.match(/og:description" content="([^"]*)"/i)?.[1] || ''));
 });
 
 test('worker rewrites HTML responses for /meta, /items, /macro, /guide', async () => {

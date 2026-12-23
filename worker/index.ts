@@ -88,10 +88,45 @@ function escapeHtml(value: string): string {
 export function rewriteHtmlForSeo(html: string, url: URL): string {
   const page = resolvePageFromLocation(url.pathname, url.search);
   const lang: SeoLang = url.searchParams.get('lang')?.toLowerCase() === 'en' ? 'en' : 'ja';
-  const meta = ROUTE_SEO_MAP[page][lang];
-  const canonicalUrl = buildPageUrl(page, lang);
-  const jaUrl = buildPageUrl(page, 'ja');
-  const enUrl = buildPageUrl(page, 'en');
+  const isBrokerSub = page === 'items' && url.searchParams.get('sub')?.toLowerCase() === 'broker';
+  const baseMeta = ROUTE_SEO_MAP[page][lang];
+  const meta = isBrokerSub
+    ? lang === 'en'
+      ? {
+          title: 'Deadlock Holiday Broker Items (All 67 Free Gifts) | Deadlock Analyzer',
+          description:
+            'Complete guide to all 67 free Holiday Broker items from Deadlock December 2026 update. Check 7/14/21/28 min unlock tiers, stats, drawbacks, Secret Santa & Street Brawl exclusions.',
+          ogTitle: 'Deadlock Holiday Broker Guide — All 67 Free Items',
+          ogDescription:
+            'Filter all 67 Broker items by tier (7/14/21/28m), slot, active/passive, and catches. Includes Secret Santa & Ghost mechanics FAQ.',
+          noscriptHeading: 'Deadlock Holiday Broker Items Guide (All 67 Items)',
+          noscriptSummary:
+            'Browse all 67 free Holiday Broker items from the December 2026 update with 7/14/21/28-minute unlock schedules, stats, drawbacks, and mechanics FAQ.',
+        }
+      : {
+          title: '【Deadlock】ホリデー・ブローカー限定67種 全効果・代償一覧（日英対応） | Deadlock 戦績アナライザー',
+          description:
+            '2026年クリスマスアプデ「The Broker Arrives」の全67種無料アイテムを日本語完全解説。7/14/21/28分解放ティア・数値・注意点・シークレットサンタ対策・Street Brawl対象外11種まで検索可能。',
+          ogTitle: 'Deadlock ブローカー限定67種 全アイテム日英図鑑',
+          ogDescription:
+            'クリスマスアプデの0ソウル無料アイテム67種を解放時間・カテゴリ・効果・代償付きで検索！ショップロックや赤点滅マップのFAQも収録。',
+          noscriptHeading: 'Deadlock ホリデー・ブローカー限定アイテム図鑑（全67種）',
+          noscriptSummary:
+            '2026年クリスマスアプデで登場した全67種の0ソウル無料アイテムを、解放時間（7/14/21/28分）・カテゴリ・効果・注意点・FAQ付きで解説しています。',
+        }
+    : baseMeta;
+  const canonicalBase = buildPageUrl(page, lang);
+  const jaBase = buildPageUrl(page, 'ja');
+  const enBase = buildPageUrl(page, 'en');
+  const appendSub = (u: string) => {
+    if (!isBrokerSub) return u;
+    const parsed = new URL(u);
+    parsed.searchParams.set('sub', 'broker');
+    return parsed.toString();
+  };
+  const canonicalUrl = appendSub(canonicalBase);
+  const jaUrl = appendSub(jaBase);
+  const enUrl = appendSub(enBase);
 
   return html
     .replace(/<html\s+lang="[^"]*"/i, `<html lang="${lang}"`)

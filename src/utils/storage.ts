@@ -23,7 +23,7 @@ export const HERO_CACHE_KEY = 'deadlock_hero_dictionary_v6';
 export const HERO_IMAGE_CACHE_KEY = 'deadlock_hero_images_v1';
 export const HERO_STATS_STORAGE_KEY = 'deadlock_hero_stats_v1';
 export const HERO_ITEM_STATS_STORAGE_KEY = 'deadlock_hero_item_stats_v1';
-export const ITEM_CACHE_KEY = 'deadlock_item_dictionary_v4';
+export const ITEM_CACHE_KEY = 'deadlock_item_dictionary_v5';
 export const ACCOUNT_ID_KEY = 'deadlock_last_steam_id_v1';
 
 export function loadHeroStatsCache(): Record<number, HeroCommunityBenchmark> {
@@ -136,6 +136,9 @@ export function saveItemCache(map: Record<string, ItemDictionaryEntry>): void {
         isUpgrade: v.isUpgrade,
         isActive: v.isActive,
         imageUrl: v.imageUrl,
+        disabled: v.disabled || undefined,
+        shopable: v.shopable === false ? false : undefined,
+        isBroker: v.isBroker || undefined,
       };
     }
     localStorage.setItem(ITEM_CACHE_KEY, JSON.stringify(compact));
@@ -185,8 +188,9 @@ export function reResolveMatches(
                 className: info.className,
                 slot: info.slot || '',
                 tier: info.tier,
-                cost: info.cost || 0,
+                cost: info.isBroker ? 0 : info.cost || 0,
                 isActive: info.isActive,
+                isBroker: info.isBroker || undefined,
               };
             }
           }

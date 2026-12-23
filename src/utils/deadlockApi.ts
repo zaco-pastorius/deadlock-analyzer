@@ -5,6 +5,11 @@ import {
   parseRawHeroStatToBenchmark,
   type RawHeroStatApiRow,
 } from '../data/heroProfiles';
+import {
+  getBrokerImageUrl,
+  isBrokerHolidayItem,
+  lookupBrokerHolidayItem,
+} from '../data/brokerHolidayItems';
 import type {
   HeroCommunityBenchmark,
   HeroItemStatEntry,
@@ -259,7 +264,7 @@ export async function fetchHeroPopularItemsFromApi(params: {
       const matches = Number(row?.matches || 0);
       if (!itemId || matches <= 0) continue;
       const dict = lookupItemInCache(itemId, itemMap);
-      if (!dict || !dict.isUpgrade) continue;
+      if (!dict || !dict.isUpgrade || dict.isBroker) continue;
 
       const wins = Number(row?.wins || 0);
       const winRatePct = Number(((wins / matches) * 100).toFixed(1));
@@ -457,37 +462,10 @@ export async function syncItemDictionaryFromApi(
   for (const id of allIds) {
     const ja = jaById.get(id);
     const en = enById.get(id);
+    const className = ja?.class_name || en?.class_name || '';
     const rawSlot = String(ja?.item_slot_type || en?.item_slot_type || ja?.slot_type || en?.slot_type || '').toLowerCase();
 
-    const enRawName = (en?.name || '').trim();
-    const enDisplay = enRawName && !isRawClassName(enRawName)
-      ? enRawName
-      : prettifyClassName(en?.class_name || ja?.class_name);
-
-    const jaRawName = (ja?.name || '').trim();
-    const jaValid = jaRawName && !isRawClassName(jaRawName);
-
-    let displayName = '';
-    if (jaValid && enDisplay && jaRawName.toLowerCase() !== enDisplay.toLowerCase()) {
-      displayName = `${jaRawName} (${enDisplay})`;
-    } else if (jaValid) {
-      displayName = jaRawName;
-    } else {
-      displayName = enDisplay || prettifyClassName(ja?.class_name || en?.class_name);
-    }
-
-    if (!displayName) continue;
-
-    const rawCost = Number(ja?.cost ?? en?.cost ?? 0);
-    const rawTier = Number(ja?.item_tier ?? en?.item_tier ?? 0) || (rawCost >= 6400 ? 4 : rawCost >= 3200 ? 3 : rawCost >= 1600 ? 2 : rawCost >= 800 ? 1 : 0);
-    const rawActive = Boolean(
-      ja?.is_active_item ??
-        en?.is_active_item ??
-        ((ja?.activation || en?.activation || '').toLowerCase() !== '' &&
-          (ja?.activation || en?.activation || '').toLowerCase() !== 'passive')
-    );
-
-    const imageUrl =
+    const imageUrlRaw =
       ja?.shop_image_webp ||
       en?.shop_image_webp ||
       ja?.image_webp ||
@@ -498,15 +476,54 @@ export async function syncItemDictionaryFromApi(
       en?.image ||
       undefined;
 
+    const isBroker = isBrokerHolidayItem({ id, className, imageUrl: imageUrlRaw });
+    const brokerMeta = isBroker ? lookupBrokerHolidayItem({ id, className }) : null;
+
+    const enRawName = (en?.name || '').trim();
+    const enDisplay =
+      enRawName && !isRawClassName(enRawName)
+        ? enRawName
+        : brokerMeta?.enName || prettifyClassName(en?.class_name || ja?.class_name);
+
+    const jaRawName = (ja?.name || '').trim();
+    const jaValid = jaRawName && !isRawClassName(jaRawName);
+    const resolvedJa = jaValid ? jaRawName : brokerMeta?.jaName || '';
+
+    let displayName = '';
+    if (resolvedJa && enDisplay && resolvedJa.toLowerCase() !== enDisplay.toLowerCase()) {
+      displayName = `${resolvedJa} (${enDisplay})`;
+    } else if (resolvedJa) {
+      displayName = resolvedJa;
+    } else {
+      displayName = enDisplay || prettifyClassName(className);
+    }
+
+    if (!displayName) continue;
+
+    const rawCost = isBroker ? 0 : Number(ja?.cost ?? en?.cost ?? 0);
+    const rawTier =
+      Number(ja?.item_tier ?? en?.item_tier ?? 0) ||
+      brokerMeta?.tier ||
+      (rawCost >= 6400 ? 4 : rawCost >= 3200 ? 3 : rawCost >= 1600 ? 2 : rawCost >= 800 ? 1 : 0);
+    const rawActive = Boolean(
+      ja?.is_active_item ??
+        en?.is_active_item ??
+        brokerMeta?.isActive ??
+        ((ja?.activation || en?.activation || '').toLowerCase() !== '' &&
+          (ja?.activation || en?.activation || '').toLowerCase() !== 'passive')
+    );
+
+    const imageUrl = imageUrlRaw || (brokerMeta ? getBrokerImageUrl(brokerMeta) : undefined);
+
     const rawDisabled = Boolean(ja?.disabled ?? en?.disabled ?? false);
     const rawShopable = (ja?.shopable ?? en?.shopable) !== false;
 
     const entry: ItemDictionaryEntry = {
       name: displayName,
       enName: enDisplay || undefined,
-      className: ja?.class_name || en?.class_name || '',
+      className,
       type: 'upgrade',
-      slot: rawSlot,
+      slot: rawSlot || brokerMeta?.slot || '',
       tier: rawTier || undefined,
       cost: rawCost,
       isUpgrade: true,
@@ -514,6 +531,7 @@ export async function syncItemDictionaryFromApi(
       imageUrl,
       disabled: rawDisabled || undefined,
       shopable: rawShopable,
+      isBroker: isBroker || undefined,
     };
 
     nextMap[String(id)] = entry;
@@ -571,22 +589,7 @@ export async function resolveMissingItemIdsFromApi(
         const rawType = String(src.type || '').toLowerCase();
         const rawSlot = String(src.item_slot_type || src.slot_type || '').toLowerCase();
         const isUpgrade = rawType === 'upgrade';
-        const enName = (en?.name && !isRawClassName(en.name) ? en.name : prettifyClassName(src.class_name)) || '';
-        const jaName = ja?.name && !isRawClassName(ja.name) ? ja.name : '';
-        const name = jaName && enName && jaName.toLowerCase() !== enName.toLowerCase()
-          ? `${jaName} (${enName})`
-          : jaName || enName;
-        if (!name) return;
-
-        const rawCost = Number(src.cost || 0);
-        const rawTier = Number(src.item_tier || 0) || (rawCost >= 6400 ? 4 : rawCost >= 3200 ? 3 : rawCost >= 1600 ? 2 : rawCost >= 800 ? 1 : 0);
-        const rawActive = Boolean(
-          src.is_active_item ??
-            ((src.activation || '').toLowerCase() !== '' &&
-              (src.activation || '').toLowerCase() !== 'passive')
-        );
-
-        const imageUrl =
+        const imageUrlRaw =
           ja?.shop_image_webp ||
           en?.shop_image_webp ||
           ja?.image_webp ||
@@ -596,18 +599,51 @@ export async function resolveMissingItemIdsFromApi(
           ja?.image ||
           en?.image ||
           undefined;
+        const isBroker = isBrokerHolidayItem({
+          id,
+          className: src.class_name,
+          imageUrl: imageUrlRaw,
+        });
+        const brokerMeta = isBroker
+          ? lookupBrokerHolidayItem({ id, className: src.class_name })
+          : null;
+        const enName =
+          (en?.name && !isRawClassName(en.name)
+            ? en.name
+            : brokerMeta?.enName || prettifyClassName(src.class_name)) || '';
+        const jaName =
+          ja?.name && !isRawClassName(ja.name) ? ja.name : brokerMeta?.jaName || '';
+        const name = jaName && enName && jaName.toLowerCase() !== enName.toLowerCase()
+          ? `${jaName} (${enName})`
+          : jaName || enName;
+        if (!name) return;
+
+        const rawCost = isBroker ? 0 : Number(src.cost || 0);
+        const rawTier =
+          Number(src.item_tier || 0) ||
+          brokerMeta?.tier ||
+          (rawCost >= 6400 ? 4 : rawCost >= 3200 ? 3 : rawCost >= 1600 ? 2 : rawCost >= 800 ? 1 : 0);
+        const rawActive = Boolean(
+          src.is_active_item ??
+            brokerMeta?.isActive ??
+            ((src.activation || '').toLowerCase() !== '' &&
+              (src.activation || '').toLowerCase() !== 'passive')
+        );
+
+        const imageUrl = imageUrlRaw || (brokerMeta ? getBrokerImageUrl(brokerMeta) : undefined);
 
         const entry: ItemDictionaryEntry = {
           name,
           enName: enName || undefined,
           className: src.class_name || '',
           type: rawType,
-          slot: rawSlot,
+          slot: rawSlot || brokerMeta?.slot || '',
           tier: rawTier || undefined,
           cost: rawCost,
           isUpgrade,
           isActive: rawActive,
           imageUrl,
+          isBroker: isBroker || undefined,
         };
         updated[id] = entry;
         updated[String(Number(id) >>> 0)] = entry;
@@ -1317,6 +1353,19 @@ export async function fetchAllItemGuidesFromApi(): Promise<ItemGuideEntry[]> {
     const isShopable = (ja?.shopable ?? en?.shopable) !== false;
     if (isDisabled || !isShopable) continue;
 
+    const className = (ja?.class_name || en?.class_name || '').trim();
+    const probeImageUrl =
+      ja?.shop_image_webp ||
+      en?.shop_image_webp ||
+      ja?.image_webp ||
+      en?.image_webp ||
+      ja?.shop_image ||
+      en?.shop_image ||
+      ja?.image ||
+      en?.image ||
+      undefined;
+    if (isBrokerHolidayItem({ id, className, imageUrl: probeImageUrl })) continue;
+
     const rawSlot = String(ja?.item_slot_type || en?.item_slot_type || ja?.slot_type || en?.slot_type || '').toLowerCase();
     const slot: 'weapon' | 'vitality' | 'spirit' =
       rawSlot === 'vitality' || rawSlot === 'mods_armor'
@@ -1324,8 +1373,6 @@ export async function fetchAllItemGuidesFromApi(): Promise<ItemGuideEntry[]> {
         : rawSlot === 'spirit' || rawSlot === 'mods_tech'
           ? 'spirit'
           : 'weapon';
-
-    const className = (ja?.class_name || en?.class_name || '').trim();
     const enRawName = (en?.name || '').trim();
     const enName =
       enRawName && !isRawClassName(enRawName) ? enRawName : prettifyClassName(className);

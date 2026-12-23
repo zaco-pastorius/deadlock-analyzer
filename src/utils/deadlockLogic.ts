@@ -1,5 +1,6 @@
 import { BUILTIN_HERO_ID_MAP, HERO_ALIAS_MAP } from '../data/heroes';
 import { getHeroCommunityBenchmark, getHeroRoleProfile, resolveBuiltinHeroId } from '../data/heroProfiles';
+import { isBrokerHolidayItem, lookupBrokerHolidayItem } from '../data/brokerHolidayItems';
 import { summarizeObjectivesForPrompt } from './objectives';
 import type {
   BuildCorrectnessPillar,
@@ -509,9 +510,25 @@ export function extractPurchasedItems(
     const isSold = soldTimeS !== null;
     const isUpgraded = isSold && isObj && entry.flags === 1;
 
+    const entryClassName = info?.className || (isObj ? entry.class_name : undefined);
+    const isBroker = Boolean(
+      info?.isBroker ||
+        isBrokerHolidayItem({
+          id,
+          className: entryClassName,
+          imageUrl: info?.imageUrl,
+        })
+    );
+    const brokerMeta = isBroker
+      ? lookupBrokerHolidayItem({ id, className: entryClassName })
+      : null;
+
     const rawFallbackName = isObj ? entry.item_name || entry.name || prettifyClassName(entry.class_name) : '';
     const displayName =
-      info?.name ||
+      (brokerMeta && (!info || isRawClassName(info.name))
+        ? `${brokerMeta.jaName} (${brokerMeta.enName})`
+        : info?.name) ||
+      (brokerMeta ? `${brokerMeta.jaName} (${brokerMeta.enName})` : '') ||
       (rawFallbackName && !isRawClassName(rawFallbackName) ? rawFallbackName : '') ||
       `Item #${id}`;
 
@@ -522,16 +539,17 @@ export function extractPurchasedItems(
     resolved.push({
       id,
       name: displayName,
-      enName: info?.enName,
-      className: info?.className || (isObj ? entry.class_name : undefined),
-      slot: info?.slot || '',
-      tier: info?.tier,
-      cost: info?.cost || 0,
-      isActive: info?.isActive,
+      enName: info?.enName || brokerMeta?.enName,
+      className: entryClassName,
+      slot: info?.slot || brokerMeta?.slot || '',
+      tier: info?.tier || brokerMeta?.tier,
+      cost: isBroker ? 0 : info?.cost || 0,
+      isActive: info?.isActive ?? brokerMeta?.isActive,
       buyTimeS,
       soldTimeS,
       sold: isSold,
       upgraded: isUpgraded,
+      isBroker: isBroker || undefined,
     });
   }
 
@@ -2810,6 +2828,7 @@ interface NormalizedBuildItemMeta {
   soldTimeS: number | null;
   sold: boolean;
   upgraded: boolean;
+  isBroker: boolean;
   searchKey: string;
 }
 
@@ -2882,11 +2901,19 @@ function normalizeBuildItemForEval(entry: MatchItemEntry): NormalizedBuildItemMe
     .filter(Boolean)
     .join(' ');
 
+  const isBroker = isBrokerHolidayItem({
+    id: isObj ? entry.id : undefined,
+    className: isObj ? entry.className : undefined,
+    name: rawName,
+    enName: isObj ? entry.enName : undefined,
+    isBroker: isObj ? entry.isBroker : undefined,
+  });
+
   let slot = isObj ? normalizeSlotType(entry.slot) : 'other';
-  let cost = isObj ? Number(entry.cost || 0) : 0;
+  let cost = isBroker ? 0 : isObj ? Number(entry.cost || 0) : 0;
   let isActive = isObj && typeof entry.isActive === 'boolean' ? entry.isActive : ACTIVE_FALLBACK_PATTERN.test(searchKey);
 
-  if (slot === 'other' || cost === 0) {
+  if (!isBroker && (slot === 'other' || cost === 0)) {
     const hint = KNOWN_MANUAL_ITEM_HINTS.find((h) => h.pattern.test(searchKey));
     if (hint) {
       if (slot === 'other') slot = hint.slot;
@@ -2908,6 +2935,7 @@ function normalizeBuildItemForEval(entry: MatchItemEntry): NormalizedBuildItemMe
     soldTimeS: isObj && typeof entry.soldTimeS === 'number' ? entry.soldTimeS : null,
     sold: isObj ? Boolean(entry.sold) : false,
     upgraded: isObj ? Boolean(entry.upgraded) : false,
+    isBroker,
     searchKey,
   };
 }
@@ -3005,9 +3033,10 @@ export function evaluateItemBuild(
 
   if (parsed.length === 0) return emptyResult;
 
-  const equipped = parsed.filter((it) => !it.sold);
-  const upgraded = parsed.filter((it) => it.sold && it.upgraded);
-  const soldManual = parsed.filter((it) => it.sold && !it.upgraded);
+  const allEquipped = parsed.filter((it) => !it.sold);
+  const equipped = allEquipped.filter((it) => !it.isBroker);
+  const upgraded = parsed.filter((it) => it.sold && it.upgraded && !it.isBroker);
+  const soldManual = parsed.filter((it) => it.sold && !it.upgraded && !it.isBroker);
 
   const slotCounts = { weapon: 0, vitality: 0, spirit: 0, other: 0 };
   const slotSpend = { weapon: 0, vitality: 0, spirit: 0, other: 0 };
@@ -3035,12 +3064,12 @@ export function evaluateItemBuild(
       ? Math.min(100, Math.round((totalEquippedCost / m.souls) * 100))
       : 0;
 
-  // Timing across ALL purchased items (including ones later upgraded)
+  // Timing across ALL purchased standard shop items (excluding free Holiday Broker gifts)
   const t3Times = parsed
-    .filter((it) => it.tier === 3 && it.buyTimeS !== null)
+    .filter((it) => !it.isBroker && it.tier === 3 && it.buyTimeS !== null)
     .map((it) => it.buyTimeS as number);
   const t4Times = parsed
-    .filter((it) => it.tier === 4 && it.buyTimeS !== null)
+    .filter((it) => !it.isBroker && it.tier === 4 && it.buyTimeS !== null)
     .map((it) => it.buyTimeS as number);
 
   const firstT3BuyS = t3Times.length > 0 ? Math.min(...t3Times) : null;
@@ -5607,11 +5636,12 @@ export function computeBuildTimeline(m: MatchRecord): BuildTimelineSummary {
       name: meta.name,
       slot: meta.slot,
       tier: meta.tier,
-      cost: meta.cost,
+      cost: meta.isBroker ? 0 : meta.cost,
       buyTimeS: meta.buyTimeS,
       soldTimeS: meta.soldTimeS,
       status,
       isActive: meta.isActive,
+      isBroker: meta.isBroker || undefined,
     });
   }
 
@@ -5626,9 +5656,9 @@ export function computeBuildTimeline(m: MatchRecord): BuildTimelineSummary {
 
   const milestones: { label: string; timeS: number; itemName: string }[] = [];
   if (hasTimestamps) {
-    const firstT2 = sorted.find((it) => typeof it.buyTimeS === 'number' && (it.tier === 2 || it.cost === 1600));
-    const firstT3 = sorted.find((it) => typeof it.buyTimeS === 'number' && (it.tier === 3 || it.cost === 3200));
-    const firstT4 = sorted.find((it) => typeof it.buyTimeS === 'number' && (it.tier === 4 || it.cost >= 6400));
+    const firstT2 = sorted.find((it) => !it.isBroker && typeof it.buyTimeS === 'number' && (it.tier === 2 || it.cost === 1600));
+    const firstT3 = sorted.find((it) => !it.isBroker && typeof it.buyTimeS === 'number' && (it.tier === 3 || it.cost === 3200));
+    const firstT4 = sorted.find((it) => !it.isBroker && typeof it.buyTimeS === 'number' && (it.tier === 4 || it.cost >= 6400));
     if (firstT2 && firstT2.buyTimeS !== null) {
       milestones.push({ label: '初Tier2 (1,600)', timeS: firstT2.buyTimeS, itemName: firstT2.name });
     }
@@ -6959,7 +6989,18 @@ export function buildCoachingPrompt(
   const kdaRatio = ((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(2);
   const buildEval = buildEvalInput || evaluateItemBuild(m, diag);
   const allItems = Array.isArray(m.items) ? m.items : [];
-  const activeItems = allItems.filter((it) => !(typeof it === 'object' && it.sold));
+  const isItemBroker = (it: MatchItemEntry) =>
+    typeof it === 'object'
+      ? isBrokerHolidayItem({
+          id: it.id,
+          className: it.className,
+          name: it.name,
+          enName: it.enName,
+          isBroker: it.isBroker,
+        })
+      : isBrokerHolidayItem({ name: it });
+  const activeItems = allItems.filter((it) => !(typeof it === 'object' && it.sold) && !isItemBroker(it));
+  const brokerItems = allItems.filter((it) => !(typeof it === 'object' && it.sold) && isItemBroker(it));
   const upgradedItems = allItems.filter(
     (it): it is BuildItem => typeof it === 'object' && Boolean(it.sold) && Boolean(it.upgraded)
   );
@@ -6968,6 +7009,10 @@ export function buildCoachingPrompt(
   );
 
   const activeText = activeItems.map(getItemName).filter(Boolean).join(', ') || '未記録';
+  const brokerLine =
+    brokerItems.length > 0
+      ? `\n・ホリデー・ブローカー枠(0ソウル別枠): ${brokerItems.map(getItemName).filter(Boolean).join(', ')}`
+      : '';
   const formatTimed = (it: BuildItem) =>
     `${getItemName(it)} (${it.buyTimeS !== null && it.buyTimeS !== undefined ? `${formatSecondsMMSS(it.buyTimeS)}買→` : ''}${it.soldTimeS ? `${formatSecondsMMSS(it.soldTimeS)}` : ''})`;
 
@@ -7052,7 +7097,7 @@ export function buildCoachingPrompt(
 ・自動診断の最重要課題: ${diag.coachingSummary.primaryBottleneck}${focusLine}${takeawaysLine}
 ・ビルド自己診断: ${buildSummaryText}
 ・終盤の入れ替え候補: ${replacementText}
-・最終所持ビルド: ${activeText}
+・最終所持ビルド: ${activeText}${brokerLine}
 ・アップグレード元(経由): ${upgradedText}
 ・途中売却アイテム: ${soldText}
 ・プレイヤーの振り返りメモ: ${m.memo}
