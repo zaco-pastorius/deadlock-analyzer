@@ -12,7 +12,7 @@ export type AwardTone = 'gold' | 'vitality' | 'spirit' | 'weapon' | 'danger' | '
 export type AwardScope = 'match' | 'profile' | 'hero';
 
 export const ALL_AWARD_ICON_KEYS = [
-  // Match titles (14)
+  // Match titles (15)
   'tombstone_win',
   'bus_passenger',
   'solo_carry_limit',
@@ -27,7 +27,8 @@ export const ALL_AWARD_ICON_KEYS = [
   'immortal_wall',
   'patron_guardian',
   'lane_tyrant',
-  // Profile medals (12)
+  'kamikaze_demolition',
+  // Profile medals (13)
   'one_trick',
   'flex_master',
   'bus_regular',
@@ -40,7 +41,8 @@ export const ALL_AWARD_ICON_KEYS = [
   'solo_farming_sim',
   'lost_wanderer',
   'grey_screen_regular',
-  // Hero medals (11)
+  'reverse_karma',
+  // Hero medals (13)
   'hero_signature',
   'love_no_wins',
   'secret_weapon',
@@ -52,6 +54,8 @@ export const ALL_AWARD_ICON_KEYS = [
   'skill_practice_dummy',
   'window_shopper',
   'tourist',
+  'cursed_lucky_charm',
+  'cursed_ace',
 ] as const;
 
 export type AwardIconKey = (typeof ALL_AWARD_ICON_KEYS)[number];
@@ -191,9 +195,16 @@ export function computeMatchTitles(params: {
 
   // 2. bus_passenger
   const isQuietWin = validTeam
-    ? dmgSharePct <= 12 && objSharePct <= 12 && kpPct <= 45
+    ? dmgSharePct <= 12 && objSharePct <= 12 && kpPct <= 45 && soulsRankOnTeam >= 3
     : heroDmgPerMin < 550 && objDmgPerMin < 140 && player.kills + player.assists <= 8;
-  if (isWin && player.deaths <= 2 && durMin >= 15 && isQuietWin) {
+  if (
+    isWin &&
+    player.deaths <= 2 &&
+    durMin >= 15 &&
+    (player.healing || 0) < 12000 &&
+    player.assists < 12 &&
+    isQuietWin
+  ) {
     candidates.push({
       id: 'bus_passenger',
       scope: 'match',
@@ -249,7 +260,7 @@ export function computeMatchTitles(params: {
   const isSeventhEnemy =
     !isWin &&
     player.deaths >= 9 &&
-    (validTeam ? isMostDeathsOnTeam || deathSharePct >= 25 : dpm10 >= 3.0) &&
+    (validTeam ? (isMostDeathsOnTeam || deathSharePct >= 25) && !isTopDmgOnTeam && dmgSharePct < 22 : dpm10 >= 3.0 && heroDmgPerMin < 900) &&
     (kdaRatio <= 1.2 || accountability?.roleKey === 'loss_culprit');
   if (isSeventhEnemy) {
     candidates.push({
@@ -274,7 +285,7 @@ export function computeMatchTitles(params: {
     !isSeventhEnemy &&
     player.deaths >= 7 &&
     (deathSharePct >= 22 || dpm10 >= 2.7) &&
-    (validTeam ? soulsRankOnTeam >= 5 : spm < 800)
+    (validTeam ? soulsRankOnTeam >= 5 && !isTopDmgOnTeam && dmgSharePct < 20 : spm < 800 && heroDmgPerMin < 850)
   ) {
     candidates.push({
       id: 'soul_donor',
@@ -480,7 +491,7 @@ export function computeMatchTitles(params: {
   if (
     isWin &&
     durMin >= 36 &&
-    ((accountability?.teamRank && accountability.teamRank <= 2) || kdaRatio >= 3.0)
+    (accountability ? accountability.teamRank <= 2 : kdaRatio >= 3.0 && player.deaths <= 6)
   ) {
     candidates.push({
       id: 'patron_guardian',
@@ -498,17 +509,77 @@ export function computeMatchTitles(params: {
     });
   }
 
-  // Sort by priority desc and enforce contradiction exclusions
-  candidates.sort((a, b) => b.priority - a.priority);
-  const ids = new Set(candidates.map((c) => c.id));
-  const filtered = candidates.filter((c) => {
-    if (ids.has('tombstone_win') && (c.id === 'lane_tyrant' || c.id === 'immortal_wall')) {
+  // Paradox fusion & contradiction resolution
+  const rawIds = new Set(candidates.map((c) => c.id));
+  const hasHighDeathTag =
+    rawIds.has('tombstone_win') || rawIds.has('seventh_enemy') || rawIds.has('soul_donor');
+  let resolved = [...candidates];
+
+  // Paradox fusion: massive objective demolition despite massive deaths -> kamikaze_demolition
+  if (rawIds.has('siege_foreman') && hasHighDeathTag) {
+    resolved = resolved.filter(
+      (c) =>
+        c.id !== 'siege_foreman' &&
+        c.id !== 'tombstone_win' &&
+        c.id !== 'seventh_enemy' &&
+        c.id !== 'soul_donor'
+    );
+    resolved.push({
+      id: 'kamikaze_demolition',
+      scope: 'match',
+      iconKey: 'kamikaze_demolition',
+      tone: 'weapon',
+      label: isEn ? 'Relentless Split-Pusher' : '特攻解体屋',
+      subtitle: isEn
+        ? 'Traded lives for structures all match — nothing could stop the objective siege.'
+        : '命を削ってでもWalkerを折り切る狂気の現場魂。死んでも拠点だけは許さない。',
+      condition: isEn
+        ? `${player.objectiveDamage.toLocaleString()} Obj Dmg${validTeam ? ` (${objSharePct}% share)` : ''} · ${player.deaths} deaths`
+        : `対物${player.objectiveDamage.toLocaleString()}${validTeam ? `（占有${objSharePct}%）` : ''} × ${player.deaths}デス`,
+      priority: 97,
+    });
+  }
+
+  resolved.sort((a, b) => b.priority - a.priority);
+  const ids = new Set(resolved.map((c) => c.id));
+  const filtered = resolved.filter((c) => {
+    if (
+      ids.has('tombstone_win') &&
+      (c.id === 'lane_tyrant' ||
+        c.id === 'immortal_wall' ||
+        c.id === 'patron_guardian' ||
+        c.id === 'shadow_mastermind')
+    ) {
       return false;
     }
-    if (ids.has('bus_passenger') && c.id === 'lane_tyrant') {
+    if (
+      ids.has('bus_passenger') &&
+      (c.id === 'lane_tyrant' ||
+        c.id === 'immortal_wall' ||
+        c.id === 'patron_guardian' ||
+        c.id === 'shadow_mastermind')
+    ) {
       return false;
     }
-    if (ids.has('seventh_enemy') && (c.id === 'solo_carry_limit' || c.id === 'immortal_wall')) {
+    if (
+      (ids.has('seventh_enemy') || ids.has('soul_donor')) &&
+      (c.id === 'solo_carry_limit' || c.id === 'immortal_wall' || c.id === 'patron_guardian')
+    ) {
+      return false;
+    }
+    if (
+      ids.has('solo_carry_limit') &&
+      (c.id === 'seventh_enemy' ||
+        c.id === 'soul_donor' ||
+        c.id === 'house_on_fire' ||
+        c.id === 'pacifist_tycoon')
+    ) {
+      return false;
+    }
+    if (
+      ids.has('pacifist_tycoon') &&
+      (c.id === 'lane_tyrant' || c.id === 'solo_carry_limit' || c.id === 'patron_guardian')
+    ) {
       return false;
     }
     return true;
@@ -823,10 +894,38 @@ export function computeProfileMedals(params: {
     });
   }
 
-  medals.sort((a, b) => b.priority - a.priority);
-  const profileIds = new Set(medals.map((m) => m.id));
-  const filteredMedals = medals.filter((m) => {
-    if (profileIds.has('walking_atm') && m.id === 'immortal_cautious') return false;
+  // Paradox fusion: carried in wins AND carrying in losses -> reverse_karma
+  let resolvedProfile = [...medals];
+  const rawProfileIds = new Set(resolvedProfile.map((m) => m.id));
+  if (rawProfileIds.has('bus_regular') && rawProfileIds.has('hardship_veteran')) {
+    resolvedProfile = resolvedProfile.filter(
+      (m) => m.id !== 'bus_regular' && m.id !== 'hardship_veteran'
+    );
+    resolvedProfile.push({
+      id: 'reverse_karma',
+      scope: 'profile',
+      iconKey: 'reverse_karma',
+      tone: 'spirit',
+      label: isEn ? 'Reverse Karma' : '逆張り運命論者',
+      subtitle: isEn
+        ? 'Carries hard in losses and cruises in wins — somehow defying all statistical logic.'
+        : '自分が頑張ると負けて、サボると味方が勝たせてくれる。世界の法則に逆らう存在。',
+      condition: isEn
+        ? 'Quiet/carried wins paired with high-impact losses'
+        : '乗り勝利傾向 × 敗北時高パフォーマンスの両立',
+      priority: 96,
+    });
+  }
+
+  resolvedProfile.sort((a, b) => b.priority - a.priority);
+  const profileIds = new Set(resolvedProfile.map((m) => m.id));
+  const filteredMedals = resolvedProfile.filter((m) => {
+    if (profileIds.has('walking_atm') && (m.id === 'immortal_cautious' || m.id === 'hardship_veteran')) {
+      return false;
+    }
+    if (profileIds.has('grey_screen_regular') && m.id === 'immortal_cautious') {
+      return false;
+    }
     return true;
   });
   return filteredMedals.slice(0, 3);
@@ -934,7 +1033,10 @@ export function computeHeroMedals(params: {
   }
 
   // 5. farm_demon
-  if ((spmMetric && spmMetric.diffPct >= 10) || row.avgSpm >= 1080) {
+  if (
+    (spmMetric && spmMetric.diffPct >= 10) ||
+    (row.avgSpm >= 1080 && (!spmMetric || spmMetric.diffPct >= 0))
+  ) {
     medals.push({
       id: 'farm_demon',
       scope: 'hero',
@@ -1065,9 +1167,74 @@ export function computeHeroMedals(params: {
     });
   }
 
-  medals.sort((a, b) => b.priority - a.priority);
-  const ids = new Set(medals.map((m) => m.id));
-  const filtered = medals.filter((m) => {
+  // Paradox fusions & contradiction resolution
+  let resolvedHero = [...medals];
+  const rawHeroIds = new Set(resolvedHero.map((m) => m.id));
+
+  const hasHighWrPraise = rawHeroIds.has('hero_signature') || rawHeroIds.has('secret_weapon');
+  const hasRoughStatRoast =
+    rawHeroIds.has('walking_bonus_stage') ||
+    rawHeroIds.has('skill_practice_dummy') ||
+    rawHeroIds.has('tourist') ||
+    rawHeroIds.has('window_shopper');
+
+  // Paradox #1: high win rate despite rough personal stats -> cursed_lucky_charm (keeps orthogonal siege_specialist if earned)
+  if (hasHighWrPraise && hasRoughStatRoast) {
+    resolvedHero = resolvedHero.filter(
+      (m) =>
+        m.id !== 'hero_signature' &&
+        m.id !== 'secret_weapon' &&
+        m.id !== 'walking_bonus_stage' &&
+        m.id !== 'skill_practice_dummy' &&
+        m.id !== 'tourist' &&
+        m.id !== 'window_shopper'
+    );
+    resolvedHero.push({
+      id: 'cursed_lucky_charm',
+      scope: 'hero',
+      iconKey: 'cursed_lucky_charm',
+      tone: 'gold',
+      label: isEn ? 'Mysterious Lucky Pick' : '謎の勝ち運（なぜ勝てる）',
+      subtitle: isEn
+        ? `Stats look rough on paper, yet ${heroShort} keeps finding ways to win. Pure magic!`
+        : 'スタッツは正直キツいのに何故か勝率だけ異常に高い。理屈を超えた幸運の持ち主。',
+      condition: isEn
+        ? `${row.games}G · ${row.winRate}% WR despite ${row.avgKda} KDA`
+        : `${row.games}戦・勝率${row.winRate}% × 平均KDA ${row.avgKda}${survivalMetric ? `（生存${survivalMetric.diffPct}%）` : ''}`,
+      priority: 97,
+    });
+  }
+
+  const hasLowWrRoast = rawHeroIds.has('seal_recommended') || rawHeroIds.has('love_no_wins');
+  const hasStrongStatPraise =
+    rawHeroIds.has('unsinkable') ||
+    rawHeroIds.has('farm_demon') ||
+    rawHeroIds.has('siege_specialist');
+
+  // Paradox #2: strong personal stats despite low win rate -> cursed_ace (keeps earned strength medal)
+  if (hasLowWrRoast && hasStrongStatPraise && !hasRoughStatRoast) {
+    resolvedHero = resolvedHero.filter(
+      (m) => m.id !== 'seal_recommended' && m.id !== 'love_no_wins'
+    );
+    resolvedHero.push({
+      id: 'cursed_ace',
+      scope: 'hero',
+      iconKey: 'cursed_ace',
+      tone: 'spirit',
+      label: isEn ? 'Cursed Statline' : '呪われたエース',
+      subtitle: isEn
+        ? `Strong personal numbers on ${heroShort}, yet victory keeps slipping away. Unlucky streak!`
+        : '個人スタッツは優秀なのに、なぜかこのキャラだけ勝率が呪われている。お祓い推奨。',
+      condition: isEn
+        ? `${row.games}G · ${row.winRate}% WR despite above-average personal metrics`
+        : `${row.games}戦・勝率${row.winRate}% × 個人指標は平均を大きく上回る`,
+      priority: 97,
+    });
+  }
+
+  resolvedHero.sort((a, b) => b.priority - a.priority);
+  const ids = new Set(resolvedHero.map((m) => m.id));
+  const filtered = resolvedHero.filter((m) => {
     if (ids.has('hero_signature') && m.id === 'secret_weapon') return false;
     if (ids.has('seal_recommended') && m.id === 'love_no_wins') return false;
     if (ids.has('walking_bonus_stage') && m.id === 'skill_practice_dummy') return false;
@@ -1285,11 +1452,25 @@ export function getAwardCatalog(lang: AwardLang): AwardCatalogEntry[] {
         ? 'Kept composure through a grueling late-game marathon to clinch the Patron.'
         : '泥沼の長期戦を耐え抜き、最後の集団戦で勝ち切った頼れる守護神。',
       unlockRule: isEn
-        ? 'Win in a 36m+ marathon with top-2 team impact (or KDA >=3.0)'
-        : '36分以上の長期戦を勝利し、チーム内2位以内（またはKDA 3.0以上）',
+        ? 'Win in a 36m+ marathon with top-2 team impact (or KDA >=3.0 & <=6D solo)'
+        : '36分以上の長期戦を勝利し、チーム内2位以内（単体時はKDA 3.0以上＆6デス以下）',
+    },
+    {
+      id: 'kamikaze_demolition',
+      scope: 'match',
+      iconKey: 'kamikaze_demolition',
+      tone: 'weapon',
+      spicy: true,
+      label: isEn ? 'Relentless Split-Pusher' : '特攻解体屋',
+      subtitle: isEn
+        ? 'Traded lives for structures all match — nothing could stop the objective siege.'
+        : '命を削ってでもWalkerを折り切る狂気の現場魂。死んでも拠点だけは許さない。',
+      unlockRule: isEn
+        ? 'Paradox fusion: Siege Specialist (34%+ Obj Dmg) combined with heavy deaths (7+ deaths)'
+        : '合体称号：「工事現場の親方（対物34%以上）」と多デス系称号が同時に成立したとき',
     },
 
-    // === Profile Medals (12) ===
+    // === Profile Medals (13) ===
     {
       id: 'one_trick',
       scope: 'profile',
@@ -1458,8 +1639,22 @@ export function getAwardCatalog(lang: AwardLang): AwardCatalogEntry[] {
         ? '50+ total matches recorded (100+ for Seasoned Veteran)'
         : '通算50戦以上（100戦以上で「歴戦の古参」にランクアップ）',
     },
+    {
+      id: 'reverse_karma',
+      scope: 'profile',
+      iconKey: 'reverse_karma',
+      tone: 'spirit',
+      spicy: true,
+      label: isEn ? 'Reverse Karma' : '逆張り運命論者',
+      subtitle: isEn
+        ? 'Carries hard in losses and cruises in wins — somehow defying all statistical logic.'
+        : '自分が頑張ると負けて、サボると味方が勝たせてくれる。世界の法則に逆らう存在。',
+      unlockRule: isEn
+        ? 'Paradox fusion: Lucky Charm (carried wins) combined with Unbreakable Grinder (strong losses)'
+        : '合体勲章：「乗り勝利常連」と「苦労人（抗戦の鬼）」が同時に成立したとき',
+    },
 
-    // === Hero Medals (11) ===
+    // === Hero Medals (13) ===
     {
       id: 'seal_recommended',
       scope: 'hero',
@@ -1613,6 +1808,34 @@ export function getAwardCatalog(lang: AwardLang): AwardCatalogEntry[] {
       unlockRule: isEn
         ? 'Survival +18% or higher vs hero avg and avg KDA >=3.0'
         : '生存力が同ヒーロー平均比+18%以上かつ平均KDA 3.0以上',
+    },
+    {
+      id: 'cursed_lucky_charm',
+      scope: 'hero',
+      iconKey: 'cursed_lucky_charm',
+      tone: 'gold',
+      spicy: true,
+      label: isEn ? 'Mysterious Lucky Pick' : '謎の勝ち運（なぜ勝てる）',
+      subtitle: isEn
+        ? 'Stats look rough on paper, yet this hero keeps finding ways to win. Pure magic!'
+        : 'スタッツは正直キツいのに何故か勝率だけ異常に高い。理屈を超えた幸運の持ち主。',
+      unlockRule: isEn
+        ? 'Paradox fusion: High win rate (Signature / Pocket Pick) paired with rough KDA, deaths, or damage'
+        : '合体勲章：「秘密兵器 / 看板ヒーロー（高勝率）」と「歩くボーナスステージ / 練習台 / 観光勢」が同時に成立したとき',
+    },
+    {
+      id: 'cursed_ace',
+      scope: 'hero',
+      iconKey: 'cursed_ace',
+      tone: 'spirit',
+      spicy: true,
+      label: isEn ? 'Cursed Statline' : '呪われたエース',
+      subtitle: isEn
+        ? 'Strong personal numbers on this hero, yet victory keeps slipping away. Unlucky streak!'
+        : '個人スタッツは優秀なのに、なぜかこのキャラだけ勝率が呪われている。お祓い推奨。',
+      unlockRule: isEn
+        ? 'Paradox fusion: Strong personal metrics (Unsinkable / Economy / Siege) paired with low win rate (<=44%)'
+        : '合体勲章：「不沈艦 / ファームの鬼 / 現場の親方」と「封印推奨 / 愛はある（低勝率）」が同時に成立したとき',
     },
   ];
 }

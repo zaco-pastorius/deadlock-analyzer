@@ -20,7 +20,7 @@ import type {
 } from '../types/deadlock';
 import { getDurationMinutesFloat, resolveHeroName } from '../utils/deadlockLogic';
 import { analyzeHeroCareer } from '../utils/heroCareerInsights';
-import { computeHeroMedals, computeProfileMedals } from '../utils/awards';
+import { ALL_AWARD_ICON_KEYS, computeHeroMedals, computeProfileMedals } from '../utils/awards';
 import { useI18n } from '../i18n';
 import { HeroIcon } from './DeadlockIcons';
 import { AwardBadgeList } from './AwardBadge';
@@ -482,7 +482,12 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
             className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <Award className="w-3 h-3 shrink-0" />
-            <span>{tx('勲章一覧 (37)', 'All Medals (37)')}</span>
+            <span>
+              {tx(
+                `勲章一覧 (${ALL_AWARD_ICON_KEYS.length})`,
+                `All Medals (${ALL_AWARD_ICON_KEYS.length})`
+              )}
+            </span>
           </button>
         </div>
 

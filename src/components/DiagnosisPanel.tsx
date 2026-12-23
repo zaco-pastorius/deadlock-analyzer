@@ -36,7 +36,7 @@ import { AwardCatalogModal } from './AwardCatalog';
 import { SlotLoadoutPanel } from './SlotLoadoutPanel';
 import { MatchRadarChart } from './MatchRadarChart';
 import { summarizeObjectivesForPrompt, type RecentAverageRadar } from '../utils/objectives';
-import { computeMatchTitles } from '../utils/awards';
+import { ALL_AWARD_ICON_KEYS, computeMatchTitles } from '../utils/awards';
 import {
   LATE_GAME_CATEGORY_PRINCIPLES_EN,
   localizeBuildEvaluation,
@@ -470,7 +470,12 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10.5px] font-semibold transition cursor-pointer whitespace-nowrap"
             >
               <Award className="w-3 h-3 shrink-0" />
-              <span>{tx('称号・勲章一覧 (37)', 'All Titles (37)')}</span>
+              <span>
+                {tx(
+                  `称号・勲章一覧 (${ALL_AWARD_ICON_KEYS.length})`,
+                  `All Titles (${ALL_AWARD_ICON_KEYS.length})`
+                )}
+              </span>
             </button>
           </div>
           <p className="text-xs text-slate-400 font-mono tabular-nums">

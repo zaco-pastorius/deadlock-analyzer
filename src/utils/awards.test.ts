@@ -121,9 +121,9 @@ function makeRichRoster(): MatchRecord[] {
   ];
 }
 
-test('ALL_AWARD_ICON_KEYS contains exactly 37 unique icon keys', () => {
-  assert.equal(ALL_AWARD_ICON_KEYS.length, 37);
-  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 37);
+test('ALL_AWARD_ICON_KEYS contains exactly 41 unique icon keys', () => {
+  assert.equal(ALL_AWARD_ICON_KEYS.length, 41);
+  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 41);
 });
 
 test('computeMatchTitles awards key humorous JA titles and constructive EN titles across full roster', () => {
@@ -204,7 +204,7 @@ test('computeMatchTitles works cleanly without roster (manual match mode)', () =
   assertNoJapanese(badgesEn, 'manualSiege');
 });
 
-test('computeProfileMedals awards one_trick, bus_regular, hardship_veteran, flex_master, immortal_cautious, career_veteran without JP leaks in EN', () => {
+test('computeProfileMedals awards one_trick, reverse_karma fusion, standalone bus_regular/hardship_veteran, flex_master, immortal_cautious, career_veteran without JP leaks in EN', () => {
   const oneTrickRows = [
     makeHeroRow({ hero: 'ヘイズ (Haze)', heroId: 13, games: 60, wins: 34, deathsPer10: 1.5, kaPer10: 4.2 }),
     makeHeroRow({ hero: 'セブン (Seven)', heroId: 2, games: 10, wins: 5, deathsPer10: 1.6, kaPer10: 4.0 }),
@@ -216,6 +216,7 @@ test('computeProfileMedals awards one_trick, bus_regular, hardship_veteran, flex
     makePlayer({ id: `sl${i}`, accountId: 'me', hero: 'ヘイズ (Haze)', result: 'Loss', kills: 10, deaths: 2, assists: 8, souls: 36000, playerDamage: 38000 })
   );
 
+  // When both carriedWins and strongLosses occur, bus_regular + hardship_veteran fuse into reverse_karma
   const medalsJa = computeProfileMedals({
     rows: oneTrickRows,
     recentMatches: [...carriedWins, ...strongLosses],
@@ -227,11 +228,30 @@ test('computeProfileMedals awards one_trick, bus_regular, hardship_veteran, flex
     lang: 'en',
   });
 
-  assert.equal(medalsJa.length, 3);
   assert.ok(medalsJa.some((m) => m.id === 'one_trick' && m.label.includes('ヘイズ')));
-  assert.ok(medalsJa.some((m) => m.id === 'bus_regular'));
-  assert.ok(medalsJa.some((m) => m.id === 'hardship_veteran'));
-  assertNoJapanese(medalsEn, 'profile:one_trick');
+  assert.ok(medalsJa.some((m) => m.id === 'reverse_karma' && m.label === '逆張り運命論者'));
+  assert.ok(!medalsJa.some((m) => m.id === 'bus_regular'));
+  assert.ok(!medalsJa.some((m) => m.id === 'hardship_veteran'));
+  assertNoJapanese(medalsEn, 'profile:reverse_karma');
+
+  // Standalone bus_regular (only carriedWins + normal matches)
+  const normalMatch = makePlayer({ id: 'nm1', accountId: 'me', hero: 'ヘイズ (Haze)', result: 'Win', kills: 6, deaths: 4, assists: 8 });
+  const busOnlyJa = computeProfileMedals({
+    rows: oneTrickRows,
+    recentMatches: [...carriedWins, normalMatch],
+    lang: 'ja',
+  });
+  assert.ok(busOnlyJa.some((m) => m.id === 'bus_regular'));
+  assert.ok(!busOnlyJa.some((m) => m.id === 'reverse_karma'));
+
+  // Standalone hardship_veteran (only strongLosses + normal matches)
+  const hardshipOnlyJa = computeProfileMedals({
+    rows: oneTrickRows,
+    recentMatches: [...strongLosses, normalMatch],
+    lang: 'ja',
+  });
+  assert.ok(hardshipOnlyJa.some((m) => m.id === 'hardship_veteran'));
+  assert.ok(!hardshipOnlyJa.some((m) => m.id === 'reverse_karma'));
 
   const flexRows = Array.from({ length: 12 }, (_, idx) =>
     makeHeroRow({ hero: `ヒーロー${idx + 1} (Hero${idx + 1})`, heroId: idx + 1, games: 10, wins: 6, deathsPer10: 1.4, kaPer10: 4.5 })
@@ -375,19 +395,167 @@ test('computeHeroMedals awards all 5 spicy medals (seal_recommended, walking_bon
   assertNoJapanese(computeHeroMedals({ row: touristRow, allRows: [touristRow], heroInsight: analyzeHeroCareer({ row: touristRow, lang: 'en' }), lang: 'en' }), 'hero:tourist');
 });
 
-test('getAwardCatalog returns all 37 unique badges covering ALL_AWARD_ICON_KEYS with zero JP in EN mode', () => {
+test('paradox fusion badges replace contradictory pairs across match, profile, and hero scopes with zero JP in EN', () => {
+  // 1) Hero: Wraith screenshot exact repro — high WR (67% on 6 games) + rough KDA/survival (1.02, -41% surv) + high obj dmg (+34%)
+  //    Should fuse secret_weapon + walking_bonus_stage into cursed_lucky_charm while preserving orthogonal siege_specialist
+  const wraithReproRow = makeHeroRow({
+    hero: 'レイス (Wraith)',
+    heroId: 7,
+    games: 6,
+    wins: 4,
+    winRate: 67,
+    avgKills: 1.3,
+    avgDeaths: 7.7,
+    avgAssists: 6.5,
+    avgKda: '1.02',
+    avgSpm: 880,
+    avgObj: 11800,
+    heroDmgPerMin: 262,
+    objDmgPerMin: 355,
+    deathsPer10: 2.3,
+    kaPer10: 2.5,
+  });
+  const wraithMainHero = makeHeroRow({ hero: 'ウォーデン (Warden)', heroId: 25, games: 30, wins: 16 });
+  const wraithInsightJa = analyzeHeroCareer({ row: wraithReproRow, lang: 'ja' });
+  const wraithMedalsJa = computeHeroMedals({
+    row: wraithReproRow,
+    allRows: [wraithMainHero, wraithReproRow],
+    heroInsight: wraithInsightJa,
+    lang: 'ja',
+  });
+  assert.ok(
+    wraithMedalsJa.some((m) => m.id === 'cursed_lucky_charm' && m.label === '謎の勝ち運（なぜ勝てる）'),
+    `Expected cursed_lucky_charm, got ${wraithMedalsJa.map((m) => m.id)}`
+  );
+  assert.ok(
+    wraithMedalsJa.some((m) => m.id === 'siege_specialist'),
+    `Expected orthogonal siege_specialist to be preserved, got ${wraithMedalsJa.map((m) => m.id)}`
+  );
+  assert.ok(!wraithMedalsJa.some((m) => m.id === 'walking_bonus_stage'));
+  assert.ok(!wraithMedalsJa.some((m) => m.id === 'secret_weapon'));
+  assert.ok(!wraithMedalsJa.some((m) => m.id === 'hero_signature'));
+  const wraithMedalsEn = computeHeroMedals({
+    row: wraithReproRow,
+    allRows: [wraithMainHero, wraithReproRow],
+    heroInsight: analyzeHeroCareer({ row: wraithReproRow, lang: 'en' }),
+    lang: 'en',
+  });
+  assert.ok(wraithMedalsEn.some((m) => m.id === 'cursed_lucky_charm' && m.label === 'Mysterious Lucky Pick'));
+  assertNoJapanese(wraithMedalsEn, 'hero:wraith_repro');
+
+  // 2) Hero: cursed_ace — very low WR (27% on 15 games) + elite individual survival/KDA (unsinkable)
+  const cursedAceRow = makeHeroRow({
+    hero: 'ウォーデン (Warden)',
+    heroId: 25,
+    games: 15,
+    wins: 4,
+    winRate: 27,
+    avgKda: '4.50',
+    deathsPer10: 1.0,
+    avgSpm: 1020,
+    heroDmgPerMin: 950,
+    objDmgPerMin: 210,
+    avgObj: 6300,
+  });
+  const cursedAceJa = computeHeroMedals({
+    row: cursedAceRow,
+    allRows: [cursedAceRow],
+    heroInsight: analyzeHeroCareer({ row: cursedAceRow, lang: 'ja' }),
+    lang: 'ja',
+  });
+  assert.ok(
+    cursedAceJa.some((m) => m.id === 'cursed_ace' && m.label === '呪われたエース'),
+    `Expected cursed_ace, got ${cursedAceJa.map((m) => m.id)}`
+  );
+  assert.ok(cursedAceJa.some((m) => m.id === 'unsinkable'));
+  assert.ok(!cursedAceJa.some((m) => m.id === 'seal_recommended'));
+  assert.ok(!cursedAceJa.some((m) => m.id === 'love_no_wins'));
+  const cursedAceEn = computeHeroMedals({
+    row: cursedAceRow,
+    allRows: [cursedAceRow],
+    heroInsight: analyzeHeroCareer({ row: cursedAceRow, lang: 'en' }),
+    lang: 'en',
+  });
+  assert.ok(cursedAceEn.some((m) => m.id === 'cursed_ace' && m.label === 'Cursed Statline'));
+  assertNoJapanese(cursedAceEn, 'hero:cursed_ace');
+
+  // 3) Match: kamikaze_demolition — high-death win + massive objective damage
+  const kamikazePlayer = makePlayer({
+    id: 'k1',
+    accountId: '99',
+    hero: 'マクギニス (McGinnis)',
+    result: 'Win',
+    duration: 32,
+    durationSec: 1920,
+    kills: 2,
+    deaths: 10,
+    assists: 4,
+    souls: 31000,
+    playerDamage: 14000,
+    objectiveDamage: 19000,
+  });
+  const kamikazeJa = computeMatchTitles({ player: kamikazePlayer, lang: 'ja' });
+  assert.ok(
+    kamikazeJa.some((b) => b.id === 'kamikaze_demolition' && b.label === '特攻解体屋'),
+    `Expected kamikaze_demolition, got ${kamikazeJa.map((b) => b.id)}`
+  );
+  assert.ok(!kamikazeJa.some((b) => b.id === 'tombstone_win'));
+  assert.ok(!kamikazeJa.some((b) => b.id === 'siege_foreman'));
+  const kamikazeEn = computeMatchTitles({ player: kamikazePlayer, lang: 'en' });
+  assert.ok(kamikazeEn.some((b) => b.id === 'kamikaze_demolition' && b.label === 'Relentless Split-Pusher'));
+  assertNoJapanese(kamikazeEn, 'match:kamikaze_demolition');
+});
+
+test('contradiction guards block opposing tags across match and profile scopes', () => {
+  // Profile: grey_screen_regular (heavy deaths in recent matches) suppresses immortal_cautious
+  const lowCareerDeathRows = [
+    makeHeroRow({ hero: 'ヘイズ (Haze)', heroId: 13, games: 20, wins: 11, deathsPer10: 1.3, kaPer10: 4.5 }),
+  ];
+  const recentFeedStreak = [1, 2, 3, 4].map((i) =>
+    makePlayer({ id: `fs${i}`, accountId: 'me', hero: 'ヘイズ (Haze)', result: 'Loss', deaths: 10 })
+  );
+  const guardedProfile = computeProfileMedals({
+    rows: lowCareerDeathRows,
+    recentMatches: recentFeedStreak,
+    lang: 'ja',
+  });
+  assert.ok(guardedProfile.some((m) => m.id === 'grey_screen_regular'));
+  assert.ok(!guardedProfile.some((m) => m.id === 'immortal_cautious'));
+
+  // Match: top-damage high-death loser gets glass_cannon and NEVER seventh_enemy or soul_donor
+  const roster = makeRichRoster();
+  const infernus = roster.find((p) => p.id === 'l2')!;
+  const infernusAcc = computeRosterAccountabilityBreakdown(infernus, roster)?.lossPlayers.find((v) => v.id === 'l2') ?? null;
+  const infernusBadges = computeMatchTitles({ player: infernus, roster, accountability: infernusAcc, lang: 'ja' });
+  assert.ok(infernusBadges.some((b) => b.id === 'glass_cannon'));
+  assert.ok(!infernusBadges.some((b) => b.id === 'seventh_enemy'));
+  assert.ok(!infernusBadges.some((b) => b.id === 'soul_donor'));
+
+  // Match: rank #5 on winning team in a 42-minute win with 3.0 KDA should NOT get patron_guardian
+  const longRoster = makeRichRoster().map((p) => ({
+    ...p,
+    duration: 42,
+    durationSec: 2520,
+  }));
+  const passiveWinner = longRoster.find((p) => p.id === 'w4')!; // 1/1/6 -> KDA 7.0, low impact
+  const passiveAcc = computeRosterAccountabilityBreakdown(passiveWinner, longRoster)?.winDrivers.find((v) => v.id === 'w4') ?? null;
+  const passiveBadges = computeMatchTitles({ player: passiveWinner, roster: longRoster, accountability: passiveAcc, lang: 'ja' });
+  assert.ok(!passiveBadges.some((b) => b.id === 'patron_guardian'));
+});
+
+test('getAwardCatalog returns all 41 unique badges covering ALL_AWARD_ICON_KEYS with zero JP in EN mode', () => {
   const jaCatalog = getAwardCatalog('ja');
   const enCatalog = getAwardCatalog('en');
 
-  assert.equal(jaCatalog.length, 37);
-  assert.equal(enCatalog.length, 37);
+  assert.equal(jaCatalog.length, 41);
+  assert.equal(enCatalog.length, 41);
 
-  assert.equal(jaCatalog.filter((e) => e.scope === 'match').length, 14);
-  assert.equal(jaCatalog.filter((e) => e.scope === 'profile').length, 12);
-  assert.equal(jaCatalog.filter((e) => e.scope === 'hero').length, 11);
+  assert.equal(jaCatalog.filter((e) => e.scope === 'match').length, 15);
+  assert.equal(jaCatalog.filter((e) => e.scope === 'profile').length, 13);
+  assert.equal(jaCatalog.filter((e) => e.scope === 'hero').length, 13);
 
-  assert.equal(new Set(jaCatalog.map((e) => e.id)).size, 37);
-  assert.equal(new Set(jaCatalog.map((e) => e.iconKey)).size, 37);
+  assert.equal(new Set(jaCatalog.map((e) => e.id)).size, 41);
+  assert.equal(new Set(jaCatalog.map((e) => e.iconKey)).size, 41);
   for (const key of ALL_AWARD_ICON_KEYS) {
     assert.ok(
       jaCatalog.some((e) => e.iconKey === key),

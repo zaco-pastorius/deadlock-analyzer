@@ -333,6 +333,12 @@ export const AwardCatalogModal: React.FC<AwardCatalogModalProps> = ({
     };
   }, [onClose]);
 
+  const modalCatalog = useMemo(() => getAwardCatalog('ja'), []);
+  const totalCount = modalCatalog.length;
+  const matchCount = modalCatalog.filter((e) => e.scope === 'match').length;
+  const profileCount = modalCatalog.filter((e) => e.scope === 'profile').length;
+  const heroCount = modalCatalog.filter((e) => e.scope === 'hero').length;
+
   if (typeof document === 'undefined') return null;
 
   return createPortal(
@@ -358,12 +364,12 @@ export const AwardCatalogModal: React.FC<AwardCatalogModalProps> = ({
                 id="award-catalog-modal-title"
                 className="text-sm sm:text-base font-bold text-white truncate"
               >
-                {tx('称号・勲章一覧（全37種）', 'All Titles & Medals (37)')}
+                {tx(`称号・勲章一覧（全${totalCount}種）`, `All Titles & Medals (${totalCount})`)}
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
                 {tx(
-                  '試合称号14種・プロフィール勲章12種・ヒーロー別勲章11種の獲得条件と解説',
-                  'Unlock rules and details for all 14 Match Titles, 12 Profile Medals & 11 Hero Medals'
+                  `試合称号${matchCount}種・プロフィール勲章${profileCount}種・ヒーロー別勲章${heroCount}種の獲得条件と解説`,
+                  `Unlock rules and details for all ${matchCount} Match Titles, ${profileCount} Profile Medals & ${heroCount} Hero Medals`
                 )}
               </p>
             </div>

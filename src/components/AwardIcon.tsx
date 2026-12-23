@@ -542,5 +542,68 @@ function renderIconPaths(iconKey: AwardIconKey): React.ReactNode {
           <path d="m12 2.2.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5Z" fill="currentColor" fillOpacity={0.45} />
         </>
       );
+
+    // 38. Dynamite bundle with lit fuse blasting next to crumbling tower
+    case 'kamikaze_demolition':
+      return (
+        <>
+          <rect x="4" y="10.5" width="4" height="9.5" rx="1" fill="currentColor" fillOpacity={0.28} />
+          <rect x="8" y="10.5" width="4" height="9.5" rx="1" fill="currentColor" fillOpacity={0.2} />
+          <path d="M3.5 13.5h9M3.5 17h9" />
+          <path d="M8 10.5c0-2.8 1.8-4.5 4.2-4.8" />
+          <path
+            d="m14.8 3.2.7 1.6 1.7.4-1.3 1.2.3 1.7-1.4-.9-1.4.9.3-1.7-1.3-1.2 1.7-.4Z"
+            fill="currentColor"
+            fillOpacity={0.45}
+          />
+          <path d="M15 20v-7.5l2.5 1.5L20 12.5V20Z" fill="currentColor" fillOpacity={0.2} />
+          <path d="M13.5 20h7.5" />
+        </>
+      );
+
+    // 39. Opposing twin reversal arrows encircling a chaotic star
+    case 'reverse_karma':
+      return (
+        <>
+          <path d="M4.5 9.5a8 8 0 0 1 13.6-2.5" />
+          <path d="M15.2 7h3.3V3.7" />
+          <path d="M19.5 14.5a8 8 0 0 1-13.6 2.5" />
+          <path d="M8.8 17H5.5v3.3" />
+          <path
+            d="m12 8.2 1 2.8 2.8 1-2.8 1-1 2.8-1-2.8-2.8-1 2.8-1Z"
+            fill="currentColor"
+            fillOpacity={0.38}
+          />
+        </>
+      );
+
+    // 40. Four-leaf lucky clover with sparkling question glint
+    case 'cursed_lucky_charm':
+      return (
+        <>
+          <circle cx="9.2" cy="8.8" r="3" fill="currentColor" fillOpacity={0.24} />
+          <circle cx="14.8" cy="8.8" r="3" fill="currentColor" fillOpacity={0.24} />
+          <circle cx="9.2" cy="14.2" r="3" fill="currentColor" fillOpacity={0.24} />
+          <circle cx="14.8" cy="14.2" r="3" fill="currentColor" fillOpacity={0.24} />
+          <path d="M12 14.2c0 3-.8 4.8-2.8 6.2" />
+          <circle cx="12" cy="11.5" r="1.2" fill="currentColor" />
+          <path d="M19.5 3.2v2.6M18.2 4.5h2.6" />
+        </>
+      );
+
+    // 41. Crowned star crest wrapped in ghostly curse wisps
+    case 'cursed_ace':
+      return (
+        <>
+          <path
+            d="m12 5.2 1.6 3.2 3.5.5-2.55 2.5.6 3.5L12 13.25 8.85 14.9l.6-3.5L6.9 8.9l3.5-.5Z"
+            fill="currentColor"
+            fillOpacity={0.35}
+          />
+          <path d="M4.2 14.5c0 4 3.4 6.3 7.8 6.3s7.8-2.3 7.8-6.3" />
+          <path d="M3.5 9.5c.4-2.5 2-4.6 4.2-5.7M20.5 9.5c-.4-2.5-2-4.6-4.2-5.7" />
+          <path d="m7.5 18.2 1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4" />
+        </>
+      );
   }
 }

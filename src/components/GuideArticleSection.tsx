@@ -17,12 +17,23 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { AppPage } from '../seo/routes';
+import { getAwardCatalog } from '../utils/awards';
 import { AwardCatalogGrid } from './AwardCatalog';
 
 interface GuideArticleSectionProps {
   onLoadSample: () => void;
   onNavigateTab: (tab: AppPage) => void;
 }
+
+const GUIDE_AWARD_COUNTS = (() => {
+  const list = getAwardCatalog('ja');
+  return {
+    total: list.length,
+    match: list.filter((e) => e.scope === 'match').length,
+    profile: list.filter((e) => e.scope === 'profile').length,
+    hero: list.filter((e) => e.scope === 'hero').length,
+  };
+})();
 
 export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
   onLoadSample,
@@ -85,7 +96,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
               className="px-3 py-1.5 rounded-lg bg-dl-amber/15 border border-dl-amber/50 text-dl-amberLight font-semibold hover:bg-dl-amber hover:text-black transition inline-flex items-center gap-1.5"
             >
               <Award className="w-3.5 h-3.5 shrink-0" />
-              {tx('称号・勲章一覧（全37種）', 'All 37 Titles & Medals')}
+              {tx(`称号・勲章一覧（全${GUIDE_AWARD_COUNTS.total}種）`, `All ${GUIDE_AWARD_COUNTS.total} Titles & Medals`)}
             </a>
             <a
               href="#guide-how-to-use"
@@ -115,7 +126,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
         </div>
 
         <div className="p-5 sm:p-8 space-y-10">
-          {/* Featured Section: Titles & Medals Catalog (All 37) */}
+          {/* Featured Section: Titles & Medals Catalog */}
           <section
             id="guide-awards-catalog"
             aria-labelledby="heading-awards-catalog"
@@ -127,12 +138,12 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
               </div>
               <div>
                 <h3 id="heading-awards-catalog" className="text-lg font-bold text-white">
-                  {tx('称号・勲章一覧（全37種）', 'All Titles & Medals Catalog (37)')}
+                  {tx(`称号・勲章一覧（全${GUIDE_AWARD_COUNTS.total}種）`, `All Titles & Medals Catalog (${GUIDE_AWARD_COUNTS.total})`)}
                 </h3>
                 <p className="text-xs text-slate-400">
                   {tx(
-                    '試合ごとに付く「試合称号（14種）」、全キャラ通算の「プロフィール勲章（12種）」、キャラ単位の「ヒーロー勲章（11種）」の条件とアイコン一覧',
-                    'Full list of unlock conditions and icons for 14 Match Titles, 12 Profile Medals, and 11 Hero Medals.'
+                    `試合ごとに付く「試合称号（${GUIDE_AWARD_COUNTS.match}種）」、全キャラ通算の「プロフィール勲章（${GUIDE_AWARD_COUNTS.profile}種）」、キャラ単位の「ヒーロー勲章（${GUIDE_AWARD_COUNTS.hero}種）」の条件とアイコン一覧`,
+                    `Full list of unlock conditions and icons for ${GUIDE_AWARD_COUNTS.match} Match Titles, ${GUIDE_AWARD_COUNTS.profile} Profile Medals, and ${GUIDE_AWARD_COUNTS.hero} Hero Medals.`
                   )}
                 </p>
               </div>
