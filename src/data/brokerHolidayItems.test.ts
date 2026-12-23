@@ -38,20 +38,32 @@ test('BROKER_HOLIDAY_ITEMS contains exact 67 playable items with exact tier, slo
   // Mode & team restrictions: 11 unavailable in Street Brawl, 5 one-per-team
   assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.unavailableInBrawl).length, 11);
   assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.onePerTeam).length, 5);
+
+  // Power Tier counts: 12 S+ / 15 S / 19 A / 14 B / 7 C (= 67)
+  assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.powerTier === 'S+').length, 12);
+  assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.powerTier === 'S').length, 15);
+  assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.powerTier === 'A').length, 19);
+  assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.powerTier === 'B').length, 14);
+  assert.equal(BROKER_HOLIDAY_ITEMS.filter((i) => i.powerTier === 'C').length, 7);
 });
 
-test('all Broker holiday items have valid URLs and zero Japanese characters in EN fields', () => {
+test('all Broker holiday items have valid URLs, power tiers, and zero Japanese characters in EN fields', () => {
+  const validTiers = new Set(['S+', 'S', 'A', 'B', 'C']);
   for (const item of BROKER_ALL_KNOWN_ITEMS) {
+    assert.ok(validTiers.has(item.powerTier), `Invalid powerTier: ${item.className}`);
     assert.ok(item.jaName.trim().length > 0, `Missing jaName: ${item.className}`);
     assert.ok(item.enName.trim().length > 0, `Missing enName: ${item.className}`);
     assert.ok(item.jaSummary.trim().length > 0, `Missing jaSummary: ${item.className}`);
     assert.ok(item.enSummary.trim().length > 0, `Missing enSummary: ${item.className}`);
     assert.ok(item.statsJa.trim().length > 0, `Missing statsJa: ${item.className}`);
     assert.ok(item.statsEn.trim().length > 0, `Missing statsEn: ${item.className}`);
+    assert.ok(item.pickReasonJa.trim().length > 0, `Missing pickReasonJa: ${item.className}`);
+    assert.ok(item.pickReasonEn.trim().length > 0, `Missing pickReasonEn: ${item.className}`);
 
     assert.ok(!JP_RE.test(item.enName), `JP leaked in enName: ${item.enName}`);
     assert.ok(!JP_RE.test(item.enSummary), `JP leaked in enSummary: ${item.className}`);
     assert.ok(!JP_RE.test(item.statsEn), `JP leaked in statsEn: ${item.className}`);
+    assert.ok(!JP_RE.test(item.pickReasonEn), `JP leaked in pickReasonEn: ${item.className}`);
     if (item.catchEn) {
       assert.ok(!JP_RE.test(item.catchEn), `JP leaked in catchEn: ${item.className}`);
     }

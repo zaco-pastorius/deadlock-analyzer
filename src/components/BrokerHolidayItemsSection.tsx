@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownWideNarrow,
   ChevronDown,
   ChevronUp,
   Clock,
+  Flame,
   Gift,
   HelpCircle,
+  Lightbulb,
   Search,
   Sparkles,
   Users,
@@ -14,17 +17,23 @@ import {
 } from 'lucide-react';
 import {
   BROKER_HOLIDAY_ITEMS,
+  BROKER_POWER_TIER_ORDER,
   BROKER_TIER_UNLOCK_MIN,
   getBrokerImageUrl,
   type BrokerHolidayItem,
+  type BrokerPowerTier,
   type BrokerSlotType,
   type BrokerTier,
 } from '../data/brokerHolidayItems';
 import { useI18n } from '../i18n';
 
 type TierFilter = 'ALL' | BrokerTier;
+type PowerFilter = 'ALL' | 'TOP' | BrokerPowerTier;
 type SlotFilter = 'ALL' | BrokerSlotType;
 type ModeFilter = 'ALL' | 'active' | 'passive' | 'brawl_ok' | 'one_per_team';
+type SortMode = 'by_unlock' | 'by_power';
+
+const POWER_TIERS: readonly BrokerPowerTier[] = ['S+', 'S', 'A', 'B', 'C'];
 
 function getSlotMeta(slot: BrokerSlotType) {
   switch (slot) {
@@ -48,6 +57,67 @@ function getSlotMeta(slot: BrokerSlotType) {
         labelJa: 'スピリット',
         badge: 'bg-dl-spirit/15 text-dl-spirit border-dl-spirit/45',
         borderAccent: 'border-l-dl-spirit',
+      };
+  }
+}
+
+function getPowerTierMeta(powerTier: BrokerPowerTier) {
+  switch (powerTier) {
+    case 'S+':
+      return {
+        badge:
+          'bg-gradient-to-br from-rose-500/35 via-amber-500/30 to-amber-400/25 border-amber-400 text-amber-200 shadow-sm',
+        chipActive: 'bg-gradient-to-r from-rose-500 to-amber-400 text-black border-amber-300',
+        headingJa: 'S+ — 出たら即ピック（環境破壊枠）',
+        headingEn: 'S+ — Instant Auto-Picks (Game-Changers)',
+        shortJa: '即ピック',
+        shortEn: 'Auto-Pick',
+        reasonBox: 'bg-amber-500/10 border-amber-400/35 text-amber-100',
+        reasonIcon: 'text-amber-300',
+      };
+    case 'S':
+      return {
+        badge: 'bg-amber-500/20 border-amber-400/65 text-amber-300',
+        chipActive: 'bg-amber-400 text-black border-amber-400',
+        headingJa: 'S — 超強力・汎用おすすめ枠',
+        headingEn: 'S — Top-Tier & High-Value Picks',
+        shortJa: '超強力',
+        shortEn: 'Top Pick',
+        reasonBox: 'bg-amber-500/8 border-amber-400/25 text-amber-100/95',
+        reasonIcon: 'text-amber-300',
+      };
+    case 'A':
+      return {
+        badge: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300',
+        chipActive: 'bg-emerald-400 text-black border-emerald-400',
+        headingJa: 'A — ビルドや状況が合えば強い良ピック',
+        headingEn: 'A — Strong Build & Situational Picks',
+        shortJa: '良ピック',
+        shortEn: 'Solid',
+        reasonBox: 'bg-emerald-500/8 border-emerald-400/25 text-emerald-100/95',
+        reasonIcon: 'text-emerald-300',
+      };
+    case 'B':
+      return {
+        badge: 'bg-sky-500/15 border-sky-400/45 text-sky-300',
+        chipActive: 'bg-sky-400 text-black border-sky-400',
+        headingJa: 'B — 悪くないが他候補が強ければスルー',
+        headingEn: 'B — Niche / Conditional Value',
+        shortJa: '状況次第',
+        shortEn: 'Niche',
+        reasonBox: 'bg-dl-panel/80 border-dl-border/80 text-slate-200',
+        reasonIcon: 'text-sky-300',
+      };
+    case 'C':
+      return {
+        badge: 'bg-slate-700/70 border-slate-500/60 text-slate-300',
+        chipActive: 'bg-slate-300 text-black border-slate-300',
+        headingJa: 'C — リスク大・事故注意／ハズレ寄り',
+        headingEn: 'C — High-Risk / Situational Traps',
+        shortJa: '事故注意',
+        shortEn: 'Risky',
+        reasonBox: 'bg-rose-500/8 border-rose-400/25 text-rose-100/90',
+        reasonIcon: 'text-rose-300',
       };
   }
 }
@@ -81,8 +151,10 @@ const BrokerIcon: React.FC<{ item: BrokerHolidayItem; size?: 'md' | 'lg' }> = ({
 export const BrokerHolidayItemsSection: React.FC = () => {
   const { isEn, tx } = useI18n();
   const [tierFilter, setTierFilter] = useState<TierFilter>('ALL');
+  const [powerFilter, setPowerFilter] = useState<PowerFilter>('ALL');
   const [slotFilter, setSlotFilter] = useState<SlotFilter>('ALL');
   const [modeFilter, setModeFilter] = useState<ModeFilter>('ALL');
+  const [sortMode, setSortMode] = useState<SortMode>('by_unlock');
   const [searchQuery, setSearchQuery] = useState('');
   const [faqOpen, setFaqOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<BrokerHolidayItem | null>(null);
@@ -98,6 +170,7 @@ export const BrokerHolidayItemsSection: React.FC = () => {
 
   const counts = useMemo(() => {
     const byTier: Record<BrokerTier, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    const byPower: Record<BrokerPowerTier, number> = { 'S+': 0, S: 0, A: 0, B: 0, C: 0 };
     const bySlot: Record<BrokerSlotType, number> = { weapon: 0, vitality: 0, spirit: 0 };
     let active = 0;
     let passive = 0;
@@ -105,19 +178,31 @@ export const BrokerHolidayItemsSection: React.FC = () => {
     let onePerTeam = 0;
     for (const it of BROKER_HOLIDAY_ITEMS) {
       byTier[it.tier] += 1;
+      byPower[it.powerTier] += 1;
       bySlot[it.slot] += 1;
       if (it.isActive) active += 1;
       else passive += 1;
       if (!it.unavailableInBrawl) brawlOk += 1;
       if (it.onePerTeam) onePerTeam += 1;
     }
-    return { byTier, bySlot, active, passive, brawlOk, onePerTeam };
+    return {
+      byTier,
+      byPower,
+      topCount: byPower['S+'] + byPower.S,
+      bySlot,
+      active,
+      passive,
+      brawlOk,
+      onePerTeam,
+    };
   }, []);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return BROKER_HOLIDAY_ITEMS.filter((it) => {
       if (tierFilter !== 'ALL' && it.tier !== tierFilter) return false;
+      if (powerFilter === 'TOP' && it.powerTier !== 'S+' && it.powerTier !== 'S') return false;
+      if (powerFilter !== 'ALL' && powerFilter !== 'TOP' && it.powerTier !== powerFilter) return false;
       if (slotFilter !== 'ALL' && it.slot !== slotFilter) return false;
       if (modeFilter === 'active' && !it.isActive) return false;
       if (modeFilter === 'passive' && it.isActive) return false;
@@ -131,6 +216,9 @@ export const BrokerHolidayItemsSection: React.FC = () => {
           it.enSummary,
           it.statsJa,
           it.statsEn,
+          it.pickReasonJa,
+          it.pickReasonEn,
+          it.powerTier,
           it.catchJa || '',
           it.catchEn || '',
         ]
@@ -140,17 +228,32 @@ export const BrokerHolidayItemsSection: React.FC = () => {
       }
       return true;
     });
-  }, [tierFilter, slotFilter, modeFilter, searchQuery]);
+  }, [tierFilter, powerFilter, slotFilter, modeFilter, searchQuery]);
 
-  const groupedByTier = useMemo(() => {
+  const groupedByUnlock = useMemo(() => {
     const tiers: BrokerTier[] = [1, 2, 3, 4];
     return tiers
       .map((tier) => ({
         tier,
         unlockMin: BROKER_TIER_UNLOCK_MIN[tier],
-        items: filteredItems.filter((it) => it.tier === tier),
+        items: filteredItems
+          .filter((it) => it.tier === tier)
+          .sort(
+            (a, b) =>
+              BROKER_POWER_TIER_ORDER[a.powerTier] - BROKER_POWER_TIER_ORDER[b.powerTier] ||
+              a.enName.localeCompare(b.enName)
+          ),
       }))
       .filter((g) => g.items.length > 0);
+  }, [filteredItems]);
+
+  const groupedByPower = useMemo(() => {
+    return POWER_TIERS.map((pt) => ({
+      powerTier: pt,
+      items: filteredItems
+        .filter((it) => it.powerTier === pt)
+        .sort((a, b) => a.tier - b.tier || a.enName.localeCompare(b.enName)),
+    })).filter((g) => g.items.length > 0);
   }, [filteredItems]);
 
   const faqs = isEn
@@ -193,11 +296,13 @@ export const BrokerHolidayItemsSection: React.FC = () => {
 
   const renderCard = (item: BrokerHolidayItem) => {
     const slotMeta = getSlotMeta(item.slot);
+    const pMeta = getPowerTierMeta(item.powerTier);
     const primaryName = isEn ? item.enName : item.jaName;
     const secondaryName = isEn ? null : item.enName;
     const summary = isEn ? item.enSummary : item.jaSummary;
     const stats = isEn ? item.statsEn : item.statsJa;
     const catchText = isEn ? item.catchEn : item.catchJa;
+    const pickReason = isEn ? item.pickReasonEn : item.pickReasonJa;
 
     return (
       <article
@@ -207,48 +312,71 @@ export const BrokerHolidayItemsSection: React.FC = () => {
         className={`min-w-0 bg-dl-card/90 hover:bg-dl-card border border-dl-border hover:border-emerald-400/55 border-l-4 ${slotMeta.borderAccent} rounded-xl p-3.5 sm:p-4 space-y-2.5 transition cursor-pointer flex flex-col justify-between`}
       >
         <div className="space-y-2.5">
-          <div className="flex items-start gap-3 min-w-0">
-            <BrokerIcon item={item} size="md" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <h4 className="text-sm font-bold text-white leading-snug">{primaryName}</h4>
-                {secondaryName && (
-                  <span className="text-[10.5px] font-mono text-slate-400">({secondaryName})</span>
-                )}
+          <div className="flex items-start justify-between gap-2.5 min-w-0">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <BrokerIcon item={item} size="md" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  <h4 className="text-sm font-bold text-white leading-snug">{primaryName}</h4>
+                  {secondaryName && (
+                    <span className="text-[10.5px] font-mono text-slate-400">({secondaryName})</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px] font-mono">
+                  <span className={`px-1.5 py-0.5 rounded border font-semibold ${slotMeta.badge}`}>
+                    {isEn ? slotMeta.labelEn : slotMeta.labelJa} · T{item.tier} ({BROKER_TIER_UNLOCK_MIN[item.tier]})
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-semibold">
+                    {tx('0ソウル', '0 Souls')}
+                  </span>
+                  {item.isActive ? (
+                    <span className="px-1.5 py-0.5 rounded border border-dl-amber/45 bg-dl-amber/15 text-dl-amber font-semibold inline-flex items-center gap-0.5">
+                      <Zap className="w-2.5 h-2.5" />
+                      {tx('アクティブ', 'Active')}
+                    </span>
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded border border-dl-border bg-dl-panel text-slate-400">
+                      {tx('パッシブ', 'Passive')}
+                    </span>
+                  )}
+                  {item.onePerTeam && (
+                    <span className="px-1.5 py-0.5 rounded border border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-300 font-semibold inline-flex items-center gap-0.5">
+                      <Users className="w-2.5 h-2.5" />
+                      {tx('1人限定', '1/Team')}
+                    </span>
+                  )}
+                  {item.unavailableInBrawl && (
+                    <span className="px-1.5 py-0.5 rounded border border-slate-500/60 bg-slate-700/50 text-slate-300">
+                      {tx('Brawl対象外', 'No Brawl')}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px] font-mono">
-                <span className={`px-1.5 py-0.5 rounded border font-semibold ${slotMeta.badge}`}>
-                  {isEn ? slotMeta.labelEn : slotMeta.labelJa} · T{item.tier} ({BROKER_TIER_UNLOCK_MIN[item.tier]})
-                </span>
-                <span className="px-1.5 py-0.5 rounded border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-semibold">
-                  {tx('0ソウル', '0 Souls')}
-                </span>
-                {item.isActive ? (
-                  <span className="px-1.5 py-0.5 rounded border border-dl-amber/45 bg-dl-amber/15 text-dl-amber font-semibold inline-flex items-center gap-0.5">
-                    <Zap className="w-2.5 h-2.5" />
-                    {tx('アクティブ', 'Active')}
-                  </span>
-                ) : (
-                  <span className="px-1.5 py-0.5 rounded border border-dl-border bg-dl-panel text-slate-400">
-                    {tx('パッシブ', 'Passive')}
-                  </span>
-                )}
-                {item.onePerTeam && (
-                  <span className="px-1.5 py-0.5 rounded border border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-300 font-semibold inline-flex items-center gap-0.5">
-                    <Users className="w-2.5 h-2.5" />
-                    {tx('1人限定', '1/Team')}
-                  </span>
-                )}
-                {item.unavailableInBrawl && (
-                  <span className="px-1.5 py-0.5 rounded border border-slate-500/60 bg-slate-700/50 text-slate-300">
-                    {tx('Brawl対象外', 'No Brawl')}
-                  </span>
-                )}
-              </div>
+            </div>
+
+            {/* Power Tier Badge */}
+            <div
+              className={`shrink-0 flex flex-col items-center justify-center rounded-lg border px-2 py-1 min-w-[44px] ${pMeta.badge}`}
+              title={isEn ? pMeta.headingEn : pMeta.headingJa}
+            >
+              <span className="text-xs font-black font-mono leading-none tracking-tight">
+                {item.powerTier}
+              </span>
+              <span className="text-[8.5px] font-semibold leading-tight mt-0.5 opacity-90 whitespace-nowrap">
+                {isEn ? pMeta.shortEn : pMeta.shortJa}
+              </span>
             </div>
           </div>
 
-          <p className="text-xs text-slate-200 leading-relaxed">{summary}</p>
+          {/* 1-Line Pick Verdict */}
+          <div
+            className={`rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug flex items-start gap-1.5 ${pMeta.reasonBox}`}
+          >
+            <Lightbulb className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${pMeta.reasonIcon}`} />
+            <span>{pickReason}</span>
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed">{summary}</p>
         </div>
 
         <div className="space-y-2 pt-1">
@@ -276,8 +404,8 @@ export const BrokerHolidayItemsSection: React.FC = () => {
               <Gift className="w-4 h-4 text-rose-300 shrink-0" />
               <h3 className="text-base sm:text-lg font-bold text-white">
                 {tx(
-                  'ホリデー・ブローカー限定アイテム図鑑（全67種）',
-                  'Holiday Broker Items Guide (All 67 Items)'
+                  'ホリデー・ブローカー限定アイテム図鑑 ＆ 強さTier（全67種）',
+                  'Holiday Broker Items Guide & Power Tiers (All 67 Items)'
                 )}
               </h3>
               <span className="px-2 py-0.5 rounded-full border border-emerald-400/45 bg-emerald-500/20 text-emerald-200 text-[10px] font-bold">
@@ -286,8 +414,8 @@ export const BrokerHolidayItemsSection: React.FC = () => {
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               {tx(
-                '2026年ホリデーアプデ「The Broker Arrives」で登場する全67種の無料ギフトを日英完全対応で掲載。通常・ランク戦では7分ごとに3択から1つ取得でき、専用4枠に格納されます（イベント期間中はアクティブ枠も+1）。',
-                'Complete bilingual guide to all 67 free Holiday Broker items from the December 2026 update. In Standard and Ranked, draft 1 of 3 gifts every 7 minutes into 4 dedicated Broker slots (plus +1 temporary active item slot).'
+                '2026年ホリデーアプデ「The Broker Arrives」の全67種無料ギフトを、S+〜Cの強さTier＆ピック理由付きで日英完全解説。7分ごとに提示される3択で迷ったときの即判断に使えます。',
+                'Complete bilingual guide to all 67 free Holiday Broker items from the December 2026 update, rated S+ to C with 1-line pick reasons so you can choose faster during your 7/14/21/28-minute drafts.'
               )}
             </p>
           </div>
@@ -334,6 +462,12 @@ export const BrokerHolidayItemsSection: React.FC = () => {
           <span className="px-2 py-0.5 rounded bg-dl-card border border-dl-border text-slate-300">
             {tx('Street Brawl対象外: 11種', '11 Excluded in Brawl')}
           </span>
+          <span className="text-[10px] text-slate-400 ml-auto">
+            {tx(
+              '※ 強さTier（S+〜C）はBuild 6938時点の汎用性・実戦評価',
+              '* Power Tiers (S+ to C) reflect Build 6938 practical versatility'
+            )}
+          </span>
         </div>
       </div>
 
@@ -376,7 +510,7 @@ export const BrokerHolidayItemsSection: React.FC = () => {
 
       {/* Filters & Search */}
       <div className="rounded-xl border border-dl-border bg-dl-card/60 p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="flex flex-col md:flex-row md:items-center gap-2.5">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -385,21 +519,97 @@ export const BrokerHolidayItemsSection: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={tx(
-                'アイテム名・効果・注意点で検索（例：サンタ / 凍結 / 反射 / Secret Santa）',
-                'Search name, effect, or catch (e.g. Secret Santa, freeze, parry)...'
+                'アイテム名・効果・評価理由で検索（例：サンタ / 凍結 / 反射 / S+）',
+                'Search name, effect, pick tip, or tier (e.g. Secret Santa, freeze, S+)...'
               )}
               className="w-full pl-9 pr-3 py-2 rounded-lg bg-dl-panel border border-dl-border text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
             />
           </div>
-          <span className="text-[11px] font-mono text-slate-400 shrink-0">
-            {tx(
-              `${filteredItems.length}件表示（全${BROKER_HOLIDAY_ITEMS.length}種）`,
-              `Showing ${filteredItems.length} of ${BROKER_HOLIDAY_ITEMS.length}`
-            )}
-          </span>
+
+          {/* Sort Mode Toggle */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="inline-flex items-center rounded-lg bg-dl-panel border border-dl-border p-0.5 text-[11px]">
+              <button
+                id="broker-sort-unlock"
+                type="button"
+                onClick={() => setSortMode('by_unlock')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer inline-flex items-center gap-1 ${
+                  sortMode === 'by_unlock'
+                    ? 'bg-emerald-400 text-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Clock className="w-3 h-3" />
+                <span>{tx('時間別 (強い順)', 'By Clock (Best First)')}</span>
+              </button>
+              <button
+                id="broker-sort-power"
+                type="button"
+                onClick={() => setSortMode('by_power')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer inline-flex items-center gap-1 ${
+                  sortMode === 'by_power'
+                    ? 'bg-amber-400 text-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <ArrowDownWideNarrow className="w-3 h-3" />
+                <span>{tx('強さTier別 (S+→C)', 'By Tier (S+→C)')}</span>
+              </button>
+            </div>
+            <span className="text-[11px] font-mono text-slate-400 hidden sm:inline">
+              {tx(`${filteredItems.length}/${BROKER_HOLIDAY_ITEMS.length}種`, `${filteredItems.length}/${BROKER_HOLIDAY_ITEMS.length}`)}
+            </span>
+          </div>
         </div>
 
-        {/* Tier & Slot Buttons */}
+        {/* Power Tier Filter Bar */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            id="broker-power-all"
+            type="button"
+            onClick={() => setPowerFilter('ALL')}
+            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition cursor-pointer ${
+              powerFilter === 'ALL'
+                ? 'bg-white text-black border-white'
+                : 'bg-dl-panel border-dl-border text-slate-300 hover:border-slate-500'
+            }`}
+          >
+            {tx(`全Tier (${BROKER_HOLIDAY_ITEMS.length})`, `All Tiers (${BROKER_HOLIDAY_ITEMS.length})`)}
+          </button>
+          <button
+            id="broker-power-top"
+            type="button"
+            onClick={() => setPowerFilter((prev) => (prev === 'TOP' ? 'ALL' : 'TOP'))}
+            className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition cursor-pointer inline-flex items-center gap-1 ${
+              powerFilter === 'TOP'
+                ? 'bg-gradient-to-r from-rose-500 to-amber-400 text-black border-amber-300'
+                : 'bg-amber-500/10 border-amber-400/45 text-amber-200 hover:bg-amber-500/20'
+            }`}
+          >
+            <Flame className="w-3 h-3" />
+            <span>{tx(`S+・Sのみ (${counts.topCount})`, `S+ & S Only (${counts.topCount})`)}</span>
+          </button>
+          {POWER_TIERS.map((pt) => {
+            const pMeta = getPowerTierMeta(pt);
+            const active = powerFilter === pt;
+            return (
+              <button
+                key={`power-btn-${pt}`}
+                type="button"
+                onClick={() => setPowerFilter((prev) => (prev === pt ? 'ALL' : pt))}
+                className={`px-2 py-1 rounded-md border text-[11px] font-mono font-bold transition cursor-pointer ${
+                  active
+                    ? pMeta.chipActive
+                    : 'bg-dl-panel border-dl-border text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                {pt} ({counts.byPower[pt]})
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Unlock Tier & Slot Buttons */}
         <div className="flex flex-wrap gap-1.5">
           {(['ALL', 1, 2, 3, 4] as TierFilter[]).map((t) => (
             <button
@@ -413,11 +623,8 @@ export const BrokerHolidayItemsSection: React.FC = () => {
               }`}
             >
               {t === 'ALL'
-                ? tx(`すべて (${BROKER_HOLIDAY_ITEMS.length})`, `All (${BROKER_HOLIDAY_ITEMS.length})`)
-                : tx(
-                    `T${t} · ${BROKER_TIER_UNLOCK_MIN[t]} (${counts.byTier[t]})`,
-                    `T${t} · ${BROKER_TIER_UNLOCK_MIN[t]} (${counts.byTier[t]})`
-                  )}
+                ? tx(`全時間帯 (${BROKER_HOLIDAY_ITEMS.length})`, `All Times (${BROKER_HOLIDAY_ITEMS.length})`)
+                : `T${t} · ${BROKER_TIER_UNLOCK_MIN[t]} (${counts.byTier[t]})`}
             </button>
           ))}
         </div>
@@ -446,7 +653,7 @@ export const BrokerHolidayItemsSection: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
               { key: 'ALL' as const, ja: '全タイプ', en: 'All Types' },
@@ -469,20 +676,46 @@ export const BrokerHolidayItemsSection: React.FC = () => {
               {isEn ? opt.en : opt.ja}
             </button>
           ))}
+          <span className="text-[11px] font-mono text-slate-400 ml-auto sm:hidden">
+            {tx(`${filteredItems.length}/${BROKER_HOLIDAY_ITEMS.length}種`, `${filteredItems.length}/${BROKER_HOLIDAY_ITEMS.length}`)}
+          </span>
         </div>
       </div>
 
       {/* Grouped Cards */}
-      {groupedByTier.length === 0 ? (
+      {filteredItems.length === 0 ? (
         <div className="rounded-xl border border-dl-border bg-dl-card/50 p-10 text-center space-y-2">
           <Sparkles className="w-6 h-6 text-slate-500 mx-auto" />
           <p className="text-sm text-slate-300">
             {tx('条件に一致するブローカーアイテムがありません。', 'No Holiday Broker items match your filters.')}
           </p>
         </div>
+      ) : sortMode === 'by_power' ? (
+        <div className="space-y-6">
+          {groupedByPower.map((group) => {
+            const pMeta = getPowerTierMeta(group.powerTier);
+            return (
+              <div key={`broker-power-${group.powerTier}`} className="space-y-3">
+                <div className="flex items-center justify-between border-b border-dl-border/80 pb-1.5">
+                  <h4 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded border font-mono text-xs font-black ${pMeta.badge}`}>
+                      {group.powerTier}
+                    </span>
+                    <span>
+                      {isEn ? pMeta.headingEn : pMeta.headingJa} ({group.items.length})
+                    </span>
+                  </h4>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {group.items.map((item) => renderCard(item))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="space-y-6">
-          {groupedByTier.map((group) => (
+          {groupedByUnlock.map((group) => (
             <div key={`broker-group-t${group.tier}`} className="space-y-3">
               <div className="flex items-center justify-between border-b border-dl-border/80 pb-1.5">
                 <h4 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -491,8 +724,8 @@ export const BrokerHolidayItemsSection: React.FC = () => {
                   </span>
                   <span>
                     {tx(
-                      `Tier ${group.tier} — ${group.items.length}種`,
-                      `Tier ${group.tier} Pool — ${group.items.length} items`
+                      `Tier ${group.tier} — ${group.items.length}種（S+→C順）`,
+                      `Tier ${group.tier} Pool — ${group.items.length} items (Best First)`
                     )}
                   </span>
                 </h4>
@@ -508,11 +741,14 @@ export const BrokerHolidayItemsSection: React.FC = () => {
       {/* Detail Modal */}
       {selectedItem && (() => {
         const slotMeta = getSlotMeta(selectedItem.slot);
+        const pMeta = getPowerTierMeta(selectedItem.powerTier);
         const primary = isEn ? selectedItem.enName : selectedItem.jaName;
         const secondary = isEn ? null : selectedItem.enName;
         const summary = isEn ? selectedItem.enSummary : selectedItem.jaSummary;
         const stats = isEn ? selectedItem.statsEn : selectedItem.statsJa;
         const catchText = isEn ? selectedItem.catchEn : selectedItem.catchJa;
+        const pickReason = isEn ? selectedItem.pickReasonEn : selectedItem.pickReasonJa;
+
         return (
           <div
             id="broker-item-detail-modal"
@@ -530,9 +766,14 @@ export const BrokerHolidayItemsSection: React.FC = () => {
                 <div className="flex items-center gap-3 min-w-0">
                   <BrokerIcon item={selectedItem} size="lg" />
                   <div className="min-w-0">
-                    <h4 className="text-base sm:text-lg font-bold text-white leading-snug break-words">
-                      {primary}
-                    </h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-base sm:text-lg font-bold text-white leading-snug break-words">
+                        {primary}
+                      </h4>
+                      <span className={`px-2 py-0.5 rounded border font-mono text-xs font-black ${pMeta.badge}`}>
+                        Tier {selectedItem.powerTier}
+                      </span>
+                    </div>
                     {secondary && (
                       <p className="text-xs font-mono text-slate-400">{secondary}</p>
                     )}
@@ -557,6 +798,19 @@ export const BrokerHolidayItemsSection: React.FC = () => {
                 >
                   <X className="w-4 h-4" />
                 </button>
+              </div>
+
+              <div className={`rounded-lg border p-3 flex items-start gap-2 ${pMeta.reasonBox}`}>
+                <Lightbulb className={`w-4 h-4 shrink-0 mt-0.5 ${pMeta.reasonIcon}`} />
+                <div className="space-y-0.5">
+                  <div className="text-[10.5px] font-bold">
+                    {tx(
+                      `強さ評価：${selectedItem.powerTier}（${pMeta.shortJa}）`,
+                      `Power Rating: ${selectedItem.powerTier} (${pMeta.shortEn})`
+                    )}
+                  </div>
+                  <p className="text-xs leading-relaxed">{pickReason}</p>
+                </div>
               </div>
 
               <div className="rounded-lg bg-dl-card/85 border border-dl-border p-3 space-y-2">

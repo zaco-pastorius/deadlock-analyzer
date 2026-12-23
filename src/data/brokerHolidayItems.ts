@@ -1,7 +1,22 @@
 export type BrokerSlotType = 'weapon' | 'vitality' | 'spirit';
 export type BrokerTier = 1 | 2 | 3 | 4;
+export type BrokerPowerTier = 'S+' | 'S' | 'A' | 'B' | 'C';
 
-export interface BrokerHolidayItem {
+export const BROKER_POWER_TIER_ORDER: Record<BrokerPowerTier, number> = {
+  'S+': 0,
+  S: 1,
+  A: 2,
+  B: 3,
+  C: 4,
+};
+
+export interface BrokerPowerRating {
+  powerTier: BrokerPowerTier;
+  pickReasonJa: string;
+  pickReasonEn: string;
+}
+
+interface BrokerHolidayItemBase {
   id: number;
   className: string;
   tier: BrokerTier;
@@ -19,6 +34,12 @@ export interface BrokerHolidayItem {
   unavailableInBrawl?: boolean;
   onePerTeam?: boolean;
   isCompanion?: boolean;
+}
+
+export interface BrokerHolidayItem extends BrokerHolidayItemBase {
+  powerTier: BrokerPowerTier;
+  pickReasonJa: string;
+  pickReasonEn: string;
 }
 
 export const BROKER_IMAGE_BASE =
@@ -52,6 +73,9 @@ export const BROKER_INTERNAL_COMPANION_ITEMS: readonly BrokerHolidayItem[] = [
     statsEn: 'Temporary replacement · Restores original item after 35s or thief death',
     statsJa: '一時置換アイテム · 35秒経過または窃盗者のデスで返却',
     isCompanion: true,
+    powerTier: 'B',
+    pickReasonJa: 'ホワイトエレファントで盗まれた際に自動で渡される一時枠。',
+    pickReasonEn: 'Temporary token granted automatically when robbed by White Elephant.',
   },
   {
     id: 3644184391,
@@ -69,10 +93,13 @@ export const BROKER_INTERNAL_COMPANION_ITEMS: readonly BrokerHolidayItem[] = [
     statsEn: 'Post-activation state of Six Geese A-Laying',
     statsJa: '「ガチョウの黄金卵」発動後の状態',
     isCompanion: true,
+    powerTier: 'S+',
+    pickReasonJa: 'ガチョウの黄金卵を開封した後の内部状態（配布完了済）。',
+    pickReasonEn: 'Internal post-activation state after Six Geese A-Laying pays out.',
   },
 ] as const;
 
-export const BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItem[] = [
+const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
   // =========================================================================
   // Tier 1 — 07:00 (14 items: 5 Weapon, 4 Vitality, 5 Spirit)
   // =========================================================================
@@ -1227,6 +1254,363 @@ export const BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItem[] = [
     onePerTeam: true,
   },
 ] as const;
+
+const BROKER_POWER_RATINGS: Record<string, BrokerPowerRating> = {
+  // ===== Tier 1 (14: 1 S+, 3 S, 5 A, 4 B, 1 C) =====
+  upgrade_snow_day: {
+    powerTier: 'S+',
+    pickReasonJa: '出たら即ピック。全施設を7秒停止して序盤ダイブやガーディアン破壊を強制できる。',
+    pickReasonEn: 'Auto-pick: disables all turrets and Walkers for 7s, enabling free dives and pushes.',
+  },
+  upgrade_hand_warmers: {
+    powerTier: 'S',
+    pickReasonJa: 'デメリット皆無の連射+25%＆連射スロー無効。銃キャラなら7分時点で破格。',
+    pickReasonEn: 'Zero-downside +25% fire rate ramp plus fire-rate slow immunity — top gun pick at 7m.',
+  },
+  upgrade_snow_boots: {
+    powerTier: 'S',
+    pickReasonJa: 'スロー耐性60%＋強制移動耐性70%。キャッチ系を軒並み無効化でき全キャラ腐らない。',
+    pickReasonEn: '60% slow resist and 70% displacement resist counter hooks and knockups on any hero.',
+  },
+  upgrade_gingerbread_man: {
+    powerTier: 'S',
+    pickReasonJa: '被弾で移動+3m/s＆スタミナ回復-50%。レーンの逃げ性能と生存力が段違い。',
+    pickReasonEn: 'Taking hero damage triggers +3 m/s speed and fast stamina recovery for easy escapes.',
+  },
+  upgrade_icicle_rounds: {
+    powerTier: 'A',
+    pickReasonJa: 'CD5秒の貫通+75ダメ＋スロー。レーン戦のハラスとウェーブ処理が両方快適。',
+    pickReasonEn: '5s CD piercing +75 dmg and 25% slow boosts both lane poke and wave clear.',
+  },
+  upgrade_lump_of_coal: {
+    powerTier: 'A',
+    pickReasonJa: '銃耐性低下＋敵スキル＆アイテムを1個ずつ強制CD。1v1で相手の切り札を潰せる。',
+    pickReasonEn: 'Shreds Bullet Resist and forces a random enemy ability and item onto cooldown.',
+  },
+  upgrade_charity_kettle: {
+    powerTier: 'A',
+    pickReasonJa: '味方にソウルを配りつつ自分の最大HPが恒久+50ずつ伸びる。長期戦やサポで強い。',
+    pickReasonEn: 'Funnel bonus souls to trailing teammates while stacking +50 permanent max HP.',
+  },
+  upgrade_peppermint: {
+    powerTier: 'A',
+    pickReasonJa: 'スキル命中で敵のスタミナを強奪（CD8秒）。スキル連打キャラだと回避を枯らせる。',
+    pickReasonEn: 'Steals an enemy stamina bar every 8s on ability hit — great for spam casters.',
+  },
+  upgrade_jack_in_the_box: {
+    powerTier: 'A',
+    pickReasonJa: '打ち上げ＋10秒透視＋スピリット耐性低下の優秀な罠。角待ちやオブジェクト防衛に。',
+    pickReasonEn: 'Knock-up, 10s reveal, and Spirit Resist shred make choke points and objectives lethal.',
+  },
+  upgrade_christmas_cracker: {
+    powerTier: 'B',
+    pickReasonJa: '発動すれば強いが、味方と同時射撃する前提のためソロだと不発しやすい。',
+    pickReasonEn: 'Strong burst when synced with a teammate, but inconsistent in solo lanes.',
+  },
+  upgrade_stocking_stuffer: {
+    powerTier: 'B',
+    pickReasonJa: 'ボーナス弾+50%は強力だが、癖で早めリロードすると消えるため管理がシビア。',
+    pickReasonEn: '+50% damage bonus rounds hit hard, but accidental early reloads erase them.',
+  },
+  upgrade_wind_up_toy: {
+    powerTier: 'B',
+    pickReasonJa: 'バースト初撃は伸びるが、スキル温存前提なので回転率重視のキャラとは噛み合いづらい。',
+    pickReasonEn: 'Nice opener burst, though holding abilities limits value on low-CD spammers.',
+  },
+  upgrade_sugar_cookie: {
+    powerTier: 'B',
+    pickReasonJa: '8秒間は強いが、効果後のスピリット低下の反動が長引く殴り合いで響く。',
+    pickReasonEn: 'Great 8s spike, but the Spirit Power crash afterward hurts in extended fights.',
+  },
+  upgrade_no_peeking: {
+    powerTier: 'C',
+    pickReasonJa: '隠す手間＋120秒待ちが重く、敵に見つかると逆に全バフをタダで奪われるリスク大。',
+    pickReasonEn: 'High setup time and 120s wait — enemies can find and steal the entire buff bundle.',
+  },
+
+  // ===== Tier 2 (16: 3 S+, 3 S, 4 A, 4 B, 2 C) =====
+  upgrade_snowblind: {
+    powerTier: 'S+',
+    pickReasonJa: 'ヘッショで2秒間画面真っ白＋スロー30%。対面を視界ハメで機能停止させる壊れ枠。',
+    pickReasonEn: 'Headshots blind the target’s screen with snow for 2s plus 30% slow — oppressive disruption.',
+  },
+  upgrade_advent_calendar: {
+    powerTier: 'S+',
+    pickReasonJa: '24回当てるだけで恒久スピリット+72＆対象スキルCD-35%。スピリット軸の最強スケーラー。',
+    pickReasonEn: 'Stacks up to +72 permanent Spirit Power and 35% permanent CDR on your core ability.',
+  },
+  upgrade_six_geese_a_laying: {
+    powerTier: 'S+',
+    pickReasonJa: 'チーム全員へ大量ソウル＋恒久バフ配布（API統計でも高勝率）。鳴き声バレだけ注意。',
+    pickReasonEn: 'Generates massive teamwide souls and permanent buffs; just respect the honk giveaway.',
+  },
+  upgrade_return_to_sender: {
+    powerTier: 'S',
+    pickReasonJa: 'パリィ／近接中に銃弾80%反射。敵の銃キャリーを1人で詰ませられる最強メタ枠。',
+    pickReasonEn: 'Reflects 80% of bullet damage during parry/melee, shutting down fed gun carries.',
+  },
+  upgrade_gift_exchange: {
+    powerTier: 'S',
+    pickReasonJa: '25mから味方と位置入替＋双方バリア400＆加速。レスキュービーム級の超汎用救出枠。',
+    pickReasonEn: '25m ally swap with 400 barrier and speed boost for both — Rescue Beam-tier saves.',
+  },
+  upgrade_yule_log: {
+    powerTier: 'S',
+    pickReasonJa: '半径20mの味方全員に連射+25%＆銃弾吸血40%。14分ウォーカー戦・集団戦が別ゲー化。',
+    pickReasonEn: 'Teamwide +25% fire rate and 40% Bullet Lifesteal aura dominates 14m Walker fights.',
+  },
+  upgrade_wish_you_were_here: {
+    powerTier: 'A',
+    pickReasonJa: '遠距離スピリット+15%＋スロー35%＋敵連射-35%。ポーク系スピリットなら即戦力。',
+    pickReasonEn: 'Reliable long-range +15% Spirit damage with 35% move and fire-rate slow.',
+  },
+  upgrade_dash_away_all: {
+    powerTier: 'A',
+    pickReasonJa: '5秒間味方全員がスタミナ消費なしで高速ダッシュ可能。集団戦の突撃・撤退に強い。',
+    pickReasonEn: 'Free teamwide stamina-less dashes for 5s enable rapid engages or clean disengages.',
+  },
+  upgrade_sleigh_bell: {
+    powerTier: 'A',
+    pickReasonJa: '連続ヘッショで壁透視＋移動ダメージ。機動力が高い相手への追撃に刺さる。',
+    pickReasonEn: 'Punishes mobile targets with wallhacks and damage per meter moved after headshots.',
+  },
+  upgrade_gift_of_the_magi: {
+    powerTier: 'A',
+    pickReasonJa: '味方キャリーに銃ステを貸して恒久成長できる。デュオやサポート寄りなら高リターン。',
+    pickReasonEn: 'Lending gun stats to a fed ally converts their takedowns into permanent stats for you.',
+  },
+  upgrade_snow_shovel: {
+    powerTier: 'B',
+    pickReasonJa: '雪はパリィされてもスタンしない点が優秀だが、近接軸以外のキャラだと活かしにくい。',
+    pickReasonEn: 'Safe ranged melee cleave without parry stun, though niche outside melee builds.',
+  },
+  upgrade_christmas_morning: {
+    powerTier: 'B',
+    pickReasonJa: '箱割り回復＋加速はファーム中快適だが、直接的な集団戦パワーが控えめ。',
+    pickReasonEn: 'Smooth map sustain while breaking crates, but offers low direct teamfight power.',
+  },
+  upgrade_santas_workshop: {
+    powerTier: 'B',
+    pickReasonJa: 'アクティブ装備を複数積むビルドなら強いが、パッシブ主体だと発動機会が少ない。',
+    pickReasonEn: 'Solid Spirit boost on heavy-active builds, underwhelming if you hold few actives.',
+  },
+  upgrade_icicle_drop: {
+    powerTier: 'B',
+    pickReasonJa: '中心ルート＆氷床は面白いが、着弾遅延があるため単体では避けられやすい。',
+    pickReasonEn: 'Good follow-up root on CC’d targets, but the cast delay makes raw hits easy to dodge.',
+  },
+  upgrade_boxing_day: {
+    powerTier: 'C',
+    pickReasonJa: '強近接をパリィされると逆に自分からプレゼントが落ちるハイリスク枠。',
+    pickReasonEn: 'High risk: getting parried drops the loot present out of you instead.',
+  },
+  upgrade_spiked_eggnog: {
+    powerTier: 'C',
+    pickReasonJa: '耐性は高いが射撃精度低下＋ランダム酔いフラつきで撃ち合いを落としやすい。',
+    pickReasonEn: 'Accuracy penalty and random disorientation often cost you crucial fights.',
+  },
+
+  // ===== Tier 3 (19: 4 S+, 4 S, 5 A, 4 B, 2 C) =====
+  upgrade_christmas_miracle: {
+    powerTier: 'S+',
+    pickReasonJa: '全キャラ最強の保険。致死無効＋2秒不死＋スキル即時回復で集団戦をひっくり返す。',
+    pickReasonEn: 'Universal auto-pick: lethal damage immunity, heal, and ability refresh win fights.',
+  },
+  upgrade_secret_santa: {
+    powerTier: 'S+',
+    pickReasonJa: '不利側限定の逆転兵器。敵1位のショップをロックしつつ無料T3＋対象へ与ダメ+30%。',
+    pickReasonEn: 'Insane comeback swing: locks the enemy carry’s shop and hands you a free Tier 3.',
+  },
+  upgrade_static_sweater: {
+    powerTier: 'S+',
+    pickReasonJa: '銃で撃たれるだけで自動200ダメ＋2.5秒ディスアーム（CD12秒）。銃キャリー絶対殺す枠。',
+    pickReasonEn: 'Automatic 200 dmg and 2.5s disarm against gun fire shuts down weapon carries cold.',
+  },
+  upgrade_white_elephant: {
+    powerTier: 'S+',
+    pickReasonJa: '敵の最高額アクティブ（アンストッパブル等）を35秒強奪して即使用できる破格の1品。',
+    pickReasonEn: 'Steals the enemy’s priciest active (Unstoppable, Refresher, etc.) ready to cast immediately.',
+  },
+  upgrade_nutcracker: {
+    powerTier: 'S',
+    pickReasonJa: 'スキルを武器ダメスケール化＋弾丸効果即発動。ガンビルドの火力天井を破壊する。',
+    pickReasonEn: 'Converts an ability to Weapon scaling with bonus on-hit bullets — massive gun spike.',
+  },
+  upgrade_stroke_of_midnight: {
+    powerTier: 'S',
+    pickReasonJa: '5分ごとに全スキル＆全アイテムCD解消＋HP25%回復。ウルト・長CD依存キャラで壊れる。',
+    pickReasonEn: 'Full ability/item cooldown reset and 25% heal every 5 minutes — huge on ult heroes.',
+  },
+  upgrade_new_years_countdown: {
+    powerTier: 'S',
+    pickReasonJa: '最大HP割合ダメ＋爆発10%＋1.5秒スタン。連射キャラならタンク溶かし最強格。',
+    pickReasonEn: '% max HP ticks plus 10% blast and 1.5s stun shred frontline tanks fast.',
+  },
+  upgrade_warm_mittens: {
+    powerTier: 'S',
+    pickReasonJa: '味方を強近接するだけでCC解除＋バリア600＋連射+30%。サポート／前衛で超強力。',
+    pickReasonEn: 'Heavy meleeing an ally cleanses roots/slows and grants a 600 barrier + 30% fire rate.',
+  },
+  upgrade_naughty_list: {
+    powerTier: 'A',
+    pickReasonJa: '復讐対象へ武器ダメ+80%・吸血30%・討伐+600ソウル。キャリーへのリベンジ性能◎。',
+    pickReasonEn: '+80% weapon damage, 30% lifesteal, and +600 bounty punish fed enemy killers.',
+  },
+  upgrade_scrooges_ledger: {
+    powerTier: 'A',
+    pickReasonJa: '銃弾耐性低下＋敵の獲得ソウル15%を継続徴収。デスしても残るため経済差がつく。',
+    pickReasonEn: 'Siphons 15% of the enemy’s soul income through death while shredding Bullet Resist.',
+  },
+  upgrade_jolly_old_elf: {
+    powerTier: 'A',
+    pickReasonJa: 'CD6秒で周囲の低HP味方を自動回復。最大HPが高いタンクが持つと破格のヒール量。',
+    pickReasonEn: 'Hands-free 6% max HP ally heal every 6s shines on high-HP frontline tanks.',
+  },
+  upgrade_santas_sleigh: {
+    powerTier: 'A',
+    pickReasonJa: '140m高速移動＋味方全員乗せてバリア500。集団戦イニシエートやミッドボス急行に強い。',
+    pickReasonEn: '140m team transport with 500 barrier enables surprise engages and Mid-Boss rushes.',
+  },
+  upgrade_north_wind: {
+    powerTier: 'A',
+    pickReasonJa: '敵銃弾を弾き返し60%スローの強力ゾーン生成。味方も風の影響を受ける向きだけ注意。',
+    pickReasonEn: 'Deflects enemy bullets and zones chokes hard; just aim the wind direction carefully.',
+  },
+  upgrade_home_for_christmas: {
+    powerTier: 'B',
+    pickReasonJa: '安全帰還＋ジップ+30%は便利だが、21分以降の戦闘力に直結しにくいユーティリティ枠。',
+    pickReasonEn: 'Convenient base recall and +30% zipline speed, but adds zero direct teamfight stats.',
+  },
+  upgrade_snow_angel: {
+    powerTier: 'B',
+    pickReasonJa: '死亡時+100リジェネは強力だが、自分がデスする前提なので普段は腐りやすい。',
+    pickReasonEn: 'Huge +100 HP regen zone, yet only triggers after you die — weak if you stay alive.',
+  },
+  upgrade_christmas_snare: {
+    powerTier: 'B',
+    pickReasonJa: '移動スキル封じの拘束は悪くないが、同T3の壊れ枠と並ぶと優先度は控えめ。',
+    pickReasonEn: 'Decent anti-mobility tether, though overshadowed by stronger Tier 3 powerhouses.',
+  },
+  upgrade_rolling_snowball: {
+    powerTier: 'B',
+    pickReasonJa: 'CD13秒の打ち上げ＆スローは楽しいが、遠距離当てが安定しにくく中堅止まり。',
+    pickReasonEn: 'Fun 13s CD knock-up projectile, but inconsistent compared to instant Tier 3 picks.',
+  },
+  upgrade_two_turtle_doves: {
+    powerTier: 'C',
+    pickReasonJa: 'ズーム／サブ射撃を潰し弾薬消費も増えるため、大半のヒーローで取り回しが悪化。',
+    pickReasonEn: 'Replacing zoom/alt-fire and burning extra ammo hurts gun feel on most heroes.',
+  },
+  upgrade_not_a_snowman: {
+    powerTier: 'C',
+    pickReasonJa: '雪だるまに隠れて溜めている間は味方が5v6になりがちで実戦での使い所が狭い。',
+    pickReasonEn: 'Hiding stationary to charge stats leaves teammates fighting 5v6 in real skirmishes.',
+  },
+
+  // ===== Tier 4 (18: 4 S+, 5 S, 5 A, 2 B, 2 C) =====
+  upgrade_ghost_of_christmas_yet_to_come: {
+    powerTier: 'S+',
+    pickReasonJa: '解除不可の即死エリア指定＆回復禁止。CD120秒でループ可能＆安全地帯で待ち伏せ確定。',
+    pickReasonEn: 'Uncleansable 2-min death timer + anti-heal forces enemies into a known safe quarter.',
+  },
+  upgrade_ghost_of_christmas_past: {
+    powerTier: 'S+',
+    pickReasonJa: '4秒前へ位置・HP・スタミナ巻き戻し＋全デバフ解除。全キャラ万能の最強「やり直しボタン」。',
+    pickReasonEn: '4s rewind of position, HP, and stamina plus full debuff cleanse — best universal panic button.',
+  },
+  upgrade_ghost_of_christmas_present: {
+    powerTier: 'S+',
+    pickReasonJa: 'ウルト以外を射程＆範囲+40%でノーコスト再発動（CD22秒）。スキル主力キャラが別ゲー化。',
+    pickReasonEn: 'Free +40% enlarged ability repeat every 22s breaks combo and zone-control heroes.',
+  },
+  upgrade_shake_the_globe: {
+    powerTier: 'S+',
+    pickReasonJa: 'マップ全員打ち上げ＋味方30%回復＋敵200ダメ＆スロー。敵イニシエートを無条件で崩壊。',
+    pickReasonEn: 'Global knock-up + 30% ally heal instantly cancels enemy engages like Lash ults.',
+  },
+  upgrade_santas_suit: {
+    powerTier: 'S',
+    pickReasonJa: 'CD25秒で4秒スピリット完全無効＆CC耐性。前衛タンクが持つと本当に落ちなくなる。',
+    pickReasonEn: '4s Spirit immunity on a short 25s CD makes frontline tanks nearly unkillable.',
+  },
+  upgrade_deep_freeze_rounds: {
+    powerTier: 'S',
+    pickReasonJa: '銃撃だけで1秒完全凍結＋スロー30%。連射武器キャラならタイマン無双できる。',
+    pickReasonEn: 'Passive bullet buildup into 1s full freeze + 30% slow dominates 1v1 duels.',
+  },
+  upgrade_mistletoe: {
+    powerTier: 'S',
+    pickReasonJa: '回復100%共有＋致死時1.5秒無敵。キャリー介護・デュオ運用で圧倒的な理不尽さ。',
+    pickReasonEn: '100% shared healing plus dual 1.5s lethal invulnerability makes carries immortal.',
+  },
+  upgrade_letter_to_santa: {
+    powerTier: 'S',
+    pickReasonJa: '好きなレジェンダリー無料入手は破格。ただし投函から6分待ちなので試合時間を見て判断。',
+    pickReasonEn: 'Free Legendary of choice is insane if the match lasts 6+ more minutes.',
+  },
+  upgrade_krampusnacht: {
+    powerTier: 'S',
+    pickReasonJa: '周囲1.4秒恐怖＋両耐性-20%＋回復50%強奪。突っ込む前衛・イニシエーターで強烈。',
+    pickReasonEn: 'AoE 1.4s fear, -20% resists, and 50% heal steal swing late-game teamfights.',
+  },
+  upgrade_candy_cane_hook: {
+    powerTier: 'A',
+    pickReasonJa: '45mフック突撃＋進路上全員に強近接＆対象拘束。近接・ダイブ系ヒーローで超楽しい強枠。',
+    pickReasonEn: '45m grapple hook with AoE heavy melee lock-in is deadly on dive and melee heroes.',
+  },
+  upgrade_eight_maids_a_milking: {
+    powerTier: 'A',
+    pickReasonJa: '過剰回復を最大HP60%分のバリアに変換。高サステイン・吸血ビルドなら鉄壁になる。',
+    pickReasonEn: 'Turns lifesteal and active heals into a massive 60% max HP barrier on sustain builds.',
+  },
+  upgrade_long_winters_nap: {
+    powerTier: 'A',
+    pickReasonJa: '被ダメ-65%＋最大HP40%回復＋敵近くで起床すると他全CD短縮。時間稼ぎ＆反転に強い。',
+    pickReasonEn: '65% DR + 40% heal + nearby-enemy CDR makes great stall and turnaround plays.',
+  },
+  upgrade_second_helpings: {
+    powerTier: 'A',
+    pickReasonJa: '連続キル関与でウルトCD短縮＋40%回復＋恒久スピリット+15。集団戦スノーボール向き。',
+    pickReasonEn: 'Double takedowns refund ult CD, heal 40%, and grant +15 permanent Spirit Power.',
+  },
+  upgrade_star_of_wonder: {
+    powerTier: 'A',
+    pickReasonJa: '毎秒100ダメ＆透視の追尾レーザー（倒すと乗換）。安定火力だが他T4の即効性には一歩譲る。',
+    pickReasonEn: 'Steady 100 DPS reveal beam that chains on kill — reliable but slower than S+ T4s.',
+  },
+  upgrade_popgun: {
+    powerTier: 'B',
+    pickReasonJa: 'CD4秒の空中跳躍＆ノックバックは機動力抜群だが、T4決戦枠としては火力・制圧力が控えめ。',
+    pickReasonEn: 'Super fun 4s CD rocket-jump mobility, though modest impact for a 28m Tier 4 slot.',
+  },
+  upgrade_ugly_sweater: {
+    powerTier: 'B',
+    pickReasonJa: '範囲2.4秒挑発は強いが、低速歩行縛りでタンク以外が使うと集中砲火で即溶けしやすい。',
+    pickReasonEn: 'Strong 2.4s AoE taunt on mega-tanks, but the slow walk melts squishy heroes.',
+  },
+  upgrade_to_all_a_good_night: {
+    powerTier: 'C',
+    pickReasonJa: '敵にも爆速バフが入り7秒後に自分も解除不可で眠るため、野良では大事故になりやすい。',
+    pickReasonEn: 'Buffs enemies too and puts everyone to uninterruptible sleep — prone to backfiring.',
+  },
+  upgrade_christmas_truce: {
+    powerTier: 'C',
+    pickReasonJa: 'マップ全員5秒間無敵＆無ダメージ。味方のキルやパトロン破壊を逆に止めてしまいやすい。',
+    pickReasonEn: '5s global invulnerability often rescues enemy carries or stalls your own push.',
+  },
+};
+
+export const BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItem[] = RAW_BROKER_HOLIDAY_ITEMS.map(
+  (item) => {
+    const rating = BROKER_POWER_RATINGS[item.className];
+    return {
+      ...item,
+      powerTier: rating?.powerTier ?? 'B',
+      pickReasonJa: rating?.pickReasonJa ?? '',
+      pickReasonEn: rating?.pickReasonEn ?? '',
+    };
+  }
+);
 
 export const BROKER_ALL_KNOWN_ITEMS: readonly BrokerHolidayItem[] = [
   ...BROKER_HOLIDAY_ITEMS,
