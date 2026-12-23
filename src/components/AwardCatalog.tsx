@@ -108,6 +108,12 @@ export const AwardCatalogGrid: React.FC<AwardCatalogGridProps> = ({
     };
   }, [catalog]);
 
+  const spicyCountInScope = useMemo(
+    () =>
+      catalog.filter((entry) => (scope === 'all' || entry.scope === scope) && entry.spicy).length,
+    [catalog, scope]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return catalog.filter((entry) => {
@@ -171,14 +177,21 @@ export const AwardCatalogGrid: React.FC<AwardCatalogGridProps> = ({
             type="button"
             aria-pressed={spicyOnly}
             onClick={() => setSpicyOnly((prev) => !prev)}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
               spicyOnly
                 ? 'bg-dl-danger/20 text-rose-200 border-dl-danger/60'
                 : 'bg-dl-bg/70 text-slate-300 border-dl-border hover:border-dl-danger/50 hover:text-rose-200'
             }`}
           >
             <Flame className="w-3.5 h-3.5 shrink-0" />
-            <span>{tx('辛口・ネタのみ', 'Playful Only')}</span>
+            <span>{tx('辛口・ネタ枠', 'Playful Picks')}</span>
+            <span
+              className={`font-mono text-[10px] px-1 rounded ${
+                spicyOnly ? 'bg-dl-danger/30 text-rose-100' : 'bg-dl-card text-slate-400'
+              }`}
+            >
+              {spicyCountInScope}
+            </span>
           </button>
 
           <div className="relative flex-1 sm:flex-none sm:w-56">
