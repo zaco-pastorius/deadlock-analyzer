@@ -1076,3 +1076,544 @@ export function computeHeroMedals(params: {
 
   return filtered.slice(0, 2);
 }
+
+export interface AwardCatalogEntry {
+  id: string;
+  scope: AwardScope;
+  iconKey: AwardIconKey;
+  tone: AwardTone;
+  spicy: boolean;
+  label: string;
+  subtitle: string;
+  unlockRule: string;
+}
+
+export function getAwardCatalog(lang: AwardLang): AwardCatalogEntry[] {
+  const isEn = lang === 'en';
+  return [
+    // === Match Titles (14) ===
+    {
+      id: 'solo_carry_limit',
+      scope: 'match',
+      iconKey: 'solo_carry_limit',
+      tone: 'spirit',
+      spicy: false,
+      label: isEn ? 'Unstoppable Effort' : '孤軍奮闘・介護限界',
+      subtitle: isEn
+        ? 'Left everything on the map — top impact on the losing side under heavy pressure.'
+        : 'やれることは全部やった。これ以上は物理的に背負いきれない！',
+      unlockRule: isEn
+        ? 'Loss · Team #1 effort (68+), Dmg 24%+ or Obj 28%+, Death share <=18%, team avg 5.5+ deaths (no roster: <=1.5 D/10m, 1,050+ Souls/m, 30k+ Dmg)'
+        : '敗北かつチーム1位（抗戦68点以上）・与ダメ24%以上 or 対物28%以上・デス占有18%以下・味方平均5.5死以上',
+    },
+    {
+      id: 'tombstone_win',
+      scope: 'match',
+      iconKey: 'tombstone_win',
+      tone: 'weapon',
+      spicy: true,
+      label: isEn ? 'Benchwarmer Win' : '観戦席から勝利',
+      subtitle: isEn
+        ? 'Watched the squad seal the Patron from the respawn bench. A win is a win!'
+        : 'デス画面のベンチから味方のキャリーを特等席で観戦している間に勝利！結果オーライ！',
+      unlockRule: isEn
+        ? 'Win with 7+ deaths (team-high deaths, 26%+ share, or 2.8+ D/10m) and team rank #4 or lower (no roster: KDA <2.2)'
+        : '勝利かつ7デス以上（チーム最多 / 占有26%以上 / 2.8死/10分以上）でチーム内4位以下',
+    },
+    {
+      id: 'seventh_enemy',
+      scope: 'match',
+      iconKey: 'seventh_enemy',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Rough Outing' : '敵チーム第7の選手',
+      subtitle: isEn
+        ? 'Caught in relentless focus fire all match — a rough game to bounce back from.'
+        : '敵チームに惜しみなくソウルを献上。向こうのMVPに感謝されているはず。',
+      unlockRule: isEn
+        ? 'Loss with 9+ deaths (team-high or 25%+ death share) and KDA <=1.2 or highest pressure rating'
+        : '敗北かつ9デス以上（チーム最多 / 占有25%以上）でKDA 1.2以下または負荷ワースト',
+    },
+    {
+      id: 'bus_passenger',
+      scope: 'match',
+      iconKey: 'bus_passenger',
+      tone: 'spirit',
+      spicy: true,
+      label: isEn ? 'Clean Passenger' : '無傷のバス乗り',
+      subtitle: isEn
+        ? 'Barely took a scratch while cruising smoothly to victory with the squad.'
+        : 'ほとんど傷ひとつ負わず、味方の高速バスで快適に勝利へ到着。',
+      unlockRule: isEn
+        ? 'Win (15m+) with <=2 deaths, Dmg share <=12%, Obj share <=12%, and KP <=45%'
+        : '勝利（15分以上）かつ2デス以下・与ダメ12%以下・対物12%以下・KP 45%以下',
+    },
+    {
+      id: 'siege_foreman',
+      scope: 'match',
+      iconKey: 'siege_foreman',
+      tone: 'weapon',
+      spicy: false,
+      label: isEn ? 'Siege Specialist' : '工事現場の親方',
+      subtitle: isEn
+        ? 'Prioritized structures over skirmishes, shredding Guardians and Walkers for map control.'
+        : 'キルより建築解体。戦場ではなく現場で黙々とWalkerを更地にした職人。',
+      unlockRule: isEn
+        ? 'Obj share >=34% with 9,000+ Obj Dmg (no roster: 14,000+ Obj Dmg and 32%+ share of total Dmg)'
+        : '対物ダメージ9,000以上かつチーム占有34%以上（単体時: 対物14,000以上かつ総火力比32%以上）',
+    },
+    {
+      id: 'lane_tyrant',
+      scope: 'match',
+      iconKey: 'lane_tyrant',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Match Dominator' : '試合の支配者',
+      subtitle: isEn
+        ? 'Commanded economy and combat from start to finish with clinical execution.'
+        : 'ソウルも火力も盤面もすべて掌握。相手からすれば災害レベルの存在感。',
+      unlockRule: isEn
+        ? 'Win MVP with <=4 deaths and #1 team Souls or Hero Dmg (no roster: KDA >=5.0 and 1,050+ Souls/m)'
+        : '勝利MVP・4デス以下かつチーム内ソウル or 与ダメ1位（単体時: KDA 5.0以上・分速1,050以上）',
+    },
+    {
+      id: 'glass_cannon',
+      scope: 'match',
+      iconKey: 'glass_cannon',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Glass Cannon' : 'ガラスの大砲',
+      subtitle: isEn
+        ? 'Top-tier damage output paired with fearless, high-risk positioning.'
+        : '火力は最強、装甲は紙。撃ち抜くか撃ち抜かれるかの全力ロマン砲。',
+      unlockRule: isEn
+        ? 'Team-top Hero Dmg (or 24%+ share) AND team-most deaths (or 8+ deaths with 20%+ share / 2.7+ D/10m)'
+        : '与ダメチーム1位（または占有24%以上）かつチーム最多デス（または8デス以上）',
+    },
+    {
+      id: 'pacifist_tycoon',
+      scope: 'match',
+      iconKey: 'pacifist_tycoon',
+      tone: 'gold',
+      spicy: true,
+      label: isEn ? 'Macro Farmer' : '平和主義の富豪',
+      subtitle: isEn
+        ? 'Prioritized side-lane waves and jungle camps over skirmishes, stacking huge souls.'
+        : '争いを避けてずっと一人旅。静かにソウルだけを貯め続けた資産家。',
+      unlockRule: isEn
+        ? '18m+ match · Top 2 team Souls (or 1,080+ Souls/m) with KP <=32% and Dmg share <=14%'
+        : '18分以上・ソウルチーム2位以内（または分速1,080以上）かつKP 32%以下・与ダメ14%以下',
+    },
+    {
+      id: 'house_on_fire',
+      scope: 'match',
+      iconKey: 'house_on_fire',
+      tone: 'weapon',
+      spicy: true,
+      label: isEn ? 'Relentless Brawler' : '家が燃えても殴り合うマン',
+      subtitle: isEn
+        ? 'Dominated hero-vs-hero skirmishes, though enemy structure pressure closed out the map.'
+        : '対人火力は文句なしの主役級。ただ殴り合っている間に拠点が燃え尽きた。',
+      unlockRule: isEn
+        ? 'Loss (18m+) · Top Hero Dmg (or 24%+ share) with Obj share <=11% or <2,500 Obj Dmg'
+        : '敗北（18分以上）・与ダメ1位（または24%以上）かつ対物占有11%以下 or 2,500未満',
+    },
+    {
+      id: 'soul_donor',
+      scope: 'match',
+      iconKey: 'soul_donor',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Heavy Focus Target' : 'ソウル配給係',
+      subtitle: isEn
+        ? 'Repeated pickoffs made it tough to keep pace with enemy soul scaling.'
+        : '序盤から何度もキャッチされ、気づけば敵キャリーのスポンサーに。',
+      unlockRule: isEn
+        ? 'Loss with 7+ deaths (22%+ share or 2.7+ D/10m) and bottom-2 team Souls (no roster: <800 Souls/m)'
+        : '敗北かつ7デス以上（占有22%以上 / 2.7死/10分以上）でチーム内ソウル5〜6位',
+    },
+    {
+      id: 'shadow_mastermind',
+      scope: 'match',
+      iconKey: 'shadow_mastermind',
+      tone: 'spirit',
+      spicy: false,
+      label: isEn ? 'Shadow Playmaker' : '影の黒幕',
+      subtitle: isEn
+        ? 'Controlled teamfights from the shadows with huge assist volume and minimal deaths.'
+        : 'キルは味方に譲り、死なずに裏から全集団戦を操った完璧なフィクサー。',
+      unlockRule: isEn
+        ? '12+ assists (at least 2x kills), <=5 deaths, and team-most assists (or 16+ assists)'
+        : '12アシスト以上（キルの2倍以上）・5デス以下・チーム最多アシスト（または16以上）',
+    },
+    {
+      id: 'deny_thief',
+      scope: 'match',
+      iconKey: 'deny_thief',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Orb Thief' : 'オレンジ泥棒',
+      subtitle: isEn
+        ? 'Relentlessly stole soul orbs in lane, starving opponents of early economy.'
+        : '対面の目の前からオレンジオーブを片っ端から強奪。レーン戦のメンタル破壊者。',
+      unlockRule: isEn
+        ? '14+ denies and lobby-high #1 denies (or 20+ denies solo)'
+        : '14 Deny以上かつ試合全体1位（または単体時20 Deny以上）',
+    },
+    {
+      id: 'immortal_wall',
+      scope: 'match',
+      iconKey: 'immortal_wall',
+      tone: 'vitality',
+      spicy: false,
+      label: isEn ? 'Unbreakable Wall' : '不死身の肉壁',
+      subtitle: isEn
+        ? 'Absorbed immense pressure without folding, anchoring every prolonged fight.'
+        : 'どれだけ撃たれても絶対に倒れない鉄壁。敵のスキルを吸い続けた要塞。',
+      unlockRule: isEn
+        ? '18m+ · <=3 deaths with 12k+ healing, 28k+ taken (<=2D), or 0D win with 14+ K+A'
+        : '18分以上・3デス以下で回復12,000以上 / 被ダメ28,000以上(2死以下) / 0デス勝利(K+A 14以上)',
+    },
+    {
+      id: 'patron_guardian',
+      scope: 'match',
+      iconKey: 'patron_guardian',
+      tone: 'vitality',
+      spicy: false,
+      label: isEn ? 'Clutch Defender' : 'パトロンの守護神',
+      subtitle: isEn
+        ? 'Kept composure through a grueling late-game marathon to clinch the Patron.'
+        : '泥沼の長期戦を耐え抜き、最後の集団戦で勝ち切った頼れる守護神。',
+      unlockRule: isEn
+        ? 'Win in a 36m+ marathon with top-2 team impact (or KDA >=3.0)'
+        : '36分以上の長期戦を勝利し、チーム内2位以内（またはKDA 3.0以上）',
+    },
+
+    // === Profile Medals (12) ===
+    {
+      id: 'one_trick',
+      scope: 'profile',
+      iconKey: 'one_trick',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Hero One-Trick' : '一途な〇〇専',
+      subtitle: isEn
+        ? 'Dedicated a huge share of total matches to a single signature pick.'
+        : '全試合の大半を1体の推しヒーローに捧げる筋金入りの職人。',
+      unlockRule: isEn
+        ? '10+ total games with 45%+ pick share on one hero'
+        : '通算10戦以上で、1体の使用率が全体の45%以上',
+    },
+    {
+      id: 'walking_atm',
+      scope: 'profile',
+      iconKey: 'walking_atm',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'High-Risk Stylist' : '歩くATM',
+      subtitle: isEn
+        ? 'Constantly takes bold fights across every hero, keeping enemy wallets busy.'
+        : 'どのキャラを握っても敵の財布を潤す博愛主義者。敵チームからの支持率No.1。',
+      unlockRule: isEn
+        ? '5+ total games with weighted avg 2.4+ deaths/10m and <=47% win rate'
+        : '通算5戦以上で平均2.4デス/10分以上かつ勝率47%以下',
+    },
+    {
+      id: 'bus_regular',
+      scope: 'profile',
+      iconKey: 'bus_regular',
+      tone: 'weapon',
+      spicy: true,
+      label: isEn ? 'Lucky Charm' : '乗り勝利常連',
+      subtitle: isEn
+        ? 'Consistently ends up on the winning side even in quieter or tougher personal games.'
+        : '控えめなスタッツでも不思議と勝ててしまう強運の持ち主。愛されている証拠！',
+      unlockRule: isEn
+        ? '3+ recent wins where 50%+ were high-death or quiet-damage victories'
+        : '直近勝利3戦以上のうち、50%以上が多デスまたは低火力・低効率の勝利',
+    },
+    {
+      id: 'grey_screen_regular',
+      scope: 'profile',
+      iconKey: 'grey_screen_regular',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Trial by Fire' : '白黒画面の常連',
+      subtitle: isEn
+        ? 'Spent plenty of time on the respawn timer lately — prime room to tighten positioning.'
+        : '試合時間の半分はリスポーン待ち。観戦モードのプロフェッショナル。',
+      unlockRule: isEn
+        ? '3+ recent matches where 60%+ had 8+ deaths (or 2.8+ deaths/10m)'
+        : '直近3戦以上のうち、60%以上（最低3戦）が8デス以上または2.8死/10分以上',
+    },
+    {
+      id: 'hardship_veteran',
+      scope: 'profile',
+      iconKey: 'hardship_veteran',
+      tone: 'spirit',
+      spicy: false,
+      label: isEn ? 'Unbreakable Grinder' : '苦労人（抗戦の鬼）',
+      subtitle: isEn
+        ? 'Delivers consistent individual performances even in losses that slip away.'
+        : '敗北試合でも高スコアを叩き出し続ける不屈の努力家。報われる日は近い。',
+      unlockRule: isEn
+        ? '3+ recent losses where 50%+ had strong KDA (2.5+) or Souls/m (980+) with low deaths'
+        : '直近敗北3戦以上のうち、50%以上が低デス高KDA（2.5以上）または高効率ファーム（980/分以上）',
+    },
+    {
+      id: 'lost_wanderer',
+      scope: 'profile',
+      iconKey: 'lost_wanderer',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Meta Explorer' : '浮気性の迷子',
+      subtitle: isEn
+        ? 'Testing a wide pool of heroes — narrowing down to 2-3 mains can jumpstart your win rate.'
+        : '負けるたびに別キャラへ逃亡。そろそろ1人に腰を据えてみては？',
+      unlockRule: isEn
+        ? '10+ heroes played, top pick <30% share, and overall win rate <46%'
+        : '10ヒーロー以上使用・最多ピック率30%未満・通算勝率46%未満',
+    },
+    {
+      id: 'solo_farming_sim',
+      scope: 'profile',
+      iconKey: 'solo_farming_sim',
+      tone: 'gold',
+      spicy: true,
+      label: isEn ? 'Economy First' : '一人用農業ゲーム勢',
+      subtitle: isEn
+        ? 'Exceptional soul income paired with quiet fight involvement — ready to bring that gold to teamfights.'
+        : 'Deadlockを穏やかな農場シミュレーションだと思っている節がある。',
+      unlockRule: isEn
+        ? '5+ games · Avg 980+ Souls/m, <=3.6 K+A/10m, and <=650 Hero Dmg/m'
+        : '通算5戦以上・平均Souls/分980以上・K+A 3.6/10分以下・対人火力650/分以下',
+    },
+    {
+      id: 'flex_master',
+      scope: 'profile',
+      iconKey: 'flex_master',
+      tone: 'vitality',
+      spicy: false,
+      label: isEn ? 'Versatile Ace / Wide Hero Pool' : '万能の才 / なんでも屋',
+      subtitle: isEn
+        ? 'Comfortable across 10+ heroes without relying on a single main (Ace tier at 52%+ WR).'
+        : '1キャラに頼らず10体以上を使い分けるオールラウンダー（勝率52%以上で「万能の才」）。',
+      unlockRule: isEn
+        ? '10+ heroes played, top pick <30% share, and overall win rate >=46%'
+        : '10ヒーロー以上使用・最多ピック率30%未満・通算勝率46%以上',
+    },
+    {
+      id: 'building_allergy',
+      scope: 'profile',
+      iconKey: 'building_allergy',
+      tone: 'weapon',
+      spicy: true,
+      label: isEn ? 'Teamfight Focused' : '建築アレルギー',
+      subtitle: isEn
+        ? 'Prefers hero skirmishes over hitting Guardians and Walkers — adding siege pressure unlocks more Flex slots.'
+        : 'Walkerに近づくと発疹が出る体質。タワー折るのは基本ぜんぶ味方任せ。',
+      unlockRule: isEn
+        ? '5+ games · Avg Obj Dmg <2,200 (<75/m) while maintaining 450+ Hero Dmg/m'
+        : '通算5戦以上・平均対物2,200未満（75/分未満）かつ対人火力450/分以上',
+    },
+    {
+      id: 'immortal_cautious',
+      scope: 'profile',
+      iconKey: 'immortal_cautious',
+      tone: 'vitality',
+      spicy: false,
+      label: isEn ? 'Survivalist' : '不死身の慎重派',
+      subtitle: isEn
+        ? 'Exceptional positioning and disengage discipline keep deaths remarkably low.'
+        : '徹底した位置取りで簡単には落ちない。敵からすれば最も掴みづらい存在。',
+      unlockRule: isEn
+        ? '5+ total games with weighted avg <=1.65 deaths/10m'
+        : '通算5戦以上で、加重平均1.65デス/10分以下',
+    },
+    {
+      id: 'brawl_maniac',
+      scope: 'profile',
+      iconKey: 'brawl_maniac',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Fearless Brawler' : '乱戦の申し子',
+      subtitle: isEn
+        ? 'Thrives in nonstop teamfights — high kill participation paired with bold risks.'
+        : '平和なファームより殴り合い。K+Aもデスも全力で叩き出す戦闘狂。',
+      unlockRule: isEn
+        ? '5+ games · Weighted avg 5.2+ K+A/10m and 2.25+ deaths/10m'
+        : '通算5戦以上・平均K+A 5.2/10分以上かつ平均2.25デス/10分以上',
+    },
+    {
+      id: 'career_veteran',
+      scope: 'profile',
+      iconKey: 'career_veteran',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Seasoned Veteran / Experienced' : '歴戦の古参 / 熟練プレイヤー',
+      subtitle: isEn
+        ? 'Logged dozens or hundreds of matches in the Cursed Apple and still climbing.'
+        : '数多くの戦いを潜り抜けた百戦錬磨のプレイヤー（100戦以上で「歴戦の古参」）。',
+      unlockRule: isEn
+        ? '50+ total matches recorded (100+ for Seasoned Veteran)'
+        : '通算50戦以上（100戦以上で「歴戦の古参」にランクアップ）',
+    },
+
+    // === Hero Medals (11) ===
+    {
+      id: 'seal_recommended',
+      scope: 'hero',
+      iconKey: 'seal_recommended',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Under Construction' : '封印推奨',
+      subtitle: isEn
+        ? 'Currently a tough climb on this hero — worth a build or playstyle reset.'
+        : 'もはや敵チームの勝利条件。ピックした瞬間、味方が静かに祈り始める。',
+      unlockRule: isEn
+        ? '10+ career games (4+ loaded) on this hero with win rate <35%'
+        : '通算10戦以上（直近集計時は4戦以上）で勝率35%未満',
+    },
+    {
+      id: 'hero_signature',
+      scope: 'hero',
+      iconKey: 'hero_signature',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Signature Hero' : '看板ヒーロー',
+      subtitle: isEn
+        ? 'A proven main pick with a reliable win rate across plenty of matches.'
+        : '自信を持って出せるエース枠。しっかり勝ち切れる信頼の主力。',
+      unlockRule: isEn
+        ? 'Top 3 most-played hero, 15+ career games (4+ loaded), and 55%+ win rate'
+        : '使用数TOP3・通算15戦以上（直近集計時は4戦以上）・勝率55%以上',
+    },
+    {
+      id: 'love_no_wins',
+      scope: 'hero',
+      iconKey: 'love_no_wins',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Heart Over Meta' : '愛はある（勝率はお察し）',
+      subtitle: isEn
+        ? 'Win rate has room to grow, yet you keep locking it in — respect the passion.'
+        : '数字は少し切ないが、それでも選び続ける一途な愛を感じる。',
+      unlockRule: isEn
+        ? 'Top 3 most-played hero, 8+ career games (3+ loaded), and 35%-44% win rate'
+        : '使用数TOP3・通算8戦以上（直近集計時は3戦以上）・勝率35〜44%',
+    },
+    {
+      id: 'walking_bonus_stage',
+      scope: 'hero',
+      iconKey: 'walking_bonus_stage',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Steep Learning Curve' : '歩くボーナスステージ',
+      subtitle: isEn
+        ? 'Tough KDA and frequent deaths on this hero — defensive items can stabilize your lane.'
+        : 'このキャラを出すと敵キャリーが爆速で育つ。優しさでできたプレゼント箱。',
+      unlockRule: isEn
+        ? '5+ career games (2+ loaded), avg KDA <1.3, and survival <=-18% vs hero avg'
+        : '通算5戦以上（直近集計時は2戦以上）・平均KDA 1.3未満・生存力平均比-18%以下',
+    },
+    {
+      id: 'secret_weapon',
+      scope: 'hero',
+      iconKey: 'secret_weapon',
+      tone: 'vitality',
+      spicy: false,
+      label: isEn ? 'Pocket Pick' : '秘密兵器',
+      subtitle: isEn
+        ? 'Rarely brought out, yet devastatingly effective whenever it hits the lobby.'
+        : '出番は多くないのに出すと高確率で勝ってしまう、ここ一番の切り札枠。',
+      unlockRule: isEn
+        ? '3-20 games played with 65%+ win rate (70%+ if #1 most-played)'
+        : '3〜20戦・勝率65%以上（最多ピック時は70%以上）',
+    },
+    {
+      id: 'skill_practice_dummy',
+      scope: 'hero',
+      iconKey: 'skill_practice_dummy',
+      tone: 'danger',
+      spicy: true,
+      label: isEn ? 'Limit Tester' : 'スキル練習台',
+      subtitle: isEn
+        ? 'Deaths on this hero are well above average — dialing back aggression will pay off fast.'
+        : '同キャラ平均より圧倒的に多く倒されている。敵ウルトの最高の的。',
+      unlockRule: isEn
+        ? 'Survival <=-25% vs hero avg and avg KDA <1.8'
+        : '生存力が同ヒーロー平均比-25%以下かつ平均KDA 1.8未満',
+    },
+    {
+      id: 'siege_specialist',
+      scope: 'hero',
+      iconKey: 'siege_specialist',
+      tone: 'weapon',
+      spicy: false,
+      label: isEn ? 'Structure Wrecker' : '現場の親方',
+      subtitle: isEn
+        ? 'Consistently puts out far more Guardian/Walker damage than the hero average.'
+        : '同ヒーロー平均を大きく上回る対物火力。気づけばいつも敵タワーを解体している。',
+      unlockRule: isEn
+        ? 'Obj Dmg/m +20% or higher vs hero avg and 4,500+ avg Obj Dmg/game'
+        : '対物効率が同ヒーロー平均比+20%以上かつ平均対物4,500以上',
+    },
+    {
+      id: 'window_shopper',
+      scope: 'hero',
+      iconKey: 'window_shopper',
+      tone: 'weapon',
+      spicy: true,
+      label: isEn ? 'Low-Econ Roamer' : 'ショップ眺めるだけ勢',
+      subtitle: isEn
+        ? 'Souls/min and last-hits lag behind average — clearing side waves speeds up item spikes.'
+        : '中盤になっても装備がスカスカ。ソウル不足でいつも店先をうろついている。',
+      unlockRule: isEn
+        ? 'Souls/m <=-15% and LH/m <=-10% vs hero average'
+        : 'Souls/分が平均比-15%以下かつLH/分が平均比-10%以下',
+    },
+    {
+      id: 'farm_demon',
+      scope: 'hero',
+      iconKey: 'farm_demon',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Economy Engine' : 'ファームの鬼',
+      subtitle: isEn
+        ? 'Out-farms the average player to hit key item power spikes early.'
+        : '圧倒的なソウル収集速度。誰よりも早くコアアイテムに到達する稼ぎ頭。',
+      unlockRule: isEn
+        ? 'Souls/m +10% or higher vs hero avg (or 1,080+ Souls/m raw)'
+        : 'Souls/分が同ヒーロー平均比+10%以上（または平均1,080/分以上）',
+    },
+    {
+      id: 'tourist',
+      scope: 'hero',
+      iconKey: 'tourist',
+      tone: 'neutral',
+      spicy: true,
+      label: isEn ? 'Supportive Presence' : '観光勢',
+      subtitle: isEn
+        ? 'Both hero and objective damage sit well below average — look for earlier fight windows.'
+        : 'マップの景色を楽しむ優雅なプレイスタイル。試合にいたか記憶が曖昧。',
+      unlockRule: isEn
+        ? 'Hero Dmg/m <=-20% and Obj Dmg/m <=-20% vs hero average'
+        : '対人火力が平均比-20%以下かつ対物圧力が平均比-20%以下',
+    },
+    {
+      id: 'unsinkable',
+      scope: 'hero',
+      iconKey: 'unsinkable',
+      tone: 'spirit',
+      spicy: false,
+      label: isEn ? 'Unsinkable' : '不沈艦',
+      subtitle: isEn
+        ? 'Stays alive far longer than average while maintaining strong impact.'
+        : '驚異的な生存力と安定KDA。相手からすると落とすのが面倒すぎる難攻不落の1体。',
+      unlockRule: isEn
+        ? 'Survival +18% or higher vs hero avg and avg KDA >=3.0'
+        : '生存力が同ヒーロー平均比+18%以上かつ平均KDA 3.0以上',
+    },
+  ];
+}
+

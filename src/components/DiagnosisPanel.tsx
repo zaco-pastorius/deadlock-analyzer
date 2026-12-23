@@ -25,12 +25,14 @@ import {
   Share2,
   Users,
   UserSearch,
+  Award,
   ChevronDown,
   ChevronUp,
   Image as ImageIcon,
 } from 'lucide-react';
 import { HeroIcon, ItemIcon } from './DeadlockIcons';
 import { AwardBadgeList } from './AwardBadge';
+import { AwardCatalogModal } from './AwardCatalog';
 import { SlotLoadoutPanel } from './SlotLoadoutPanel';
 import { MatchRadarChart } from './MatchRadarChart';
 import { summarizeObjectivesForPrompt, type RecentAverageRadar } from '../utils/objectives';
@@ -197,6 +199,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showAwardCatalog, setShowAwardCatalog] = useState(false);
 
   useEffect(() => {
     setIsEditingMemo(false);
@@ -451,14 +454,25 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               {formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)}
             </span>
           </div>
-          {matchTitles.length > 0 && (
-            <div className="pt-1 flex flex-wrap items-center gap-1.5">
-              <AwardBadgeList badges={matchTitles} size="md" />
-              <span className="text-[10px] text-slate-500">
-                {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
-              </span>
-            </div>
-          )}
+          <div className="pt-1 flex flex-wrap items-center gap-1.5">
+            {matchTitles.length > 0 && (
+              <>
+                <AwardBadgeList badges={matchTitles} size="md" />
+                <span className="text-[10px] text-slate-500">
+                  {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
+                </span>
+              </>
+            )}
+            <button
+              id="btn-open-award-catalog-diag"
+              type="button"
+              onClick={() => setShowAwardCatalog(true)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10.5px] font-semibold transition cursor-pointer whitespace-nowrap"
+            >
+              <Award className="w-3 h-3 shrink-0" />
+              <span>{tx('称号・勲章一覧 (37)', 'All Titles (37)')}</span>
+            </button>
+          </div>
           <p className="text-xs text-slate-400 font-mono tabular-nums">
             {tx('記録日時', 'Recorded')}: {match.date}
             {match.matchId ? ` · Match ID: ${match.matchId}` : ''}
@@ -2603,6 +2617,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             onToast={onToast}
           />
         </Suspense>
+      )}
+
+      {showAwardCatalog && (
+        <AwardCatalogModal
+          initialScope="match"
+          earnedIds={new Set(matchTitles.map((b) => b.id))}
+          onClose={() => setShowAwardCatalog(false)}
+        />
       )}
     </div>
   );

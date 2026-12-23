@@ -24,6 +24,7 @@ import { computeHeroMedals, computeProfileMedals } from '../utils/awards';
 import { useI18n } from '../i18n';
 import { HeroIcon } from './DeadlockIcons';
 import { AwardBadgeList } from './AwardBadge';
+import { AwardCatalogModal } from './AwardCatalog';
 
 interface TrendChartAndHeroTableProps {
   matches: MatchRecord[];
@@ -69,6 +70,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
   const [showTrendChart, setShowTrendChart] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
+  const [catalogModalScope, setCatalogModalScope] = useState<'profile' | 'hero' | null>(null);
 
   const hasCareerRows = careerHeroRows.length > 0;
   const effectiveScope: 'career' | 'loaded' = hasCareerRows ? scope : 'loaded';
@@ -151,6 +153,11 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
       lang,
     });
   }, [selectedRow, activeRows, heroInsight, lang]);
+
+  const earnedMedalIds = useMemo(
+    () => new Set([...profileMedals.map((m) => m.id), ...heroMedals.map((m) => m.id)]),
+    [profileMedals, heroMedals]
+  );
 
   // Trend chart data (unchanged: up to latest 12 loaded matches)
   const chartMatches = matches.slice(0, 12);
@@ -454,20 +461,30 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
           </div>
         )}
 
-        {profileMedals.length > 0 && (
-          <div
-            id="profile-medals-bar"
-            className="mb-3 px-3 py-2 rounded-lg bg-dl-bg/75 border border-dl-amber/25 flex flex-wrap items-center gap-2"
-          >
-            <span className="text-[10px] font-bold text-dl-amberLight uppercase tracking-wide shrink-0">
-              {tx('プロフィール勲章', 'Profile Medals')}
-            </span>
+        <div
+          id="profile-medals-bar"
+          className="mb-3 px-3 py-2 rounded-lg bg-dl-bg/75 border border-dl-amber/25 flex flex-wrap items-center gap-2"
+        >
+          <span className="text-[10px] font-bold text-dl-amberLight uppercase tracking-wide shrink-0">
+            {tx('プロフィール勲章', 'Profile Medals')}
+          </span>
+          {profileMedals.length > 0 ? (
             <AwardBadgeList badges={profileMedals} size="sm" />
-            <span className="text-[9.5px] text-slate-500 ml-auto hidden sm:inline">
-              {tx('ホバー/タップで説明', 'Hover/tap for info')}
+          ) : (
+            <span className="text-[10px] text-slate-500">
+              {tx('データ追加で自動解放', 'Play or load more games to unlock')}
             </span>
-          </div>
-        )}
+          )}
+          <button
+            id="btn-open-award-catalog-profile"
+            type="button"
+            onClick={() => setCatalogModalScope('profile')}
+            className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Award className="w-3 h-3 shrink-0" />
+            <span>{tx('勲章一覧 (37)', 'All Medals (37)')}</span>
+          </button>
+        </div>
 
         <div className="overflow-x-auto max-h-[290px] overflow-y-auto rounded-lg border border-dl-border/50">
           <table className="w-full text-left border-collapse">
@@ -595,14 +612,25 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                   </span>
                 </div>
 
-                {heroMedals.length > 0 && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 shrink-0">
-                      {tx('ヒーロー勲章:', 'Hero Medals:')}
-                    </span>
-                    <AwardBadgeList badges={heroMedals} size="md" />
-                  </div>
-                )}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {heroMedals.length > 0 && (
+                    <>
+                      <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                        {tx('ヒーロー勲章:', 'Hero Medals:')}
+                      </span>
+                      <AwardBadgeList badges={heroMedals} size="md" />
+                    </>
+                  )}
+                  <button
+                    id="btn-open-award-catalog-hero"
+                    type="button"
+                    onClick={() => setCatalogModalScope('hero')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10px] font-semibold transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Award className="w-3 h-3 shrink-0" />
+                    <span>{tx('ヒーロー勲章一覧', 'Hero Medals List')}</span>
+                  </button>
+                </div>
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-300">
                   <span>
@@ -915,6 +943,14 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {catalogModalScope && (
+        <AwardCatalogModal
+          initialScope={catalogModalScope}
+          earnedIds={earnedMedalIds}
+          onClose={() => setCatalogModalScope(null)}
+        />
       )}
     </section>
   );

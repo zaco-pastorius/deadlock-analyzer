@@ -5,6 +5,7 @@ import {
   computeHeroMedals,
   computeMatchTitles,
   computeProfileMedals,
+  getAwardCatalog,
   type AwardBadge,
 } from './awards.ts';
 import { computeRosterAccountabilityBreakdown } from './deadlockLogic.ts';
@@ -372,4 +373,44 @@ test('computeHeroMedals awards all 5 spicy medals (seal_recommended, walking_bon
   assert.ok(touristJa.some((m) => m.id === 'window_shopper' && m.label === 'ショップ眺めるだけ勢'));
   assert.ok(touristJa.some((m) => m.id === 'tourist' && m.label === '観光勢'));
   assertNoJapanese(computeHeroMedals({ row: touristRow, allRows: [touristRow], heroInsight: analyzeHeroCareer({ row: touristRow, lang: 'en' }), lang: 'en' }), 'hero:tourist');
+});
+
+test('getAwardCatalog returns all 37 unique badges covering ALL_AWARD_ICON_KEYS with zero JP in EN mode', () => {
+  const jaCatalog = getAwardCatalog('ja');
+  const enCatalog = getAwardCatalog('en');
+
+  assert.equal(jaCatalog.length, 37);
+  assert.equal(enCatalog.length, 37);
+
+  assert.equal(jaCatalog.filter((e) => e.scope === 'match').length, 14);
+  assert.equal(jaCatalog.filter((e) => e.scope === 'profile').length, 12);
+  assert.equal(jaCatalog.filter((e) => e.scope === 'hero').length, 11);
+
+  assert.equal(new Set(jaCatalog.map((e) => e.id)).size, 37);
+  assert.equal(new Set(jaCatalog.map((e) => e.iconKey)).size, 37);
+  for (const key of ALL_AWARD_ICON_KEYS) {
+    assert.ok(
+      jaCatalog.some((e) => e.iconKey === key),
+      `Missing iconKey in JA catalog: ${key}`
+    );
+    assert.ok(
+      enCatalog.some((e) => e.iconKey === key),
+      `Missing iconKey in EN catalog: ${key}`
+    );
+  }
+
+  for (const e of jaCatalog) {
+    assert.ok(e.label.trim().length > 0);
+    assert.ok(e.subtitle.trim().length > 0);
+    assert.ok(e.unlockRule.trim().length > 0);
+  }
+
+  for (const e of enCatalog) {
+    assert.ok(e.label.trim().length > 0);
+    assert.ok(e.subtitle.trim().length > 0);
+    assert.ok(e.unlockRule.trim().length > 0);
+    assert.ok(!JP_RE.test(e.label), `EN catalog label leaked JP: ${e.label}`);
+    assert.ok(!JP_RE.test(e.subtitle), `EN catalog subtitle leaked JP: ${e.subtitle}`);
+    assert.ok(!JP_RE.test(e.unlockRule), `EN catalog unlockRule leaked JP: ${e.unlockRule}`);
+  }
 });

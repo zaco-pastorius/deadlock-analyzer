@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
+  Award,
   BookOpen,
   CheckCircle2,
   Compass,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { AppPage } from '../seo/routes';
+import { AwardCatalogGrid } from './AwardCatalog';
 
 interface GuideArticleSectionProps {
   onLoadSample: () => void;
@@ -27,6 +29,15 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
   onNavigateTab,
 }) => {
   const { tx, isEn } = useI18n();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#guide-awards-catalog') {
+      const el = document.getElementById('guide-awards-catalog');
+      if (el) {
+        requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }
+    }
+  }, []);
 
   return (
     <section
@@ -70,6 +81,13 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           >
             <span className="text-slate-400 font-medium mr-1">{tx('目次:', 'Contents:')}</span>
             <a
+              href="#guide-awards-catalog"
+              className="px-3 py-1.5 rounded-lg bg-dl-amber/15 border border-dl-amber/50 text-dl-amberLight font-semibold hover:bg-dl-amber hover:text-black transition inline-flex items-center gap-1.5"
+            >
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              {tx('称号・勲章一覧（全37種）', 'All 37 Titles & Medals')}
+            </a>
+            <a
               href="#guide-how-to-use"
               className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber/60 hover:text-dl-amberLight transition"
             >
@@ -97,6 +115,32 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
         </div>
 
         <div className="p-5 sm:p-8 space-y-10">
+          {/* Featured Section: Titles & Medals Catalog (All 37) */}
+          <section
+            id="guide-awards-catalog"
+            aria-labelledby="heading-awards-catalog"
+            className="space-y-4 scroll-mt-24 pb-8 border-b border-dl-border/70"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-dl-amber/15 border border-dl-amber/40 flex items-center justify-center text-dl-amberLight shrink-0">
+                <Award className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 id="heading-awards-catalog" className="text-lg font-bold text-white">
+                  {tx('称号・勲章一覧（全37種）', 'All Titles & Medals Catalog (37)')}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {tx(
+                    '試合ごとに付く「試合称号（14種）」、全キャラ通算の「プロフィール勲章（12種）」、キャラ単位の「ヒーロー勲章（11種）」の条件とアイコン一覧',
+                    'Full list of unlock conditions and icons for 14 Match Titles, 12 Profile Medals, and 11 Hero Medals.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <AwardCatalogGrid initialScope="all" />
+          </section>
+
           {/* Section 1: How to Use */}
           <section id="guide-how-to-use" aria-labelledby="heading-how-to-use" className="space-y-4">
             <div className="flex items-center gap-2.5">
