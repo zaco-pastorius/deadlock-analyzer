@@ -27,15 +27,31 @@ export interface Env {
 
 export const ALLOWED_EVENTS = new Set([
   'pageview', 'load_sample', 'api_fetch', 'manual_submit', 'share_card',
-  'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_items', 'view_macro', 'view_guide', 'lang_switch',
+  'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_items', 'view_macro', 'view_guide', 'award_request', 'lang_switch',
 ]);
+
+export const ALLOWED_REQUEST_CATEGORIES = new Set(['title', 'medal', 'spicy']);
+export const ALLOWED_REQUEST_STATUSES = new Set(['new', 'adopted', 'archived']);
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS events (
   ts INTEGER NOT NULL, day TEXT NOT NULL, event TEXT NOT NULL,
   lang TEXT, device TEXT, ref TEXT, country TEXT, vid TEXT
 )`;
 const INDEX = `CREATE INDEX IF NOT EXISTS idx_events_day ON events(day, event)`;
-let ready = false;
+const REQUESTS_SCHEMA = `CREATE TABLE IF NOT EXISTS award_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  condition_idea TEXT NOT NULL,
+  submitter TEXT NOT NULL,
+  lang TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new',
+  vid TEXT
+)`;
+const REQUESTS_INDEX = `CREATE INDEX IF NOT EXISTS idx_award_requests_ts ON award_requests(ts DESC)`;
+const initializedDbs = new WeakSet<D1DB>();
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -47,6 +63,11 @@ export function cleanToken(v: unknown, max = 32): string | null {
   if (typeof v !== 'string') return null;
   const s = v.trim().slice(0, max);
   return /^[\w.\-]*$/.test(s) && s ? s : null;
+}
+
+export function cleanText(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, max);
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {
@@ -139,10 +160,28 @@ async function sha256(text: string): Promise<string> {
 }
 
 async function ensure(db: D1DB) {
-  if (ready) return;
+  if (initializedDbs.has(db)) return;
   await db.exec(SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(INDEX);
-  ready = true;
+  await db.exec(REQUESTS_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(REQUESTS_INDEX);
+  initializedDbs.add(db);
+}
+
+function requireAdmin(req: Request, env: Env): Response | null {
+  const token = env.ADMIN_TOKEN;
+  if (!token) return json({ error: 'ADMIN_TOKEN is not configured' }, 503);
+  const auth = req.headers.get('authorization') ?? '';
+  const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (!timingSafeEqual(given, token)) return json({ error: 'unauthorized' }, 401);
+  if (!env.DB) return json({ error: 'D1 binding DB is not configured' }, 503);
+  return null;
+}
+
+async function computeVisitorHash(req: Request, env: Env, day: string): Promise<string> {
+  // Daily-rotating anonymous hash: not linkable across days, raw IP/UA never stored.
+  const ip = req.headers.get('cf-connecting-ip') ?? '';
+  return sha256(`${ip}|${req.headers.get('user-agent') ?? ''}|${day}|${env.ANALYTICS_SALT ?? 'dl'}`);
 }
 
 async function collect(req: Request, env: Env): Promise<Response> {
@@ -158,9 +197,7 @@ async function collect(req: Request, env: Env): Promise<Response> {
   const country = (req as Request & { cf?: { country?: string } }).cf?.country ?? '';
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
-  // Daily-rotating anonymous hash: not linkable across days, raw IP/UA never stored.
-  const ip = req.headers.get('cf-connecting-ip') ?? '';
-  const vid = await sha256(`${ip}|${req.headers.get('user-agent') ?? ''}|${day}|${env.ANALYTICS_SALT ?? 'dl'}`);
+  const vid = await computeVisitorHash(req, env, day);
   try {
     await ensure(env.DB);
     await env.DB.prepare('INSERT INTO events (ts, day, event, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?,?)')
@@ -174,15 +211,11 @@ async function collect(req: Request, env: Env): Promise<Response> {
 }
 
 async function stats(req: Request, env: Env): Promise<Response> {
-  const token = env.ADMIN_TOKEN;
-  if (!token) return json({ error: 'ADMIN_TOKEN is not configured' }, 503);
-  const auth = req.headers.get('authorization') ?? '';
-  const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!timingSafeEqual(given, token)) return json({ error: 'unauthorized' }, 401);
-  if (!env.DB) return json({ error: 'D1 binding DB is not configured' }, 503);
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
   const days = Math.min(90, Math.max(1, Number(new URL(req.url).searchParams.get('days')) || 14));
   const since = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
-  await ensure(env.DB);
+  await ensure(env.DB!);
   const q = async <T,>(sql: string) => (await env.DB!.prepare(sql).bind(since).all<T>()).results;
   const [daily, events, langs, devices, refs, countries] = await Promise.all([
     q<{ day: string; views: number; visitors: number }>(`SELECT day, COUNT(*) views, COUNT(DISTINCT vid) visitors FROM events WHERE event='pageview' AND day>=? GROUP BY day ORDER BY day`),
@@ -195,12 +228,132 @@ async function stats(req: Request, env: Env): Promise<Response> {
   return json({ days, since, daily, events, langs, devices, refs, countries });
 }
 
+async function submitAwardRequest(req: Request, env: Env): Promise<Response> {
+  if (!env.DB) return json({ error: 'D1 binding DB is not configured' }, 503);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  if (!body || typeof body !== 'object') return json({ error: 'invalid_json' }, 400);
+
+  // Silent honeypot drop for bots
+  if (cleanText(body.website, 100)) {
+    return json({ ok: true }, 201);
+  }
+
+  const category = typeof body.category === 'string' ? body.category.trim() : '';
+  if (!ALLOWED_REQUEST_CATEGORIES.has(category)) {
+    return json({ error: 'invalid_category' }, 400);
+  }
+
+  const title = cleanText(body.title, 40);
+  if (!title) return json({ error: 'title_required' }, 400);
+
+  const conditionIdea = cleanText(body.conditionIdea, 200);
+  if (!conditionIdea) return json({ error: 'condition_required' }, 400);
+
+  const description = cleanText(body.description, 160);
+  const submitter = cleanText(body.submitter, 32);
+  const lang = body.lang === 'en' ? 'en' : 'ja';
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const day = now.toISOString().slice(0, 10);
+  const vid = await computeVisitorHash(req, env, day);
+
+  await ensure(env.DB);
+  const rateRes = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM award_requests WHERE vid = ? AND ts >= ?'
+  ).bind(vid, nowMs - 3600000).all<{ n: number }>();
+  if ((rateRes.results[0]?.n ?? 0) >= 5) {
+    return json({ error: 'rate_limited' }, 429);
+  }
+
+  await env.DB.prepare(
+    'INSERT INTO award_requests (ts, category, title, description, condition_idea, submitter, lang, status, vid) VALUES (?,?,?,?,?,?,?,?,?)'
+  ).bind(nowMs, category, title, description, conditionIdea, submitter, lang, 'new', vid).run();
+
+  return json({ ok: true }, 201);
+}
+
+async function listAwardRequests(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  await ensure(env.DB!);
+
+  const rawStatus = new URL(req.url).searchParams.get('status') ?? 'all';
+  const filterByStatus = ALLOWED_REQUEST_STATUSES.has(rawStatus);
+
+  const rowsPromise = filterByStatus
+    ? env.DB!.prepare(
+        'SELECT id, ts, category, title, description, condition_idea, submitter, lang, status FROM award_requests WHERE status = ? ORDER BY ts DESC LIMIT 200'
+      ).bind(rawStatus).all<Record<string, unknown>>()
+    : env.DB!.prepare(
+        'SELECT id, ts, category, title, description, condition_idea, submitter, lang, status FROM award_requests ORDER BY ts DESC LIMIT 200'
+      ).all<Record<string, unknown>>();
+
+  const countsPromise = env.DB!.prepare(
+    'SELECT status, COUNT(*) AS n FROM award_requests GROUP BY status'
+  ).all<{ status: string; n: number }>();
+
+  const [rowsRes, countsRes] = await Promise.all([rowsPromise, countsPromise]);
+  const counts = { total: 0, new: 0, adopted: 0, archived: 0 };
+  for (const r of countsRes.results) {
+    const n = Number(r.n) || 0;
+    counts.total += n;
+    if (r.status === 'new') counts.new = n;
+    else if (r.status === 'adopted') counts.adopted = n;
+    else if (r.status === 'archived') counts.archived = n;
+  }
+
+  return json({ requests: rowsRes.results, counts });
+}
+
+async function updateAwardRequestStatus(req: Request, env: Env, id: number): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id) || id <= 0) return json({ error: 'invalid_id' }, 400);
+
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  const status = typeof body?.status === 'string' ? body.status.trim() : '';
+  if (!ALLOWED_REQUEST_STATUSES.has(status)) return json({ error: 'invalid_status' }, 400);
+
+  await ensure(env.DB!);
+  await env.DB!.prepare('UPDATE award_requests SET status = ? WHERE id = ?').bind(status, id).run();
+  return json({ ok: true, id, status });
+}
+
+async function deleteAwardRequest(req: Request, env: Env, id: number): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id) || id <= 0) return json({ error: 'invalid_id' }, 400);
+
+  await ensure(env.DB!);
+  await env.DB!.prepare('DELETE FROM award_requests WHERE id = ?').bind(id).run();
+  return json({ ok: true, id });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
     if (pathname === '/api/collect' && req.method === 'POST') return collect(req, env);
+    if (pathname === '/api/award-requests' && req.method === 'POST') return submitAwardRequest(req, env);
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
+    if (pathname === '/api/admin/award-requests' && req.method === 'GET') return listAwardRequests(req, env);
+    const reqMatch = /^\/api\/admin\/award-requests\/(\d+)$/.exec(pathname);
+    if (reqMatch) {
+      const id = Number(reqMatch[1]);
+      if (req.method === 'PATCH') return updateAwardRequestStatus(req, env, id);
+      if (req.method === 'DELETE') return deleteAwardRequest(req, env, id);
+    }
     if (pathname.startsWith('/api/')) return json({ error: 'not found' }, 404);
 
     const norm = normalizePathname(pathname);

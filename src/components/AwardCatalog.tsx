@@ -9,6 +9,7 @@ import {
 } from '../utils/awards';
 import { useI18n } from '../i18n';
 import { AwardIcon } from './AwardIcon';
+import { AwardRequestForm } from './AwardRequestForm';
 
 interface ToneCardStyle {
   card: string;
@@ -134,8 +135,13 @@ export const AwardCatalogGrid: React.FC<AwardCatalogGridProps> = ({
     { key: 'hero', label: tx('ヒーロー勲章', 'Hero Medals'), count: counts.hero },
   ];
 
+  const defaultReqCategory =
+    scope === 'match' ? 'title' : scope === 'profile' || scope === 'hero' ? 'medal' : 'spicy';
+
   return (
     <div className="space-y-4">
+      <AwardRequestForm defaultCategory={defaultReqCategory} />
+
       {/* Filters Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         <div
