@@ -1259,7 +1259,7 @@ export default function App() {
 
             <nav
               aria-label={tx('メインビュー切替', 'Main navigation')}
-              className="grid grid-cols-5 sm:flex sm:flex-nowrap sm:overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0"
+              className="grid grid-cols-5 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0 shrink-0"
             >
               {(
                 [
@@ -1269,8 +1269,8 @@ export default function App() {
                     icon: BarChart3,
                     mobileJa: '戦績診断',
                     mobileEn: 'Analyze',
-                    desktopJa: '戦績・試合診断',
-                    desktopEn: 'Match Analyzer',
+                    desktopJa: '戦績診断',
+                    desktopEn: 'Analyzer',
                   },
                   {
                     page: 'meta' as const,
@@ -1278,8 +1278,8 @@ export default function App() {
                     icon: Flame,
                     mobileJa: 'Tier表',
                     mobileEn: 'Meta',
-                    desktopJa: 'ヒーローTier・統計メタ',
-                    desktopEn: 'Hero Meta & Tiers',
+                    desktopJa: 'Tier・メタ',
+                    desktopEn: 'Hero Meta',
                   },
                   {
                     page: 'items' as const,
@@ -1287,8 +1287,8 @@ export default function App() {
                     icon: BookOpen,
                     mobileJa: 'アイテム',
                     mobileEn: 'Items',
-                    desktopJa: '全アイテム解説',
-                    desktopEn: 'Item Encyclopedia',
+                    desktopJa: 'アイテム解説',
+                    desktopEn: 'Items',
                   },
                   {
                     page: 'macro' as const,
@@ -1296,8 +1296,8 @@ export default function App() {
                     icon: Compass,
                     mobileJa: 'マクロ',
                     mobileEn: 'Macro',
-                    desktopJa: 'マクロ・時間軸ガイド',
-                    desktopEn: 'Macro & Timeline',
+                    desktopJa: 'マクロ',
+                    desktopEn: 'Macro',
                   },
                   {
                     page: 'guide' as const,
@@ -1305,8 +1305,8 @@ export default function App() {
                     icon: HelpCircle,
                     mobileJa: '使い方',
                     mobileEn: 'Guide',
-                    desktopJa: '使い方・解説',
-                    desktopEn: 'Guide & FAQ',
+                    desktopJa: '使い方',
+                    desktopEn: 'Guide',
                   },
                 ] as const
               ).map((tab) => {

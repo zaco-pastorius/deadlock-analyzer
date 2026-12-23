@@ -165,10 +165,10 @@ export const AwardRequestForm: React.FC<AwardRequestFormProps> = ({
           setIsOpen((prev) => !prev);
           setErrorMsg('');
         }}
-        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-dl-amber/5 transition cursor-pointer"
+        className="w-full px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 text-left hover:bg-dl-amber/5 transition cursor-pointer"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-dl-amber/20 border border-dl-amber/45 text-dl-amberLight flex items-center justify-center shrink-0">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-dl-amber/20 border border-dl-amber/45 text-dl-amberLight flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
             <MessageSquarePlus className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -178,7 +178,7 @@ export const AwardRequestForm: React.FC<AwardRequestFormProps> = ({
                 'Request a New Title, Medal or Playful Badge!'
               )}
             </div>
-            <p className="text-[11px] text-slate-300 truncate">
+            <p className="text-[11px] text-slate-300 leading-relaxed mt-0.5">
               {tx(
                 '「こんな条件でこれ付けたい！」というアイデアを管理人へ直接送れます',
                 'Share your badge name & unlock condition ideas directly with the maintainer'
@@ -186,7 +186,7 @@ export const AwardRequestForm: React.FC<AwardRequestFormProps> = ({
             </p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dl-amber text-black text-[11px] font-bold shrink-0">
+        <span className="self-end sm:self-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dl-amber text-black text-[11px] font-bold shrink-0">
           <span>{isOpen ? tx('閉じる', 'Close') : tx('応募する', 'Submit')}</span>
           {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </span>
