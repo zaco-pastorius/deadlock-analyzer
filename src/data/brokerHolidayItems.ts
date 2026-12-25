@@ -85,16 +85,16 @@ export const BROKER_INTERNAL_COMPANION_ITEMS: readonly BrokerHolidayItem[] = [
     isActive: false,
     imageFile: 'six_geese_a_laying.webp',
     enName: 'Six Geese A-Laying (Hatched)',
-    jaName: 'ガチョウの黄金卵（孵化済）',
+    jaName: 'ガチョウたちの黄金の卵（孵化済）',
     enSummary:
       'Internal hatched state after cracking the golden eggs from Six Geese A-Laying to distribute souls and permanent buffs to your team.',
     jaSummary:
-      '「ガチョウの黄金卵」を割って味方全員へソウルと恒久バフを配り終えた後の内部状態アイテム。',
+      '「ガチョウたちの黄金の卵」を割って味方全員へソウルと恒久バフを配り終えた後の内部状態アイテム。',
     statsEn: 'Post-activation state of Six Geese A-Laying',
-    statsJa: '「ガチョウの黄金卵」発動後の状態',
+    statsJa: '「ガチョウたちの黄金の卵」発動後の状態',
     isCompanion: true,
     powerTier: 'S+',
-    pickReasonJa: 'ガチョウの黄金卵を開封した後の内部状態（配布完了済）。',
+    pickReasonJa: 'ガチョウたちの黄金の卵を開封した後の内部状態（配布完了済）。',
     pickReasonEn: 'Internal post-activation state after Six Geese A-Laying pays out.',
   },
 ] as const;
@@ -112,7 +112,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'lump_of_coal.webp',
     enName: 'Lump of Coal',
-    jaName: '石炭のかたまり',
+    jaName: '石炭',
     enSummary:
       'Throw coal at an enemy. The first hero hit takes weapon damage, gets marked as Naughty, loses Bullet Resist, and puts one random ability and one random item on cooldown.',
     jaSummary:
@@ -128,7 +128,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'icicle_rounds.webp',
     enName: 'Icicle Rounds',
-    jaName: 'つらら弾',
+    jaName: 'アイシクルラウンド',
     enSummary:
       'Your next bullet turns into an icicle that pierces every enemy in its path. Each target takes bonus Spirit damage and gets slowed.',
     jaSummary:
@@ -160,7 +160,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'stocking_stuffer.webp',
     enName: 'Stocking Stuffer',
-    jaName: '靴下つめこみ弾',
+    jaName: 'ストッキングスタッファー',
     enSummary:
       'Kills add bonus rounds to your next reload. Hero kills and assists add more. Bonus rounds fire first with elevated weapon damage.',
     jaSummary:
@@ -178,7 +178,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'hand_warmers.webp',
     enName: 'Hand Warmers',
-    jaName: 'カイロ',
+    jaName: 'ハンドウォーマー',
     enSummary:
       'Enemies can no longer slow your fire rate. Keep firing continuously to ramp your fire rate up.',
     jaSummary:
@@ -228,7 +228,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'no_peeking.webp',
     enName: 'No Peeking',
-    jaName: 'のぞき見禁止',
+    jaName: 'シークレットプレゼント',
     enSummary:
       'Crouch at the random minimap marker to hide a gift holding two of every permanent buff. If enemies leave it unopened for 120 seconds, all rewards are yours. Hover the item to re-check the marker.',
     jaSummary:
@@ -264,7 +264,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'wind_up_toy.webp',
     enName: 'Wind-Up Toy',
-    jaName: 'ぜんまいおもちゃ',
+    jaName: 'ワインドアップ',
     enSummary:
       'The toy winds up while you hold your abilities. Once fully wound, it empowers the Spirit Power and duration of your next cast.',
     jaSummary:
@@ -314,7 +314,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'snow_day.webp',
     enName: 'Snow Day',
-    jaName: '大雪休校',
+    jaName: 'スノーデー',
     enSummary:
       'Freeze structures across the entire map, disabling their attacks and altering their resistances. Patrons are unaffected.',
     jaSummary:
@@ -352,7 +352,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'gift_of_the_magi.webp',
     enName: 'Gift of the Magi',
-    jaName: '賢者の贈り物',
+    jaName: 'ギフトオブマギ',
     enSummary:
       'Light melee an ally to lend them a portion of your gun stats. When the gift expires, you gain permanent stats for every takedown or recent damage assist they scored.',
     jaSummary:
@@ -360,7 +360,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     statsEn: 'Lends 40% fire rate, weapon dmg & max ammo',
     statsJa: '連射速度・武器ダメージ・最大弾薬の40%を貸与',
     catchEn: 'A hero can only hold one Gift of the Magi buff at a time.',
-    catchJa: '1人のヒーローに同時に付与できる賢者の贈り物は1つまで。',
+    catchJa: '1人のヒーローに同時に付与できるギフトオブマギは1つまで。',
   },
   {
     id: 3218191344,
@@ -370,7 +370,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'boxing_day.webp',
     enName: 'Boxing Day',
-    jaName: 'ボクシング・デー',
+    jaName: 'ボクシングデー',
     enSummary:
       'Heavy melee an enemy hero to knock them back and punch a present out of them. Break it open to steal souls and permanently boost your melee damage.',
     jaSummary:
@@ -388,7 +388,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'yule_log.webp',
     enName: 'Yule Log',
-    jaName: 'ユールログ（薪）',
+    jaName: 'ユールログ',
     enSummary:
       'Toss a burning log in front of you. Allies standing nearby gain fire rate, Bullet Lifesteal, and slow resist.',
     jaSummary:
@@ -404,7 +404,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'snow_shovel.webp',
     enName: 'Snow Shovel',
-    jaName: '雪かきスコップ',
+    jaName: 'スノーシャベル',
     enSummary:
       'Heavy melee launches a fan of snow forward. Enemies hit directly by the punch are slowed, while others in the cone take snow damage. Parrying the snow will not stun you.',
     jaSummary:
@@ -420,7 +420,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'snowblind.webp',
     enName: 'Snowblind',
-    jaName: '雪盲（スノーブラインド）',
+    jaName: 'スノーブラインド',
     enSummary:
       'Headshots deal bonus Spirit damage, cover the enemy screen with snow, and slow their movement and dashes. Melee attacks clear some of the snow.',
     jaSummary:
@@ -437,7 +437,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'sleigh_bell.webp',
     enName: 'Sleigh Bell',
-    jaName: 'ソリの鈴',
+    jaName: 'スレイベル',
     enSummary:
       'Consecutive headshots ring a bell above your target. Once it stops, your team sees them through walls and every meter they move deals Spirit damage.',
     jaSummary:
@@ -454,7 +454,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'dash_away_all.webp',
     enName: 'Dash Away All',
-    jaName: 'みんなダッシュ！',
+    jaName: 'ダッシュアウェイ',
     enSummary:
       'You and nearby allies dash faster and can jump and dash without spending stamina.',
     jaSummary:
@@ -470,7 +470,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'return_to_sender.webp',
     enName: 'Return To Sender',
-    jaName: '差出人返送',
+    jaName: 'リターントゥセンダー',
     enSummary:
       'Reflect enemy bullets back at the shooter while attacking in melee or parrying. Hold parry to extend the reflection window up to its limit.',
     jaSummary:
@@ -486,7 +486,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'gift_exchange.webp',
     enName: 'Gift Exchange',
-    jaName: 'プレゼント交換',
+    jaName: 'ギフトエクスチェンジ',
     enSummary:
       'Swap places with an allied hero. Both of you gain a Combat Barrier and a burst of movement speed.',
     jaSummary:
@@ -502,7 +502,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'christmas_morning.webp',
     enName: 'Christmas Morning',
-    jaName: 'クリスマスの朝',
+    jaName: 'クリスマスモーニング',
     enSummary:
       'Crates and statues you break are much more likely to drop loot. Each drop heals you and briefly boosts movement speed.',
     jaSummary:
@@ -519,7 +519,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'spiked_eggnog.webp',
     enName: 'Spiked Eggnog',
-    jaName: 'スパイクド・エッグノッグ',
+    jaName: 'カクテルエッグノッグ',
     enSummary:
       'Drink for huge Bullet Resist, Spirit Resist, health regen, and movement speed.',
     jaSummary:
@@ -538,7 +538,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'santas_workshop.webp',
     enName: "Santa's Workshop",
-    jaName: 'サンタの工房',
+    jaName: 'サンタの作業場',
     enSummary:
       'Activating any item grants temporary Spirit Power. Higher-tier items provide a larger boost.',
     jaSummary:
@@ -554,7 +554,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'wish_you_were_here.webp',
     enName: 'Wish You Were Here',
-    jaName: 'あなたもここに来ればいいのに',
+    jaName: 'ファーフロムユー',
     enSummary:
       'Long-range Spirit damage hits harder and briefly reduces the target’s movement speed and fire rate.',
     jaSummary:
@@ -586,7 +586,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'icicle_drop.webp',
     enName: 'Icicle Drop',
-    jaName: 'つらら落とし',
+    jaName: 'アイシクルドロップ',
     enSummary:
       'Drop an icicle on a target area after a brief delay. Deals Spirit damage, slows enemies, roots anyone in the center, and leaves slippery ice behind.',
     jaSummary:
@@ -602,7 +602,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'six_geese_a_laying.webp',
     enName: 'Six Geese A-Laying',
-    jaName: 'ガチョウの黄金卵',
+    jaName: 'ガチョウたちの黄金の卵',
     enSummary:
       'Carry golden eggs that collect souls over time for each hero on your team. Crack them all at once to grant teammates those souls plus permanent buffs.',
     jaSummary:
@@ -626,7 +626,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'new_years_countdown.webp',
     enName: "New Year's Countdown",
-    jaName: '年越しカウントダウン',
+    jaName: 'ニューイヤーカウントダウン',
     enSummary:
       'Headshot an enemy to start a countdown from 10. Each bullet hit advances it with % max HP Spirit damage and slow. At zero, fireworks stun and blast the area.',
     jaSummary:
@@ -644,7 +644,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'two_turtle_doves.webp',
     enName: 'Two Turtle Doves',
-    jaName: '2羽のキジバト',
+    jaName: 'ツインピジョン',
     enSummary:
       'Replaces zoom/alt-fire with a slower, harder-hitting mode that launches two homing doves near your crosshair, prioritizing enemies you missed.',
     jaSummary:
@@ -715,7 +715,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'nutcracker.webp',
     enName: 'Nutcracker',
-    jaName: 'くるみ割り人形',
+    jaName: 'ナッツクラッカー',
     enSummary:
       'Imbue an ability so it scales with weapon damage instead of Spirit Power. Each cast fires an extra bullet at every enemy hit, triggering bullet effects and filling buildups instantly.',
     jaSummary:
@@ -732,7 +732,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'jolly_old_elf.webp',
     enName: 'Jolly Old Elf',
-    jaName: '陽気な老エルフ',
+    jaName: 'サンタの祝福',
     enSummary:
       'Automatically heals the lowest-health nearby ally on a short cooldown, scaling with your own max health.',
     jaSummary:
@@ -748,7 +748,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'home_for_christmas.webp',
     enName: 'Home for Christmas',
-    jaName: 'クリスマスに帰ろう',
+    jaName: 'クリスマスホーム',
     enSummary:
       'Channel while standing still to teleport back to base. Canceling resets the cooldown. Passively boosts zipline speed.',
     jaSummary:
@@ -767,7 +767,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'static_sweater.webp',
     enName: 'Static Sweater',
-    jaName: '静電気セーター',
+    jaName: 'バチバチセーター',
     enSummary:
       'When an enemy hero deals enough bullet damage to you quickly, the sweater shocks them back for Spirit damage and disarms them.',
     jaSummary:
@@ -783,7 +783,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'christmas_miracle.webp',
     enName: 'Christmas Miracle',
-    jaName: 'クリスマスの奇跡',
+    jaName: 'クリスマスミラクル',
     enSummary:
       'Instead of dying, heal a portion of max health, gain brief death protection, and immediately refresh one random ability.',
     jaSummary:
@@ -815,11 +815,11 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'snow_angel.webp',
     enName: 'Snow Angel',
-    jaName: '雪の天使',
+    jaName: 'スノーエンジェル',
     enSummary:
       'Leaves a snow angel where you die. Nearby allied heroes gain massive health regen while it lasts.',
     jaSummary:
-      '自分が倒れた場所に「雪の天使」を残す。持続中、周囲の味方ヒーローに破格のHPリジェネを与える。',
+      '自分が倒れた場所に「スノーエンジェル」を残す。持続中、周囲の味方ヒーローに破格のHPリジェネを与える。',
     statsEn: '16s duration · 30m radius · +100 HP regen',
     statsJa: '持続16秒 · 半径30m · HPリジェネ+100',
   },
@@ -831,7 +831,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'warm_mittens.webp',
     enName: 'Warm Mittens',
-    jaName: 'あったかミトン',
+    jaName: 'あったか手袋',
     enSummary:
       'Melee an ally to cleanse roots and slows, grant a Combat Barrier, and boost fire rate. Heavy melee also pushes them forward and amplifies both bonuses.',
     jaSummary:
@@ -882,7 +882,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'not_a_snowman.webp',
     enName: 'Not A Snowman',
-    jaName: 'ただの雪だるま',
+    jaName: 'ニセスノーマン',
     enSummary:
       'Build three snowmen and hide inside one to stack Spirit Power and Spirit Resist per second. Only melee attacks can destroy them.',
     jaSummary:
@@ -900,7 +900,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'christmas_snare.webp',
     enName: 'Christmas Snare',
-    jaName: 'クリスマス・スネア',
+    jaName: 'クリスマススネア',
     enSummary:
       'Tether the first enemy hit to the impact point (or tether two nearby enemies together), dealing Spirit damage, increasing gravity, and blocking movement abilities/items.',
     jaSummary:
@@ -916,7 +916,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'north_wind.webp',
     enName: 'North Wind',
-    jaName: '北風',
+    jaName: 'ノースウィンド',
     enSummary:
       'Create a strong gust that slows anyone moving against it, speeds up anyone moving with it, and deflects enemy bullets.',
     jaSummary:
@@ -935,7 +935,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'rolling_snowball.webp',
     enName: 'Rolling Snowball',
-    jaName: '転がる雪玉',
+    jaName: 'ローリングスノーボール',
     enSummary:
       'Roll a giant snowball that grows as it travels and expands further on hit, dealing Spirit damage, slowing, and knocking enemies back.',
     jaSummary:
@@ -956,7 +956,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'ghost_of_christmas_yet_to_come.webp',
     enName: 'Ghost of Christmas Yet To Come',
-    jaName: '未来のクリスマスの亡霊',
+    jaName: '未来のクリスマスゴースト',
     enSummary:
       'Target an enemy and mark three quarters of the map. Inside red zones they lose Bullet Resist and cannot heal. If they are still in a marked zone when the 120s timer ends, they die instantly.',
     jaSummary:
@@ -973,7 +973,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'candy_cane_hook.webp',
     enName: 'Candy Cane Hook',
-    jaName: 'キャンディケイン・フック',
+    jaName: 'キャンディフック',
     enSummary:
       'Grapple to terrain or an enemy hero, reeling yourself in and landing a heavy melee on every enemy in your path. Hooked heroes are locked in place. Jump to detach and keep momentum.',
     jaSummary:
@@ -989,7 +989,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'deep_freeze_rounds.webp',
     enName: 'Deep Freeze Rounds',
-    jaName: '急速冷凍弾',
+    jaName: 'ディープフリーズラウンド',
     enSummary:
       'Bullets stack frost on enemy heroes. Filling the meter freezes the target solid and leaves them slowed after thawing.',
     jaSummary:
@@ -1005,7 +1005,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'to_all_a_good_night.webp',
     enName: 'To All A Good Night',
-    jaName: 'すべての人におやすみを',
+    jaName: 'ホリデーナイト',
     enSummary:
       'Grants nearby heroes massive fire rate, move speed, and instant ability cooldown reduction before putting everyone to sleep with bonus resistances.',
     jaSummary:
@@ -1023,7 +1023,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'popgun.webp',
     enName: 'Popgun',
-    jaName: 'コルク銃（ポップガン）',
+    jaName: 'ポップガン',
     enSummary:
       'Fire a cone of corks for weapon damage and knockback. Shoot your feet to launch upward or recoil backward midair, refreshing air jumps and dashes.',
     jaSummary:
@@ -1040,7 +1040,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'eight_maids_a_milking.webp',
     enName: 'Eight Maids a-Milking',
-    jaName: '8人のミルクメイド',
+    jaName: 'ミルキングメイド',
     enSummary:
       'Converts overhealing into a Combat Barrier. Each new overheal refreshes the barrier duration. Passive regen does not count.',
     jaSummary:
@@ -1056,7 +1056,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'ghost_of_christmas_past.webp',
     enName: 'Ghost of Christmas Past',
-    jaName: '過去のクリスマスの亡霊',
+    jaName: '過去のクリスマスゴースト',
     enSummary:
       'Rewind your position, health, and stamina back to 4 seconds ago, cleansing all debuffs gained during that window.',
     jaSummary:
@@ -1072,7 +1072,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'long_winters_nap.webp',
     enName: "Long Winter's Nap",
-    jaName: '長い冬眠',
+    jaName: 'ウィンタースリープ',
     enSummary:
       'Sleep to take heavily reduced damage and wake with restored health and full stamina. Waking near an enemy lowers all other cooldowns. Re-activate while asleep to extend once.',
     jaSummary:
@@ -1088,7 +1088,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'santas_suit.webp',
     enName: "Santa's Suit",
-    jaName: 'サンタスーツ',
+    jaName: 'サンタコート',
     enSummary:
       'Become completely immune to Spirit damage and resist knockbacks, launches, and pulls.',
     jaSummary:
@@ -1140,7 +1140,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'ugly_sweater.webp',
     enName: 'Ugly Sweater',
-    jaName: 'ダサセーター',
+    jaName: 'ダサいセーター',
     enSummary:
       'Taunt nearby enemies into facing you and continuously firing while you gain massive Bullet and Spirit Resist.',
     jaSummary:
@@ -1175,7 +1175,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'ghost_of_christmas_present.webp',
     enName: 'Ghost of Christmas Present',
-    jaName: '現在のクリスマスの亡霊',
+    jaName: '現在のクリスマスゴースト',
     enSummary:
       'Imbue a non-ultimate ability. After casting it, a ghost repeats it with expanded range and radius at no charge or cooldown cost.',
     jaSummary:
@@ -1191,7 +1191,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'star_of_wonder.webp',
     enName: 'Star of Wonder',
-    jaName: '導きの星',
+    jaName: 'スターオブワンダー',
     enSummary:
       'A beam of starlight follows an enemy hero, revealing and burning every enemy inside. Jumps to the nearest enemy if the target dies.',
     jaSummary:
@@ -1207,7 +1207,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'krampusnacht.webp',
     enName: 'Krampusnacht',
-    jaName: 'クランプスの夜',
+    jaName: 'クランプスナハト',
     enSummary:
       'Rattle chains to fear nearby enemies away from you, lowering their Bullet and Spirit Resist and stealing part of any healing they receive.',
     jaSummary:
@@ -1223,7 +1223,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: false,
     imageFile: 'letter_to_santa.webp',
     enName: 'Letter to Santa',
-    jaName: 'サンタへの手紙',
+    jaName: 'ウィッシュリスト',
     enSummary:
       'Choose a Legendary item and mail your letter. When the delivery arrives, the Legendary item replaces this slot for free.',
     jaSummary:
@@ -1242,7 +1242,7 @@ const RAW_BROKER_HOLIDAY_ITEMS: readonly BrokerHolidayItemBase[] = [
     isActive: true,
     imageFile: 'shake_the_globe.webp',
     enName: 'Shake The Globe',
-    jaName: 'スノードームを振れ',
+    jaName: 'スノードーム',
     enSummary:
       'Launch every hero on the map into the air before landing back near where they started. Enemies take Spirit damage and are slowed; allies heal and gain speed.',
     jaSummary:

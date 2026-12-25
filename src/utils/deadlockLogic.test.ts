@@ -2585,9 +2585,9 @@ test('evaluateItemBuild, computeBuildTimeline, and buildCoachingPrompt isolate 0
       { id: 103, name: 'アルケミカルファイア (Alchemical Fire)', slot: 'weapon', tier: 3, cost: 3200, buyTimeS: 1320, isActive: true },
       { id: 104, name: 'リーチ (Leech)', slot: 'vitality', tier: 4, cost: 6400, buyTimeS: 1860 },
       // Broker gifts acquired earlier with placeholder costs passed in to verify cost=0 enforcement
-      { id: 1761002877, name: '石炭のかたまり (Lump of Coal)', className: 'upgrade_lump_of_coal', slot: 'weapon', tier: 1, cost: 800, isActive: true, buyTimeS: 420 },
+      { id: 1761002877, name: '石炭 (Lump of Coal)', className: 'upgrade_lump_of_coal', slot: 'weapon', tier: 1, cost: 800, isActive: true, buyTimeS: 420 },
       { id: 471745408, name: 'シークレットサンタ (Secret Santa)', className: 'upgrade_secret_santa', slot: 'weapon', tier: 3, cost: 3200, buyTimeS: 1020 },
-      { id: 2090559952, name: 'スノードームを振れ (Shake The Globe)', className: 'upgrade_shake_the_globe', slot: 'spirit', tier: 4, cost: 6400, isActive: true, buyTimeS: 1500 },
+      { id: 2090559952, name: 'スノードーム (Shake The Globe)', className: 'upgrade_shake_the_globe', slot: 'spirit', tier: 4, cost: 6400, isActive: true, buyTimeS: 1500 },
     ],
     memo: '',
     date: '2026/12/23',
@@ -2598,7 +2598,7 @@ test('evaluateItemBuild, computeBuildTimeline, and buildCoachingPrompt isolate 0
   assert.equal(buildEval.equippedCount, 4);
   assert.equal(buildEval.slotSpend.spirit, 0);
   assert.ok(
-    !buildEval.lateGameReplacements.some((r) => r.currentItemName.includes('石炭のかたまり')),
+    !buildEval.lateGameReplacements.some((r) => r.currentItemName.includes('石炭')),
     'Broker items must never appear in lateGameReplacements'
   );
 
@@ -2612,8 +2612,8 @@ test('evaluateItemBuild, computeBuildTimeline, and buildCoachingPrompt isolate 0
   assert.equal(t4Milestone?.timeS, 1860, 'T4 milestone must come from shop purchase, not free Broker gift');
 
   const prompt = buildCoachingPrompt(match, evaluateMatch(match), buildEval);
-  assert.match(prompt, /ホリデー・ブローカー枠\(0ソウル別枠\):.*石炭のかたまり/);
-  assert.ok(!/最終所持ビルド:.*石炭のかたまり/.test(prompt));
+  assert.match(prompt, /ホリデー・ブローカー枠\(0ソウル別枠\):.*石炭/);
+  assert.ok(!/最終所持ビルド:.*石炭/.test(prompt));
 });
 
 

@@ -132,10 +132,10 @@ test('computeSlotLoadout separates 4 Holiday Broker items without overflowing th
     buyTimeS: 600 + idx * 60,
   }));
   const broker4 = [
-    { id: 1761002877, name: '石炭のかたまり (Lump of Coal)', className: 'upgrade_lump_of_coal', slot: 'weapon', tier: 1, cost: 0, isActive: true, isBroker: true, buyTimeS: 420 },
-    { id: 2970038317, name: 'プレゼント交換 (Gift Exchange)', className: 'upgrade_gift_exchange', slot: 'vitality', tier: 2, cost: 0, isActive: true, isBroker: true, buyTimeS: 840 },
+    { id: 1761002877, name: '石炭 (Lump of Coal)', className: 'upgrade_lump_of_coal', slot: 'weapon', tier: 1, cost: 0, isActive: true, isBroker: true, buyTimeS: 420 },
+    { id: 2970038317, name: 'ギフトエクスチェンジ (Gift Exchange)', className: 'upgrade_gift_exchange', slot: 'vitality', tier: 2, cost: 0, isActive: true, isBroker: true, buyTimeS: 840 },
     { id: 471745408, name: 'シークレットサンタ (Secret Santa)', className: 'upgrade_secret_santa', slot: 'weapon', tier: 3, cost: 0, isActive: false, isBroker: true, buyTimeS: 1260 },
-    { id: 2090559952, name: 'スノードームを振れ (Shake The Globe)', className: 'upgrade_shake_the_globe', slot: 'spirit', tier: 4, cost: 0, isActive: true, isBroker: true, buyTimeS: 1680 },
+    { id: 2090559952, name: 'スノードーム (Shake The Globe)', className: 'upgrade_shake_the_globe', slot: 'spirit', tier: 4, cost: 0, isActive: true, isBroker: true, buyTimeS: 1680 },
   ];
   const match = { ...sample, walkerKills: 3, items: [...regular12, ...broker4] };
   const lo = computeSlotLoadout(match);

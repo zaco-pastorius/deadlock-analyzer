@@ -23,7 +23,7 @@ export const HERO_CACHE_KEY = 'deadlock_hero_dictionary_v6';
 export const HERO_IMAGE_CACHE_KEY = 'deadlock_hero_images_v1';
 export const HERO_STATS_STORAGE_KEY = 'deadlock_hero_stats_v1';
 export const HERO_ITEM_STATS_STORAGE_KEY = 'deadlock_hero_item_stats_v1';
-export const ITEM_CACHE_KEY = 'deadlock_item_dictionary_v5';
+export const ITEM_CACHE_KEY = 'deadlock_item_dictionary_v6';
 export const ACCOUNT_ID_KEY = 'deadlock_last_steam_id_v1';
 
 export function loadHeroStatsCache(): Record<number, HeroCommunityBenchmark> {
