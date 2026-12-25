@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { ClipboardEdit, Globe, Loader2, RefreshCw, Search, User } from 'lucide-react';
+import { ClipboardEdit, Globe, Loader2, Monitor, RefreshCw, Search, User, UserCheck } from 'lucide-react';
 import type {
   ItemDictionaryEntry,
   MatchRecord,
@@ -31,6 +31,9 @@ interface MatchInputSectionProps {
   onFetchAccountHistory: (accountId: string, limit: number) => void;
   onFetchSingleMatch: (matchId: string, accountId: string) => void;
   onAddManualMatch: (match: MatchRecord) => void;
+  isTauri?: boolean;
+  onAutoDetectSteam?: () => void;
+  onOpenDesktopApp?: () => void;
 }
 
 export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
@@ -53,6 +56,9 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
   onFetchAccountHistory,
   onFetchSingleMatch,
   onAddManualMatch,
+  isTauri = false,
+  onAutoDetectSteam,
+  onOpenDesktopApp,
 }) => {
   const { tx, isEn } = useI18n();
   const [inputMode, setInputMode] = useState<'api' | 'manual'>('api');
@@ -207,12 +213,24 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
                 {isFetchingApi ? tx('取得中...', 'Loading...') : tx('検索 / 取得', 'Search / Fetch')}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">
-              {tx(
-                'プレイヤー名を入力すると候補一覧が表示されます。数値のSteam ID（32/64-bit）は直接取得します。',
-                'Typing a player name shows matching Steam profiles. Numeric Steam IDs (32/64-bit) fetch directly.'
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-400">
+                {tx(
+                  'プレイヤー名を入力すると候補一覧が表示されます。数値のSteam ID（32/64-bit）は直接取得します。',
+                  'Typing a player name shows matching Steam profiles. Numeric Steam IDs (32/64-bit) fetch directly.'
+                )}
+              </p>
+              {isTauri && onAutoDetectSteam && (
+                <button
+                  type="button"
+                  onClick={onAutoDetectSteam}
+                  className="px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/45 text-[11px] font-semibold text-dl-spirit hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <UserCheck className="w-3 h-3 shrink-0" />
+                  <span>{tx('Steam自動検出', 'Auto-detect Steam')}</span>
+                </button>
               )}
-            </p>
+            </div>
 
             {(isSearchingPlayers || playerCandidates.length > 0 || playerSearchNote) && (
               <div
@@ -347,6 +365,28 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
             }`}
           >
             {apiStatus.message}
+          </div>
+        )}
+
+        {!isTauri && onOpenDesktopApp && (
+          <div className="rounded-lg border border-dl-spirit/35 bg-gradient-to-r from-dl-spirit/10 via-dl-card/70 to-dl-amber/8 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-slate-200 min-w-0">
+              <Monitor className="w-4 h-4 text-dl-spirit shrink-0" />
+              <span className="leading-snug">
+                {tx(
+                  'Windowsアプリ版 (.exe) なら Steam ID 自動検出 ＆ タスクトレイ常駐で試合終了を自動通知！',
+                  'Try the Windows App (.exe) for auto Steam ID detection, system tray mode & post-match alerts!'
+                )}
+              </span>
+            </div>
+            <button
+              id="btn-promo-desktop-app"
+              type="button"
+              onClick={onOpenDesktopApp}
+              className="px-3 py-1 rounded-md bg-dl-spirit/20 border border-dl-spirit/50 text-dl-spirit hover:bg-dl-spirit hover:text-black font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {tx('詳細・無料DL →', 'Details & Free DL →')}
+            </button>
           </div>
         )}
       </div>

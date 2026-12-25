@@ -1,0 +1,60 @@
+name: Release Windows Desktop App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build and publish Windows installers (Tauri v2)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Deadlock Analyzer Desktop v__VERSION__'
+          releaseBody: |
+            ## Deadlock Analyzer Windows Desktop App (v__VERSION__)
+
+            ### 主な機能 / Key Features
+            - **Steam ID 自動検出（コピペ不要） / Zero-Copy Steam ID Auto-Detection**
+              PC 内の Steam 設定ファイル (`loginusers.vdf`) を読み取り、ログイン中アカウントを自動検出。複数アカウントもワンクリック切替可能。
+            - **タスクトレイ常駐 ＆ 試合終了の自動取得 / System Tray Resident & Auto-Fetch**
+              ウィンドウの `×` ボタンでトレイに常駐し、90 秒ごとに新着試合を自動検知して最新戦績・全12人スコアボード・ビルドを取り込みます。
+            - **試合後の「称号」デスクトップ通知 / Post-Match Title Desktop Alerts**
+              新着試合の取得時にヒーロー名・勝敗・K/D/A・獲得称号を Windows 通知でお知らせします。
+            - **超軽量 Tauri v2 ＆ VAC 完全安全 / Ultra-Light & 100% VAC-Safe**
+              ゲームメモリ読み取り・DLL 注入は一切なし。公開 API と Steam のローカル設定参照のみ。
+
+            ### 初回起動時の注意 / First Launch Note (Windows SmartScreen)
+            個人開発の未署名アプリのため初回のみ「Windows によって PC が保護されました」と表示される場合があります。
+            **「詳細情報」→「実行」** をクリックしてインストールしてください。
+          releaseDraft: false
+          prerelease: false

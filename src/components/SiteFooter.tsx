@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, FileText, Mail, ShieldCheck, X } from 'lucide-react';
+import { ExternalLink, FileText, Mail, Monitor, ShieldCheck, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 
 type LegalModalKey = 'privacy' | 'contact' | 'disclaimer' | null;
 
-export const SiteFooter: React.FC = () => {
+interface SiteFooterProps {
+  onOpenDesktopApp?: () => void;
+}
+
+export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
   const { lang, isEn, tx } = useI18n();
   const [activeModal, setActiveModal] = useState<LegalModalKey>(null);
 
@@ -84,6 +88,26 @@ export const SiteFooter: React.FC = () => {
               aria-label={tx('フッターナビゲーション', 'Footer navigation')}
               className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs shrink-0"
             >
+              {onOpenDesktopApp ? (
+                <button
+                  id="footer-link-desktop-app"
+                  type="button"
+                  onClick={onOpenDesktopApp}
+                  className="px-3 py-1.5 rounded-lg bg-dl-spirit/15 border border-dl-spirit/45 text-dl-spirit hover:bg-dl-spirit hover:text-black font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                  <span>{tx('Windowsアプリ (.exe) 無料DL', 'Windows App (.exe)')}</span>
+                </button>
+              ) : (
+                <a
+                  id="footer-link-desktop-app"
+                  href={`/guide${langSuffix}#guide-desktop-app`}
+                  className="px-3 py-1.5 rounded-lg bg-dl-spirit/15 border border-dl-spirit/45 text-dl-spirit hover:bg-dl-spirit hover:text-black font-semibold transition inline-flex items-center gap-1.5"
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                  <span>{tx('Windowsアプリ (.exe) 無料DL', 'Windows App (.exe)')}</span>
+                </a>
+              )}
               <a
                 id="footer-link-privacy"
                 href={legalMeta.privacy.href}

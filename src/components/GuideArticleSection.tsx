@@ -10,6 +10,7 @@ import {
   Layers,
   Lightbulb,
   LineChart,
+  Monitor,
   Play,
   ShieldAlert,
   Sparkles,
@@ -19,6 +20,7 @@ import { useI18n } from '../i18n';
 import type { AppPage } from '../seo/routes';
 import { getAwardCatalog } from '../utils/awards';
 import { AwardCatalogGrid } from './AwardCatalog';
+import { DesktopAppSection } from './DesktopAppSection';
 
 interface GuideArticleSectionProps {
   onLoadSample: () => void;
@@ -42,8 +44,11 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
   const { tx, isEn } = useI18n();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash === '#guide-awards-catalog') {
-      const el = document.getElementById('guide-awards-catalog');
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash;
+    if (hash === '#guide-awards-catalog' || hash === '#guide-desktop-app') {
+      const targetId = hash.slice(1);
+      const el = document.getElementById(targetId);
       if (el) {
         requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       }
@@ -92,6 +97,13 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           >
             <span className="text-slate-400 font-medium mr-1">{tx('目次:', 'Contents:')}</span>
             <a
+              href="#guide-desktop-app"
+              className="px-3 py-1.5 rounded-lg bg-dl-spirit/15 border border-dl-spirit/50 text-dl-spirit font-semibold hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1.5"
+            >
+              <Monitor className="w-3.5 h-3.5 shrink-0" />
+              {tx('Windowsアプリ (.exe)', 'Windows App (.exe)')}
+            </a>
+            <a
               href="#guide-awards-catalog"
               className="px-3 py-1.5 rounded-lg bg-dl-amber/15 border border-dl-amber/50 text-dl-amberLight font-semibold hover:bg-dl-amber hover:text-black transition inline-flex items-center gap-1.5"
             >
@@ -124,6 +136,8 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
             </a>
           </nav>
         </div>
+
+        <DesktopAppSection />
 
         <div className="p-5 sm:p-8 space-y-10">
           {/* Featured Section: Titles & Medals Catalog */}

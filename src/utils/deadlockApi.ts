@@ -1760,3 +1760,29 @@ export async function fetchPlayerCareerHeroStatsFromApi(params: {
 
   return rows.sort((a, b) => b.games - a.games || b.winRate - a.winRate || b.avgSpm - a.avgSpm);
 }
+
+/** Lightweight check for the newest match ID in a player's Deadlock match history. */
+export async function fetchLatestMatchIdForAccount(rawAccountId: string): Promise<string | null> {
+  const parsed = normalizeSteamAccountId(rawAccountId);
+  if (!parsed.valid) return null;
+  try {
+    const rows = await fetchJsonWithTimeout<MatchHistoryRow[]>(
+      `${API_BASE}/v1/players/${parsed.accountId}/match-history`,
+      10000
+    );
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const sorted = [...rows]
+      .filter((r) => r && r.match_id !== undefined && r.match_id !== null && Number(r.match_id) > 0)
+      .sort((a, b) => {
+        const ta = parseStartTimeMs(a.start_time) ?? 0;
+        const tb = parseStartTimeMs(b.start_time) ?? 0;
+        if (tb !== ta) return tb - ta;
+        return Number(b.match_id || 0) - Number(a.match_id || 0);
+      });
+    const newest = sorted[0]?.match_id;
+    return newest ? String(newest) : null;
+  } catch {
+    return null;
+  }
+}
+

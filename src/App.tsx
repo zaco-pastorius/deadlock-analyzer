@@ -8,6 +8,7 @@ import {
   Globe,
   HelpCircle,
   Menu,
+  Monitor,
   RefreshCw,
   Trash2,
   Upload,
@@ -38,6 +39,7 @@ import { computeRecentAverageRadar } from './utils/objectives';
 import {
   fetchAccountMatchesFromApi,
   fetchHeroItemStatsFromApi,
+  fetchLatestMatchIdForAccount,
   fetchPlayerCareerHeroStatsFromApi,
   fetchSingleMatchFromApi,
   fetchSteamProfilesByIds,
@@ -46,6 +48,17 @@ import {
   syncHeroStatsFromApi,
   syncItemDictionaryFromApi,
 } from './utils/deadlockApi';
+import { computeMatchTitles } from './utils/awards';
+import {
+  DESKTOP_AUTO_WATCH_KEY,
+  DESKTOP_MINIMIZE_TO_TRAY_KEY,
+  detectLocalSteamAccounts,
+  isTauriDesktop,
+  listenTrayRefresh,
+  sendDesktopNotification,
+  setDesktopMinimizeToTray,
+  type DetectedSteamAccount,
+} from './utils/desktopBridge';
 import {
   clearSavedAccountId,
   clearSavedMatchesStorage,
@@ -64,6 +77,7 @@ import {
   saveHeroStatsCache,
   saveItemCache,
 } from './utils/storage';
+import { DesktopControlBar } from './components/DesktopControlBar';
 import { MatchInputSection } from './components/MatchInputSection';
 import { MatchScoreboardSection } from './components/MatchScoreboardSection';
 import { KpiCards } from './components/KpiCards';
@@ -164,6 +178,50 @@ export default function App() {
   const autoRosterAttemptedRef = useRef<Set<string>>(new Set());
   const autoProfileEnrichedRef = useRef<Set<string>>(new Set());
   const careerFetchSeqRef = useRef<number>(0);
+
+  const isDesktop = useMemo(() => isTauriDesktop(), []);
+  const [detectedSteamAccounts, setDetectedSteamAccounts] = useState<DetectedSteamAccount[]>([]);
+  const [isDetectingSteam, setIsDetectingSteam] = useState<boolean>(false);
+  const [autoWatchEnabled, setAutoWatchEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const raw = window.localStorage.getItem(DESKTOP_AUTO_WATCH_KEY);
+      return raw === null ? true : raw === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [minimizeToTray, setMinimizeToTray] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const raw = window.localStorage.getItem(DESKTOP_MINIMIZE_TO_TRAY_KEY);
+      return raw === null ? true : raw === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [isCheckingLatest, setIsCheckingLatest] = useState<boolean>(false);
+  const [lastWatchCheckLabel, setLastWatchCheckLabel] = useState<string | null>(null);
+  const lastSeenMatchIdRef = useRef<string | null>(null);
+  const pendingNewMatchNotifyRef = useRef<string | null>(null);
+  const accountIdRef = useRef<string>('');
+  const careerPlayerLabelRef = useRef<string | null>(null);
+  const isFetchingApiRef = useRef<boolean>(false);
+  const handleFetchAccountHistoryRef = useRef<
+    ((rawAccId: string, limit: number, knownPersonaName?: string | null) => Promise<void>) | null
+  >(null);
+
+  useEffect(() => {
+    accountIdRef.current = accountId;
+  }, [accountId]);
+
+  useEffect(() => {
+    careerPlayerLabelRef.current = careerPlayerLabel;
+  }, [careerPlayerLabel]);
+
+  useEffect(() => {
+    isFetchingApiRef.current = isFetchingApi;
+  }, [isFetchingApi]);
 
   const loadCareerHeroStatsForAccount = useCallback(
     async (
@@ -1177,6 +1235,248 @@ export default function App() {
     void handleFetchAccountHistory(trimmed, 10);
   }, [accountId, isFetchingApi, handleFetchAccountHistory]);
 
+  handleFetchAccountHistoryRef.current = handleFetchAccountHistory;
+
+  const handleOpenDesktopAppGuide = useCallback(() => {
+    setMobileMenuOpen(false);
+    setActivePage('guide');
+    if (typeof window !== 'undefined') {
+      const targetUrl = `${buildRelativePageUrl('guide', lang)}#guide-desktop-app`;
+      window.history.replaceState(null, '', targetUrl);
+      window.setTimeout(() => {
+        const el = document.getElementById('guide-desktop-app');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 60);
+    }
+  }, [lang, setActivePage]);
+
+  const handleDetectSteamAccounts = useCallback(
+    async (opts?: { autoFetchIfEmpty?: boolean; notify?: boolean }) => {
+      if (!isDesktop) return;
+      setIsDetectingSteam(true);
+      try {
+        const list = await detectLocalSteamAccounts();
+        setDetectedSteamAccounts(list);
+        if (list.length === 0) {
+          if (opts?.notify) {
+            showToast(
+              tx('Steamアカウント未検出', 'No Steam Account Found'),
+              tx(
+                'Steam の loginusers.vdf が見つかりませんでした。下の入力欄から手動で入力してください。',
+                'Could not find Steam loginusers.vdf. Please enter your Steam ID manually below.'
+              ),
+              true
+            );
+          }
+          return;
+        }
+        const preferred = list.find((a) => a.mostRecent) || list[0];
+        if (opts?.autoFetchIfEmpty && !accountIdRef.current.trim()) {
+          setAccountId(preferred.accountId);
+          void handleFetchAccountHistoryRef.current?.(
+            preferred.accountId,
+            10,
+            preferred.personaName || preferred.accountName || null
+          );
+        } else if (opts?.notify) {
+          showToast(
+            tx('Steamアカウントを検出しました', 'Steam Account Detected'),
+            tx(
+              `${preferred.personaName || preferred.accountName} (ID: ${preferred.accountId}) を検出しました。`,
+              `Detected ${preferred.personaName || preferred.accountName} (ID: ${preferred.accountId}).`
+            )
+          );
+        }
+      } finally {
+        setIsDetectingSteam(false);
+      }
+    },
+    [isDesktop, showToast, tx]
+  );
+
+  const handleSelectSteamAccount = useCallback((acct: DetectedSteamAccount) => {
+    setAccountId(acct.accountId);
+    setActivePage('analyzer');
+    void handleFetchAccountHistoryRef.current?.(
+      acct.accountId,
+      10,
+      acct.personaName || acct.accountName || null
+    );
+  }, [setActivePage]);
+
+  const handleToggleAutoWatch = useCallback((enabled: boolean) => {
+    setAutoWatchEnabled(enabled);
+    try {
+      window.localStorage.setItem(DESKTOP_AUTO_WATCH_KEY, enabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleToggleMinimizeToTray = useCallback((enabled: boolean) => {
+    setMinimizeToTray(enabled);
+    try {
+      window.localStorage.setItem(DESKTOP_MINIMIZE_TO_TRAY_KEY, enabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    void setDesktopMinimizeToTray(enabled);
+  }, []);
+
+  const handleCheckLatestMatch = useCallback(
+    async (opts?: { manual?: boolean }) => {
+      const trimmed = accountIdRef.current.trim();
+      const parsed = normalizeSteamAccountId(trimmed);
+      if (!parsed.valid || isFetchingApiRef.current) return;
+      setIsCheckingLatest(true);
+      try {
+        const latestMatchId = await fetchLatestMatchIdForAccount(parsed.accountId);
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        setLastWatchCheckLabel(`${hh}:${mm}`);
+
+        if (!latestMatchId) {
+          if (opts?.manual) {
+            showToast(
+              tx('新着試合の確認完了', 'Checked Latest Match'),
+              tx('API上で新着試合はまだ見つかりませんでした。', 'No recent matches returned by the API yet.')
+            );
+          }
+          return;
+        }
+
+        const prevId = lastSeenMatchIdRef.current;
+        if (prevId && latestMatchId !== prevId) {
+          pendingNewMatchNotifyRef.current = latestMatchId;
+          await handleFetchAccountHistoryRef.current?.(
+            parsed.accountId,
+            10,
+            careerPlayerLabelRef.current
+          );
+        } else if (!prevId) {
+          await handleFetchAccountHistoryRef.current?.(
+            parsed.accountId,
+            10,
+            careerPlayerLabelRef.current
+          );
+        } else if (opts?.manual) {
+          showToast(
+            tx('最新の状態です', 'Up to Date'),
+            tx(
+              `最新試合 (ID: ${latestMatchId}) を表示中です。`,
+              `Already showing your latest match (ID: ${latestMatchId}).`
+            )
+          );
+        }
+      } catch {
+        if (opts?.manual) {
+          showToast(
+            tx('新着確認に失敗しました', 'Check Failed'),
+            tx('APIへの接続に失敗しました。しばらくしてからお試しください。', 'Could not reach the API. Please try again shortly.'),
+            true
+          );
+        }
+      } finally {
+        setIsCheckingLatest(false);
+      }
+    },
+    [showToast, tx]
+  );
+
+  const handleTestDesktopNotification = useCallback(() => {
+    void sendDesktopNotification(
+      tx('Deadlock Analyzer 通知テスト', 'Deadlock Analyzer Alert Test'),
+      tx(
+        '試合終了を自動検知すると、ヒーロー名・勝敗・K/D/A・獲得した称号を通知します！',
+        'When a new match finishes, you will see your hero, result, K/D/A, and earned match title here.'
+      )
+    );
+    showToast(
+      tx('通知テストを送信しました', 'Test Notification Sent'),
+      tx(
+        'デスクトップ右下に通知が表示されたかご確認ください。',
+        'Check your desktop notification area for the test alert.'
+      )
+    );
+  }, [showToast, tx]);
+
+  // Keep lastSeenMatchIdRef synced and fire desktop notification when an auto-detected match finishes loading
+  useEffect(() => {
+    const newest = matches[0];
+    if (!newest?.matchId) {
+      lastSeenMatchIdRef.current = null;
+      return;
+    }
+    const newestId = String(newest.matchId);
+    lastSeenMatchIdRef.current = newestId;
+
+    if (pendingNewMatchNotifyRef.current && pendingNewMatchNotifyRef.current === newestId) {
+      pendingNewMatchNotifyRef.current = null;
+      const diag = evaluateMatch(newest, heroStatsMap);
+      const roster = matchRosters[newestId] || null;
+      const titles = computeMatchTitles({ player: newest, roster, diag, lang });
+      const topTitle = titles[0]?.label;
+      const resultLabel = newest.result === 'Win' ? 'WIN' : 'LOSS';
+      const heroLabel = formatHeroName(newest.hero);
+      const notifTitle = tx(
+        `新着試合を自動取得 [${resultLabel}] ${heroLabel}`,
+        `New Match Loaded [${resultLabel}] ${heroLabel}`
+      );
+      const notifBody = topTitle
+        ? tx(
+            `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · 獲得称号: 「${topTitle}」`,
+            `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · Title: "${topTitle}"`
+          )
+        : `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · Match ID ${newestId}`;
+      void sendDesktopNotification(notifTitle, notifBody);
+    }
+  }, [matches, matchRosters, heroStatsMap, lang, formatHeroName, tx]);
+
+  // Desktop startup: sync tray preference, auto-detect Steam accounts, and listen for tray refresh
+  useEffect(() => {
+    if (!isDesktop) return;
+    void setDesktopMinimizeToTray(minimizeToTray);
+
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const hasUrlTarget = Boolean(params?.get('match') || params?.get('account'));
+    void handleDetectSteamAccounts({ autoFetchIfEmpty: !hasUrlTarget, notify: false });
+
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+    void listenTrayRefresh(() => {
+      if (accountIdRef.current.trim()) {
+        void handleCheckLatestMatch({ manual: true });
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+
+    return () => {
+      disposed = true;
+      if (unlisten) unlisten();
+    };
+    // Run once on desktop startup
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDesktop]);
+
+  // Desktop 90-second auto-watch polling for newly finished matches
+  useEffect(() => {
+    if (!isDesktop || !autoWatchEnabled) return;
+    if (!/^\d{4,}$/.test(accountId.trim())) return;
+
+    const timer = window.setInterval(() => {
+      void handleCheckLatestMatch({ manual: false });
+    }, 90_000);
+
+    return () => window.clearInterval(timer);
+  }, [isDesktop, autoWatchEnabled, accountId, handleCheckLatestMatch]);
+
   const heroDictCount = Object.keys(heroMap).length || Object.keys(BUILTIN_HERO_ID_MAP).length;
   const itemDictCount = Object.keys(itemMap).length;
   const hasAccountId = Boolean(accountId.trim());
@@ -1504,6 +1804,17 @@ export default function App() {
                 <span>{tx('全データ消去', 'Clear Data')}</span>
               </button>
             )}
+
+            {!isDesktop && (
+              <button
+                type="button"
+                onClick={handleOpenDesktopAppGuide}
+                className="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/45 hover:bg-dl-spirit hover:text-black transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span>{tx('Windowsアプリ (.exe) 無料DL', 'Windows App (.exe)')}</span>
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -1560,6 +1871,26 @@ export default function App() {
           />
         ) : (
           <>
+            {isDesktop && (
+              <DesktopControlBar
+                detectedAccounts={detectedSteamAccounts}
+                currentAccountId={accountId}
+                isDetectingSteam={isDetectingSteam}
+                autoWatchEnabled={autoWatchEnabled}
+                minimizeToTray={minimizeToTray}
+                isCheckingLatest={isCheckingLatest}
+                lastWatchCheckLabel={lastWatchCheckLabel}
+                onRedetectSteam={() =>
+                  void handleDetectSteamAccounts({ autoFetchIfEmpty: false, notify: true })
+                }
+                onSelectSteamAccount={handleSelectSteamAccount}
+                onToggleAutoWatch={handleToggleAutoWatch}
+                onToggleMinimizeToTray={handleToggleMinimizeToTray}
+                onCheckLatestNow={() => void handleCheckLatestMatch({ manual: true })}
+                onTestNotification={handleTestDesktopNotification}
+              />
+            )}
+
             <MatchInputSection
               accountId={accountId}
               onAccountIdChange={handleAccountIdChange}
@@ -1583,6 +1914,11 @@ export default function App() {
               onFetchAccountHistory={(id, lim) => void handleFetchAccountHistory(id, lim)}
               onFetchSingleMatch={(mid, aid) => void handleFetchSingleMatch(mid, aid)}
               onAddManualMatch={handleAddManualMatch}
+              isTauri={isDesktop}
+              onAutoDetectSteam={() =>
+                void handleDetectSteamAccounts({ autoFetchIfEmpty: true, notify: true })
+              }
+              onOpenDesktopApp={handleOpenDesktopAppGuide}
             />
 
             {matches.length > 0 && (
@@ -1704,7 +2040,7 @@ export default function App() {
         )}
       </main>
 
-      <SiteFooter />
+      <SiteFooter onOpenDesktopApp={handleOpenDesktopAppGuide} />
     </div>
   );
 }
