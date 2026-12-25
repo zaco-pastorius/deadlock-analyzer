@@ -1,20 +1,95 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Deadlock Match Analyzer
 
-# Run and deploy your AI Studio app
+Free, bilingual (English / Japanese) post-game analytics tool and Windows desktop app for Valve's **Deadlock**.
 
-This contains everything you need to run your app locally.
+- **Website:** https://dlaz.win
+- **Windows App Download & Guide:** https://dlaz.win/guide#guide-desktop-app
+- **Releases:** https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest
+- **Privacy Policy:** https://dlaz.win/privacy.html?lang=en
 
-View your app in AI Studio: https://ai.studio/apps/b227f467-8a10-4f79-a799-404ab5ecc6df
+> Unofficial fan-made community tool. Not affiliated with or endorsed by Valve Corporation.
 
-## Run Locally
+---
 
-**Prerequisites:**  Node.js
+## Features
 
+### Web & Desktop
+- **Match & Player Diagnostics:** Look up recent match history by player name or Steam ID (32-bit / 64-bit / profile URL), or inspect any single match via Match ID.
+- **Full 12-Player Scoreboard:** Switch perspective across all allies and enemies, inspect builds, and compare accountability metrics.
+- **Build Timeline & Counter Analysis:** Chronological item purchases, 4,800-soul investment spikes, Holiday Broker 67-item guide, and enemy counter recommendations.
+- **Hero Meta Tiers & Macro Guide:** Rank-bracket hero tier lists, full item encyclopedia, and interactive match timeline guide.
+- **Titles & Medals (41 Badges):** Match titles, career profile medals, hero medals, and shareable summary cards.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### Windows Desktop App (Tauri v2)
+- **Zero-Copy Steam ID Auto-Detection:** Reads Steam's local `config/loginusers.vdf` on launch to detect logged-in accounts with one-click switching.
+- **System Tray Resident Mode:** Closing the window minimizes quietly to the system tray (toggleable). Left-click restores; right-click menu provides Open / Refresh Latest / Quit.
+- **Automatic Post-Match Watcher & Alerts:** Polls every 90 seconds for newly finished matches and shows a Windows desktop notification with hero, WIN/LOSS, K/D/A, and earned match title.
+- **100% VAC-Safe:** No game memory reading, no DLL injection, and no DirectX overlay hooks.
+
+---
+
+## Download, Installation & Uninstallation
+
+### Download & Install
+1. Download the latest Windows installer (`.exe` NSIS or `.msi`) from [GitHub Releases](https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest) or https://dlaz.win/guide#guide-desktop-app.
+2. Run the installer (`currentUser` install mode; no administrator privileges required).
+3. Launch **Deadlock Analyzer** from the Start Menu or Desktop shortcut.
+
+### Uninstall
+- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **Deadlock Analyzer**, and click **Uninstall**.
+
+---
+
+## Building from Source
+
+**Prerequisites:** Node.js 22+, Rust stable toolchain (plus WebView2 / MSVC Build Tools on Windows for Tauri builds).
+
+```bash
+npm ci
+npm run build
+```
+
+For the Windows desktop installer (`.exe` / `.msi`):
+- Automated builds run on GitHub Actions (`windows-latest`) via [`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml).
+- To build locally on Windows: install the Tauri CLI and run `npx tauri build` (or `cargo tauri build`) inside `src-tauri/`.
+
+---
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+### Team Roles
+- **Committers:** [@zaco-pastorius](https://github.com/zaco-pastorius)
+- **Reviewers:** [@zaco-pastorius](https://github.com/zaco-pastorius) (all external pull requests are reviewed before merging)
+- **Approvers:** [@zaco-pastorius](https://github.com/zaco-pastorius) (every release signing request requires manual approval)
+
+Multi-factor authentication (MFA) is required for all team members on both GitHub and SignPath.
+
+### Privacy Policy
+Full policy: https://dlaz.win/privacy.html?lang=en
+
+> This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+- **No desktop telemetry:** Anonymous web usage analytics are completely disabled inside the Windows desktop executable.
+- **Local Steam detection only:** Steam's `config/loginusers.vdf` is read locally solely to populate Steam Account IDs in the UI and is never uploaded to any server operated by this project.
+- **Public API queries only:** Match lookups, item dictionaries, and hero statistics (including optional 90-second auto-watch) communicate directly with the public community Deadlock API (`https://api.deadlock-api.com` and `https://assets.deadlock-api.com`).
+
+---
+
+## 日本語概要
+
+『Deadlock』向けの無料戦績・試合後振り返りアナライザー（Web版 & Windows デスクトップアプリ版）です。
+
+- **サイト:** https://dlaz.win
+- **Windowsアプリ版（.exe）ダウンロード・解説:** https://dlaz.win/guide#guide-desktop-app
+- **プライバシーポリシー:** https://dlaz.win/privacy.html
+- **ライセンス:** MIT License（[`LICENSE`](LICENSE)）
+
+Windowsアプリ版は Steam のローカル設定ファイル（`config/loginusers.vdf`）から Steam ID を自動検出し、タスクトレイ常駐・試合終了の自動取得＆デスクトップ通知に対応しています。ゲームのメモリ読み取りや DLL 注入は一切行わず、デスクトップ版では利用統計の送信も無効化しています。
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

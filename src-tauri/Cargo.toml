@@ -3,6 +3,9 @@ name = "deadlock-analyzer-desktop"
 version = "1.0.0"
 description = "Deadlock Match Analyzer Desktop App (Steam ID auto-detect, tray resident, post-match notifications)"
 authors = ["Deadlock Analyzer"]
+license = "MIT"
+repository = "https://github.com/zaco-pastorius/deadlock-analyzer"
+homepage = "https://dlaz.win"
 edition = "2021"
 
 [lib]

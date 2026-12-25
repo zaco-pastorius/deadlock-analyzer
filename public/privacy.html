@@ -90,7 +90,7 @@
       <div class="wrap">
         <article data-lang="ja">
           <h1>プライバシーポリシー</h1>
-          <p class="subtitle">最終改定日：2026年12月17日</p>
+          <p class="subtitle">最終改定日：2026年12月25日</p>
           <p>
             「Deadlock 戦績・試合後振り返りアナライザー」（以下、「当サイト」）は、利用者のプライバシーを尊重し、個人情報の適切な保護に努めます。当サイトをご利用いただくにあたり、情報の取り扱い方針を以下のとおり定めます。
           </p>
@@ -118,11 +118,24 @@
           <p>
             戦績履歴・試合スコアボード・統計メタ情報の取得時には、利用者のブラウザからコミュニティ提供の公開 API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code> 等）へ直接通信を行います。
           </p>
-          <h2>4. お問い合わせ時の個人情報の利用目的</h2>
+          <h2>4. Windows デスクトップアプリ版の通信・プライバシーについて</h2>
+          <p>
+            Windows デスクトップアプリ版（Tauri v2 製 <code>.exe</code> / <code>.msi</code>）では、上記 2 の匿名利用統計（テレメトリ）送信を完全に無効化しています。
+          </p>
+          <p>
+            Steam ID 自動検出のために PC 内の <code>config/loginusers.vdf</code> をローカルで読み取りますが、このファイルやアカウント情報が当サイト運営者のサーバーへ送信・保存されることは一切ありません。
+          </p>
+          <p>
+            外部通信は、ユーザーの操作またはユーザーが有効化した自動監視機能（90秒毎）によって公開コミュニティ API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code>）へ戦績・辞書データを照会する場合のみ発生します。
+          </p>
+          <p>
+            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</em>
+          </p>
+          <h2>5. お問い合わせ時の個人情報の利用目的</h2>
           <p>
             当サイトへのお問い合わせの際にご提供いただいたメールアドレス等の個人情報は、ご質問・ご要望への回答および必要なご連絡のみに利用し、法令に基づく場合を除き第三者へ提供いたしません。
           </p>
-          <h2>5. プライバシーポリシーの変更</h2>
+          <h2>6. プライバシーポリシーの変更</h2>
           <p>
             当サイトは、関連法令の変更や運営内容の見直しに伴い、事前の予告なく本プライバシーポリシーを変更することがあります。最新のプライバシーポリシーは常に本ページにて開示いたします。
           </p>
@@ -130,7 +143,7 @@
 
         <article data-lang="en">
           <h1>Privacy Policy</h1>
-          <p class="subtitle">Last Updated: December 17, 2026</p>
+          <p class="subtitle">Last Updated: December 25, 2026</p>
           <p>
             Deadlock Match Analyzer (&ldquo;this site&rdquo;) respects your privacy and is committed to protecting personal information. This policy describes how information is handled when you use this site.
           </p>
@@ -157,11 +170,24 @@
           <p>
             To retrieve match history, scoreboards, and meta statistics, your browser communicates directly with the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>).
           </p>
-          <h2>4. Contact Information Handling</h2>
+          <h2>4. Windows Desktop App Privacy & Network Access</h2>
+          <p>
+            The Windows desktop app (Tauri v2 <code>.exe</code> / <code>.msi</code>) completely disables the anonymous web usage analytics/telemetry described in Section 2.
+          </p>
+          <p>
+            For zero-copy Steam ID detection, the app reads Steam&apos;s local <code>config/loginusers.vdf</code> file solely on your machine. This file and your account identifiers are never uploaded to any server operated by this project.
+          </p>
+          <p>
+            Network requests occur only to query the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>) when requested by the user or while the user-toggleable 90-second auto-watch feature is enabled.
+          </p>
+          <p>
+            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</em>
+          </p>
+          <h2>5. Contact Information Handling</h2>
           <p>
             Any email address or details you provide when contacting us are used strictly to respond to your inquiry and will not be shared with third parties except as required by law.
           </p>
-          <h2>5. Changes to This Policy</h2>
+          <h2>6. Changes to This Policy</h2>
           <p>
             We may update this Privacy Policy without prior notice due to legal or service changes. The latest version is always published on this page.
           </p>

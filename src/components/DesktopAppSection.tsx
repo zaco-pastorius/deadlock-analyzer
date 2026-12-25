@@ -322,6 +322,65 @@ export const DesktopAppSection: React.FC = () => {
           </ul>
         </div>
       </div>
+
+      {/* Code signing policy (SignPath Foundation requirement) */}
+      <div
+        id="code-signing-policy"
+        className="rounded-xl bg-dl-bg/75 border border-dl-border p-3.5 sm:p-4 space-y-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+            <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+            <span>
+              {tx('Code signing policy（コード署名ポリシー）', 'Code signing policy')}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+            <a
+              href="https://github.com/zaco-pastorius/deadlock-analyzer#code-signing-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-dl-spirit underline hover:text-white inline-flex items-center gap-1"
+            >
+              <span>{tx('GitHub ポリシー全文', 'Full Policy on GitHub')}</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+            <a
+              href={isEn ? '/privacy.html?lang=en' : '/privacy.html'}
+              className="text-dl-spirit underline hover:text-white"
+            >
+              {tx('プライバシーポリシー', 'Privacy Policy')}
+            </a>
+          </div>
+        </div>
+        <p className="text-[11.5px] text-slate-300 leading-relaxed">
+          Free code signing provided by{' '}
+          <a
+            href="https://signpath.io/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-dl-amberLight underline hover:text-white"
+          >
+            SignPath.io
+          </a>
+          , certificate by{' '}
+          <a
+            href="https://signpath.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-dl-amberLight underline hover:text-white"
+          >
+            SignPath Foundation
+          </a>
+          .
+        </p>
+        <p className="text-[11.5px] text-slate-400 leading-relaxed">
+          {tx(
+            'デスクトップアプリ版では利用統計・テレメトリの送信を完全に無効化しており、公開コミュニティ Deadlock API（api.deadlock-api.com / assets.deadlock-api.com）以外への外部送信は行いません。Steam の loginusers.vdf もローカル参照のみです。',
+            'Desktop builds completely disable usage analytics/telemetry and only query the public community Deadlock API (api.deadlock-api.com / assets.deadlock-api.com). Steam’s loginusers.vdf is read locally and never uploaded.'
+          )}
+        </p>
+      </div>
     </section>
   );
 };

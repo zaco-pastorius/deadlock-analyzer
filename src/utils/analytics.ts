@@ -1,10 +1,13 @@
-// Anonymous, cookieless usage events. No identifiers are stored client-side.
+// Anonymous, cookieless usage events (web only; disabled in desktop app). No identifiers are stored client-side.
+import { isTauriDesktop } from './desktopBridge';
+
 export type AnalyticsEvent =
   | 'pageview' | 'load_sample' | 'api_fetch' | 'manual_submit' | 'share_card'
   | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_items' | 'view_macro' | 'view_guide' | 'award_request' | 'lang_switch';
 
 export function trackEvent(event: AnalyticsEvent, lang: 'ja' | 'en'): void {
   try {
+    if (isTauriDesktop()) return;
     if (!import.meta.env.PROD) return;
     if (navigator.doNotTrack === '1') return;
     if (location.pathname.startsWith('/admin')) return;
