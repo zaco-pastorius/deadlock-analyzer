@@ -421,15 +421,15 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   return (
     <div id="diagnosis-content" className="lg:col-span-7 bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4">
       {/* Header */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3.5 border-b border-dl-border">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span className="font-mono font-bold text-dl-amber">
+      <div className="flex flex-col gap-3 pb-3.5 border-b border-dl-border">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <span className="font-mono font-bold text-dl-amber whitespace-nowrap">
               {matchIndex === 0 ? tx('#1 最新', '#1 Latest') : `#${matchIndex + 1}`}
             </span>
             <span aria-hidden="true">·</span>
             <span
-              className={`px-2 py-0.5 rounded text-[11px] font-bold tracking-wide uppercase ${
+              className={`px-2 py-0.5 rounded text-[11px] font-bold tracking-wide uppercase whitespace-nowrap ${
                 isWin
                   ? 'bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40'
                   : 'bg-dl-danger/20 text-dl-danger border border-dl-danger/40'
@@ -438,7 +438,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               {isWin ? 'VICTORY' : 'DEFEAT'}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">{formatDurationMMSS(match)}</span>
+            <span className="font-mono tabular-nums whitespace-nowrap">{formatDurationMMSS(match)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <HeroIcon
@@ -447,18 +447,18 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               heroImageMap={heroImageMap}
               size="md"
             />
-            <h3 id="diag-hero" className="text-lg sm:text-xl font-bold text-white">
+            <h3 id="diag-hero" className="text-lg sm:text-xl font-bold text-white leading-snug">
               {heroDisp}
             </h3>
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit">
+            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit whitespace-nowrap">
               {formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)}
             </span>
           </div>
-          <div className="pt-1 flex flex-wrap items-center gap-1.5">
+          <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
             {matchTitles.length > 0 && (
               <>
                 <AwardBadgeList badges={matchTitles} size="md" />
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-slate-500 whitespace-nowrap">
                   {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
                 </span>
               </>
@@ -478,7 +478,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               </span>
             </button>
           </div>
-          <p className="text-xs text-slate-400 font-mono tabular-nums">
+          <p className="text-xs text-slate-400 font-mono tabular-nums break-words">
             {tx('記録日時', 'Recorded')}: {match.date}
             {match.matchId ? ` · Match ID: ${match.matchId}` : ''}
             {match.accountId
@@ -487,7 +487,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {onFetchPlayerProfile &&
             match.accountId &&
             /^\d{4,}$/.test(match.accountId.trim()) && (
