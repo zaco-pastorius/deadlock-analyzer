@@ -30,11 +30,16 @@ export interface EnemyDangerMeter {
   summaryLabel: string;
 }
 
+export type OverlayItemStage = 'early' | 'mid' | 'late';
+export type OverlayGameStage = 'all' | OverlayItemStage;
+
 export interface OverlayCounterItem {
   itemId?: number;
   name: string;
   enName: string;
   cost: number;
+  tier: 1 | 2 | 3 | 4;
+  stage: OverlayItemStage;
   category: 'weapon' | 'vitality' | 'spirit';
   typeLabel: string;
   reason: string;
@@ -44,8 +49,16 @@ export interface OverlayCounterItem {
   imageUrl?: string;
 }
 
+export interface OverlayStageGroup {
+  stage: OverlayItemStage;
+  label: string;
+  costHint: string;
+  items: OverlayCounterItem[];
+}
+
 export interface OverlayCounterResult {
   recommendations: OverlayCounterItem[];
+  stages: OverlayStageGroup[];
   excludedCount: number;
   selfRoleLabel: string | null;
   dangerMeter: EnemyDangerMeter;
@@ -55,6 +68,7 @@ interface OverlayCounterCatalogEntry {
   itemId?: number;
   jaName: string;
   enName: string;
+  fallbackEnNames?: string[];
   cost: number;
   category: 'weapon' | 'vitality' | 'spirit';
   tags: HeroThreatTag[];
@@ -202,20 +216,7 @@ export function resolveOverlayHeroList(
 }
 
 const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
-  // Anti-heal
-  {
-    itemId: 3696726732,
-    jaName: 'トキシックバレット',
-    enName: 'Toxic Bullets',
-    cost: 3200,
-    category: 'weapon',
-    tags: ['heal'],
-    roleWeights: { gun_carry: 32, objective_pusher: 28, assassin_pick: 20, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
-    typeJa: '回復阻害(武器)',
-    typeEn: 'Anti-Heal (Weapon)',
-    reasonJa: '通常射撃で出血と回復阻害-55%を継続付与',
-    reasonEn: 'Applies bleed and -55% healing reduction on gun hits',
-  },
+  // ===== Anti-heal =====
   {
     itemId: 2603935618,
     jaName: 'ヒールベイン',
@@ -223,11 +224,24 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     cost: 1600,
     category: 'vitality',
     tags: ['heal'],
-    roleWeights: { frontline_bruiser: 24, spirit_burst: 24, support_initiator: 26, assassin_pick: 18, gun_carry: 10, objective_pusher: 10 },
+    roleWeights: { frontline_bruiser: 28, spirit_burst: 28, support_initiator: 28, assassin_pick: 22, gun_carry: 14, objective_pusher: 14 },
     typeJa: '回復阻害',
     typeEn: 'Anti-Heal',
-    reasonJa: '1,600ソウルからスキル命中で回復-40%を付与',
-    reasonEn: 'Affordable 1,600 anti-heal (-40%) on spirit damage',
+    reasonJa: '1,600ソウルからスキル命中で回復-40%＋キル時回復',
+    reasonEn: 'Affordable 1,600 anti-heal (-40%) on spirit damage + heal on kill',
+  },
+  {
+    itemId: 3696726732,
+    jaName: 'トキシックバレット',
+    enName: 'Toxic Bullets',
+    cost: 3200,
+    category: 'weapon',
+    tags: ['heal'],
+    roleWeights: { gun_carry: 34, objective_pusher: 30, assassin_pick: 28, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
+    typeJa: '回復阻害(武器)',
+    typeEn: 'Anti-Heal (Weapon)',
+    reasonJa: '通常射撃で出血と回復阻害-55%を継続付与',
+    reasonEn: 'Applies bleed and -55% healing reduction on gun hits',
   },
   {
     itemId: 3144988365,
@@ -282,7 +296,70 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Triggers AoE -70% anti-heal alongside burst spirit damage',
   },
 
-  // Weapon defense
+  // ===== Weapon defense =====
+  {
+    jaName: 'ラスティッドバレル',
+    enName: 'Rusted Barrel',
+    cost: 800,
+    category: 'spirit',
+    tags: ['weapon'],
+    roleWeights: { support_initiator: 26, spirit_burst: 24, frontline_bruiser: 18, assassin_pick: 16, objective_pusher: 14, gun_carry: 12 },
+    typeJa: '連射低下(序盤)',
+    typeEn: 'Early Fire Rate Slow',
+    reasonJa: '800枠アクティブで敵の連射速度と弾耐性を大幅低下',
+    reasonEn: '800-soul active slashes enemy fire rate and bullet resist in lane',
+  },
+  {
+    jaName: 'バトルベスト',
+    enName: 'Battle Vest',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['weapon'],
+    roleWeights: { gun_carry: 28, objective_pusher: 26, frontline_bruiser: 28, assassin_pick: 22, support_initiator: 14, spirit_burst: 12 },
+    typeJa: '弾耐性＋連射',
+    typeEn: 'Bullet Resist + ROF',
+    reasonJa: '1,600枠で弾耐性・発射速度・HPを同時に補強する序中盤定番',
+    reasonEn: '1,600 staple granting bullet resist, fire rate, and health for trades',
+  },
+  {
+    jaName: 'ウェポンシールディング',
+    enName: 'Weapon Shielding',
+    fallbackEnNames: ['Bullet Armor'],
+    cost: 1600,
+    category: 'vitality',
+    tags: ['weapon'],
+    roleWeights: { spirit_burst: 22, support_initiator: 22, gun_carry: 18, objective_pusher: 18, frontline_bruiser: 16, assassin_pick: 16 },
+    typeJa: '自動弾丸バリア',
+    typeEn: 'Auto Bullet Barrier',
+    reasonJa: '銃ダメージを一定以上受けると自動で物理バリアを展開',
+    reasonEn: 'Triggers an automatic bullet barrier when taking heavy gun burst',
+  },
+  {
+    itemId: 1925087134,
+    jaName: 'サプレッサー',
+    enName: 'Suppressor',
+    cost: 1600,
+    category: 'spirit',
+    tags: ['weapon'],
+    roleWeights: { spirit_burst: 26, support_initiator: 26, frontline_bruiser: 18, objective_pusher: 14, assassin_pick: 14, gun_carry: 8 },
+    typeJa: '連射低下',
+    typeEn: 'Fire Rate Slow',
+    reasonJa: 'スキル命中で敵の連射速度-30%を付与',
+    reasonEn: 'Spirit hits slow enemy fire rate by 30%',
+  },
+  {
+    itemId: 3361075077,
+    jaName: 'リターンファイア',
+    enName: 'Return Fire',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['weapon'],
+    roleWeights: { frontline_bruiser: 22, support_initiator: 14, objective_pusher: 12, spirit_burst: 10, gun_carry: 8, assassin_pick: 8 },
+    typeJa: '弾丸反射',
+    typeEn: 'Bullet Reflect',
+    reasonJa: '被弾時に弾丸ダメージを反射して連射キャリーを牽制',
+    reasonEn: 'Reflects bullet damage back at rapid-fire attackers',
+  },
   {
     itemId: 1378931225,
     jaName: 'メタルスキン',
@@ -290,11 +367,24 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     cost: 3200,
     category: 'vitality',
     tags: ['weapon'],
-    roleWeights: { frontline_bruiser: 28, spirit_burst: 20, support_initiator: 20, assassin_pick: 16, objective_pusher: 14, gun_carry: 12 },
+    roleWeights: { frontline_bruiser: 28, spirit_burst: 22, support_initiator: 22, assassin_pick: 18, objective_pusher: 16, gun_carry: 14 },
     typeJa: '弾丸無効',
     typeEn: 'Bullet Immune',
     reasonJa: '発動中は弾丸ダメージを完全無効化',
     reasonEn: 'Blocks all incoming bullet damage while active',
+  },
+  {
+    jaName: 'バレットレジリエンス',
+    enName: 'Bullet Resilience',
+    fallbackEnNames: ['Improved Bullet Armor'],
+    cost: 3200,
+    category: 'vitality',
+    tags: ['weapon'],
+    roleWeights: { frontline_bruiser: 26, gun_carry: 24, objective_pusher: 24, assassin_pick: 18, support_initiator: 16, spirit_burst: 14 },
+    typeJa: '高弾丸耐性',
+    typeEn: 'Bullet Resist',
+    reasonJa: '常時高い弾丸耐性を確保し、アクティブ枠を使わず対銃耐久を強化',
+    reasonEn: 'Passive high bullet resistance without using an active slot',
   },
   {
     itemId: 2061878743,
@@ -323,32 +413,6 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Chance to deflect incoming bullets and on-hit effects',
   },
   {
-    itemId: 1925087134,
-    jaName: 'サプレッサー',
-    enName: 'Suppressor',
-    cost: 1600,
-    category: 'spirit',
-    tags: ['weapon'],
-    roleWeights: { spirit_burst: 24, support_initiator: 24, frontline_bruiser: 16, objective_pusher: 14, assassin_pick: 14, gun_carry: 8 },
-    typeJa: '連射低下',
-    typeEn: 'Fire Rate Slow',
-    reasonJa: 'スキル命中で敵の連射速度-30%を付与',
-    reasonEn: 'Spirit hits slow enemy fire rate by 30%',
-  },
-  {
-    itemId: 3361075077,
-    jaName: 'リターンファイア',
-    enName: 'Return Fire',
-    cost: 1600,
-    category: 'vitality',
-    tags: ['weapon'],
-    roleWeights: { frontline_bruiser: 22, support_initiator: 14, objective_pusher: 12, spirit_burst: 10, gun_carry: 8, assassin_pick: 8 },
-    typeJa: '弾丸反射',
-    typeEn: 'Bullet Reflect',
-    reasonJa: '被弾時に弾丸ダメージを反射して牽制',
-    reasonEn: 'Reflects bullet damage back at rapid-fire attackers',
-  },
-  {
     itemId: 1250307611,
     jaName: 'ジャガーノート',
     enName: 'Juggernaut',
@@ -362,19 +426,68 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Slows nearby enemies fire rate by 40% while brawling',
   },
 
-  // Spirit defense
+  // ===== Spirit defense =====
   {
-    itemId: 1113837674,
-    jaName: 'サイレンサー',
-    enName: 'Silencer',
-    cost: 6400,
-    category: 'weapon',
-    tags: ['spirit', 'cc'],
-    roleWeights: { gun_carry: 32, objective_pusher: 28, assassin_pick: 24, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
-    typeJa: '沈黙(武器)',
-    typeEn: 'Silence (Weapon)',
-    reasonJa: '武器火力を伸ばしつつ敵のスキル・CCを遮断',
-    reasonEn: 'Gun hits silence enemies to stop bursts and CC chains',
+    jaName: 'ヒーリングライト',
+    enName: 'Healing Rite',
+    cost: 800,
+    category: 'vitality',
+    tags: ['spirit', 'weapon'],
+    roleWeights: { gun_carry: 20, objective_pusher: 20, spirit_burst: 20, frontline_bruiser: 18, assassin_pick: 18, support_initiator: 22 },
+    typeJa: 'レーン回復(序盤)',
+    typeEn: 'Early Lane Sustain',
+    reasonJa: '800枠で削られたHPを即回復し、ハラスのキツいレーン戦を耐え抜く',
+    reasonEn: '800-soul sustain active to survive heavy lane poke and stay farming',
+  },
+  {
+    jaName: 'エンチャンターズエンブレム',
+    enName: "Enchanter's Emblem",
+    fallbackEnNames: ["Enchanter's Barrier", 'Spirit Armor'],
+    cost: 1600,
+    category: 'vitality',
+    tags: ['spirit'],
+    roleWeights: { spirit_burst: 28, support_initiator: 26, frontline_bruiser: 24, assassin_pick: 22, objective_pusher: 20, gun_carry: 18 },
+    typeJa: 'スピリット耐性＋CD',
+    typeEn: 'Spirit Resist + CDR',
+    reasonJa: '1,600枠でスピリット耐性・HP・CD短縮を同時に確保する定番防具',
+    reasonEn: '1,600 staple adding spirit resist, spirit power, and cooldown reduction',
+  },
+  {
+    jaName: 'レストラティブロケット',
+    enName: 'Restorative Locket',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['spirit'],
+    roleWeights: { support_initiator: 26, frontline_bruiser: 18, spirit_burst: 16, objective_pusher: 6, gun_carry: 6, assassin_pick: 6 },
+    typeJa: 'スキル反応回復',
+    typeEn: 'Ability-Stack Heal',
+    reasonJa: '敵のスキル連打でスタックを溜め、瞬間回復とスピリット耐性を確保',
+    reasonEn: 'Charges off nearby enemy ability casts for burst heal + spirit resist',
+  },
+  {
+    jaName: 'スピリットサップ',
+    enName: 'Spirit Sap',
+    cost: 1600,
+    category: 'spirit',
+    tags: ['spirit'],
+    roleWeights: { spirit_burst: 24, support_initiator: 24, assassin_pick: 20, frontline_bruiser: 14, objective_pusher: 12, gun_carry: 8 },
+    typeJa: 'スピリット弱体',
+    typeEn: 'Spirit Drain',
+    reasonJa: '敵メイジのスピリット力と耐性を奪い、序中盤のスキル火力を削ぐ',
+    reasonEn: 'Drains enemy spirit power and spirit resist during lane/mid skirmishes',
+  },
+  {
+    jaName: 'スピリットレジリエンス',
+    enName: 'Spirit Resilience',
+    fallbackEnNames: ['Improved Spirit Armor'],
+    cost: 3200,
+    category: 'vitality',
+    tags: ['spirit'],
+    roleWeights: { frontline_bruiser: 30, gun_carry: 28, objective_pusher: 28, assassin_pick: 24, spirit_burst: 24, support_initiator: 24 },
+    typeJa: '高スピリット耐性',
+    typeEn: 'Spirit Resist',
+    reasonJa: '3,200枠で大幅なスピリット耐性を確保する中盤の対スキル最強定番',
+    reasonEn: 'Mid-game staple granting heavy passive spirit resistance vs casters',
   },
   {
     itemId: 619484391,
@@ -390,6 +503,19 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Silences targets to shut down spirit burst combos',
   },
   {
+    itemId: 1414025773,
+    jaName: 'カウンタースペル',
+    enName: 'Counterspell',
+    cost: 3200,
+    category: 'vitality',
+    tags: ['spirit', 'cc'],
+    roleWeights: { frontline_bruiser: 22, assassin_pick: 24, spirit_burst: 20, objective_pusher: 16, gun_carry: 14, support_initiator: 14 },
+    typeJa: 'パリィ無効化',
+    typeEn: 'Spell Parry',
+    reasonJa: '核ウルトや高倍率スキルをパリィして回復転換',
+    reasonEn: 'Parry key enemy ultimates and heavy spirit abilities',
+  },
+  {
     itemId: 1955841979,
     jaName: 'スペルブレイカー',
     enName: 'Spellbreaker',
@@ -403,17 +529,17 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Reduces heavy spirit bursts and grants debuff resist',
   },
   {
-    itemId: 1414025773,
-    jaName: 'カウンタースペル',
-    enName: 'Counterspell',
-    cost: 3200,
-    category: 'vitality',
+    itemId: 1113837674,
+    jaName: 'サイレンサー',
+    enName: 'Silencer',
+    cost: 6400,
+    category: 'weapon',
     tags: ['spirit', 'cc'],
-    roleWeights: { frontline_bruiser: 22, assassin_pick: 24, spirit_burst: 20, objective_pusher: 16, gun_carry: 14, support_initiator: 14 },
-    typeJa: 'パリィ無効化',
-    typeEn: 'Spell Parry',
-    reasonJa: '核ウルトや高倍率スキルをパリィして回復転換',
-    reasonEn: 'Parry key enemy ultimates and heavy spirit abilities',
+    roleWeights: { gun_carry: 32, objective_pusher: 28, assassin_pick: 24, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
+    typeJa: '沈黙(武器)',
+    typeEn: 'Silence (Weapon)',
+    reasonJa: '武器火力を伸ばしつつ敵のスキル・CCを遮断',
+    reasonEn: 'Gun hits silence enemies to stop bursts and CC chains',
   },
   {
     itemId: 3028234315,
@@ -429,31 +555,116 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Taking spirit damage reduces your ability cooldowns',
   },
 
-  // CC / Aerial / Mobility
+  // ===== CC / Aerial / Mobility =====
   {
-    jaName: 'デバフリムーバー',
-    enName: 'Debuff Remover',
+    jaName: 'エクストラスタミナ',
+    enName: 'Extra Stamina',
+    cost: 800,
+    category: 'vitality',
+    tags: ['cc', 'dive'],
+    roleWeights: { gun_carry: 24, objective_pusher: 24, spirit_burst: 22, assassin_pick: 22, frontline_bruiser: 20, support_initiator: 20 },
+    typeJa: '回避機動(序盤)',
+    typeEn: 'Early Dodge Mobility',
+    reasonJa: '800枠でダッシュ回数を増やし、拘束スキルや突進を回避',
+    reasonEn: '800-soul stamina boost to dash out of roots, hooks, and dives early',
+  },
+  {
+    jaName: 'リアクティブバリア',
+    enName: 'Reactive Barrier',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['cc'],
+    roleWeights: { gun_carry: 28, objective_pusher: 26, spirit_burst: 26, frontline_bruiser: 26, assassin_pick: 24, support_initiator: 24 },
+    typeJa: '被CC自動バリア',
+    typeEn: 'Auto CC Barrier',
+    reasonJa: 'スタンや移動不能を受けると自動で大バリアが張り、序中盤の即死を防止',
+    reasonEn: 'Grants a large automatic barrier when stunned or rooted in early/mid game',
+  },
+  {
+    jaName: 'デバフリデューサー',
+    enName: 'Debuff Reducer',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['cc', 'spirit'],
+    roleWeights: { gun_carry: 24, objective_pusher: 24, frontline_bruiser: 24, spirit_burst: 22, assassin_pick: 22, support_initiator: 22 },
+    typeJa: '状態異常短縮',
+    typeEn: 'Debuff Resist',
+    reasonJa: '1,600枠でスタン・沈黙・継続ダメの効果時間を短縮（中盤解除枠へ進化）',
+    reasonEn: 'Cuts stun, silence, and DoT durations for 1,600 and upgrades into cleanse',
+  },
+  {
+    jaName: 'ガーディアンワード',
+    enName: 'Guardian Ward',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['cc', 'spirit'],
+    roleWeights: { support_initiator: 28, frontline_bruiser: 16, spirit_burst: 14, objective_pusher: 6, gun_carry: 6, assassin_pick: 6 },
+    typeJa: '味方バリア＆加速',
+    typeEn: 'Shield & Speed Save',
+    reasonJa: '1,600枠で自分または味方に弾・スピリットバリア＋加速を付与',
+    reasonEn: '1,600 active granting bullet/spirit barrier and speed boost to save targets',
+  },
+  {
+    jaName: 'エンデュアリングスピード',
+    enName: 'Enduring Speed',
+    cost: 1600,
+    category: 'vitality',
+    tags: ['dive', 'cc'],
+    roleWeights: { gun_carry: 24, objective_pusher: 24, frontline_bruiser: 24, spirit_burst: 20, support_initiator: 20, assassin_pick: 18 },
+    typeJa: 'スロウ耐性＆機動力',
+    typeEn: 'Slow Resist & Speed',
+    reasonJa: 'スロウ耐性と移動速度でダイバーから距離を取りつつ位置取りを維持',
+    reasonEn: 'Slow resist and movement speed to kite divers and escape slows',
+  },
+  {
+    itemId: 1813726886,
+    jaName: 'スローヘックス',
+    enName: 'Slowing Hex',
+    cost: 1600,
+    category: 'spirit',
+    tags: ['dive', 'air_channel'],
+    roleWeights: { spirit_burst: 28, support_initiator: 28, assassin_pick: 24, frontline_bruiser: 18, objective_pusher: 16, gun_carry: 10 },
+    typeJa: '移動封じ',
+    typeEn: 'Mobility Lock',
+    reasonJa: '1,600枠で高機動ヒーローの移動スキルを封印',
+    reasonEn: 'Locks down enemy movement skills for only 1,600 souls',
+  },
+  {
+    jaName: 'スローイングバレット',
+    enName: 'Slowing Bullets',
+    cost: 1600,
+    category: 'weapon',
+    tags: ['dive'],
+    roleWeights: { gun_carry: 28, objective_pusher: 26, assassin_pick: 20, frontline_bruiser: 14, spirit_burst: 6, support_initiator: 6 },
+    typeJa: '射撃スロウ(武器)',
+    typeEn: 'Bullet Slow',
+    reasonJa: '1,600武器枠で射撃命中に移動スロウを付与しダイバーを足止め',
+    reasonEn: '1,600 weapon counter slowing mobile divers and dashers on bullet hits',
+  },
+  {
+    jaName: 'ミスティックスロウ',
+    enName: 'Mystic Slow',
+    cost: 1600,
+    category: 'spirit',
+    tags: ['dive', 'weapon'],
+    roleWeights: { spirit_burst: 24, support_initiator: 24, frontline_bruiser: 16, objective_pusher: 14, assassin_pick: 14, gun_carry: 8 },
+    typeJa: 'スキルスロウ',
+    typeEn: 'Spirit Slow',
+    reasonJa: 'スキル命中で移動速度と連射速度を同時に低下',
+    reasonEn: 'Spirit damage slows enemy movement and fire rate in early/mid fights',
+  },
+  {
+    jaName: 'ディスペルマジック',
+    enName: 'Dispel Magic',
+    fallbackEnNames: ['Debuff Remover'],
     cost: 3200,
     category: 'vitality',
     tags: ['cc', 'spirit'],
-    roleWeights: { gun_carry: 26, objective_pusher: 26, support_initiator: 24, frontline_bruiser: 22, assassin_pick: 20, spirit_burst: 20 },
+    roleWeights: { gun_carry: 28, objective_pusher: 28, support_initiator: 26, frontline_bruiser: 24, assassin_pick: 22, spirit_burst: 22 },
     typeJa: 'デバフ解除',
     typeEn: 'Cleanse',
-    reasonJa: '拘束・スロウ・沈黙・DoTを即時解除して離脱',
-    reasonEn: 'Cleanses slows, silences, and DoT debuffs instantly',
-  },
-  {
-    itemId: 3357231760,
-    jaName: 'アンストッパブル',
-    enName: 'Unstoppable',
-    cost: 6400,
-    category: 'vitality',
-    tags: ['cc'],
-    roleWeights: { frontline_bruiser: 28, spirit_burst: 26, gun_carry: 24, objective_pusher: 20, assassin_pick: 18, support_initiator: 18 },
-    typeJa: 'CC完全無効',
-    typeEn: 'CC Immune',
-    reasonJa: 'スタン・ノックアップ・沈黙を完全無効化',
-    reasonEn: 'Grants immunity to stuns, silences, and knockups',
+    reasonJa: '拘束・スロウ・沈黙・DoTを即時解除して移動速度とHPを回復',
+    reasonEn: 'Cleanses slows, silences, and DoT debuffs instantly with speed boost',
   },
   {
     itemId: 3270001687,
@@ -469,43 +680,67 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Instant blink escape with bonus bullet resistance',
   },
   {
-    itemId: 2533252781,
-    jaName: 'エーテリアルシフト',
-    enName: 'Ethereal Shift',
-    cost: 6400,
-    category: 'spirit',
-    tags: ['cc', 'spirit'],
-    roleWeights: { spirit_burst: 28, support_initiator: 22, assassin_pick: 18, objective_pusher: 12, frontline_bruiser: 10, gun_carry: 6 },
-    typeJa: '無敵回避',
-    typeEn: 'Invulnerable',
-    reasonJa: '敵の範囲ウルトやフォーカスを無敵で回避',
-    reasonEn: 'Become untargetable to dodge heavy ultimates and focus',
-  },
-  {
     itemId: 1254091416,
     jaName: 'ノックダウン',
     enName: 'Knockdown',
     cost: 3200,
     category: 'spirit',
     tags: ['air_channel', 'dive'],
-    roleWeights: { support_initiator: 30, spirit_burst: 24, frontline_bruiser: 22, objective_pusher: 18, assassin_pick: 16, gun_carry: 12 },
+    roleWeights: { support_initiator: 30, spirit_burst: 26, frontline_bruiser: 24, objective_pusher: 18, assassin_pick: 16, gun_carry: 14 },
     typeJa: '空中/詠唱中断',
     typeEn: 'Anti-Air / Stun',
     reasonJa: '2秒後の確定スタンで飛翔やウルト詠唱を落下',
     reasonEn: 'Delayed stun drops flying heroes and interrupts channels',
   },
   {
-    itemId: 1813726886,
-    jaName: 'スローヘックス',
-    enName: 'Slowing Hex',
-    cost: 1600,
+    jaName: 'レスキュービーム',
+    enName: 'Rescue Beam',
+    cost: 3200,
+    category: 'vitality',
+    tags: ['cc', 'dive'],
+    roleWeights: { support_initiator: 30, frontline_bruiser: 16, spirit_burst: 14, objective_pusher: 10, gun_carry: 6, assassin_pick: 6 },
+    typeJa: '味方救出プル',
+    typeEn: 'Ally Rescue Pull',
+    reasonJa: '捕獲やダイブされた味方を回復しながら安全圏へ引き寄せる',
+    reasonEn: 'Heals and pulls caught teammates out of dives and lockdown combos',
+  },
+  {
+    itemId: 3357231760,
+    jaName: 'アンストッパブル',
+    enName: 'Unstoppable',
+    cost: 6400,
+    category: 'vitality',
+    tags: ['cc'],
+    roleWeights: { frontline_bruiser: 28, spirit_burst: 26, gun_carry: 24, objective_pusher: 20, assassin_pick: 18, support_initiator: 18 },
+    typeJa: 'CC完全無効',
+    typeEn: 'CC Immune',
+    reasonJa: 'スタン・ノックアップ・沈黙を完全無効化',
+    reasonEn: 'Grants immunity to stuns, silences, and knockups',
+  },
+  {
+    jaName: 'ディバインバリア',
+    enName: 'Divine Barrier',
+    cost: 6400,
+    category: 'vitality',
+    tags: ['cc', 'spirit'],
+    roleWeights: { support_initiator: 30, frontline_bruiser: 16, spirit_burst: 14, objective_pusher: 6, gun_carry: 6, assassin_pick: 6 },
+    typeJa: '味方解除＋大バリア',
+    typeEn: 'Ally Cleanse Barrier',
+    reasonJa: 'スタン以外のデバフを全解除しつつ大バリアと加速を付与',
+    reasonEn: 'Cleanses non-stun debuffs and grants a heavy barrier + speed boost',
+  },
+  {
+    itemId: 2533252781,
+    jaName: 'エーテリアルシフト',
+    enName: 'Ethereal Shift',
+    cost: 6400,
     category: 'spirit',
-    tags: ['dive'],
-    roleWeights: { spirit_burst: 28, support_initiator: 28, assassin_pick: 24, frontline_bruiser: 18, objective_pusher: 16, gun_carry: 10 },
-    typeJa: '移動封じ',
-    typeEn: 'Mobility Lock',
-    reasonJa: '1,600枠で高機動ヒーローの移動スキルを封印',
-    reasonEn: 'Locks down enemy movement skills for only 1,600 souls',
+    tags: ['cc', 'spirit'],
+    roleWeights: { spirit_burst: 28, support_initiator: 22, assassin_pick: 16, objective_pusher: 8, frontline_bruiser: 10, gun_carry: 6 },
+    typeJa: '無敵回避',
+    typeEn: 'Invulnerable',
+    reasonJa: '敵の範囲ウルトやフォーカスを無敵で回避',
+    reasonEn: 'Become untargetable to dodge heavy ultimates and focus',
   },
   {
     itemId: 710436191,
@@ -548,6 +783,19 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
   },
 ];
 
+function resolveItemStage(cost: number): OverlayItemStage {
+  if (cost <= 1600) return 'early';
+  if (cost <= 3200) return 'mid';
+  return 'late';
+}
+
+function resolveItemTier(cost: number): 1 | 2 | 3 | 4 {
+  if (cost <= 800) return 1;
+  if (cost <= 1600) return 2;
+  if (cost <= 3200) return 3;
+  return 4;
+}
+
 function resolveItemImageUrl(
   entry: OverlayCounterCatalogEntry,
   itemMap?: Record<string, ItemDictionaryEntry> | null
@@ -557,10 +805,12 @@ function resolveItemImageUrl(
     const direct = itemMap[String(entry.itemId)] || itemMap[String(entry.itemId >>> 0)];
     if (direct?.imageUrl) return direct.imageUrl;
   }
-  const targetEn = entry.enName.toLowerCase();
+  const targetNames = new Set(
+    [entry.enName, ...(entry.fallbackEnNames || [])].map((n) => n.toLowerCase())
+  );
   for (const dict of Object.values(itemMap)) {
     const en = (dict.enName || '').toLowerCase();
-    if (en === targetEn && dict.imageUrl) {
+    if (targetNames.has(en) && dict.imageUrl) {
       return dict.imageUrl;
     }
   }
@@ -657,6 +907,7 @@ export function computeOverlayCounterRecommendations(params: {
   selfHeroId: number | null;
   enemyHeroIds: number[];
   threatFilter?: OverlayThreatFilter;
+  gameStage?: OverlayGameStage;
   itemMap?: Record<string, ItemDictionaryEntry> | null;
   heroItemStats?: HeroItemStatsSnapshot | null;
   heroMap?: Record<number, string> | null;
@@ -667,11 +918,12 @@ export function computeOverlayCounterRecommendations(params: {
     selfHeroId,
     enemyHeroIds,
     threatFilter = 'all',
+    gameStage = 'all',
     itemMap,
     heroItemStats,
     heroMap,
     lang,
-    limit = 4,
+    limit = 6,
   } = params;
 
   const uniqueEnemies = Array.from(new Set(enemyHeroIds.filter((id) => Number.isFinite(id) && id > 0)));
@@ -687,6 +939,7 @@ export function computeOverlayCounterRecommendations(params: {
   if (uniqueEnemies.length === 0) {
     return {
       recommendations: [],
+      stages: [],
       excludedCount: 0,
       selfRoleLabel,
       dangerMeter,
@@ -722,6 +975,8 @@ export function computeOverlayCounterRecommendations(params: {
     }
   }
 
+  const maxThreatCount = Math.max(0, ...Object.values(tagCounts));
+
   let excludedCount = 0;
   const seenNames = new Set<string>();
   const scored: OverlayCounterItem[] = [];
@@ -734,6 +989,9 @@ export function computeOverlayCounterRecommendations(params: {
 
     const threatHits = activeTags.reduce((sum, tag) => sum + tagCounts[tag], 0);
     if (threatHits <= 0) continue;
+
+    const stage = resolveItemStage(entry.cost);
+    if (gameStage !== 'all' && stage !== gameStage) continue;
 
     // 1. Hard mechanical / shop compatibility filter
     const usable = isItemUsableByHero({
@@ -766,14 +1024,20 @@ export function computeOverlayCounterRecommendations(params: {
       })
       .map((eid) => heroNameMap.get(eid) || `#${eid}`);
 
-    const earlyBonus = uniqueEnemies.length >= 2 && entry.cost <= 3200 ? 4 : 0;
-    const score = threatHits * 18 + roleWeight + earlyBonus;
+    // Score by peak single-threat density + dominant-threat alignment + modest extra coverage
+    // so dedicated answers (e.g. Toxic Bullets / Healbane / Spirit Resilience) beat generic dual-tag bloat
+    const peakTagMatches = Math.max(...activeTags.map((t) => tagCounts[t]));
+    const secondaryExtra = Math.min(2, Math.max(0, matchedEnemyNames.length - peakTagMatches)) * 4;
+    const dominantBonus = maxThreatCount > 0 && peakTagMatches === maxThreatCount ? 8 : 0;
+    const score = peakTagMatches * 22 + dominantBonus + secondaryExtra + roleWeight;
 
     scored.push({
       itemId: entry.itemId,
       name: lang === 'en' ? entry.enName : entry.jaName,
       enName: entry.enName,
       cost: entry.cost,
+      tier: resolveItemTier(entry.cost),
+      stage,
       category: entry.category,
       typeLabel: lang === 'en' ? entry.typeEn : entry.typeJa,
       reason: lang === 'en' ? entry.reasonEn : entry.reasonJa,
@@ -784,10 +1048,65 @@ export function computeOverlayCounterRecommendations(params: {
     });
   }
 
-  scored.sort((a, b) => b.score - a.score || a.cost - b.cost);
+  const stageMeta: Record<OverlayItemStage, { label: string; costHint: string }> =
+    lang === 'en'
+      ? {
+          early: { label: 'Early Game', costHint: '800–1,600' },
+          mid: { label: 'Mid Game', costHint: '3,200' },
+          late: { label: 'Late Game', costHint: '6,400' },
+        }
+      : {
+          early: { label: '序盤 Early', costHint: '800–1,600' },
+          mid: { label: '中盤 Mid', costHint: '3,200' },
+          late: { label: '終盤 Late', costHint: '6,400' },
+        };
+
+  const sortBucket = (items: OverlayCounterItem[]) =>
+    items.sort((a, b) => b.score - a.score || a.cost - b.cost);
+
+  const buckets: Record<OverlayItemStage, OverlayCounterItem[]> = {
+    early: sortBucket(scored.filter((i) => i.stage === 'early')),
+    mid: sortBucket(scored.filter((i) => i.stage === 'mid')),
+    late: sortBucket(scored.filter((i) => i.stage === 'late')),
+  };
+
+  if (gameStage !== 'all') {
+    const picked = buckets[gameStage].slice(0, limit);
+    const stages: OverlayStageGroup[] =
+      picked.length > 0
+        ? [
+            {
+              stage: gameStage,
+              label: stageMeta[gameStage].label,
+              costHint: stageMeta[gameStage].costHint,
+              items: picked,
+            },
+          ]
+        : [];
+    return {
+      recommendations: picked,
+      stages,
+      excludedCount,
+      selfRoleLabel,
+      dangerMeter,
+    };
+  }
+
+  const perStageLimit = Math.max(2, Math.ceil(limit / 3));
+  const stages: OverlayStageGroup[] = (['early', 'mid', 'late'] as const)
+    .map((stageKey) => ({
+      stage: stageKey,
+      label: stageMeta[stageKey].label,
+      costHint: stageMeta[stageKey].costHint,
+      items: buckets[stageKey].slice(0, perStageLimit),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const recommendations = stages.flatMap((g) => g.items).slice(0, limit);
 
   return {
-    recommendations: scored.slice(0, limit),
+    recommendations,
+    stages,
     excludedCount,
     selfRoleLabel,
     dangerMeter,

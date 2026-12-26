@@ -60,7 +60,9 @@ import {
 import {
   computeOverlayCounterRecommendations,
   resolveOverlayHeroList,
+  type OverlayGameStage,
   type OverlayHeroOption,
+  type OverlayItemStage,
   type OverlayThreatFilter,
 } from '../utils/overlayCounter';
 import {
@@ -260,6 +262,7 @@ export default function OverlayApp() {
   const [selectedEnemyIds, setSelectedEnemyIds] = useState<number[]>([]);
   const [focusedEnemyIds, setFocusedEnemyIds] = useState<number[]>([]);
   const [threatFilter, setThreatFilter] = useState<OverlayThreatFilter>('all');
+  const [gameStage, setGameStage] = useState<OverlayGameStage>('all');
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
     return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
   });
@@ -455,13 +458,14 @@ export default function OverlayApp() {
         selfHeroId,
         enemyHeroIds: activeTargetIds,
         threatFilter,
+        gameStage,
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
         lang,
-        limit: 6,
+        limit: gameStage === 'all' ? 9 : 6,
       }),
-    [selfHeroId, activeTargetIds, threatFilter, itemMap, selfHeroStats, heroMap, lang]
+    [selfHeroId, activeTargetIds, threatFilter, gameStage, itemMap, selfHeroStats, heroMap, lang]
   );
 
   const loadImageRgba = useCallback(async (url: string): Promise<{ rgba: Uint8Array; w: number; h: number } | null> => {
@@ -945,6 +949,35 @@ export default function OverlayApp() {
     { key: 'weapon', label: tx('武器', 'Weapon') },
     { key: 'mobility', label: tx('空中・機動', 'Air/Dive') },
   ];
+
+  const stageTabs: { key: OverlayGameStage; label: string; sub?: string }[] = [
+    { key: 'all', label: tx('序→中→終', 'All') },
+    { key: 'early', label: tx('序盤', 'Early'), sub: '〜1.6k' },
+    { key: 'mid', label: tx('中盤', 'Mid'), sub: '3.2k' },
+    { key: 'late', label: tx('終盤', 'Late'), sub: '6.4k' },
+  ];
+
+  const stageAccent = (stage: OverlayItemStage) => {
+    if (stage === 'early') {
+      return {
+        dot: 'bg-dl-vitality',
+        badge: 'border-dl-vitality/45 bg-dl-vitality/15 text-dl-vitality',
+        text: 'text-dl-vitality',
+      };
+    }
+    if (stage === 'mid') {
+      return {
+        dot: 'bg-dl-amber',
+        badge: 'border-dl-amber/45 bg-dl-amber/15 text-dl-amberLight',
+        text: 'text-dl-amberLight',
+      };
+    }
+    return {
+      dot: 'bg-dl-spirit',
+      badge: 'border-dl-spirit/45 bg-dl-spirit/15 text-dl-spirit',
+      text: 'text-dl-spirit',
+    };
+  };
 
   const focusedNames = focusedEnemyIds
     .map((id) => heroById.get(id))
@@ -1566,6 +1599,38 @@ export default function OverlayApp() {
                 )}
               </div>
 
+              {/* Game Stage Switcher (All / Early / Mid / Late) */}
+              <div className="grid grid-cols-4 gap-1 rounded-md border border-dl-border bg-dl-panel p-0.5 mb-1 shrink-0">
+                {stageTabs.map((tab) => {
+                  const active = gameStage === tab.key;
+                  const activeCls =
+                    tab.key === 'early'
+                      ? 'bg-dl-vitality/25 text-dl-vitality border border-dl-vitality/50'
+                      : tab.key === 'mid'
+                        ? 'bg-dl-amber/25 text-dl-amberLight border border-dl-amber/50'
+                        : tab.key === 'late'
+                          ? 'bg-dl-spirit/25 text-dl-spirit border border-dl-spirit/50'
+                          : 'bg-dl-card text-white border border-dl-border';
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setGameStage(tab.key)}
+                      className={`py-0.5 px-1 rounded text-[10px] font-semibold cursor-pointer transition flex items-center justify-center gap-0.5 truncate ${
+                        active ? activeCls : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      {tab.sub && (
+                        <span className="text-[8.5px] font-mono opacity-80 hidden min-[350px]:inline">
+                          {tab.sub}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* 1-line Threat Filter Pill Bar */}
               <div className="flex items-center gap-1 overflow-x-auto pb-1 mb-0.5 shrink-0">
                 {filterPills.map((pill) => {
@@ -1587,15 +1652,15 @@ export default function OverlayApp() {
                 })}
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-1.5">
+              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
                 {selectedEnemyIds.length === 0 ? (
                   <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 leading-relaxed">
                     {tx(
-                      '上のグリッドから敵ヒーローを選ぶと、自キャラに適合するカウンターアイテムが優先度順に表示されます。',
-                      'Pick enemy heroes above to see prioritized counter items tailored to your hero.'
+                      '上のグリッドから敵ヒーローを選ぶと、序盤・中盤・終盤ごとの優先カウンターアイテムが表示されます。',
+                      'Pick enemy heroes above to see prioritized Early, Mid, and Late game counter items.'
                     )}
                   </div>
-                ) : counterResult.recommendations.length === 0 ? (
+                ) : counterResult.stages.length === 0 ? (
                   <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 space-y-2">
                     <p>
                       {tx(
@@ -1603,8 +1668,17 @@ export default function OverlayApp() {
                         'No compatible counter items matched this filter.'
                       )}
                     </p>
-                    {(threatFilter !== 'all' || focusedEnemyIds.length > 0) && (
+                    {(gameStage !== 'all' || threatFilter !== 'all' || focusedEnemyIds.length > 0) && (
                       <div className="flex flex-wrap gap-1.5">
+                        {gameStage !== 'all' && (
+                          <button
+                            type="button"
+                            onClick={() => setGameStage('all')}
+                            className="px-2 py-0.5 rounded border border-dl-vitality/50 bg-dl-vitality/15 text-dl-vitality text-[10.5px] font-semibold cursor-pointer hover:bg-dl-vitality/25"
+                          >
+                            {tx('全時間帯に戻す', 'All stages')}
+                          </button>
+                        )}
                         {threatFilter !== 'all' && (
                           <button
                             type="button"
@@ -1627,45 +1701,79 @@ export default function OverlayApp() {
                     )}
                   </div>
                 ) : (
-                  counterResult.recommendations.map((item, idx) => (
-                    <div
-                      key={item.enName}
-                      title={item.reason}
-                      className="rounded-lg border border-dl-border bg-dl-panel px-2 py-1.5 flex items-start gap-2"
-                    >
-                      <ItemAvatar
-                        name={item.name}
-                        category={item.category}
-                        imageUrl={item.imageUrl}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1 min-w-0">
-                            <span className="font-mono text-[10px] text-slate-400 shrink-0">
-                              #{idx + 1}
+                  counterResult.stages.map((group) => {
+                    const accent = stageAccent(group.stage);
+                    return (
+                      <div key={group.stage} className="space-y-1">
+                        {gameStage === 'all' && (
+                          <button
+                            type="button"
+                            onClick={() => setGameStage(group.stage)}
+                            title={tx(
+                              `${group.label}だけ拡大表示`,
+                              `Show only ${group.label}`
+                            )}
+                            className="w-full flex items-center justify-between gap-2 px-1 py-0.5 rounded hover:bg-dl-panel/80 cursor-pointer transition"
+                          >
+                            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold">
+                              <span className={`w-1.5 h-1.5 rounded-full ${accent.dot}`} />
+                              <span className={accent.text}>{group.label}</span>
                             </span>
-                            <span className="font-bold text-[11.5px] text-slate-100 truncate">
-                              {item.name}
+                            <span className="text-[9.5px] font-mono text-slate-400">
+                              {group.costHint}
                             </span>
+                          </button>
+                        )}
+
+                        {group.items.map((item, idx) => (
+                          <div
+                            key={`${group.stage}-${item.enName}`}
+                            title={item.reason}
+                            className="rounded-lg border border-dl-border bg-dl-panel px-2 py-1.5 flex items-start gap-2"
+                          >
+                            <ItemAvatar
+                              name={item.name}
+                              category={item.category}
+                              imageUrl={item.imageUrl}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1 min-w-0">
+                                  <span className={`font-mono text-[10px] font-bold shrink-0 ${accent.text}`}>
+                                    #{idx + 1}
+                                  </span>
+                                  <span className="font-bold text-[11.5px] text-slate-100 truncate">
+                                    {item.name}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span
+                                    className={`px-1 rounded border text-[9px] font-mono font-bold ${accent.badge}`}
+                                  >
+                                    T{item.tier}
+                                  </span>
+                                  <span className="font-mono tabular-nums text-[10px] text-dl-amberLight">
+                                    {item.cost.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                <span className="px-1.5 py-0.2 rounded bg-dl-card border border-dl-border/70 text-[9.5px] text-slate-200">
+                                  {item.typeLabel}
+                                </span>
+                                <span className="text-[10px] text-slate-400 truncate">
+                                  {tx('対象:', 'vs')} {item.matchedEnemyNames.join(', ')}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                                {item.reason}
+                              </p>
+                            </div>
                           </div>
-                          <span className="font-mono tabular-nums text-[10px] text-dl-amberLight shrink-0">
-                            {item.cost.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="px-1.5 py-0.2 rounded bg-dl-card border border-dl-border/70 text-[9.5px] text-slate-200">
-                            {item.typeLabel}
-                          </span>
-                          <span className="text-[10px] text-slate-400 truncate">
-                            {tx('対象:', 'vs')} {item.matchedEnemyNames.join(', ')}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                          {item.reason}
-                        </p>
+                        ))}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>

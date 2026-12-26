@@ -181,6 +181,73 @@ test('threatFilter narrows recommendations and matched enemies cleanly across ca
     lang: 'en',
     limit: 10,
   });
-  assert.equal(ccRes.recommendations.some((r) => r.enName === 'Debuff Remover' || r.enName === 'Unstoppable'), true);
+  assert.equal(
+    ccRes.recommendations.some(
+      (r) =>
+        r.enName === 'Dispel Magic' ||
+        r.enName === 'Debuff Remover' ||
+        r.enName === 'Reactive Barrier' ||
+        r.enName === 'Unstoppable'
+    ),
+    true
+  );
   assertNoJapanese({ healRes, mobRes, weaponRes, ccRes });
+});
+
+test('gameStage separates Early (<=1600), Mid (3200), and Late (6400) counters cleanly', () => {
+  // Exact match comp from user feedback: Vyper (58) vs Solomon (85), Deadman Danny (78), Calico (16), Wraith (7), Mo & Krill (18), Grey Talon (17)
+  const enemies = [85, 78, 16, 7, 18, 17];
+
+  const allRes = computeOverlayCounterRecommendations({
+    selfHeroId: 58,
+    enemyHeroIds: enemies,
+    gameStage: 'all',
+    lang: 'en',
+    limit: 9,
+  });
+  assert.deepEqual(
+    allRes.stages.map((s) => s.stage),
+    ['early', 'mid', 'late']
+  );
+  for (const item of allRes.stages[0].items) {
+    assert.ok(item.cost <= 1600, `Early item exceeded 1600: ${item.enName} (${item.cost})`);
+  }
+  for (const item of allRes.stages[1].items) {
+    assert.equal(item.cost, 3200, `Mid item was not 3200: ${item.enName} (${item.cost})`);
+  }
+  for (const item of allRes.stages[2].items) {
+    assert.equal(item.cost, 6400, `Late item was not 6400: ${item.enName} (${item.cost})`);
+  }
+
+  const earlyOnly = computeOverlayCounterRecommendations({
+    selfHeroId: 58,
+    enemyHeroIds: enemies,
+    gameStage: 'early',
+    lang: 'en',
+    limit: 6,
+  });
+  assert.ok(earlyOnly.recommendations.length >= 3);
+  assert.equal(earlyOnly.recommendations.every((r) => r.cost <= 1600 && r.stage === 'early'), true);
+
+  const midOnly = computeOverlayCounterRecommendations({
+    selfHeroId: 58,
+    enemyHeroIds: enemies,
+    gameStage: 'mid',
+    lang: 'en',
+    limit: 6,
+  });
+  assert.ok(midOnly.recommendations.length >= 3);
+  assert.equal(midOnly.recommendations.every((r) => r.cost === 3200 && r.stage === 'mid'), true);
+
+  const lateOnly = computeOverlayCounterRecommendations({
+    selfHeroId: 58,
+    enemyHeroIds: enemies,
+    gameStage: 'late',
+    lang: 'en',
+    limit: 6,
+  });
+  assert.ok(lateOnly.recommendations.length >= 3);
+  assert.equal(lateOnly.recommendations.every((r) => r.cost === 6400 && r.stage === 'late'), true);
+
+  assertNoJapanese({ allRes, earlyOnly, midOnly, lateOnly });
 });
