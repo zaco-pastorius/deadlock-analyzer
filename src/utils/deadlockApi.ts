@@ -100,10 +100,12 @@ interface RawHeroAsset {
 
 export async function syncHeroDictionaryFromApi(
   currentCache: Record<number, string>,
-  currentImageCache: Record<number, string> = {}
+  currentImageCache: Record<number, string> = {},
+  currentCardImageCache: Record<number, string> = {}
 ): Promise<{
   map: Record<number, string>;
   imageMap: Record<number, string>;
+  cardImageMap: Record<number, string>;
   playableIds: number[];
   synced: boolean;
 }> {
@@ -124,6 +126,7 @@ export async function syncHeroDictionaryFromApi(
     return {
       map: { ...BUILTIN_HERO_ID_MAP, ...currentCache },
       imageMap: { ...currentImageCache },
+      cardImageMap: { ...currentCardImageCache },
       playableIds: [],
       synced: false,
     };
@@ -135,6 +138,7 @@ export async function syncHeroDictionaryFromApi(
       ja?: string;
       en?: string;
       img?: string;
+      cardImg?: string;
       hasSelectableFlag?: boolean;
       playerSelectable?: boolean;
       blocked?: boolean;
@@ -146,6 +150,13 @@ export async function syncHeroDictionaryFromApi(
     h.images?.minimap_image_webp ||
     h.images?.icon_hero_card_webp ||
     h.images?.icon_hero_card ||
+    undefined;
+
+  const extractHeroCardImg = (h: RawHeroAsset): string | undefined =>
+    h.images?.icon_hero_card_webp ||
+    h.images?.icon_hero_card ||
+    h.images?.icon_image_small_webp ||
+    h.images?.icon_image_small ||
     undefined;
 
   const mergeFlags = (id: number, h: RawHeroAsset) => {
@@ -175,6 +186,7 @@ export async function syncHeroDictionaryFromApi(
         ...mergeFlags(id, h),
         en: (h.name || prettifyClassName(h.class_name) || '').trim(),
         img: extractHeroImg(h) || byId[id]?.img,
+        cardImg: extractHeroCardImg(h) || byId[id]?.cardImg,
       };
     }
   });
@@ -186,18 +198,21 @@ export async function syncHeroDictionaryFromApi(
         ...mergeFlags(id, h),
         ja: (h.name || prettifyClassName(h.class_name) || '').trim(),
         img: extractHeroImg(h) || byId[id]?.img,
+        cardImg: extractHeroCardImg(h) || byId[id]?.cardImg,
       };
     }
   });
 
   const freshMap: Record<number, string> = {};
   const freshImageMap: Record<number, string> = { ...currentImageCache };
+  const freshCardImageMap: Record<number, string> = { ...currentCardImageCache };
   const playableIds: number[] = [];
   for (const [idStr, info] of Object.entries(byId)) {
     const idNum = Number(idStr);
     const formatted = formatBilingualHeroName(info.ja, info.en);
     if (formatted) freshMap[idNum] = formatted;
     if (info.img) freshImageMap[idNum] = info.img;
+    if (info.cardImg) freshCardImageMap[idNum] = info.cardImg;
     if (info.hasSelectableFlag && info.playerSelectable === true && !info.blocked) {
       playableIds.push(idNum);
     }
@@ -206,6 +221,7 @@ export async function syncHeroDictionaryFromApi(
   return {
     map: { ...BUILTIN_HERO_ID_MAP, ...currentCache, ...freshMap },
     imageMap: freshImageMap,
+    cardImageMap: freshCardImageMap,
     playableIds,
     synced: true,
   };

@@ -1,3 +1,4 @@
+mod capture;
 mod overlay;
 mod steam;
 mod updater;
@@ -121,8 +122,9 @@ fn apply_overlay_shortcuts(
     app: &AppHandle,
     toggle_raw: &str,
     lock_raw: &str,
+    scan_raw: &str,
 ) -> Result<OverlayStatePayload, String> {
-    let (toggle, lock) = overlay::validate_shortcut_pair(toggle_raw, lock_raw)?;
+    let (toggle, lock, scan) = overlay::validate_shortcut_triplet(toggle_raw, lock_raw, scan_raw)?;
 
     let _ = app.global_shortcut().unregister_all();
     let mut errors: Vec<String> = Vec::new();
@@ -155,6 +157,19 @@ fn apply_overlay_shortcuts(
         }
     }
 
+    if !scan.is_empty() {
+        let res = app
+            .global_shortcut()
+            .on_shortcut(scan.as_str(), move |app_handle, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    let _ = app_handle.emit("overlay-scan-hud", ());
+                }
+            });
+        if let Err(err) = res {
+            errors.push(format!("Scan ({scan}): {err}"));
+        }
+    }
+
     let payload = {
         let settings = app.state::<OverlaySettings>();
         let mut guard = settings
@@ -163,6 +178,7 @@ fn apply_overlay_shortcuts(
             .unwrap_or_else(|e| e.into_inner());
         guard.toggle_shortcut = toggle;
         guard.lock_shortcut = lock;
+        guard.scan_shortcut = scan;
         guard.shortcuts_error = if errors.is_empty() {
             None
         } else {
@@ -222,8 +238,42 @@ fn set_overlay_shortcuts(
     app: AppHandle,
     toggle_shortcut: String,
     lock_shortcut: String,
+    scan_shortcut: Option<String>,
 ) -> Result<OverlayStatePayload, String> {
-    apply_overlay_shortcuts(&app, &toggle_shortcut, &lock_shortcut)
+    let resolved_scan = scan_shortcut.unwrap_or_else(|| read_overlay_state(&app).scan_shortcut);
+    apply_overlay_shortcuts(&app, &toggle_shortcut, &lock_shortcut, &resolved_scan)
+}
+
+#[tauri::command]
+async fn capture_hud_top_strip(app: AppHandle) -> Result<capture::CapturedHudStrip, String> {
+    let prev = read_overlay_state(&app);
+    if prev.visible {
+        if let Some(win) = app.get_webview_window("overlay") {
+            let _ = win.hide();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(35));
+    }
+
+    let result = tauri::async_runtime::spawn_blocking(capture::capture_hud_top_strip)
+        .await
+        .map_err(|e| format!("Capture task failed: {e}"))?;
+
+    if prev.visible {
+        if let Some(win) = app.get_webview_window("overlay") {
+            let _ = win.show();
+            let _ = win.set_always_on_top(true);
+            let _ = win.set_ignore_cursor_events(prev.click_through);
+        }
+    }
+
+    result
+}
+
+#[tauri::command]
+async fn fetch_deadlock_asset_data_url(url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || capture::fetch_deadlock_asset_data_url(&url))
+        .await
+        .map_err(|e| format!("Asset proxy task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -347,6 +397,8 @@ pub fn run() {
             toggle_overlay_visible,
             set_overlay_click_through,
             set_overlay_shortcuts,
+            capture_hud_top_strip,
+            fetch_deadlock_asset_data_url,
             reset_overlay_position,
             sync_overlay_snapshot,
             get_overlay_snapshot,
@@ -360,6 +412,7 @@ pub fn run() {
                 app.handle(),
                 overlay::DEFAULT_TOGGLE_SHORTCUT,
                 overlay::DEFAULT_LOCK_SHORTCUT,
+                overlay::DEFAULT_SCAN_SHORTCUT,
             );
 
             let show_item =
@@ -375,6 +428,13 @@ pub fn run() {
                 app,
                 "toggle_overlay_lock",
                 "オーバーレイ透過ロック切替 (Toggle Click-Through)",
+                true,
+                None::<&str>,
+            )?;
+            let scan_hud_item = MenuItem::with_id(
+                app,
+                "scan_hud",
+                "敵6人を画面スキャン (Scan HUD)",
                 true,
                 None::<&str>,
             )?;
@@ -401,6 +461,7 @@ pub fn run() {
                     &show_item,
                     &toggle_overlay_item,
                     &toggle_overlay_lock_item,
+                    &scan_hud_item,
                     &refresh_item,
                     &check_update_item,
                     &sep,
@@ -421,6 +482,9 @@ pub fn run() {
                     "toggle_overlay_lock" => {
                         let current = read_overlay_state(app);
                         let _ = apply_overlay_click_through(app, !current.click_through);
+                    }
+                    "scan_hud" => {
+                        let _ = app.emit("overlay-scan-hud", ());
                     }
                     "refresh" => {
                         reveal_main_window(app);

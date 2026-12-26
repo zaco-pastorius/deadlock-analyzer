@@ -1,0 +1,532 @@
+#[cfg(not(test_standalone))]
+use serde::Serialize;
+
+pub const HUD_CANON_W: u32 = 640;
+pub const HUD_CANON_H: u32 = 60;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CropRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test_standalone), derive(Serialize))]
+#[cfg_attr(not(test_standalone), serde(rename_all = "camelCase"))]
+pub struct CapturedHudStrip {
+    pub width: u32,
+    pub height: u32,
+    pub monitor_width: u32,
+    pub monitor_height: u32,
+    pub rgba_base64: String,
+}
+
+/// Computes the top-center Deadlock HUD strip covering all 6 ally and 6 enemy portraits
+/// across 16:9, 16:10, and ultrawide monitors (including negative secondary-monitor offsets).
+pub fn compute_hud_crop_rect(mon_left: i32, mon_top: i32, mon_w: u32, mon_h: u32) -> CropRect {
+    let mw = mon_w.max(64);
+    let mh = mon_h.max(16);
+    let hud_scale = (mw as f64 * 9.0 / 16.0).min(mh as f64);
+    let crop_w = ((1.28 * hud_scale).round() as u32).clamp(64, mw);
+    let crop_h = ((0.12 * hud_scale).round() as u32).clamp(16, mh);
+    let crop_x = mon_left + ((mw as i32 - crop_w as i32) / 2);
+    let crop_y = mon_top;
+    CropRect {
+        x: crop_x,
+        y: crop_y,
+        width: crop_w,
+        height: crop_h,
+    }
+}
+
+/// Box-resamples a top-down 32-bit BGRA buffer into a canonical RGBA buffer.
+pub fn resample_bgra_to_canonical_rgba(
+    bgra: &[u8],
+    src_w: u32,
+    src_h: u32,
+    dst_w: u32,
+    dst_h: u32,
+) -> Vec<u8> {
+    let dw = dst_w as usize;
+    let dh = dst_h as usize;
+    let sw = src_w as usize;
+    let sh = src_h as usize;
+    let mut out = vec![0u8; dw * dh * 4];
+    if sw == 0 || sh == 0 || dw == 0 || dh == 0 || bgra.len() < sw * sh * 4 {
+        return out;
+    }
+
+    for dy in 0..dh {
+        let y0 = (dy * sh) as f64 / dh as f64;
+        let y1 = ((dy + 1) * sh) as f64 / dh as f64;
+        let sy0 = y0.floor() as usize;
+        let sy1 = (y1.ceil() as usize).min(sh).max(sy0 + 1);
+
+        for dx in 0..dw {
+            let x0 = (dx * sw) as f64 / dw as f64;
+            let x1 = ((dx + 1) * sw) as f64 / dw as f64;
+            let sx0 = x0.floor() as usize;
+            let sx1 = (x1.ceil() as usize).min(sw).max(sx0 + 1);
+
+            let mut r_sum = 0.0f64;
+            let mut g_sum = 0.0f64;
+            let mut b_sum = 0.0f64;
+            let mut w_sum = 0.0f64;
+
+            for sy in sy0..sy1 {
+                let wy = (y1.min((sy + 1) as f64) - y0.max(sy as f64)).max(0.0);
+                if wy <= 0.0 {
+                    continue;
+                }
+                let row_off = sy * sw;
+                for sx in sx0..sx1 {
+                    let wx = (x1.min((sx + 1) as f64) - x0.max(sx as f64)).max(0.0);
+                    let w = wx * wy;
+                    if w <= 0.0 {
+                        continue;
+                    }
+                    let idx = (row_off + sx) * 4;
+                    let b = bgra[idx] as f64;
+                    let g = bgra[idx + 1] as f64;
+                    let r = bgra[idx + 2] as f64;
+                    r_sum += r * w;
+                    g_sum += g * w;
+                    b_sum += b * w;
+                    w_sum += w;
+                }
+            }
+
+            let oidx = (dy * dw + dx) * 4;
+            if w_sum > 0.0 {
+                out[oidx] = (r_sum / w_sum).round().clamp(0.0, 255.0) as u8;
+                out[oidx + 1] = (g_sum / w_sum).round().clamp(0.0, 255.0) as u8;
+                out[oidx + 2] = (b_sum / w_sum).round().clamp(0.0, 255.0) as u8;
+            }
+            out[oidx + 3] = 255;
+        }
+    }
+
+    out
+}
+
+/// Standard RFC 4648 base64 encoder with zero external dependencies.
+pub fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    let mut i = 0;
+    while i < input.len() {
+        let b0 = input[i] as u32;
+        let b1 = if i + 1 < input.len() { input[i + 1] as u32 } else { 0 };
+        let b2 = if i + 2 < input.len() { input[i + 2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        if i + 1 < input.len() {
+            out.push(TABLE[((triple >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if i + 2 < input.len() {
+            out.push(TABLE[(triple & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        i += 3;
+    }
+    out
+}
+
+/// Strictly validates that an image proxy request targets only official Deadlock assets.
+pub fn validate_deadlock_asset_url(url: &str) -> Result<String, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.len() > 512 {
+        return Err("Invalid asset URL length".to_string());
+    }
+    if trimmed.chars().any(|c| c.is_whitespace()) {
+        return Err("Asset URL must not contain whitespace".to_string());
+    }
+    if trimmed.contains("..") {
+        return Err("Asset URL must not contain path traversal".to_string());
+    }
+    if !trimmed.starts_with("https://assets.deadlock-api.com/") {
+        return Err("Only https://assets.deadlock-api.com/ URLs are allowed".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+#[cfg(all(target_os = "windows", not(test_standalone)))]
+mod win_impl {
+    use super::*;
+    use std::ffi::c_void;
+    use std::io::Read;
+    use std::ptr;
+    use std::time::Duration;
+
+    type HWND = *mut c_void;
+    type HMONITOR = *mut c_void;
+    type HDC = *mut c_void;
+    type HBITMAP = *mut c_void;
+    type HGDIOBJ = *mut c_void;
+
+    const MONITOR_DEFAULTTOPRIMARY: u32 = 1;
+    const SRCCOPY: u32 = 0x00CC_0020;
+    const BI_RGB: u32 = 0;
+    const DIB_RGB_COLORS: u32 = 0;
+    const SM_CXSCREEN: i32 = 0;
+    const SM_CYSCREEN: i32 = 1;
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct RECT {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    #[repr(C)]
+    struct MONITORINFO {
+        cb_size: u32,
+        rc_monitor: RECT,
+        rc_work: RECT,
+        dw_flags: u32,
+    }
+
+    #[repr(C)]
+    struct BITMAPINFOHEADER {
+        bi_size: u32,
+        bi_width: i32,
+        bi_height: i32,
+        bi_planes: u16,
+        bi_bit_count: u16,
+        bi_compression: u32,
+        bi_size_image: u32,
+        bi_x_pels_per_meter: i32,
+        bi_y_pels_per_meter: i32,
+        bi_clr_used: u32,
+        bi_clr_important: u32,
+    }
+
+    #[repr(C)]
+    struct RGBQUAD {
+        rgb_blue: u8,
+        rgb_green: u8,
+        rgb_red: u8,
+        rgb_reserved: u8,
+    }
+
+    #[repr(C)]
+    struct BITMAPINFO {
+        bmi_header: BITMAPINFOHEADER,
+        bmi_colors: [RGBQUAD; 1],
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetForegroundWindow() -> HWND;
+        fn MonitorFromWindow(hwnd: HWND, dw_flags: u32) -> HMONITOR;
+        fn GetMonitorInfoW(h_monitor: HMONITOR, lpmi: *mut MONITORINFO) -> i32;
+        fn GetDC(hwnd: HWND) -> HDC;
+        fn ReleaseDC(hwnd: HWND, hdc: HDC) -> i32;
+        fn GetSystemMetrics(n_index: i32) -> i32;
+    }
+
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn CreateCompatibleDC(hdc: HDC) -> HDC;
+        fn CreateCompatibleBitmap(hdc: HDC, cx: i32, cy: i32) -> HBITMAP;
+        fn SelectObject(hdc: HDC, h: HGDIOBJ) -> HGDIOBJ;
+        fn BitBlt(
+            hdc: HDC,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            hdc_src: HDC,
+            x1: i32,
+            y1: i32,
+            rop: u32,
+        ) -> i32;
+        fn GetDIBits(
+            hdc: HDC,
+            hbm: HBITMAP,
+            start: u32,
+            c_lines: u32,
+            lpv_bits: *mut c_void,
+            lpbmi: *mut BITMAPINFO,
+            usage: u32,
+        ) -> i32;
+        fn DeleteObject(ho: HGDIOBJ) -> i32;
+        fn DeleteDC(hdc: HDC) -> i32;
+    }
+
+    fn active_monitor_rect() -> (i32, i32, u32, u32) {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+            if !hmon.is_null() {
+                let mut info = MONITORINFO {
+                    cb_size: std::mem::size_of::<MONITORINFO>() as u32,
+                    rc_monitor: RECT {
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                    },
+                    rc_work: RECT {
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                    },
+                    dw_flags: 0,
+                };
+                if GetMonitorInfoW(hmon, &mut info) != 0 {
+                    let w = (info.rc_monitor.right - info.rc_monitor.left).max(0) as u32;
+                    let h = (info.rc_monitor.bottom - info.rc_monitor.top).max(0) as u32;
+                    if w >= 64 && h >= 16 {
+                        return (info.rc_monitor.left, info.rc_monitor.top, w, h);
+                    }
+                }
+            }
+            let w = GetSystemMetrics(SM_CXSCREEN).max(64) as u32;
+            let h = GetSystemMetrics(SM_CYSCREEN).max(16) as u32;
+            (0, 0, w, h)
+        }
+    }
+
+    pub fn capture_hud_top_strip() -> Result<CapturedHudStrip, String> {
+        let (mon_left, mon_top, mon_w, mon_h) = active_monitor_rect();
+        let crop = compute_hud_crop_rect(mon_left, mon_top, mon_w, mon_h);
+
+        let mut bgra = vec![0u8; (crop.width as usize) * (crop.height as usize) * 4];
+
+        unsafe {
+            let screen_dc = GetDC(ptr::null_mut());
+            if screen_dc.is_null() {
+                return Err("Failed to acquire screen device context".to_string());
+            }
+
+            let mem_dc = CreateCompatibleDC(screen_dc);
+            if mem_dc.is_null() {
+                ReleaseDC(ptr::null_mut(), screen_dc);
+                return Err("Failed to create compatible device context".to_string());
+            }
+
+            let hbm = CreateCompatibleBitmap(screen_dc, crop.width as i32, crop.height as i32);
+            if hbm.is_null() {
+                DeleteDC(mem_dc);
+                ReleaseDC(ptr::null_mut(), screen_dc);
+                return Err("Failed to create capture bitmap".to_string());
+            }
+
+            let old_obj = SelectObject(mem_dc, hbm);
+            let blt_ok = BitBlt(
+                mem_dc,
+                0,
+                0,
+                crop.width as i32,
+                crop.height as i32,
+                screen_dc,
+                crop.x,
+                crop.y,
+                SRCCOPY,
+            );
+
+            let mut bmi = BITMAPINFO {
+                bmi_header: BITMAPINFOHEADER {
+                    bi_size: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    bi_width: crop.width as i32,
+                    // Negative height requests a top-down DIB (row 0 = top of screen).
+                    bi_height: -(crop.height as i32),
+                    bi_planes: 1,
+                    bi_bit_count: 32,
+                    bi_compression: BI_RGB,
+                    bi_size_image: 0,
+                    bi_x_pels_per_meter: 0,
+                    bi_y_pels_per_meter: 0,
+                    bi_clr_used: 0,
+                    bi_clr_important: 0,
+                },
+                bmi_colors: [RGBQUAD {
+                    rgb_blue: 0,
+                    rgb_green: 0,
+                    rgb_red: 0,
+                    rgb_reserved: 0,
+                }],
+            };
+
+            let dib_lines = if blt_ok != 0 {
+                GetDIBits(
+                    mem_dc,
+                    hbm,
+                    0,
+                    crop.height,
+                    bgra.as_mut_ptr() as *mut c_void,
+                    &mut bmi,
+                    DIB_RGB_COLORS,
+                )
+            } else {
+                0
+            };
+
+            SelectObject(mem_dc, old_obj);
+            DeleteObject(hbm);
+            DeleteDC(mem_dc);
+            ReleaseDC(ptr::null_mut(), screen_dc);
+
+            if blt_ok == 0 {
+                return Err("BitBlt screen capture failed (ensure Deadlock is in Borderless mode)".to_string());
+            }
+            if dib_lines == 0 {
+                return Err("GetDIBits failed to read captured HUD strip".to_string());
+            }
+        }
+
+        let rgba = resample_bgra_to_canonical_rgba(
+            &bgra,
+            crop.width,
+            crop.height,
+            HUD_CANON_W,
+            HUD_CANON_H,
+        );
+
+        Ok(CapturedHudStrip {
+            width: HUD_CANON_W,
+            height: HUD_CANON_H,
+            monitor_width: mon_w,
+            monitor_height: mon_h,
+            rgba_base64: encode_base64(&rgba),
+        })
+    }
+
+    pub fn fetch_deadlock_asset_data_url(url: &str) -> Result<String, String> {
+        let valid_url = validate_deadlock_asset_url(url)?;
+        let client = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(8))
+            .build()
+            .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
+
+        let response = client
+            .get(&valid_url)
+            .send()
+            .map_err(|e| format!("Asset download failed: {e}"))?;
+
+        if !response.status().is_success() {
+            return Err(format!("Asset HTTP error: {}", response.status()));
+        }
+
+        let content_type = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+
+        let mime = if content_type.contains("png") || valid_url.to_ascii_lowercase().ends_with(".png") {
+            "image/png"
+        } else if content_type.contains("jpeg")
+            || content_type.contains("jpg")
+            || valid_url.to_ascii_lowercase().ends_with(".jpg")
+            || valid_url.to_ascii_lowercase().ends_with(".jpeg")
+        {
+            "image/jpeg"
+        } else {
+            "image/webp"
+        };
+
+        const MAX_BYTES: usize = 2 * 1024 * 1024;
+        let mut bytes: Vec<u8> = Vec::new();
+        let mut limited = response.take((MAX_BYTES + 1) as u64);
+        limited
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("Failed reading asset bytes: {e}"))?;
+        if bytes.len() > MAX_BYTES {
+            return Err("Asset exceeds 2 MB limit".to_string());
+        }
+
+        Ok(format!("data:{mime};base64,{}", encode_base64(&bytes)))
+    }
+}
+
+#[cfg(all(target_os = "windows", not(test_standalone)))]
+pub use win_impl::{capture_hud_top_strip, fetch_deadlock_asset_data_url};
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn capture_hud_top_strip() -> Result<CapturedHudStrip, String> {
+    Err("Screen capture is only supported on Windows".to_string())
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn fetch_deadlock_asset_data_url(url: &str) -> Result<String, String> {
+    let _ = validate_deadlock_asset_url(url)?;
+    Err("Asset proxy is only supported on Windows desktop".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn computes_crop_rect_across_aspect_ratios_and_monitors() {
+        let r1080 = compute_hud_crop_rect(0, 0, 1920, 1080);
+        assert_eq!(r1080, CropRect { x: 269, y: 0, width: 1382, height: 130 });
+
+        let r1440 = compute_hud_crop_rect(0, 0, 2560, 1440);
+        assert_eq!(r1440, CropRect { x: 358, y: 0, width: 1843, height: 173 });
+
+        // Ultrawide 21:9 remains centered on HUD scale = 1440
+        let r_ultra = compute_hud_crop_rect(0, 0, 3440, 1440);
+        assert_eq!(r_ultra.width, 1843);
+        assert_eq!(r_ultra.height, 173);
+        assert_eq!(r_ultra.x, (3440 - 1843) / 2);
+        assert_eq!(r_ultra.y, 0);
+
+        // 16:10 uses 1920 * 9 / 16 = 1080 as HUD scale
+        let r1610 = compute_hud_crop_rect(0, 0, 1920, 1200);
+        assert_eq!(r1610, CropRect { x: 269, y: 0, width: 1382, height: 130 });
+
+        // Secondary monitor with negative left offset
+        let r_sec = compute_hud_crop_rect(-1920, 100, 1920, 1080);
+        assert_eq!(r_sec, CropRect { x: -1920 + 269, y: 100, width: 1382, height: 130 });
+    }
+
+    #[test]
+    fn resamples_bgra_swapping_channels_to_rgba() {
+        // 2x2 BGRA image: top-left pure red (B=0,G=0,R=255), top-right pure green,
+        // bottom-left pure blue, bottom-right white
+        let bgra: Vec<u8> = vec![
+            0, 0, 255, 255,   0, 255, 0, 255,
+            255, 0, 0, 255,   255, 255, 255, 255,
+        ];
+        let rgba = resample_bgra_to_canonical_rgba(&bgra, 2, 2, 2, 2);
+        assert_eq!(&rgba[0..4], &[255, 0, 0, 255]);
+        assert_eq!(&rgba[4..8], &[0, 255, 0, 255]);
+        assert_eq!(&rgba[8..12], &[0, 0, 255, 255]);
+        assert_eq!(&rgba[12..16], &[255, 255, 255, 255]);
+
+        let down = resample_bgra_to_canonical_rgba(&bgra, 2, 2, 1, 1);
+        assert_eq!(down, vec![128, 128, 128, 255]);
+    }
+
+    #[test]
+    fn encodes_base64_rfc4648() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn validates_deadlock_asset_urls_strictly() {
+        assert!(validate_deadlock_asset_url("https://assets.deadlock-api.com/images/heroes/inferno_card.webp").is_ok());
+        assert!(validate_deadlock_asset_url("http://assets.deadlock-api.com/a.webp").is_err());
+        assert!(validate_deadlock_asset_url("https://evil.example.com/a.webp").is_err());
+        assert!(validate_deadlock_asset_url("https://assets.deadlock-api.com/../secret").is_err());
+        assert!(validate_deadlock_asset_url("https://assets.deadlock-api.com/a b.webp").is_err());
+    }
+}

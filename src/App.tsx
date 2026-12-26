@@ -57,6 +57,7 @@ import {
   DESKTOP_AUTO_WATCH_KEY,
   DESKTOP_MINIMIZE_TO_TRAY_KEY,
   DESKTOP_OVERLAY_LOCK_KEY,
+  DESKTOP_OVERLAY_SCAN_KEY,
   DESKTOP_OVERLAY_TOGGLE_KEY,
   detectLocalSteamAccounts,
   getDesktopAppVersion,
@@ -1725,12 +1726,13 @@ export default function App() {
   }, [overlayState.clickThrough]);
 
   const handleSaveOverlayHotkeys = useCallback(
-    async (toggleShortcut: string, lockShortcut: string) => {
-      const nextState = await setOverlayShortcuts(toggleShortcut, lockShortcut);
+    async (toggleShortcut: string, lockShortcut: string, scanShortcut: string) => {
+      const nextState = await setOverlayShortcuts(toggleShortcut, lockShortcut, scanShortcut);
       setOverlayState(nextState);
       try {
         window.localStorage.setItem(DESKTOP_OVERLAY_TOGGLE_KEY, nextState.toggleShortcut);
         window.localStorage.setItem(DESKTOP_OVERLAY_LOCK_KEY, nextState.lockShortcut);
+        window.localStorage.setItem(DESKTOP_OVERLAY_SCAN_KEY, nextState.scanShortcut);
       } catch {
         // ignore storage errors
       }
@@ -1744,8 +1746,8 @@ export default function App() {
         showToast(
           tx('ホットキーを保存しました', 'Hotkeys Saved'),
           tx(
-            `表示: ${nextState.toggleShortcut || '無効'} / 透過: ${nextState.lockShortcut || '無効'}`,
-            `Show: ${nextState.toggleShortcut || 'Disabled'} / Lock: ${nextState.lockShortcut || 'Disabled'}`
+            `表示: ${nextState.toggleShortcut || '無効'} / 透過: ${nextState.lockShortcut || '無効'} / 認識: ${nextState.scanShortcut || '無効'}`,
+            `Show: ${nextState.toggleShortcut || 'Disabled'} / Lock: ${nextState.lockShortcut || 'Disabled'} / Scan: ${nextState.scanShortcut || 'Disabled'}`
           )
         );
       }
@@ -1794,10 +1796,12 @@ export default function App() {
     try {
       const savedToggle = window.localStorage.getItem(DESKTOP_OVERLAY_TOGGLE_KEY);
       const savedLock = window.localStorage.getItem(DESKTOP_OVERLAY_LOCK_KEY);
-      if (savedToggle !== null || savedLock !== null) {
+      const savedScan = window.localStorage.getItem(DESKTOP_OVERLAY_SCAN_KEY);
+      if (savedToggle !== null || savedLock !== null || savedScan !== null) {
         void setOverlayShortcuts(
           savedToggle ?? DEFAULT_OVERLAY_STATE.toggleShortcut,
-          savedLock ?? DEFAULT_OVERLAY_STATE.lockShortcut
+          savedLock ?? DEFAULT_OVERLAY_STATE.lockShortcut,
+          savedScan ?? DEFAULT_OVERLAY_STATE.scanShortcut
         )
           .then((st) => {
             if (!disposed) setOverlayState(st);

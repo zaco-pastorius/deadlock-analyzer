@@ -1,0 +1,217 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  HUD_CANON_H,
+  HUD_CANON_W,
+  HUD_LEFT_CENTERS,
+  HUD_RIGHT_CENTERS,
+  buildHeroTemplateFromRgba,
+  cropCanonicalStripFromFullRgba,
+  decodeBase64ToBytes,
+  detectHudPresence,
+  detectSelfHeroSlotIndex,
+  matchHudPortraits,
+  type HeroPortraitTemplate,
+} from './hudScanner';
+
+function fillRect(
+  buf: Uint8Array,
+  w: number,
+  h: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  r: number,
+  g: number,
+  b: number,
+  a = 255
+) {
+  const sx = Math.max(0, Math.round(x0));
+  const ex = Math.min(w, Math.round(x1));
+  const sy = Math.max(0, Math.round(y0));
+  const ey = Math.min(h, Math.round(y1));
+  for (let y = sy; y < ey; y++) {
+    for (let x = sx; x < ex; x++) {
+      const i = (y * w + x) * 4;
+      buf[i] = r;
+      buf[i + 1] = g;
+      buf[i + 2] = b;
+      buf[i + 3] = a;
+    }
+  }
+}
+
+/**
+ * Generates a distinctive synthetic portrait (with transparent outer border so foreground masking
+ * mirrors Deadlock's hero card PNG/WebP assets).
+ */
+function makeSyntheticPortrait(seed: number, w = 56, h = 74): Uint8Array {
+  const rgba = new Uint8Array(w * h * 4);
+  const baseR = (seed * 73 + 40) % 215 + 30;
+  const baseG = (seed * 137 + 90) % 215 + 30;
+  const baseB = (seed * 193 + 15) % 215 + 30;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = (x - w / 2) / (w * 0.42);
+      const ny = (y - h * 0.44) / (h * 0.42);
+      if (nx * nx + ny * ny > 1.0) continue; // transparent background
+
+      const periodX = 7 + (seed % 5) * 2;
+      const periodY = 8 + ((seed * 3) % 7);
+      const diag = (x + (seed % 4 === 0 ? y : -y) + seed * 3) % periodX < Math.max(2, periodX >> 1) ? 45 : -25;
+      const stripeY = ((y + seed * 5) % periodY) < 3 ? -40 : 20;
+      const eyeY = 0.30 + ((seed % 4) * 0.06);
+      const eyeSpan = 0.28 + ((seed % 3) * 0.06);
+      const eyeMask =
+        (Math.hypot(x - w * eyeSpan, y - h * eyeY) < 4.5 ||
+          Math.hypot(x - w * (1 - eyeSpan), y - h * eyeY) < 4.5)
+          ? 75
+          : 0;
+      const hatBand = y > h * (0.12 + (seed % 5) * 0.07) && y < h * (0.24 + (seed % 5) * 0.07) ? -85 : 0;
+
+      const idx = (y * w + x) * 4;
+      rgba[idx] = Math.max(0, Math.min(255, baseR + diag + eyeMask + hatBand));
+      rgba[idx + 1] = Math.max(0, Math.min(255, baseG + stripeY - (seed % 2 ? 40 : 0) + hatBand));
+      rgba[idx + 2] = Math.max(0, Math.min(255, baseB + ((seed * 31) % 60) + (y > h * (0.5 + (seed % 3) * 0.08) ? 55 : 0)));
+      rgba[idx + 3] = 255;
+    }
+  }
+  return rgba;
+}
+
+function compositePortrait(
+  dst: Uint8Array,
+  dstW: number,
+  dstH: number,
+  src: Uint8Array,
+  srcW: number,
+  srcH: number,
+  cx: number,
+  yTop: number,
+  targetW: number,
+  targetH: number
+) {
+  const x0 = Math.round(cx - targetW / 2);
+  const y0 = Math.round(yTop);
+  for (let ty = 0; ty < targetH; ty++) {
+    const dy = y0 + ty;
+    if (dy < 0 || dy >= dstH) continue;
+    const sy = Math.min(srcH - 1, Math.floor((ty / targetH) * (srcH * 0.88)));
+    for (let tx = 0; tx < targetW; tx++) {
+      const dx = x0 + tx;
+      if (dx < 0 || dx >= dstW) continue;
+      const sx = Math.min(srcW - 1, Math.floor((tx / targetW) * srcW));
+      const si = (sy * srcW + sx) * 4;
+      if (src[si + 3] <= 96) continue;
+      const di = (dy * dstW + dx) * 4;
+      dst[di] = src[si];
+      dst[di + 1] = src[si + 1];
+      dst[di + 2] = src[si + 2];
+      dst[di + 3] = 255;
+    }
+  }
+}
+
+test('decodeBase64ToBytes decodes standard base64 cleanly', () => {
+  const bytes = decodeBase64ToBytes('Zm9vYmFy');
+  assert.equal(new TextDecoder().decode(bytes), 'foobar');
+});
+
+test('detectHudPresence rejects blank/non-HUD frames and detects Amber/Sapphire teams', () => {
+  const blank = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  const blankRes = detectHudPresence(blank);
+  assert.equal(blankRes.hudDetected, false);
+
+  // Amber left, Sapphire right
+  const amberStrip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(amberStrip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 40, 50, 70);
+  for (const cx of HUD_LEFT_CENTERS) {
+    fillRect(amberStrip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+  }
+  for (const cx of HUD_RIGHT_CENTERS) {
+    fillRect(amberStrip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+  }
+  // Highlight left slot 4 (index 4 = 5th hero)
+  const selfCx = HUD_LEFT_CENTERS[4];
+  fillRect(amberStrip, HUD_CANON_W, HUD_CANON_H, selfCx - 18, 1, selfCx + 18, 41, 200, 128, 30);
+
+  const presAmber = detectHudPresence(amberStrip);
+  assert.equal(presAmber.hudDetected, true);
+  assert.equal(presAmber.leftTeam, 'amber');
+  assert.equal(presAmber.leftCount, 6);
+  assert.equal(presAmber.rightCount, 6);
+  assert.equal(detectSelfHeroSlotIndex(amberStrip, HUD_CANON_W, HUD_CANON_H, 'amber').slotIndex, 4);
+
+  // Sapphire left, Amber right
+  const sapphStrip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(sapphStrip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 40, 50, 70);
+  for (const cx of HUD_LEFT_CENTERS) {
+    fillRect(sapphStrip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+  }
+  for (const cx of HUD_RIGHT_CENTERS) {
+    fillRect(sapphStrip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+  }
+  const sCx = HUD_LEFT_CENTERS[1];
+  fillRect(sapphStrip, HUD_CANON_W, HUD_CANON_H, sCx - 18, 1, sCx + 18, 41, 55, 160, 235);
+
+  const presSapph = detectHudPresence(sapphStrip);
+  assert.equal(presSapph.hudDetected, true);
+  assert.equal(presSapph.leftTeam, 'sapphire');
+  assert.equal(detectSelfHeroSlotIndex(sapphStrip, HUD_CANON_W, HUD_CANON_H, 'sapphire').slotIndex, 1);
+});
+
+test('matchHudPortraits accurately matches all 6 enemies + self hero with jitter and background variation', () => {
+  const portraits = new Map<number, Uint8Array>();
+  const templates: HeroPortraitTemplate[] = [];
+  for (let id = 1; id <= 12; id++) {
+    const rgba = makeSyntheticPortrait(id);
+    portraits.set(id, rgba);
+    templates.push(buildHeroTemplateFromRgba(id, rgba, 56, 74));
+  }
+
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  // Fill noisy background
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 60, 88, 120);
+
+  const selfHero = 5;
+  const enemies = [7, 8, 9, 10, 11, 12];
+  const allies = [1, 2, 3, 4, selfHero, 6];
+
+  // Draw amber soul badges + allies (with bright orange highlight behind slot 4)
+  allies.forEach((heroId, idx) => {
+    const cx = HUD_LEFT_CENTERS[idx];
+    if (idx === 4) {
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 18, 2, cx + 18, 42, 200, 128, 32);
+    }
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+  });
+
+  // Draw sapphire soul badges + enemies with +-2px jitter and red diagonal corner accents
+  enemies.forEach((heroId, idx) => {
+    const cx = HUD_RIGHT_CENTERS[idx];
+    const jitterX = idx % 2 === 0 ? 1.5 : -1.5;
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 12, 10, cx + 16, 26, 240, 80, 80);
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx + jitterX, 4, 28, 37);
+  });
+
+  const result = matchHudPortraits({ stripRgba: strip, templates });
+  assert.equal(result.hudDetected, true);
+  assert.equal(result.leftTeam, 'amber');
+  assert.equal(result.selfSlotIndex, 4);
+  assert.equal(result.selfHeroId, selfHero);
+  assert.deepEqual(result.enemyHeroIds, enemies);
+  assert.equal(new Set([result.selfHeroId, ...result.enemyHeroIds]).size, 7);
+});
+
+test('cropCanonicalStripFromFullRgba crops 1920x1080 top center identically to Rust formula', () => {
+  const full = new Uint8Array(640 * 360 * 4);
+  // Put an amber band in the top center
+  fillRect(full, 640, 360, 120, 0, 520, 36, 210, 140, 20);
+  const strip = cropCanonicalStripFromFullRgba(full, 640, 360);
+  assert.equal(strip.length, HUD_CANON_W * HUD_CANON_H * 4);
+  assert.equal(strip[(10 * HUD_CANON_W + 320) * 4], 210);
+});

@@ -3,6 +3,7 @@ use serde::Serialize;
 
 pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Alt+Shift+O";
 pub const DEFAULT_LOCK_SHORTCUT: &str = "Alt+Shift+L";
+pub const DEFAULT_SCAN_SHORTCUT: &str = "F8";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(not(test_standalone), derive(Serialize))]
@@ -12,6 +13,7 @@ pub struct OverlayStatePayload {
     pub click_through: bool,
     pub toggle_shortcut: String,
     pub lock_shortcut: String,
+    pub scan_shortcut: String,
     pub shortcuts_error: Option<String>,
 }
 
@@ -22,6 +24,7 @@ impl Default for OverlayStatePayload {
             click_through: false,
             toggle_shortcut: DEFAULT_TOGGLE_SHORTCUT.to_string(),
             lock_shortcut: DEFAULT_LOCK_SHORTCUT.to_string(),
+            scan_shortcut: DEFAULT_SCAN_SHORTCUT.to_string(),
             shortcuts_error: None,
         }
     }
@@ -160,6 +163,7 @@ pub fn normalize_shortcut(raw: &str) -> Result<String, String> {
 }
 
 /// Validates both overlay shortcuts and ensures they do not collide with each other.
+#[allow(dead_code)]
 pub fn validate_shortcut_pair(toggle_raw: &str, lock_raw: &str) -> Result<(String, String), String> {
     let toggle = normalize_shortcut(toggle_raw)?;
     let lock = normalize_shortcut(lock_raw)?;
@@ -169,6 +173,29 @@ pub fn validate_shortcut_pair(toggle_raw: &str, lock_raw: &str) -> Result<(Strin
     }
 
     Ok((toggle, lock))
+}
+
+/// Validates toggle, lock, and scan shortcuts and ensures no two non-empty shortcuts collide.
+pub fn validate_shortcut_triplet(
+    toggle_raw: &str,
+    lock_raw: &str,
+    scan_raw: &str,
+) -> Result<(String, String, String), String> {
+    let toggle = normalize_shortcut(toggle_raw)?;
+    let lock = normalize_shortcut(lock_raw)?;
+    let scan = normalize_shortcut(scan_raw)?;
+
+    if !toggle.is_empty() && !lock.is_empty() && toggle.eq_ignore_ascii_case(&lock) {
+        return Err("Toggle and lock shortcuts must be different".to_string());
+    }
+    if !toggle.is_empty() && !scan.is_empty() && toggle.eq_ignore_ascii_case(&scan) {
+        return Err("Toggle and scan shortcuts must be different".to_string());
+    }
+    if !lock.is_empty() && !scan.is_empty() && lock.eq_ignore_ascii_case(&scan) {
+        return Err("Lock and scan shortcuts must be different".to_string());
+    }
+
+    Ok((toggle, lock, scan))
 }
 
 #[cfg(test)]
@@ -205,5 +232,18 @@ mod tests {
         assert_eq!(l, "Alt+Shift+L");
         assert!(validate_shortcut_pair("Alt+Shift+O", "shift+alt+o").is_err());
         assert_eq!(validate_shortcut_pair("", "").unwrap(), (String::new(), String::new()));
+    }
+
+    #[test]
+    fn validates_shortcut_triplet_collision() {
+        let (t, l, s) =
+            validate_shortcut_triplet("alt+shift+o", "alt+shift+l", "f8").unwrap();
+        assert_eq!((t.as_str(), l.as_str(), s.as_str()), ("Alt+Shift+O", "Alt+Shift+L", "F8"));
+        assert!(validate_shortcut_triplet("Alt+Shift+O", "Alt+Shift+L", "shift+alt+o").is_err());
+        assert!(validate_shortcut_triplet("Alt+Shift+O", "F8", "f8").is_err());
+        assert_eq!(
+            validate_shortcut_triplet("", "", "").unwrap(),
+            (String::new(), String::new(), String::new())
+        );
     }
 }

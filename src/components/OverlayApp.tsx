@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -7,6 +7,7 @@ import {
   Lock,
   Pencil,
   Pin,
+  ScanLine,
   Search,
   Shield,
   Sparkles,
@@ -25,9 +26,12 @@ import {
   DESKTOP_OVERLAY_CUSTOM_NOTE_KEY,
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
+  captureHudTopStrip,
+  fetchDeadlockAssetDataUrl,
   getOverlaySnapshot,
   getOverlayState,
   isTauriDesktop,
+  listenOverlayScanHud,
   listenOverlaySnapshotUpdated,
   listenOverlayStateChanged,
   setOverlayClickThrough,
@@ -35,6 +39,13 @@ import {
   showMainWindow,
   type OverlayState,
 } from '../utils/desktopBridge';
+import {
+  buildHeroTemplateFromRgba,
+  cropCanonicalStripFromFullRgba,
+  decodeBase64ToBytes,
+  matchHudPortraits,
+  type HeroPortraitTemplate,
+} from '../utils/hudScanner';
 import {
   computeOverlayCounterRecommendations,
   resolveOverlayHeroList,
@@ -47,11 +58,13 @@ import {
 } from '../utils/overlaySnapshot';
 import {
   loadHeroCache,
+  loadHeroCardImageCache,
   loadHeroImageCache,
   loadHeroItemStatsCache,
   loadItemCache,
   loadPlayableHeroIdsCache,
   saveHeroCache,
+  saveHeroCardImageCache,
   saveHeroImageCache,
   saveItemCache,
   savePlayableHeroIdsCache,
@@ -192,11 +205,26 @@ export default function OverlayApp() {
 
   const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
   const [heroImageMap, setHeroImageMap] = useState<Record<number, string>>(() => loadHeroImageCache());
+  const [heroCardImageMap, setHeroCardImageMap] = useState<Record<number, string>>(() =>
+    loadHeroCardImageCache()
+  );
   const [playableHeroIds, setPlayableHeroIds] = useState<number[]>(() => loadPlayableHeroIdsCache());
   const [itemMap, setItemMap] = useState<Record<string, ItemDictionaryEntry>>(() => loadItemCache());
   const [heroItemStatsMap] = useState<Record<number, HeroItemStatsSnapshot>>(() =>
     loadHeroItemStatsCache()
   );
+
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanStatus, setScanStatus] = useState<{
+    kind: 'info' | 'ok' | 'warn' | 'err';
+    text: string;
+  } | null>(null);
+  const templatesCacheRef = useRef<{ key: string; templates: HeroPortraitTemplate[] }>({
+    key: '',
+    templates: [],
+  });
+  const isScanningRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [snapshot, setSnapshot] = useState<OverlayMatchSnapshot | null>(() =>
     loadOverlaySnapshotFromStorage()
@@ -230,22 +258,29 @@ export default function OverlayApp() {
   // Auto-sync official hero & item icons once if caches are empty/sparse
   useEffect(() => {
     let cancelled = false;
-    const needsHeroes = Object.keys(heroImageMap).length < 10 || playableHeroIds.length === 0;
+    const needsHeroes =
+      Object.keys(heroImageMap).length < 10 ||
+      Object.keys(heroCardImageMap).length < 10 ||
+      playableHeroIds.length === 0;
     const needsItems = Object.keys(itemMap).length < 50;
     if (!needsHeroes && !needsItems) return;
 
     void (async () => {
       try {
         const [heroRes, itemRes] = await Promise.all([
-          needsHeroes ? syncHeroDictionaryFromApi(heroMap, heroImageMap) : Promise.resolve(null),
+          needsHeroes
+            ? syncHeroDictionaryFromApi(heroMap, heroImageMap, heroCardImageMap)
+            : Promise.resolve(null),
           needsItems ? syncItemDictionaryFromApi(itemMap) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         if (heroRes?.synced) {
           setHeroMap(heroRes.map);
           setHeroImageMap(heroRes.imageMap);
+          setHeroCardImageMap(heroRes.cardImageMap);
           saveHeroCache(heroRes.map);
           saveHeroImageCache(heroRes.imageMap);
+          saveHeroCardImageCache(heroRes.cardImageMap);
           if (heroRes.playableIds.length > 0) {
             setPlayableHeroIds(heroRes.playableIds);
             savePlayableHeroIdsCache(heroRes.playableIds);
@@ -364,6 +399,267 @@ export default function OverlayApp() {
       }),
     [selfHeroId, selectedEnemyIds, itemMap, selfHeroStats, heroMap, lang]
   );
+
+  const loadImageRgba = useCallback(async (url: string): Promise<{ rgba: Uint8Array; w: number; h: number } | null> => {
+    const drawToRgba = (srcUrl: string) =>
+      new Promise<{ rgba: Uint8Array; w: number; h: number } | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            if (w <= 0 || h <= 0) {
+              resolve(null);
+              return;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.drawImage(img, 0, 0);
+            const data = ctx.getImageData(0, 0, w, h);
+            resolve({ rgba: new Uint8Array(data.data), w, h });
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = srcUrl;
+      });
+
+    const direct = await drawToRgba(url);
+    if (direct) return direct;
+
+    if (isDesktop && url.startsWith('https://assets.deadlock-api.com/')) {
+      try {
+        const dataUrl = await fetchDeadlockAssetDataUrl(url);
+        return await drawToRgba(dataUrl);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }, [isDesktop]);
+
+  const ensureTemplatesLoaded = useCallback(async (): Promise<HeroPortraitTemplate[]> => {
+    let activeCardMap = heroCardImageMap;
+    let activeImageMap = heroImageMap;
+
+    if (Object.keys(activeCardMap).length < 10) {
+      try {
+        const heroRes = await syncHeroDictionaryFromApi(heroMap, heroImageMap, heroCardImageMap);
+        if (heroRes.synced) {
+          activeImageMap = heroRes.imageMap;
+          activeCardMap = heroRes.cardImageMap;
+          setHeroMap(heroRes.map);
+          setHeroImageMap(heroRes.imageMap);
+          setHeroCardImageMap(heroRes.cardImageMap);
+          saveHeroCache(heroRes.map);
+          saveHeroImageCache(heroRes.imageMap);
+          saveHeroCardImageCache(heroRes.cardImageMap);
+          if (heroRes.playableIds.length > 0) {
+            setPlayableHeroIds(heroRes.playableIds);
+            savePlayableHeroIdsCache(heroRes.playableIds);
+          }
+        }
+      } catch {
+        // continue with whatever cached icons exist
+      }
+    }
+
+    const playableList = resolveOverlayHeroList(heroMap, activeImageMap, playableHeroIds);
+    const cacheKey = playableList
+      .map((h) => `${h.id}:${activeCardMap[h.id] || activeImageMap[h.id] || ''}`)
+      .join('|');
+    if (templatesCacheRef.current.key === cacheKey && templatesCacheRef.current.templates.length >= 10) {
+      return templatesCacheRef.current.templates;
+    }
+
+    const built: HeroPortraitTemplate[] = [];
+    const batchSize = 8;
+    for (let i = 0; i < playableList.length; i += batchSize) {
+      const slice = playableList.slice(i, i + batchSize);
+      const results = await Promise.all(
+        slice.map(async (h) => {
+          const url = activeCardMap[h.id] || activeImageMap[h.id];
+          if (!url) return null;
+          const img = await loadImageRgba(url);
+          if (!img) return null;
+          return buildHeroTemplateFromRgba(h.id, img.rgba, img.w, img.h);
+        })
+      );
+      for (const tpl of results) {
+        if (tpl) built.push(tpl);
+      }
+    }
+
+    if (built.length > 0) {
+      templatesCacheRef.current = { key: cacheKey, templates: built };
+    }
+    return built;
+  }, [heroCardImageMap, heroImageMap, heroMap, playableHeroIds, loadImageRgba]);
+
+  const applyHudScanFromStrip = useCallback(
+    async (stripRgba: Uint8Array, width: number, height: number) => {
+      const templates = await ensureTemplatesLoaded();
+      if (templates.length === 0) {
+        setScanStatus({
+          kind: 'err',
+          text: tx(
+            '公式ヒーロー画像の読み込みに失敗しました（ネットワーク接続を確認）',
+            'Failed to load hero portrait assets for matching'
+          ),
+        });
+        return;
+      }
+
+      const result = matchHudPortraits({
+        stripRgba,
+        width,
+        height,
+        templates,
+      });
+
+      if (!result.hudDetected) {
+        setScanStatus({
+          kind: 'warn',
+          text: tx(
+            '試合中の上部バーが検出できませんでした（ボーダーレス設定を確認）',
+            'Top HUD bar not found (ensure Borderless Window mode)'
+          ),
+        });
+        return;
+      }
+
+      setEnemyMode('team');
+      setSelectedEnemyIds(result.enemyHeroIds);
+      if (result.selfHeroId !== null) {
+        setSelfHeroTouched(true);
+        setSelfHeroId(result.selfHeroId);
+      }
+      setGridCollapsed(true);
+      setActiveTab('counter');
+
+      const enemyCount = result.enemyHeroIds.length;
+      if (result.selfHeroId !== null) {
+        setScanStatus({
+          kind: 'ok',
+          text: tx(
+            `敵${enemyCount}人＋自キャラを自動検出（微調整はアイコンから可能）`,
+            `Detected ${enemyCount} enemies + your hero (tap icons to adjust)`
+          ),
+        });
+      } else {
+        setScanStatus({
+          kind: 'ok',
+          text: tx(
+            `敵${enemyCount}人を自動検出（自キャラは上から選択できます）`,
+            `Detected ${enemyCount} enemies (select your hero above)`
+          ),
+        });
+      }
+    },
+    [ensureTemplatesLoaded, tx]
+  );
+
+  const handleScanHud = useCallback(async () => {
+    if (isScanningRef.current) return;
+    if (!isDesktop) {
+      fileInputRef.current?.click();
+      return;
+    }
+
+    isScanningRef.current = true;
+    setIsScanning(true);
+    setScanStatus({
+      kind: 'info',
+      text: tx('上部バーをスキャン中...', 'Scanning top HUD bar...'),
+    });
+
+    try {
+      const strip = await captureHudTopStrip();
+      const rgba = decodeBase64ToBytes(strip.rgbaBase64);
+      await applyHudScanFromStrip(rgba, strip.width, strip.height);
+      if (!overlayState.visible) {
+        void setOverlayVisible(true);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setScanStatus({
+        kind: 'err',
+        text: tx(`スキャン失敗: ${msg}`, `Scan failed: ${msg}`),
+      });
+    } finally {
+      isScanningRef.current = false;
+      setIsScanning(false);
+    }
+  }, [applyHudScanFromStrip, isDesktop, overlayState.visible, tx]);
+
+  const handleScreenshotFileChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || isScanningRef.current) return;
+
+      isScanningRef.current = true;
+      setIsScanning(true);
+      setScanStatus({
+        kind: 'info',
+        text: tx('スクリーンショットを解析中...', 'Analyzing screenshot...'),
+      });
+
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Failed to read image file'));
+          reader.readAsDataURL(file);
+        });
+        const img = await loadImageRgba(dataUrl);
+        if (!img) {
+          throw new Error(tx('画像のデコードに失敗しました', 'Could not decode image'));
+        }
+        const strip = cropCanonicalStripFromFullRgba(img.rgba, img.w, img.h);
+        await applyHudScanFromStrip(strip, 640, 60);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setScanStatus({
+          kind: 'err',
+          text: tx(`解析失敗: ${msg}`, `Analysis failed: ${msg}`),
+        });
+      } finally {
+        isScanningRef.current = false;
+        setIsScanning(false);
+      }
+    },
+    [applyHudScanFromStrip, loadImageRgba, tx]
+  );
+
+  const handleScanHudRef = useRef(handleScanHud);
+  useEffect(() => {
+    handleScanHudRef.current = handleScanHud;
+  }, [handleScanHud]);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let disposed = false;
+    let unlistenScan: (() => void) | null = null;
+    void listenOverlayScanHud(() => {
+      void handleScanHudRef.current();
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenScan = fn;
+    });
+    return () => {
+      disposed = true;
+      if (unlistenScan) unlistenScan();
+    };
+  }, [isDesktop]);
 
   const handleToggleEnemy = useCallback(
     (heroId: number) => {
@@ -598,7 +894,7 @@ export default function OverlayApp() {
               )}
             </div>
 
-            {/* Mode / View Switch / Clear */}
+            {/* Mode / Scan / View Switch / Clear */}
             <div className="flex items-center justify-between gap-1.5 flex-wrap shrink-0">
               <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
                 <button
@@ -624,6 +920,43 @@ export default function OverlayApp() {
                   {tx('対面2', 'Lane 2')}
                 </button>
               </div>
+
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={() => void handleScanHud()}
+                title={
+                  isDesktop
+                    ? tx(
+                        `画面上部バーから敵6人＋自キャラを自動検出 (${overlayState.scanShortcut || 'F8'})`,
+                        `Auto-detect 6 enemies + your hero from top HUD (${overlayState.scanShortcut || 'F8'})`
+                      )
+                    : tx(
+                        'Deadlock の試合中スクショを選んで自動認識をテスト',
+                        'Select a Deadlock match screenshot to test auto-detection'
+                      )
+                }
+                className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[10.5px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
+              >
+                <ScanLine className={`w-3 h-3 shrink-0 ${isScanning ? 'animate-pulse' : ''}`} />
+                <span>
+                  {isScanning
+                    ? tx('スキャン中...', 'Scanning...')
+                    : isDesktop
+                      ? tx(
+                          `スキャン${overlayState.scanShortcut ? ` (${overlayState.scanShortcut})` : ''}`,
+                          `Scan${overlayState.scanShortcut ? ` (${overlayState.scanShortcut})` : ''}`
+                        )
+                      : tx('スクショ認識', 'Scan Image')}
+                </span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => void handleScreenshotFileChange(e)}
+              />
 
               <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
                 <button
@@ -665,6 +998,30 @@ export default function OverlayApp() {
                 )}
               </div>
             </div>
+
+            {/* Inline Scan Status Banner */}
+            {scanStatus && (
+              <div
+                className={`rounded-md border px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 ${
+                  scanStatus.kind === 'ok'
+                    ? 'border-dl-vitality/45 bg-dl-vitality/10 text-dl-vitality'
+                    : scanStatus.kind === 'warn'
+                      ? 'border-dl-amber/50 bg-dl-amber/10 text-dl-amberLight'
+                      : scanStatus.kind === 'err'
+                        ? 'border-dl-danger/50 bg-dl-danger/10 text-dl-danger'
+                        : 'border-dl-spirit/45 bg-dl-spirit/10 text-dl-spirit'
+                }`}
+              >
+                <span className="truncate">{scanStatus.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setScanStatus(null)}
+                  className="opacity-70 hover:opacity-100 shrink-0 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
 
             {/* Selected Enemy Chips */}
             {selectedEnemyIds.length > 0 && (
@@ -1103,7 +1460,8 @@ export default function OverlayApp() {
         <footer className="px-3 py-1 bg-dl-panel/80 border-t border-dl-border flex items-center justify-between text-[10px] text-slate-400 font-mono shrink-0">
           <span className="truncate">
             {overlayState.toggleShortcut || '—'} {tx('表示', 'Show')} ·{' '}
-            {overlayState.lockShortcut || '—'} {tx('透過', 'Lock')}
+            {overlayState.lockShortcut || '—'} {tx('透過', 'Lock')} ·{' '}
+            {overlayState.scanShortcut || '—'} {tx('認識', 'Scan')}
           </span>
           <span className="text-emerald-400 shrink-0">VAC Safe</span>
         </footer>

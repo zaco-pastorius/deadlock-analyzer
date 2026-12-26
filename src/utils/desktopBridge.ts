@@ -17,18 +17,29 @@ export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
 export const DESKTOP_OVERLAY_OPACITY_KEY = 'deadlock_overlay_opacity_v1';
 export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
 export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
+export const DESKTOP_OVERLAY_SCAN_KEY = 'deadlock_overlay_scan_hotkey_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 
 export const DEFAULT_OVERLAY_TOGGLE_SHORTCUT = 'Alt+Shift+O';
 export const DEFAULT_OVERLAY_LOCK_SHORTCUT = 'Alt+Shift+L';
+export const DEFAULT_OVERLAY_SCAN_SHORTCUT = 'F8';
 
 export interface OverlayState {
   visible: boolean;
   clickThrough: boolean;
   toggleShortcut: string;
   lockShortcut: string;
+  scanShortcut: string;
   shortcutsError: string | null;
+}
+
+export interface CapturedHudStrip {
+  width: number;
+  height: number;
+  monitorWidth: number;
+  monitorHeight: number;
+  rgbaBase64: string;
 }
 
 export interface UpdateDownloadProgress {
@@ -199,6 +210,7 @@ export const DEFAULT_OVERLAY_STATE: OverlayState = {
   clickThrough: false,
   toggleShortcut: DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
   lockShortcut: DEFAULT_OVERLAY_LOCK_SHORTCUT,
+  scanShortcut: DEFAULT_OVERLAY_SCAN_SHORTCUT,
   shortcutsError: null,
 };
 
@@ -249,19 +261,47 @@ export async function setOverlayClickThrough(locked: boolean): Promise<OverlaySt
 
 export async function setOverlayShortcuts(
   toggleShortcut: string,
-  lockShortcut: string
+  lockShortcut: string,
+  scanShortcut: string = DEFAULT_OVERLAY_SCAN_SHORTCUT
 ): Promise<OverlayState> {
   if (!isTauriDesktop()) {
     return {
       ...DEFAULT_OVERLAY_STATE,
       toggleShortcut,
       lockShortcut,
+      scanShortcut,
     };
   }
   return await invoke<OverlayState>('set_overlay_shortcuts', {
     toggleShortcut,
     lockShortcut,
+    scanShortcut,
   });
+}
+
+export async function captureHudTopStrip(): Promise<CapturedHudStrip> {
+  if (!isTauriDesktop()) {
+    throw new Error('Screen capture is only available in the Windows desktop app.');
+  }
+  return await invoke<CapturedHudStrip>('capture_hud_top_strip');
+}
+
+export async function fetchDeadlockAssetDataUrl(url: string): Promise<string> {
+  if (!isTauriDesktop()) {
+    throw new Error('Asset proxy is only available in the Windows desktop app.');
+  }
+  return await invoke<string>('fetch_deadlock_asset_data_url', { url });
+}
+
+export async function listenOverlayScanHud(handler: () => void): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen('overlay-scan-hud', () => {
+      handler();
+    });
+  } catch {
+    return () => {};
+  }
 }
 
 export async function resetOverlayPosition(): Promise<OverlayState> {

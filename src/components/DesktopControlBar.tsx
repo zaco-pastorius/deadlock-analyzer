@@ -50,7 +50,11 @@ interface DesktopControlBarProps {
   overlayState: OverlayState;
   onToggleOverlay: () => void;
   onToggleOverlayLock: () => void;
-  onSaveOverlayHotkeys: (toggleShortcut: string, lockShortcut: string) => Promise<void>;
+  onSaveOverlayHotkeys: (
+    toggleShortcut: string,
+    lockShortcut: string,
+    scanShortcut: string
+  ) => Promise<void>;
   onResetOverlayPosition: () => void;
   onRedetectSteam: () => void;
   onSelectSteamAccount: (account: DetectedSteamAccount) => void;
@@ -105,13 +109,15 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   const [showHotkeySettings, setShowHotkeySettings] = useState(false);
   const [toggleDraft, setToggleDraft] = useState(overlayState.toggleShortcut);
   const [lockDraft, setLockDraft] = useState(overlayState.lockShortcut);
+  const [scanDraft, setScanDraft] = useState(overlayState.scanShortcut);
   const [isSavingHotkeys, setIsSavingHotkeys] = useState(false);
   const [hotkeyFormError, setHotkeyFormError] = useState<string | null>(null);
 
   useEffect(() => {
     setToggleDraft(overlayState.toggleShortcut);
     setLockDraft(overlayState.lockShortcut);
-  }, [overlayState.toggleShortcut, overlayState.lockShortcut]);
+    setScanDraft(overlayState.scanShortcut);
+  }, [overlayState.toggleShortcut, overlayState.lockShortcut, overlayState.scanShortcut]);
 
   const handleShortcutKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
@@ -141,7 +147,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
     setIsSavingHotkeys(true);
     setHotkeyFormError(null);
     try {
-      await onSaveOverlayHotkeys(toggleDraft, lockDraft);
+      await onSaveOverlayHotkeys(toggleDraft, lockDraft, scanDraft);
     } catch (err) {
       setHotkeyFormError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -273,7 +279,18 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
                 value={lockDraft}
                 placeholder={tx('キーを押して設定', 'Press key combo')}
                 onKeyDown={(e) => handleShortcutKeyDown(e, setLockDraft)}
-                className="w-36 px-2 py-1 rounded bg-dl-panel border border-dl-border font-mono text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-spirit cursor-pointer"
+                className="w-32 px-2 py-1 rounded bg-dl-panel border border-dl-border font-mono text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-spirit cursor-pointer"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-300">
+              <span className="whitespace-nowrap">{tx('自動スキャン:', 'Scan HUD:')}</span>
+              <input
+                type="text"
+                readOnly
+                value={scanDraft}
+                placeholder={tx('キーを押して設定', 'Press key combo')}
+                onKeyDown={(e) => handleShortcutKeyDown(e, setScanDraft)}
+                className="w-28 px-2 py-1 rounded bg-dl-panel border border-dl-border font-mono text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-vitality cursor-pointer"
               />
             </label>
 
