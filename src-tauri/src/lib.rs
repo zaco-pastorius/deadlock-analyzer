@@ -1,4 +1,5 @@
 mod steam;
+mod updater;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use steam::DetectedSteamAccount;
@@ -48,6 +49,33 @@ fn set_minimize_to_tray(enabled: bool, state: State<'_, TraySettings>) -> bool {
 #[tauri::command]
 fn show_main_window(app: AppHandle) {
     reveal_main_window(&app);
+}
+
+#[tauri::command]
+fn get_desktop_app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+async fn install_desktop_update(
+    app: AppHandle,
+    download_url: String,
+    version: String,
+    expected_sha256: Option<String>,
+    silent: Option<bool>,
+) -> Result<(), String> {
+    let run_silent = silent.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
+        updater::download_and_install_update(
+            app,
+            download_url,
+            version,
+            expected_sha256,
+            run_silent,
+        )
+    })
+    .await
+    .map_err(|e| format!("Updater task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -109,6 +137,8 @@ pub fn run() {
             get_minimize_to_tray,
             set_minimize_to_tray,
             show_main_window,
+            get_desktop_app_version,
+            install_desktop_update,
             send_match_notification
         ])
         .setup(|app| {
@@ -121,10 +151,20 @@ pub fn run() {
                 true,
                 None::<&str>,
             )?;
+            let check_update_item = MenuItem::with_id(
+                app,
+                "check_update",
+                "アップデートを確認 (Check Updates)",
+                true,
+                None::<&str>,
+            )?;
             let sep = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", "終了 (Quit)", true, None::<&str>)?;
 
-            let menu = Menu::with_items(app, &[&show_item, &refresh_item, &sep, &quit_item])?;
+            let menu = Menu::with_items(
+                app,
+                &[&show_item, &refresh_item, &check_update_item, &sep, &quit_item],
+            )?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -135,6 +175,10 @@ pub fn run() {
                     "refresh" => {
                         reveal_main_window(app);
                         let _ = app.emit("tray-refresh-now", ());
+                    }
+                    "check_update" => {
+                        reveal_main_window(app);
+                        let _ = app.emit("tray-check-update", ());
                     }
                     "quit" => {
                         app.exit(0);

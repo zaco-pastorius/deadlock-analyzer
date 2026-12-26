@@ -50,16 +50,27 @@ import {
 } from './utils/deadlockApi';
 import { computeMatchTitles } from './utils/awards';
 import {
+  DESKTOP_APP_VERSION,
+  DESKTOP_AUTO_UPDATE_KEY,
   DESKTOP_AUTO_WATCH_KEY,
   DESKTOP_MINIMIZE_TO_TRAY_KEY,
   detectLocalSteamAccounts,
+  getDesktopAppVersion,
+  installDesktopUpdate,
   isTauriDesktop,
   listenNotificationOpenMatch,
+  listenTrayCheckUpdate,
   listenTrayRefresh,
+  listenUpdateDownloadProgress,
   sendDesktopNotification,
   setDesktopMinimizeToTray,
   type DetectedSteamAccount,
+  type UpdateDownloadProgress,
 } from './utils/desktopBridge';
+import {
+  checkForDesktopUpdate,
+  type DesktopUpdateInfo,
+} from './utils/desktopUpdate';
 import {
   clearSavedAccountId,
   clearSavedMatchesStorage,
@@ -78,7 +89,7 @@ import {
   saveHeroStatsCache,
   saveItemCache,
 } from './utils/storage';
-import { DesktopControlBar } from './components/DesktopControlBar';
+import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import { MatchInputSection } from './components/MatchInputSection';
 import { MatchScoreboardSection } from './components/MatchScoreboardSection';
 import { KpiCards } from './components/KpiCards';
@@ -201,10 +212,28 @@ export default function App() {
       return true;
     }
   });
+  const [desktopAppVersion, setDesktopAppVersion] = useState<string>(DESKTOP_APP_VERSION);
+  const [autoUpdateEnabled, setAutoUpdateEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(DESKTOP_AUTO_UPDATE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus>('idle');
+  const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [isCheckingLatest, setIsCheckingLatest] = useState<boolean>(false);
   const [lastWatchCheckLabel, setLastWatchCheckLabel] = useState<string | null>(null);
   const lastSeenMatchIdRef = useRef<string | null>(null);
   const pendingNewMatchNotifyRef = useRef<string | null>(null);
+  const desktopAppVersionRef = useRef<string>(DESKTOP_APP_VERSION);
+  const autoUpdateEnabledRef = useRef<boolean>(autoUpdateEnabled);
+  const notifiedUpdateVersionRef = useRef<string | null>(null);
+  const autoInstallAttemptedVersionRef = useRef<string | null>(null);
+  const isUpdatingRef = useRef<boolean>(false);
   const accountIdRef = useRef<string>('');
   const matchesRef = useRef<MatchRecord[]>([]);
   const careerPlayerLabelRef = useRef<string | null>(null);
@@ -215,6 +244,14 @@ export default function App() {
   const handleFetchSingleMatchRef = useRef<
     ((matchId: string, rawAccId: string) => Promise<void>) | null
   >(null);
+
+  useEffect(() => {
+    desktopAppVersionRef.current = desktopAppVersion;
+  }, [desktopAppVersion]);
+
+  useEffect(() => {
+    autoUpdateEnabledRef.current = autoUpdateEnabled;
+  }, [autoUpdateEnabled]);
 
   useEffect(() => {
     accountIdRef.current = accountId;
@@ -1496,17 +1533,181 @@ export default function App() {
     }
   }, [matches, matchRosters, heroStatsMap, lang, formatHeroName, handleOpenMatchFromNotification, tx]);
 
-  // Desktop startup: sync tray preference, auto-detect Steam accounts, and listen for tray / notification events
+  const handleInstallDesktopUpdate = useCallback(
+    async (targetUpdate?: DesktopUpdateInfo | null, opts?: { silent?: boolean }) => {
+      const target = targetUpdate || availableUpdate;
+      if (!isDesktop || !target || isUpdatingRef.current) return;
+      isUpdatingRef.current = true;
+      setUpdateError(null);
+      setUpdateProgress({ downloaded: 0, total: target.assetSize || 0, percent: 0 });
+      setUpdateStatus('downloading');
+
+      try {
+        await installDesktopUpdate({
+          downloadUrl: target.downloadUrl,
+          version: target.latestVersion,
+          expectedSha256: target.sha256,
+          silent: Boolean(opts?.silent),
+        });
+        setUpdateProgress({
+          downloaded: target.assetSize || 1,
+          total: target.assetSize || 1,
+          percent: 100,
+        });
+        setUpdateStatus('installing');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : tx('アップデートに失敗しました', 'Update failed');
+        setUpdateError(msg);
+        setUpdateStatus('error');
+        showToast(
+          tx('アップデート失敗', 'Update Failed'),
+          tx(
+            `自動更新に失敗しました (${msg})。手動ダウンロードもお試しください。`,
+            `Automatic update failed (${msg}). You can also download manually from GitHub Releases.`
+          ),
+          true
+        );
+      } finally {
+        isUpdatingRef.current = false;
+      }
+    },
+    [availableUpdate, isDesktop, showToast, tx]
+  );
+
+  const handleCheckForDesktopUpdate = useCallback(
+    async (opts?: { manual?: boolean }) => {
+      if (!isDesktop || isUpdatingRef.current) return;
+      if (opts?.manual) {
+        setUpdateError(null);
+      }
+      setUpdateStatus((prev) => (prev === 'downloading' || prev === 'installing' ? prev : 'checking'));
+
+      try {
+        const currentVer = desktopAppVersionRef.current;
+        const result = await checkForDesktopUpdate(currentVer);
+        if (result.hasUpdate && result.update) {
+          const upd = result.update;
+          setAvailableUpdate(upd);
+          setUpdateError(null);
+          setUpdateStatus('available');
+
+          const shouldAutoInstall =
+            autoUpdateEnabledRef.current &&
+            autoInstallAttemptedVersionRef.current !== upd.latestVersion;
+
+          if (notifiedUpdateVersionRef.current !== upd.latestVersion) {
+            notifiedUpdateVersionRef.current = upd.latestVersion;
+            void sendDesktopNotification(
+              tx(
+                `アップデート v${upd.latestVersion} が来ています`,
+                `Update v${upd.latestVersion} is available`
+              ),
+              shouldAutoInstall
+                ? tx(
+                    '自動アップデートを開始しました。完了後に再起動します。',
+                    'Starting automatic update. The app will restart shortly.'
+                  )
+                : tx(
+                    `v${currentVer} → v${upd.latestVersion} へワンクリックで更新できます。`,
+                    `Upgrade from v${currentVer} to v${upd.latestVersion} in one click.`
+                  )
+            );
+          }
+
+          if (shouldAutoInstall) {
+            autoInstallAttemptedVersionRef.current = upd.latestVersion;
+            showToast(
+              tx(`自動アップデート開始 (v${upd.latestVersion})`, `Starting Auto-Update (v${upd.latestVersion})`),
+              tx(
+                'インストーラーを検証しながらダウンロードしています...',
+                'Downloading and verifying the update installer...'
+              )
+            );
+            void handleInstallDesktopUpdate(upd, { silent: true });
+          } else if (opts?.manual) {
+            showToast(
+              tx('アップデートが見つかりました', 'Update Available'),
+              tx(
+                `v${upd.latestVersion} が公開されています。バナーから更新できます。`,
+                `Version v${upd.latestVersion} is ready to install from the banner.`
+              )
+            );
+          }
+        } else {
+          setAvailableUpdate(null);
+          setUpdateError(null);
+          setUpdateStatus('up_to_date');
+          if (opts?.manual) {
+            showToast(
+              tx('最新バージョンです', 'Up to Date'),
+              tx(
+                `現在お使いの v${currentVer} は最新版です。`,
+                `You are running the latest version (v${currentVer}).`
+              )
+            );
+          }
+        }
+      } catch (err) {
+        if (opts?.manual) {
+          const msg = err instanceof Error ? err.message : tx('接続エラー', 'Network error');
+          setUpdateError(msg);
+          setUpdateStatus('error');
+          showToast(
+            tx('更新確認に失敗しました', 'Update Check Failed'),
+            tx(`最新バージョンの確認に失敗しました (${msg})。`, `Could not check for updates (${msg}).`),
+            true
+          );
+        } else {
+          setUpdateStatus('idle');
+        }
+      }
+    },
+    [handleInstallDesktopUpdate, isDesktop, showToast, tx]
+  );
+
+  const handleToggleAutoUpdate = useCallback(
+    (enabled: boolean) => {
+      setAutoUpdateEnabled(enabled);
+      autoUpdateEnabledRef.current = enabled;
+      try {
+        window.localStorage.setItem(DESKTOP_AUTO_UPDATE_KEY, enabled ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      if (enabled) {
+        if (availableUpdate && !isUpdatingRef.current) {
+          autoInstallAttemptedVersionRef.current = availableUpdate.latestVersion;
+          void handleInstallDesktopUpdate(availableUpdate, { silent: true });
+        } else if (!availableUpdate && !isUpdatingRef.current) {
+          void handleCheckForDesktopUpdate({ manual: false });
+        }
+      }
+    },
+    [availableUpdate, handleCheckForDesktopUpdate, handleInstallDesktopUpdate]
+  );
+
+  const handleCheckForDesktopUpdateRef = useRef(handleCheckForDesktopUpdate);
+  useEffect(() => {
+    handleCheckForDesktopUpdateRef.current = handleCheckForDesktopUpdate;
+  }, [handleCheckForDesktopUpdate]);
+
+  // Desktop startup: sync tray preference, fetch app version, auto-detect Steam, listen for tray/notif/update events
   useEffect(() => {
     if (!isDesktop) return;
     void setDesktopMinimizeToTray(minimizeToTray);
+    void getDesktopAppVersion().then((ver) => {
+      desktopAppVersionRef.current = ver;
+      setDesktopAppVersion(ver);
+    });
 
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const hasUrlTarget = Boolean(params?.get('match') || params?.get('account'));
     void handleDetectSteamAccounts({ autoFetchIfEmpty: !hasUrlTarget, notify: false });
 
     let unlistenTray: (() => void) | null = null;
+    let unlistenTrayUpdate: (() => void) | null = null;
     let unlistenNotif: (() => void) | null = null;
+    let unlistenProgress: (() => void) | null = null;
     let disposed = false;
 
     void listenTrayRefresh(() => {
@@ -1518,6 +1719,13 @@ export default function App() {
       else unlistenTray = fn;
     });
 
+    void listenTrayCheckUpdate(() => {
+      void handleCheckForDesktopUpdateRef.current({ manual: true });
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenTrayUpdate = fn;
+    });
+
     void listenNotificationOpenMatch((matchId) => {
       handleOpenMatchFromNotification(matchId);
     }).then((fn) => {
@@ -1525,10 +1733,28 @@ export default function App() {
       else unlistenNotif = fn;
     });
 
+    void listenUpdateDownloadProgress((progress) => {
+      setUpdateProgress(progress);
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenProgress = fn;
+    });
+
+    const initialUpdateTimer = window.setTimeout(() => {
+      void handleCheckForDesktopUpdateRef.current({ manual: false });
+    }, 3_000);
+    const periodicUpdateTimer = window.setInterval(() => {
+      void handleCheckForDesktopUpdateRef.current({ manual: false });
+    }, 4 * 60 * 60 * 1000);
+
     return () => {
       disposed = true;
+      window.clearTimeout(initialUpdateTimer);
+      window.clearInterval(periodicUpdateTimer);
       if (unlistenTray) unlistenTray();
+      if (unlistenTrayUpdate) unlistenTrayUpdate();
       if (unlistenNotif) unlistenNotif();
+      if (unlistenProgress) unlistenProgress();
     };
     // Run once on desktop startup
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1942,11 +2168,17 @@ export default function App() {
           <>
             {isDesktop && (
               <DesktopControlBar
+                appVersion={desktopAppVersion}
                 detectedAccounts={detectedSteamAccounts}
                 currentAccountId={accountId}
                 isDetectingSteam={isDetectingSteam}
                 autoWatchEnabled={autoWatchEnabled}
                 minimizeToTray={minimizeToTray}
+                autoUpdateEnabled={autoUpdateEnabled}
+                updateStatus={updateStatus}
+                availableUpdate={availableUpdate}
+                updateProgress={updateProgress}
+                updateError={updateError}
                 isCheckingLatest={isCheckingLatest}
                 lastWatchCheckLabel={lastWatchCheckLabel}
                 onRedetectSteam={() =>
@@ -1955,6 +2187,9 @@ export default function App() {
                 onSelectSteamAccount={handleSelectSteamAccount}
                 onToggleAutoWatch={handleToggleAutoWatch}
                 onToggleMinimizeToTray={handleToggleMinimizeToTray}
+                onToggleAutoUpdate={handleToggleAutoUpdate}
+                onCheckForUpdate={() => void handleCheckForDesktopUpdate({ manual: true })}
+                onInstallUpdate={() => void handleInstallDesktopUpdate(availableUpdate, { silent: false })}
                 onCheckLatestNow={() => void handleCheckLatestMatch({ manual: true })}
                 onTestNotification={handleTestDesktopNotification}
               />

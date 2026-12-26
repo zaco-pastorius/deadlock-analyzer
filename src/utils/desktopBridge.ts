@@ -13,9 +13,43 @@ export interface DetectedSteamAccount {
 export const DESKTOP_APP_VERSION = '1.0.0';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
+export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
+
+export interface UpdateDownloadProgress {
+  downloaded: number;
+  total: number;
+  percent: number;
+}
 
 export function isTauriDesktop(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+export async function getDesktopAppVersion(): Promise<string> {
+  if (!isTauriDesktop()) return DESKTOP_APP_VERSION;
+  try {
+    const version = await invoke<string>('get_desktop_app_version');
+    return typeof version === 'string' && version.trim() ? version.trim() : DESKTOP_APP_VERSION;
+  } catch {
+    return DESKTOP_APP_VERSION;
+  }
+}
+
+export async function installDesktopUpdate(params: {
+  downloadUrl: string;
+  version: string;
+  expectedSha256?: string | null;
+  silent?: boolean;
+}): Promise<void> {
+  if (!isTauriDesktop()) {
+    throw new Error('Desktop updater is only available inside the Windows desktop app.');
+  }
+  await invoke('install_desktop_update', {
+    downloadUrl: params.downloadUrl,
+    version: params.version,
+    expectedSha256: params.expectedSha256 ?? null,
+    silent: Boolean(params.silent),
+  });
 }
 
 export async function detectLocalSteamAccounts(): Promise<DetectedSteamAccount[]> {
@@ -97,6 +131,32 @@ export async function listenTrayRefresh(handler: () => void): Promise<() => void
   try {
     return await listen('tray-refresh-now', () => {
       handler();
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export async function listenTrayCheckUpdate(handler: () => void): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen('tray-check-update', () => {
+      handler();
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export async function listenUpdateDownloadProgress(
+  handler: (progress: UpdateDownloadProgress) => void
+): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen<UpdateDownloadProgress>('update-download-progress', (event) => {
+      if (event.payload && typeof event.payload.percent === 'number') {
+        handler(event.payload);
+      }
     });
   } catch {
     return () => {};

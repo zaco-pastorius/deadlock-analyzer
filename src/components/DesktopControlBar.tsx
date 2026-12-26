@@ -1,40 +1,86 @@
 import React from 'react';
-import { Bell, Monitor, Pin, RefreshCw, SearchCheck, UserCheck } from 'lucide-react';
-import { DESKTOP_APP_VERSION, type DetectedSteamAccount } from '../utils/desktopBridge';
+import {
+  Bell,
+  Download,
+  ExternalLink,
+  Monitor,
+  Pin,
+  RefreshCw,
+  SearchCheck,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
+import type { DetectedSteamAccount, UpdateDownloadProgress } from '../utils/desktopBridge';
+import type { DesktopUpdateInfo } from '../utils/desktopUpdate';
 import { useI18n } from '../i18n';
 
+export type DesktopUpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'installing'
+  | 'up_to_date'
+  | 'error';
+
 interface DesktopControlBarProps {
+  appVersion: string;
   detectedAccounts: DetectedSteamAccount[];
   currentAccountId: string;
   isDetectingSteam: boolean;
   autoWatchEnabled: boolean;
   minimizeToTray: boolean;
+  autoUpdateEnabled: boolean;
+  updateStatus: DesktopUpdateStatus;
+  availableUpdate: DesktopUpdateInfo | null;
+  updateProgress: UpdateDownloadProgress | null;
+  updateError: string | null;
   isCheckingLatest: boolean;
   lastWatchCheckLabel: string | null;
   onRedetectSteam: () => void;
   onSelectSteamAccount: (account: DetectedSteamAccount) => void;
   onToggleAutoWatch: (enabled: boolean) => void;
   onToggleMinimizeToTray: (enabled: boolean) => void;
+  onToggleAutoUpdate: (enabled: boolean) => void;
+  onCheckForUpdate: () => void;
+  onInstallUpdate: () => void;
   onCheckLatestNow: () => void;
   onTestNotification: () => void;
 }
 
+function formatMb(bytes: number): string {
+  if (!bytes || !Number.isFinite(bytes)) return '';
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
+  appVersion,
   detectedAccounts,
   currentAccountId,
   isDetectingSteam,
   autoWatchEnabled,
   minimizeToTray,
+  autoUpdateEnabled,
+  updateStatus,
+  availableUpdate,
+  updateProgress,
+  updateError,
   isCheckingLatest,
   lastWatchCheckLabel,
   onRedetectSteam,
   onSelectSteamAccount,
   onToggleAutoWatch,
   onToggleMinimizeToTray,
+  onToggleAutoUpdate,
+  onCheckForUpdate,
+  onInstallUpdate,
   onCheckLatestNow,
   onTestNotification,
 }) => {
   const { tx } = useI18n();
+  const isBusyUpdating = updateStatus === 'downloading' || updateStatus === 'installing';
+  const isCheckingUpdate = updateStatus === 'checking';
+  const updateSizeLabel = availableUpdate ? formatMb(availableUpdate.assetSize) : '';
 
   return (
     <section
@@ -45,7 +91,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-dl-spirit/20 border border-dl-spirit/45 text-[11px] font-bold text-dl-spirit whitespace-nowrap">
             <Monitor className="w-3.5 h-3.5 shrink-0" />
-            <span>{tx(`Windowsアプリモード v${DESKTOP_APP_VERSION}`, `Desktop Mode v${DESKTOP_APP_VERSION}`)}</span>
+            <span>{tx(`Windowsアプリモード v${appVersion}`, `Desktop Mode v${appVersion}`)}</span>
           </span>
           {lastWatchCheckLabel && (
             <span className="text-[11px] font-mono text-slate-400">
@@ -55,6 +101,32 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            id="btn-desktop-check-update"
+            type="button"
+            disabled={isCheckingUpdate || isBusyUpdating}
+            onClick={availableUpdate ? onInstallUpdate : onCheckForUpdate}
+            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap ${
+              availableUpdate
+                ? 'bg-dl-amber border-dl-amber text-black hover:bg-dl-amberLight'
+                : 'bg-dl-card border-dl-border text-slate-200 hover:border-dl-amber hover:text-dl-amberLight'
+            }`}
+          >
+            {availableUpdate ? (
+              <Sparkles className="w-3 h-3 shrink-0" />
+            ) : (
+              <Download className={`w-3 h-3 shrink-0 ${isCheckingUpdate ? 'animate-pulse' : ''}`} />
+            )}
+            <span>
+              {isCheckingUpdate
+                ? tx('更新確認中...', 'Checking...')
+                : availableUpdate
+                  ? tx(`v${availableUpdate.latestVersion} あり`, `v${availableUpdate.latestVersion} ready`)
+                  : updateStatus === 'up_to_date'
+                    ? tx('最新です', 'Up to date')
+                    : tx('更新確認', 'Check Updates')}
+            </span>
+          </button>
           <button
             id="btn-desktop-check-now"
             type="button"
@@ -76,6 +148,93 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Update Notification Banner */}
+      {(availableUpdate || isBusyUpdating || (updateStatus === 'error' && updateError)) && (
+        <div
+          id="desktop-update-banner"
+          role="status"
+          className="rounded-lg border border-dl-amber/50 bg-dl-amber/12 px-3.5 py-2.5 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-dl-amberLight min-w-0">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span className="leading-snug">
+                {availableUpdate
+                  ? tx(
+                      `アップデートが来ています（v${appVersion} → v${availableUpdate.latestVersion}${updateSizeLabel ? ` · ${updateSizeLabel}` : ''}）`,
+                      `Update available (v${appVersion} → v${availableUpdate.latestVersion}${updateSizeLabel ? ` · ${updateSizeLabel}` : ''})`
+                    )
+                  : tx('アップデート処理中...', 'Processing update...')}
+              </span>
+            </div>
+
+            {availableUpdate && !isBusyUpdating && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={availableUpdate.releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] font-semibold text-slate-200 hover:border-dl-amberLight transition inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <span>{tx('変更内容', 'Release Notes')}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+                <button
+                  id="btn-desktop-install-update"
+                  type="button"
+                  onClick={onInstallUpdate}
+                  className="px-3 py-1 rounded-md bg-dl-amber hover:bg-dl-amberLight text-black text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3 h-3 shrink-0" />
+                  <span>{tx('今すぐアップデート', 'Update Now')}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {updateStatus === 'downloading' && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-slate-200 font-mono">
+                <span>{tx('インストーラーをダウンロード中...', 'Downloading installer...')}</span>
+                <span>{updateProgress ? `${updateProgress.percent}%` : '...'}</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-dl-bg/80 overflow-hidden">
+                <div
+                  className="h-full bg-dl-amber transition-all duration-150"
+                  style={{ width: `${Math.min(100, Math.max(4, updateProgress?.percent ?? 4))}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {updateStatus === 'installing' && (
+            <p className="text-[11px] text-emerald-300 font-semibold">
+              {tx(
+                'インストーラーを起動しています（まもなくアプリが再起動します）...',
+                'Launching installer (the app will restart shortly)...'
+              )}
+            </p>
+          )}
+
+          {updateError && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-dl-danger">
+              <span>{updateError}</span>
+              {availableUpdate && (
+                <a
+                  href={availableUpdate.releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline text-dl-amberLight hover:text-white inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <span>{tx('ブラウザから手動でDL', 'Download manually')}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-dl-border/60">
         {/* Detected Steam Accounts */}
@@ -122,7 +281,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           </button>
         </div>
 
-        {/* Resident & Auto-watch Toggles */}
+        {/* Resident, Auto-watch & Auto-update Toggles */}
         <div className="flex flex-wrap items-center gap-3 text-[11px]">
           <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap">
             <input
@@ -145,6 +304,17 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             />
             <Pin className="w-3 h-3 text-dl-amberLight shrink-0" />
             <span>{tx('×ボタンでトレイ常駐', 'Minimize to tray on close')}</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap">
+            <input
+              id="toggle-desktop-autoupdate"
+              type="checkbox"
+              checked={autoUpdateEnabled}
+              onChange={(e) => onToggleAutoUpdate(e.target.checked)}
+              className="accent-emerald-400 w-3.5 h-3.5 cursor-pointer"
+            />
+            <Download className="w-3 h-3 text-emerald-300 shrink-0" />
+            <span>{tx('自動アップデート', 'Auto-update')}</span>
           </label>
         </div>
       </div>

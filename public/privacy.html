@@ -126,7 +126,7 @@
             Steam ID 自動検出のために PC 内の <code>config/loginusers.vdf</code> をローカルで読み取りますが、このファイルやアカウント情報が当サイト運営者のサーバーへ送信・保存されることは一切ありません。
           </p>
           <p>
-            外部通信は、ユーザーの操作またはユーザーが有効化した自動監視機能（90秒毎）によって公開コミュニティ API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code>）へ戦績・辞書データを照会する場合のみ発生します。
+            外部通信は、ユーザーの操作またはユーザーが有効化した自動監視機能（90秒毎）によって公開コミュニティ API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code>）へ戦績・辞書データを照会する場合、および公式リリースの更新確認（<code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code>）とユーザー許可または自動アップデート有効時の SHA-256 検証済みインストーラー取得（<code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code>）のみ発生します。
           </p>
           <p>
             <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</em>
@@ -178,7 +178,7 @@
             For zero-copy Steam ID detection, the app reads Steam&apos;s local <code>config/loginusers.vdf</code> file solely on your machine. This file and your account identifiers are never uploaded to any server operated by this project.
           </p>
           <p>
-            Network requests occur only to query the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>) when requested by the user or while the user-toggleable 90-second auto-watch feature is enabled.
+            Network requests occur only to query the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>) when requested by the user or while the user-toggleable 90-second auto-watch feature is enabled, as well as checking official updates at <code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code> and downloading SHA-256 verified installers solely from <code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code> when triggered by the user or the opt-in Auto-update setting.
           </p>
           <p>
             <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</em>

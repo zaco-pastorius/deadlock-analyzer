@@ -74,6 +74,7 @@ Full policy: https://dlaz.win/privacy.html?lang=en
 - **No desktop telemetry:** Anonymous web usage analytics are completely disabled inside the Windows desktop executable.
 - **Local Steam detection only:** Steam's `config/loginusers.vdf` is read locally solely to populate Steam Account IDs in the UI and is never uploaded to any server operated by this project.
 - **Public API queries only:** Match lookups, item dictionaries, and hero statistics (including optional 90-second auto-watch) communicate directly with the public community Deadlock API (`https://api.deadlock-api.com` and `https://assets.deadlock-api.com`).
+- **Optional release update checks:** The desktop app checks `https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest` for newer versions and, when approved by the user (or when the opt-in Auto-update toggle is enabled), downloads SHA-256 verified installers solely from `https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/`.
 
 ---
 
