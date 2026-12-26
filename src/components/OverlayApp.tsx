@@ -50,9 +50,11 @@ import {
   loadHeroImageCache,
   loadHeroItemStatsCache,
   loadItemCache,
+  loadPlayableHeroIdsCache,
   saveHeroCache,
   saveHeroImageCache,
   saveItemCache,
+  savePlayableHeroIdsCache,
 } from '../utils/storage';
 
 const FALLBACK_COLORS = [
@@ -190,6 +192,7 @@ export default function OverlayApp() {
 
   const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
   const [heroImageMap, setHeroImageMap] = useState<Record<number, string>>(() => loadHeroImageCache());
+  const [playableHeroIds, setPlayableHeroIds] = useState<number[]>(() => loadPlayableHeroIdsCache());
   const [itemMap, setItemMap] = useState<Record<string, ItemDictionaryEntry>>(() => loadItemCache());
   const [heroItemStatsMap] = useState<Record<number, HeroItemStatsSnapshot>>(() =>
     loadHeroItemStatsCache()
@@ -227,7 +230,7 @@ export default function OverlayApp() {
   // Auto-sync official hero & item icons once if caches are empty/sparse
   useEffect(() => {
     let cancelled = false;
-    const needsHeroes = Object.keys(heroImageMap).length < 10;
+    const needsHeroes = Object.keys(heroImageMap).length < 10 || playableHeroIds.length === 0;
     const needsItems = Object.keys(itemMap).length < 50;
     if (!needsHeroes && !needsItems) return;
 
@@ -243,6 +246,10 @@ export default function OverlayApp() {
           setHeroImageMap(heroRes.imageMap);
           saveHeroCache(heroRes.map);
           saveHeroImageCache(heroRes.imageMap);
+          if (heroRes.playableIds.length > 0) {
+            setPlayableHeroIds(heroRes.playableIds);
+            savePlayableHeroIdsCache(heroRes.playableIds);
+          }
         }
         if (itemRes?.synced) {
           setItemMap(itemRes.map);
@@ -319,10 +326,12 @@ export default function OverlayApp() {
     }
   }, [snapshot?.latestMatch?.heroId, selfHeroTouched]);
 
-  const allHeroes = useMemo(
-    () => resolveOverlayHeroList(heroMap, heroImageMap),
-    [heroMap, heroImageMap]
-  );
+  const allHeroes = useMemo(() => {
+    const list = resolveOverlayHeroList(heroMap, heroImageMap, playableHeroIds);
+    return [...list].sort((a, b) =>
+      isEn ? a.en.localeCompare(b.en, 'en') : a.ja.localeCompare(b.ja, 'ja')
+    );
+  }, [heroMap, heroImageMap, playableHeroIds, isEn]);
 
   const heroById = useMemo(() => {
     const map = new Map<number, OverlayHeroOption>();
@@ -733,7 +742,7 @@ export default function OverlayApp() {
                     {tx('該当するヒーローがいません', 'No matching heroes')}
                   </p>
                 ) : heroViewMode === 'icon' ? (
-                  <div className="grid grid-cols-6 gap-1">
+                  <div className="grid grid-cols-5 gap-1">
                     {filteredHeroes.map((h) => {
                       const active = selectedEnemyIds.includes(h.id);
                       return (
@@ -742,7 +751,7 @@ export default function OverlayApp() {
                           type="button"
                           title={isEn ? h.en : `${h.ja} (${h.en})`}
                           onClick={() => handleToggleEnemy(h.id)}
-                          className={`flex flex-col items-center rounded-lg border py-1 px-0.5 cursor-pointer transition ${
+                          className={`flex flex-col items-center rounded-lg border py-1 px-0.5 cursor-pointer transition min-w-0 ${
                             active
                               ? 'border-dl-amber bg-dl-amber/20 text-white'
                               : 'border-dl-border/70 bg-dl-panel/80 hover:bg-dl-card text-slate-300'
@@ -755,8 +764,8 @@ export default function OverlayApp() {
                             sizeClass="w-7 h-7"
                             textClass="text-[10px]"
                           />
-                          <span className="text-[9.5px] leading-tight mt-0.5 w-full truncate text-center">
-                            {isEn ? h.en.split(' ')[0] : h.ja.slice(0, 4)}
+                          <span className="text-[9.5px] leading-tight mt-0.5 w-full truncate text-center px-0.5">
+                            {isEn ? h.en : h.ja}
                           </span>
                         </button>
                       );

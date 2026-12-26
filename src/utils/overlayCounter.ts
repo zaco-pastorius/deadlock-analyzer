@@ -163,28 +163,30 @@ function parseBilingualName(raw: string | undefined, fallbackJa: string, fallbac
 
 export function resolveOverlayHeroList(
   heroMap?: Record<number, string> | null,
-  heroImageMap?: Record<number, string> | null
+  heroImageMap?: Record<number, string> | null,
+  playableHeroIds?: number[] | null
 ): OverlayHeroOption[] {
   const seen = new Set<number>();
   const list: OverlayHeroOption[] = [];
 
   for (const h of BUILTIN_HEROES) {
     seen.add(h.id);
-    const fromMap = heroMap?.[h.id];
-    const parsed = parseBilingualName(fromMap, h.ja, h.en);
     list.push({
       id: h.id,
-      ja: parsed.ja,
-      en: parsed.en,
+      ja: h.ja,
+      en: h.en,
       imageUrl: heroImageMap?.[h.id],
       tags: getHeroThreatTags(h.id),
     });
   }
 
-  if (heroMap) {
+  if (heroMap && Array.isArray(playableHeroIds) && playableHeroIds.length > 0) {
+    const playableSet = new Set(
+      playableHeroIds.filter((id) => Number.isFinite(id) && id > 0)
+    );
     for (const [idStr, label] of Object.entries(heroMap)) {
       const id = Number(idStr);
-      if (!Number.isFinite(id) || id <= 0 || seen.has(id)) continue;
+      if (!Number.isFinite(id) || id <= 0 || seen.has(id) || !playableSet.has(id)) continue;
       const parsed = parseBilingualName(label, label, label);
       list.push({
         id,

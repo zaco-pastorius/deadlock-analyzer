@@ -31,6 +31,35 @@ test('all 44 builtin heroes have curated threat tags', () => {
   assert.equal(list.length, BUILTIN_HEROES.length);
 });
 
+test('resolveOverlayHeroList excludes unreleased/test heroes and keeps clean builtin names', () => {
+  const pollutedHeroMap: Record<number, string> = {
+    1: 'へんないんふぁーなす (Weird Infernus)',
+    55: 'スカイランナー (Skyrunner)',
+    999: 'テスト (Test)',
+    888: 'スワン (Swan)',
+    777: '新プレイアブル (NewPlayable)',
+  };
+  const images: Record<number, string> = {
+    1: 'https://assets.deadlock-api.com/infernus.webp',
+    777: 'https://assets.deadlock-api.com/new.webp',
+  };
+
+  // Without playableHeroIds, only the 44 curated builtin heroes appear with clean names
+  const builtinOnly = resolveOverlayHeroList(pollutedHeroMap, images);
+  assert.equal(builtinOnly.length, BUILTIN_HEROES.length);
+  const infernus = builtinOnly.find((h) => h.id === 1);
+  assert.equal(infernus?.ja, 'インファーナス');
+  assert.equal(infernus?.en, 'Infernus');
+  assert.equal(infernus?.imageUrl, images[1]);
+  assert.equal(builtinOnly.some((h) => h.id === 55 || h.id === 999 || h.id === 888), false);
+
+  // With playableHeroIds containing only 777, only 777 is added (not Skyrunner/Test/Swan)
+  const withLivePlayable = resolveOverlayHeroList(pollutedHeroMap, images, [1, 777]);
+  assert.equal(withLivePlayable.length, BUILTIN_HEROES.length + 1);
+  assert.equal(withLivePlayable.some((h) => h.id === 777), true);
+  assert.equal(withLivePlayable.some((h) => h.id === 55 || h.id === 999 || h.id === 888), false);
+});
+
 test('Paige (no headshot) excludes Crippling Headshot from recommendations', () => {
   const res = computeOverlayCounterRecommendations({
     selfHeroId: 67, // Paige

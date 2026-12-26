@@ -21,6 +21,7 @@ export const LEGACY_STORAGE_KEYS = [
 ];
 export const HERO_CACHE_KEY = 'deadlock_hero_dictionary_v6';
 export const HERO_IMAGE_CACHE_KEY = 'deadlock_hero_images_v1';
+export const PLAYABLE_HERO_IDS_CACHE_KEY = 'deadlock_playable_hero_ids_v1';
 export const HERO_STATS_STORAGE_KEY = 'deadlock_hero_stats_v1';
 export const HERO_ITEM_STATS_STORAGE_KEY = 'deadlock_hero_item_stats_v1';
 export const ITEM_CACHE_KEY = 'deadlock_item_dictionary_v6';
@@ -104,6 +105,34 @@ export function loadHeroImageCache(): Record<number, string> {
 export function saveHeroImageCache(map: Record<number, string>): void {
   try {
     localStorage.setItem(HERO_IMAGE_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadPlayableHeroIdsCache(): number[] {
+  try {
+    const raw = localStorage.getItem(PLAYABLE_HERO_IDS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((v) => Number(v))
+          .filter((id) => Number.isFinite(id) && id > 0);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function savePlayableHeroIdsCache(ids: number[]): void {
+  try {
+    const unique = Array.from(
+      new Set(ids.map((v) => Number(v)).filter((id) => Number.isFinite(id) && id > 0))
+    );
+    localStorage.setItem(PLAYABLE_HERO_IDS_CACHE_KEY, JSON.stringify(unique));
   } catch {
     // ignore
   }

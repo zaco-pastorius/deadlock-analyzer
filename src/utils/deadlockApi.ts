@@ -83,6 +83,11 @@ interface RawHeroAsset {
   id: number;
   name?: string;
   class_name?: string;
+  player_selectable?: boolean;
+  disabled?: boolean;
+  in_development?: boolean;
+  needs_testing?: boolean;
+  limited_testing?: boolean;
   images?: {
     icon_image_small_webp?: string;
     icon_image_small?: string;
@@ -96,7 +101,12 @@ interface RawHeroAsset {
 export async function syncHeroDictionaryFromApi(
   currentCache: Record<number, string>,
   currentImageCache: Record<number, string> = {}
-): Promise<{ map: Record<number, string>; imageMap: Record<number, string>; synced: boolean }> {
+): Promise<{
+  map: Record<number, string>;
+  imageMap: Record<number, string>;
+  playableIds: number[];
+  synced: boolean;
+}> {
   const [jaList, enList] = await Promise.all([
     fetchFirstAvailable<RawHeroAsset[]>([
       `${API_BASE}/v1/assets/heroes?language=japanese`,
@@ -114,11 +124,22 @@ export async function syncHeroDictionaryFromApi(
     return {
       map: { ...BUILTIN_HERO_ID_MAP, ...currentCache },
       imageMap: { ...currentImageCache },
+      playableIds: [],
       synced: false,
     };
   }
 
-  const byId: Record<number, { ja?: string; en?: string; img?: string }> = {};
+  const byId: Record<
+    number,
+    {
+      ja?: string;
+      en?: string;
+      img?: string;
+      hasSelectableFlag?: boolean;
+      playerSelectable?: boolean;
+      blocked?: boolean;
+    }
+  > = {};
   const extractHeroImg = (h: RawHeroAsset): string | undefined =>
     h.images?.icon_image_small_webp ||
     h.images?.icon_image_small ||
@@ -127,11 +148,31 @@ export async function syncHeroDictionaryFromApi(
     h.images?.icon_hero_card ||
     undefined;
 
+  const mergeFlags = (id: number, h: RawHeroAsset) => {
+    const prev = byId[id] || {};
+    const hasSelectableFlag = prev.hasSelectableFlag || typeof h.player_selectable === 'boolean';
+    const playerSelectable =
+      typeof h.player_selectable === 'boolean'
+        ? prev.playerSelectable === false
+          ? false
+          : h.player_selectable
+        : prev.playerSelectable;
+    const blocked = Boolean(
+      prev.blocked ||
+        h.disabled === true ||
+        h.in_development === true ||
+        h.needs_testing === true ||
+        h.limited_testing === true
+    );
+    return { hasSelectableFlag, playerSelectable, blocked };
+  };
+
   (enList || []).forEach((h) => {
     const id = Number(h.id);
     if (!Number.isNaN(id) && id > 0) {
       byId[id] = {
         ...(byId[id] || {}),
+        ...mergeFlags(id, h),
         en: (h.name || prettifyClassName(h.class_name) || '').trim(),
         img: extractHeroImg(h) || byId[id]?.img,
       };
@@ -142,6 +183,7 @@ export async function syncHeroDictionaryFromApi(
     if (!Number.isNaN(id) && id > 0) {
       byId[id] = {
         ...(byId[id] || {}),
+        ...mergeFlags(id, h),
         ja: (h.name || prettifyClassName(h.class_name) || '').trim(),
         img: extractHeroImg(h) || byId[id]?.img,
       };
@@ -150,16 +192,21 @@ export async function syncHeroDictionaryFromApi(
 
   const freshMap: Record<number, string> = {};
   const freshImageMap: Record<number, string> = { ...currentImageCache };
+  const playableIds: number[] = [];
   for (const [idStr, info] of Object.entries(byId)) {
     const idNum = Number(idStr);
     const formatted = formatBilingualHeroName(info.ja, info.en);
     if (formatted) freshMap[idNum] = formatted;
     if (info.img) freshImageMap[idNum] = info.img;
+    if (info.hasSelectableFlag && info.playerSelectable === true && !info.blocked) {
+      playableIds.push(idNum);
+    }
   }
 
   return {
     map: { ...BUILTIN_HERO_ID_MAP, ...currentCache, ...freshMap },
     imageMap: freshImageMap,
+    playableIds,
     synced: true,
   };
 }
