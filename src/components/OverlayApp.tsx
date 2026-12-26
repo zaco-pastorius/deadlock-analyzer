@@ -1,0 +1,1104 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Eye,
+  Lock,
+  Pencil,
+  Pin,
+  Search,
+  Shield,
+  Sparkles,
+  Swords,
+  Unlock,
+  X,
+} from 'lucide-react';
+import { useI18n } from '../i18n';
+import type { HeroItemStatsSnapshot, ItemDictionaryEntry } from '../types/deadlock';
+import {
+  syncHeroDictionaryFromApi,
+  syncItemDictionaryFromApi,
+} from '../utils/deadlockApi';
+import {
+  DEFAULT_OVERLAY_STATE,
+  DESKTOP_OVERLAY_CUSTOM_NOTE_KEY,
+  DESKTOP_OVERLAY_OPACITY_KEY,
+  DESKTOP_OVERLAY_PINNED_KEY,
+  getOverlaySnapshot,
+  getOverlayState,
+  isTauriDesktop,
+  listenOverlaySnapshotUpdated,
+  listenOverlayStateChanged,
+  setOverlayClickThrough,
+  setOverlayVisible,
+  showMainWindow,
+  type OverlayState,
+} from '../utils/desktopBridge';
+import {
+  computeOverlayCounterRecommendations,
+  resolveOverlayHeroList,
+  type OverlayHeroOption,
+} from '../utils/overlayCounter';
+import {
+  OVERLAY_SNAPSHOT_STORAGE_KEY,
+  loadOverlaySnapshotFromStorage,
+  type OverlayMatchSnapshot,
+} from '../utils/overlaySnapshot';
+import {
+  loadHeroCache,
+  loadHeroImageCache,
+  loadHeroItemStatsCache,
+  loadItemCache,
+  saveHeroCache,
+  saveHeroImageCache,
+  saveItemCache,
+} from '../utils/storage';
+
+const FALLBACK_COLORS = [
+  'bg-amber-600/80',
+  'bg-sky-600/80',
+  'bg-emerald-600/80',
+  'bg-rose-600/80',
+  'bg-indigo-600/80',
+  'bg-orange-600/80',
+];
+
+function heroInitials(en: string): string {
+  const cleaned = en.replace(/^The\s+/i, '').trim();
+  const parts = cleaned.split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function HeroAvatar({
+  heroId,
+  nameEn,
+  imageUrl,
+  sizeClass = 'w-7 h-7',
+  textClass = 'text-[10px]',
+}: {
+  heroId: number;
+  nameEn: string;
+  imageUrl?: string;
+  sizeClass?: string;
+  textClass?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [imageUrl]);
+
+  if (imageUrl && !failed) {
+    return (
+      <img
+        src={imageUrl}
+        alt={nameEn}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`${sizeClass} rounded-md object-cover shrink-0 bg-dl-panel border border-dl-border/70`}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`${sizeClass} ${FALLBACK_COLORS[Math.abs(heroId) % FALLBACK_COLORS.length]} ${textClass} rounded-md flex items-center justify-center font-bold text-white shrink-0 border border-white/10`}
+    >
+      {heroInitials(nameEn)}
+    </span>
+  );
+}
+
+function ItemAvatar({
+  name,
+  category,
+  imageUrl,
+}: {
+  name: string;
+  category: 'weapon' | 'vitality' | 'spirit';
+  imageUrl?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [imageUrl]);
+
+  const toneClass =
+    category === 'weapon'
+      ? 'border-dl-weapon/60 bg-dl-weapon/15 text-dl-weapon'
+      : category === 'spirit'
+        ? 'border-dl-spirit/60 bg-dl-spirit/15 text-dl-spirit'
+        : 'border-dl-vitality/60 bg-dl-vitality/15 text-dl-vitality';
+
+  if (imageUrl && !failed) {
+    return (
+      <img
+        src={imageUrl}
+        alt={name}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`w-9 h-9 rounded-md object-cover shrink-0 border ${toneClass}`}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${toneClass}`}
+    >
+      {category === 'weapon' ? (
+        <Swords className="w-4 h-4" />
+      ) : category === 'spirit' ? (
+        <Sparkles className="w-4 h-4" />
+      ) : (
+        <Shield className="w-4 h-4" />
+      )}
+    </span>
+  );
+}
+
+function parseSnapshotJson(raw: string | null): OverlayMatchSnapshot | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as OverlayMatchSnapshot;
+    return parsed && typeof parsed.updatedAt === 'number' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function OverlayApp() {
+  const { tx, lang, isEn } = useI18n();
+  const isDesktop = isTauriDesktop();
+
+  const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
+  const [activeTab, setActiveTab] = useState<'counter' | 'stats'>('counter');
+
+  const [opacity, setOpacity] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(DESKTOP_OVERLAY_OPACITY_KEY));
+      if (Number.isFinite(saved) && saved >= 0.4 && saved <= 1) return saved;
+    } catch {
+      // ignore
+    }
+    return 0.94;
+  });
+  const [showOpacitySlider, setShowOpacitySlider] = useState(false);
+
+  const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
+  const [heroImageMap, setHeroImageMap] = useState<Record<number, string>>(() => loadHeroImageCache());
+  const [itemMap, setItemMap] = useState<Record<string, ItemDictionaryEntry>>(() => loadItemCache());
+  const [heroItemStatsMap] = useState<Record<number, HeroItemStatsSnapshot>>(() =>
+    loadHeroItemStatsCache()
+  );
+
+  const [snapshot, setSnapshot] = useState<OverlayMatchSnapshot | null>(() =>
+    loadOverlaySnapshotFromStorage()
+  );
+
+  const [selfHeroId, setSelfHeroId] = useState<number | null>(null);
+  const [selfHeroTouched, setSelfHeroTouched] = useState(false);
+  const [enemyMode, setEnemyMode] = useState<'team' | 'lane'>('team');
+  const [selectedEnemyIds, setSelectedEnemyIds] = useState<number[]>([]);
+  const [heroViewMode, setHeroViewMode] = useState<'icon' | 'name'>('icon');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [gridCollapsed, setGridCollapsed] = useState(false);
+
+  const [lessonPinned, setLessonPinned] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(DESKTOP_OVERLAY_PINNED_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [customNote, setCustomNote] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(DESKTOP_OVERLAY_CUSTOM_NOTE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+
+  // Auto-sync official hero & item icons once if caches are empty/sparse
+  useEffect(() => {
+    let cancelled = false;
+    const needsHeroes = Object.keys(heroImageMap).length < 10;
+    const needsItems = Object.keys(itemMap).length < 50;
+    if (!needsHeroes && !needsItems) return;
+
+    void (async () => {
+      try {
+        const [heroRes, itemRes] = await Promise.all([
+          needsHeroes ? syncHeroDictionaryFromApi(heroMap, heroImageMap) : Promise.resolve(null),
+          needsItems ? syncItemDictionaryFromApi(itemMap) : Promise.resolve(null),
+        ]);
+        if (cancelled) return;
+        if (heroRes?.synced) {
+          setHeroMap(heroRes.map);
+          setHeroImageMap(heroRes.imageMap);
+          saveHeroCache(heroRes.map);
+          saveHeroImageCache(heroRes.imageMap);
+        }
+        if (itemRes?.synced) {
+          setItemMap(itemRes.map);
+          saveItemCache(itemRes.map);
+        }
+      } catch {
+        // Keep fallback icons cleanly if offline
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Load & subscribe to Tauri overlay state and snapshot updates
+  useEffect(() => {
+    let disposed = false;
+    let unlistenState: (() => void) | null = null;
+    let unlistenSnap: (() => void) | null = null;
+
+    if (isDesktop) {
+      void getOverlayState().then((st) => {
+        if (!disposed) setOverlayState(st);
+      });
+      void getOverlaySnapshot().then((raw) => {
+        if (disposed) return;
+        const parsed = parseSnapshotJson(raw);
+        if (parsed) setSnapshot(parsed);
+      });
+      void listenOverlayStateChanged((st) => {
+        if (!disposed) setOverlayState(st);
+      }).then((fn) => {
+        if (disposed) fn();
+        else unlistenState = fn;
+      });
+      void listenOverlaySnapshotUpdated((raw) => {
+        if (disposed) return;
+        const parsed = parseSnapshotJson(raw);
+        if (parsed) setSnapshot(parsed);
+      }).then((fn) => {
+        if (disposed) fn();
+        else unlistenSnap = fn;
+      });
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === OVERLAY_SNAPSHOT_STORAGE_KEY && e.newValue) {
+        const parsed = parseSnapshotJson(e.newValue);
+        if (parsed) setSnapshot(parsed);
+      } else if (e.key === DESKTOP_OVERLAY_OPACITY_KEY && e.newValue) {
+        const num = Number(e.newValue);
+        if (Number.isFinite(num) && num >= 0.4 && num <= 1) setOpacity(num);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener('storage', onStorage);
+      if (unlistenState) unlistenState();
+      if (unlistenSnap) unlistenSnap();
+    };
+  }, [isDesktop]);
+
+  // Default self hero from latest match unless user explicitly changed it
+  useEffect(() => {
+    if (selfHeroTouched) return;
+    const latestHeroId = snapshot?.latestMatch?.heroId;
+    if (typeof latestHeroId === 'number' && latestHeroId > 0) {
+      setSelfHeroId(latestHeroId);
+    }
+  }, [snapshot?.latestMatch?.heroId, selfHeroTouched]);
+
+  const allHeroes = useMemo(
+    () => resolveOverlayHeroList(heroMap, heroImageMap),
+    [heroMap, heroImageMap]
+  );
+
+  const heroById = useMemo(() => {
+    const map = new Map<number, OverlayHeroOption>();
+    for (const h of allHeroes) map.set(h.id, h);
+    return map;
+  }, [allHeroes]);
+
+  const maxSelect = enemyMode === 'team' ? 6 : 2;
+
+  const filteredHeroes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return allHeroes;
+    return allHeroes.filter(
+      (h) => h.ja.toLowerCase().includes(q) || h.en.toLowerCase().includes(q)
+    );
+  }, [allHeroes, searchQuery]);
+
+  const selfHeroStats = selfHeroId ? heroItemStatsMap[selfHeroId] || null : null;
+
+  const counterResult = useMemo(
+    () =>
+      computeOverlayCounterRecommendations({
+        selfHeroId,
+        enemyHeroIds: selectedEnemyIds,
+        itemMap,
+        heroItemStats: selfHeroStats,
+        heroMap,
+        lang,
+        limit: 4,
+      }),
+    [selfHeroId, selectedEnemyIds, itemMap, selfHeroStats, heroMap, lang]
+  );
+
+  const handleToggleEnemy = useCallback(
+    (heroId: number) => {
+      setSelectedEnemyIds((prev) => {
+        if (prev.includes(heroId)) {
+          return prev.filter((id) => id !== heroId);
+        }
+        if (prev.length >= maxSelect) {
+          return [...prev.slice(1), heroId];
+        }
+        return [...prev, heroId];
+      });
+    },
+    [maxSelect]
+  );
+
+  const handleSwitchMode = useCallback((mode: 'team' | 'lane') => {
+    setEnemyMode(mode);
+    if (mode === 'lane') {
+      setSelectedEnemyIds((prev) => prev.slice(0, 2));
+    }
+  }, []);
+
+  const handleOpacityChange = useCallback((nextVal: number) => {
+    setOpacity(nextVal);
+    try {
+      window.localStorage.setItem(DESKTOP_OVERLAY_OPACITY_KEY, String(nextVal));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleToggleLock = useCallback(() => {
+    void setOverlayClickThrough(!overlayState.clickThrough);
+  }, [overlayState.clickThrough]);
+
+  const handleHide = useCallback(() => {
+    void setOverlayVisible(false);
+  }, []);
+
+  const handleTogglePinned = useCallback(() => {
+    setLessonPinned((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(DESKTOP_OVERLAY_PINNED_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSaveCustomNote = useCallback(() => {
+    const trimmed = noteDraft.trim();
+    setCustomNote(trimmed);
+    setEditingNote(false);
+    try {
+      window.localStorage.setItem(DESKTOP_OVERLAY_CUSTOM_NOTE_KEY, trimmed);
+    } catch {
+      // ignore
+    }
+  }, [noteDraft]);
+
+  const activeSelfHero = selfHeroId ? heroById.get(selfHeroId) || null : null;
+  const displayedReflection =
+    customNote.trim() ||
+    (isEn ? snapshot?.reflectionEn : snapshot?.reflectionJa) ||
+    null;
+  const displayedReflectionSource = customNote.trim()
+    ? tx('カスタムメモ', 'Custom Note')
+    : (isEn ? snapshot?.reflectionSourceEn : snapshot?.reflectionSourceJa) || null;
+
+  const meterColor = (key: 'heal' | 'cc' | 'spirit' | 'weapon') => {
+    if (key === 'heal') return 'bg-dl-vitality';
+    if (key === 'cc') return 'bg-dl-amberLight';
+    if (key === 'spirit') return 'bg-dl-spirit';
+    return 'bg-dl-danger';
+  };
+
+  return (
+    <div className="h-screen w-screen p-1 select-none">
+      <div
+        style={{ opacity }}
+        className={`h-full w-full rounded-xl border bg-dl-bg/95 text-slate-100 shadow-2xl flex flex-col overflow-hidden transition-opacity duration-150 ${
+          overlayState.clickThrough ? 'border-dl-spirit/65' : 'border-dl-border'
+        }`}
+      >
+        {/* Drag Titlebar */}
+        <header
+          data-tauri-drag-region
+          className="flex items-center justify-between gap-2 px-3 py-2 bg-dl-panel border-b border-dl-border cursor-move shrink-0"
+        >
+          <div data-tauri-drag-region className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                overlayState.clickThrough ? 'bg-dl-spirit' : 'bg-dl-amber'
+              }`}
+            />
+            <span data-tauri-drag-region className="text-xs font-bold tracking-wide truncate">
+              DLAZ Overlay
+            </span>
+            {overlayState.clickThrough && (
+              <span className="px-1.5 py-0.5 rounded bg-dl-spirit/20 border border-dl-spirit/45 text-[10px] font-semibold text-dl-spirit shrink-0">
+                {tx('透過中', 'Locked')}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              title={tx('透明度', 'Opacity')}
+              onClick={() => setShowOpacitySlider((v) => !v)}
+              className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
+                showOpacitySlider ? 'text-dl-amberLight' : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              title={tx('クリック透過切替', 'Toggle Click-Through')}
+              onClick={handleToggleLock}
+              className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
+                overlayState.clickThrough
+                  ? 'text-dl-spirit'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              {overlayState.clickThrough ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Unlock className="w-3.5 h-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              title={tx('隠す', 'Hide')}
+              onClick={handleHide}
+              className="p-1 rounded text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Optional Opacity Bar */}
+        {showOpacitySlider && (
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-dl-card border-b border-dl-border text-[11px] shrink-0">
+            <span className="text-slate-400 shrink-0">{tx('透明度', 'Opacity')}</span>
+            <input
+              type="range"
+              min={40}
+              max={100}
+              value={Math.round(opacity * 100)}
+              onChange={(e) => handleOpacityChange(Number(e.target.value) / 100)}
+              className="flex-1 accent-dl-amber cursor-pointer"
+            />
+            <span className="font-mono tabular-nums text-slate-200 w-9 text-right">
+              {Math.round(opacity * 100)}%
+            </span>
+          </div>
+        )}
+
+        {/* 2-Tab Navigation */}
+        <div className="flex items-center border-b border-dl-border bg-dl-panel/60 text-xs shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('counter')}
+            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer ${
+              activeTab === 'counter'
+                ? 'border-dl-amber text-dl-amberLight'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {tx('カウンター', 'Counters')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('stats')}
+            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer ${
+              activeTab === 'stats'
+                ? 'border-dl-spirit text-dl-spirit'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {tx('戦績ミニ', 'Mini Stats')}
+          </button>
+        </div>
+
+        {/* Body */}
+        {activeTab === 'counter' ? (
+          <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
+            {/* Self Hero Filter Row */}
+            <div className="flex items-center gap-2 rounded-lg border border-dl-border bg-dl-panel px-2 py-1.5 shrink-0">
+              {activeSelfHero ? (
+                <HeroAvatar
+                  heroId={activeSelfHero.id}
+                  nameEn={activeSelfHero.en}
+                  imageUrl={activeSelfHero.imageUrl}
+                  sizeClass="w-6 h-6"
+                  textClass="text-[9px]"
+                />
+              ) : (
+                <span className="w-6 h-6 rounded-md bg-dl-card border border-dl-border flex items-center justify-center text-[10px] text-slate-400 shrink-0">
+                  ?
+                </span>
+              )}
+              <span className="text-[11px] text-slate-400 shrink-0">
+                {tx('自キャラ', 'You')}
+              </span>
+              <select
+                value={selfHeroId ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelfHeroTouched(true);
+                  setSelfHeroId(val ? Number(val) : null);
+                }}
+                className="flex-1 min-w-0 bg-dl-card border border-dl-border rounded px-1.5 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-dl-amber"
+              >
+                <option value="">{tx('未指定（全候補）', 'Any (All items)')}</option>
+                {allHeroes.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {isEn ? h.en : `${h.ja} (${h.en})`}
+                  </option>
+                ))}
+              </select>
+              {counterResult.selfRoleLabel && (
+                <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/40 text-[10px] font-semibold text-dl-amberLight shrink-0">
+                  {counterResult.selfRoleLabel}
+                </span>
+              )}
+            </div>
+
+            {/* Mode / View Switch / Clear */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap shrink-0">
+              <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('team')}
+                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    enemyMode === 'team'
+                      ? 'bg-dl-amber text-black'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tx('敵6人', 'Team 6')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('lane')}
+                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    enemyMode === 'lane'
+                      ? 'bg-dl-amber text-black'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tx('対面2', 'Lane 2')}
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setHeroViewMode('icon')}
+                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    heroViewMode === 'icon'
+                      ? 'bg-dl-card text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tx('アイコン', 'Icons')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroViewMode('name')}
+                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    heroViewMode === 'name'
+                      ? 'bg-dl-card text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tx('名前', 'Names')}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 ml-auto text-[11px]">
+                <span className="font-mono tabular-nums text-slate-400">
+                  {selectedEnemyIds.length}/{maxSelect}
+                </span>
+                {selectedEnemyIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEnemyIds([])}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    {tx('クリア', 'Clear')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Selected Enemy Chips */}
+            {selectedEnemyIds.length > 0 && (
+              <div className="flex flex-wrap gap-1 shrink-0">
+                {selectedEnemyIds.map((eid) => {
+                  const h = heroById.get(eid);
+                  if (!h) return null;
+                  return (
+                    <button
+                      key={eid}
+                      type="button"
+                      onClick={() => handleToggleEnemy(eid)}
+                      className="inline-flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full bg-dl-card border border-dl-border hover:border-dl-danger/60 text-[10.5px] text-slate-100 cursor-pointer transition"
+                    >
+                      <HeroAvatar
+                        heroId={h.id}
+                        nameEn={h.en}
+                        imageUrl={h.imageUrl}
+                        sizeClass="w-4 h-4"
+                        textClass="text-[8px]"
+                      />
+                      <span className="max-w-[72px] truncate">{isEn ? h.en : h.ja}</span>
+                      <X className="w-2.5 h-2.5 text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Search + Collapse Toggle */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={tx('敵を検索（例: ヘイズ / haze）', 'Search enemy hero...')}
+                  className="w-full pl-7 pr-6 py-1 rounded-md border border-dl-border bg-dl-panel text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-amber"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setGridCollapsed((v) => !v)}
+                className="px-2 py-1 rounded-md border border-dl-border bg-dl-panel hover:bg-dl-card text-[11px] text-slate-300 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+              >
+                {gridCollapsed ? (
+                  <>
+                    <ChevronDown className="w-3 h-3" />
+                    <span>{tx('ひらく', 'Show')}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp className="w-3 h-3" />
+                    <span>{tx('たたむ', 'Hide')}</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Hero Grid */}
+            {!gridCollapsed && (
+              <div className="max-h-[126px] overflow-y-auto pr-0.5 shrink-0">
+                {filteredHeroes.length === 0 ? (
+                  <p className="text-center text-[11px] text-slate-500 py-3">
+                    {tx('該当するヒーローがいません', 'No matching heroes')}
+                  </p>
+                ) : heroViewMode === 'icon' ? (
+                  <div className="grid grid-cols-6 gap-1">
+                    {filteredHeroes.map((h) => {
+                      const active = selectedEnemyIds.includes(h.id);
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          title={isEn ? h.en : `${h.ja} (${h.en})`}
+                          onClick={() => handleToggleEnemy(h.id)}
+                          className={`flex flex-col items-center rounded-lg border py-1 px-0.5 cursor-pointer transition ${
+                            active
+                              ? 'border-dl-amber bg-dl-amber/20 text-white'
+                              : 'border-dl-border/70 bg-dl-panel/80 hover:bg-dl-card text-slate-300'
+                          }`}
+                        >
+                          <HeroAvatar
+                            heroId={h.id}
+                            nameEn={h.en}
+                            imageUrl={h.imageUrl}
+                            sizeClass="w-7 h-7"
+                            textClass="text-[10px]"
+                          />
+                          <span className="text-[9.5px] leading-tight mt-0.5 w-full truncate text-center">
+                            {isEn ? h.en.split(' ')[0] : h.ja.slice(0, 4)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-1">
+                    {filteredHeroes.map((h) => {
+                      const active = selectedEnemyIds.includes(h.id);
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          title={isEn ? h.en : `${h.ja} (${h.en})`}
+                          onClick={() => handleToggleEnemy(h.id)}
+                          className={`px-1.5 py-1.5 rounded-md border text-[10.5px] truncate cursor-pointer transition ${
+                            active
+                              ? 'border-dl-amber bg-dl-amber text-black font-bold'
+                              : 'border-dl-border bg-dl-panel hover:bg-dl-card text-slate-200'
+                          }`}
+                        >
+                          {isEn ? h.en : h.ja}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Danger Mini Meter */}
+            <div className="rounded-lg border border-dl-border bg-dl-panel px-2.5 py-1.5 space-y-1 shrink-0">
+              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="text-slate-400">{tx('敵構成の危険度', 'Threat Meter')}</span>
+                <span className="font-semibold text-dl-amberLight truncate">
+                  {counterResult.dangerMeter.summaryLabel}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {counterResult.dangerMeter.axes.map((axis) => (
+                  <div key={axis.key}>
+                    <div className="flex items-center justify-between text-[10px] mb-0.5">
+                      <span className="text-slate-400 truncate">{axis.label}</span>
+                      <span className="font-mono tabular-nums text-slate-200">{axis.count}</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-dl-bg border border-dl-border/70 overflow-hidden">
+                      <div
+                        style={{ width: `${axis.pct}%` }}
+                        className={`h-full rounded-full transition-all duration-200 ${meterColor(axis.key)}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Counter Recommendations */}
+            <div className="flex-1 min-h-0 flex flex-col border-t border-dl-border pt-1.5 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 mb-1.5 shrink-0">
+                <span className="text-[11px] font-bold text-slate-100">
+                  {tx('おすすめカウンター', 'Recommended Counters')}
+                </span>
+                {selectedEnemyIds.length > 0 && (
+                  <span className="text-[10px] text-slate-400 truncate">
+                    {counterResult.excludedCount > 0
+                      ? tx(
+                          `非適合 ${counterResult.excludedCount}件を除外`,
+                          `${counterResult.excludedCount} incompatible hidden`
+                        )
+                      : tx('全件適合', 'All compatible')}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-1.5">
+                {selectedEnemyIds.length === 0 ? (
+                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 leading-relaxed">
+                    {tx(
+                      '上のグリッドから敵ヒーローを選ぶと、自キャラに適合するカウンターアイテムが優先度順に表示されます。',
+                      'Pick enemy heroes above to see prioritized counter items tailored to your hero.'
+                    )}
+                  </div>
+                ) : counterResult.recommendations.length === 0 ? (
+                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400">
+                    {tx(
+                      '条件に一致する適合アイテムが見つかりませんでした。',
+                      'No compatible counter items matched this selection.'
+                    )}
+                  </div>
+                ) : (
+                  counterResult.recommendations.map((item, idx) => (
+                    <div
+                      key={item.enName}
+                      title={item.reason}
+                      className="rounded-lg border border-dl-border bg-dl-panel px-2 py-1.5 flex items-start gap-2"
+                    >
+                      <ItemAvatar
+                        name={item.name}
+                        category={item.category}
+                        imageUrl={item.imageUrl}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <span className="font-bold text-[11.5px] text-slate-100 truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="font-mono tabular-nums text-[10px] text-dl-amberLight shrink-0">
+                            {item.cost.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <span className="px-1.5 py-0.2 rounded bg-dl-card border border-dl-border/70 text-[9.5px] text-slate-200">
+                            {item.typeLabel}
+                          </span>
+                          <span className="text-[10px] text-slate-400 truncate">
+                            {tx('対象:', 'vs')} {item.matchedEnemyNames.join(', ')}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                          {item.reason}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Mini Stats Tab */
+          <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2.5 text-xs">
+            {/* Pinned 1-line Reflection */}
+            <div className="rounded-lg border border-dl-amber/40 bg-dl-panel p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-dl-amberLight">
+                  <Pin className="w-3 h-3" />
+                  <span>{tx('直近試合の反省メモ', '1-Line Focus Note')}</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteDraft(customNote || displayedReflection || '');
+                      setEditingNote((v) => !v);
+                    }}
+                    className="p-1 rounded hover:bg-dl-card text-slate-400 hover:text-white cursor-pointer"
+                    title={tx('編集', 'Edit')}
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleTogglePinned}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer border ${
+                      lessonPinned
+                        ? 'bg-dl-amber/20 border-dl-amber/45 text-dl-amberLight'
+                        : 'bg-dl-card border-dl-border text-slate-400'
+                    }`}
+                  >
+                    {lessonPinned ? tx('ピン中', 'Pinned') : tx('ピン留め', 'Pin')}
+                  </button>
+                </div>
+              </div>
+
+              {editingNote ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    placeholder={tx(
+                      '次の試合で意識することを1行メモ（空で自動に戻す）',
+                      'One-line reminder (leave empty for auto diagnosis)'
+                    )}
+                    className="w-full px-2 py-1 rounded bg-dl-card border border-dl-border text-[11px] text-slate-100 focus:outline-none focus:border-dl-amber"
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingNote(false)}
+                      className="px-2 py-0.5 rounded text-[10.5px] text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      {tx('キャンセル', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveCustomNote}
+                      className="px-2 py-0.5 rounded bg-dl-amber text-black text-[10.5px] font-bold cursor-pointer"
+                    >
+                      {tx('保存', 'Save')}
+                    </button>
+                  </div>
+                </div>
+              ) : lessonPinned ? (
+                <>
+                  <p className="text-[11.5px] text-slate-100 leading-snug">
+                    {displayedReflection ||
+                      tx(
+                        '試合データを取得すると、次試合の意識ポイントがここに表示されます。',
+                        'Load matches in the main app to show your next-match focus note here.'
+                      )}
+                  </p>
+                  {displayedReflectionSource && (
+                    <div className="text-[10px] text-slate-400">{displayedReflectionSource}</div>
+                  )}
+                </>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  {tx('メモは非表示中です（「ピン留め」で再表示）', 'Note hidden (click Pin to show)')}
+                </p>
+              )}
+            </div>
+
+            {/* Today Summary */}
+            <div className="grid grid-cols-3 gap-1.5 text-center">
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-2">
+                <div className="text-[10px] text-slate-400">{tx('今日', 'Today')}</div>
+                <div className="font-mono font-bold tabular-nums text-sm text-slate-100 mt-0.5">
+                  {snapshot ? `${snapshot.todayWins}W-${snapshot.todayLosses}L` : '0W-0L'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-2">
+                <div className="text-[10px] text-slate-400">{tx('勝率', 'Win Rate')}</div>
+                <div className="font-mono font-bold tabular-nums text-sm text-dl-vitality mt-0.5">
+                  {snapshot?.todayWinRatePct !== null && snapshot?.todayWinRatePct !== undefined
+                    ? `${snapshot.todayWinRatePct}%`
+                    : '—'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-2">
+                <div className="text-[10px] text-slate-400">{tx('連勝/連敗', 'Streak')}</div>
+                <div
+                  className={`font-mono font-bold tabular-nums text-sm mt-0.5 ${
+                    snapshot?.streakType === 'win'
+                      ? 'text-dl-vitality'
+                      : snapshot?.streakType === 'loss'
+                        ? 'text-dl-danger'
+                        : 'text-slate-300'
+                  }`}
+                >
+                  {snapshot && snapshot.streakCount > 0
+                    ? snapshot.streakType === 'win'
+                      ? tx(`${snapshot.streakCount}連勝`, `${snapshot.streakCount}W`)
+                      : tx(`${snapshot.streakCount}連敗`, `${snapshot.streakCount}L`)
+                    : '—'}
+                </div>
+              </div>
+            </div>
+
+            {/* Latest Match Card */}
+            {snapshot?.latestMatch ? (
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-200">
+                    {tx('直近試合', 'Latest Match')}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      snapshot.latestMatch.result === 'Win'
+                        ? 'bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40'
+                        : 'bg-dl-danger/20 text-dl-danger border border-dl-danger/40'
+                    }`}
+                  >
+                    {snapshot.latestMatch.result === 'Win' ? 'WIN' : 'LOSS'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <HeroAvatar
+                    heroId={snapshot.latestMatch.heroId || 0}
+                    nameEn={snapshot.latestMatch.heroNameEn}
+                    imageUrl={
+                      snapshot.latestMatch.heroImageUrl ||
+                      (snapshot.latestMatch.heroId
+                        ? heroImageMap[snapshot.latestMatch.heroId]
+                        : undefined)
+                    }
+                    sizeClass="w-8 h-8"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12px] font-bold text-slate-100 truncate">
+                      {isEn ? snapshot.latestMatch.heroNameEn : snapshot.latestMatch.heroNameJa}
+                    </div>
+                    <div className="text-[10.5px] text-slate-400 font-mono">
+                      {snapshot.latestMatch.durationMin}m • {snapshot.latestMatch.kills}/
+                      {snapshot.latestMatch.deaths}/{snapshot.latestMatch.assists}
+                    </div>
+                  </div>
+                </div>
+
+                {(isEn ? snapshot.latestMatch.titlesEn : snapshot.latestMatch.titlesJa).length >
+                  0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {(isEn ? snapshot.latestMatch.titlesEn : snapshot.latestMatch.titlesJa).map(
+                      (label) => (
+                        <span
+                          key={label}
+                          className="px-2 py-0.5 rounded-full bg-dl-card border border-dl-border text-[10px] text-slate-200"
+                        >
+                          {label}
+                        </span>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-3 text-[11px] text-slate-400 leading-relaxed">
+                {tx(
+                  'まだ戦績データが同期されていません。メイン画面で試合を読み込むと自動で反映されます。',
+                  'No matches synced yet. Load your match history in the main window to sync automatically.'
+                )}
+              </div>
+            )}
+
+            {isDesktop && (
+              <button
+                type="button"
+                onClick={() => void showMainWindow()}
+                className="w-full py-2 rounded-lg bg-dl-card border border-dl-border hover:border-dl-spirit text-[11.5px] font-semibold text-slate-200 hover:text-dl-spirit transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>{tx('メイン画面を開く', 'Open Main Window')}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Footer Hotkey Hint */}
+        <footer className="px-3 py-1 bg-dl-panel/80 border-t border-dl-border flex items-center justify-between text-[10px] text-slate-400 font-mono shrink-0">
+          <span className="truncate">
+            {overlayState.toggleShortcut || '—'} {tx('表示', 'Show')} ·{' '}
+            {overlayState.lockShortcut || '—'} {tx('透過', 'Lock')}
+          </span>
+          <span className="text-emerald-400 shrink-0">VAC Safe</span>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -51,23 +51,38 @@ import {
 } from './utils/deadlockApi';
 import { computeMatchTitles } from './utils/awards';
 import {
+  DEFAULT_OVERLAY_STATE,
   DESKTOP_APP_VERSION,
   DESKTOP_AUTO_UPDATE_KEY,
   DESKTOP_AUTO_WATCH_KEY,
   DESKTOP_MINIMIZE_TO_TRAY_KEY,
+  DESKTOP_OVERLAY_LOCK_KEY,
+  DESKTOP_OVERLAY_TOGGLE_KEY,
   detectLocalSteamAccounts,
   getDesktopAppVersion,
+  getOverlayState,
   installDesktopUpdate,
   isTauriDesktop,
   listenNotificationOpenMatch,
+  listenOverlayStateChanged,
   listenTrayCheckUpdate,
   listenTrayRefresh,
   listenUpdateDownloadProgress,
+  resetOverlayPosition,
   sendDesktopNotification,
   setDesktopMinimizeToTray,
+  setOverlayClickThrough,
+  setOverlayShortcuts,
+  syncOverlaySnapshot,
+  toggleOverlayVisible,
   type DetectedSteamAccount,
+  type OverlayState,
   type UpdateDownloadProgress,
 } from './utils/desktopBridge';
+import {
+  buildOverlaySnapshot,
+  saveOverlaySnapshotToStorage,
+} from './utils/overlaySnapshot';
 import {
   checkForDesktopUpdate,
   type DesktopUpdateInfo,
@@ -226,6 +241,7 @@ export default function App() {
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
   const [showAwardNotice, setShowAwardNotice] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     try {
@@ -1700,7 +1716,62 @@ export default function App() {
     handleCheckForDesktopUpdateRef.current = handleCheckForDesktopUpdate;
   }, [handleCheckForDesktopUpdate]);
 
-  // Desktop startup: sync tray preference, fetch app version, auto-detect Steam, listen for tray/notif/update events
+  const handleToggleOverlay = useCallback(() => {
+    void toggleOverlayVisible().then((st) => setOverlayState(st));
+  }, []);
+
+  const handleToggleOverlayLock = useCallback(() => {
+    void setOverlayClickThrough(!overlayState.clickThrough).then((st) => setOverlayState(st));
+  }, [overlayState.clickThrough]);
+
+  const handleSaveOverlayHotkeys = useCallback(
+    async (toggleShortcut: string, lockShortcut: string) => {
+      const nextState = await setOverlayShortcuts(toggleShortcut, lockShortcut);
+      setOverlayState(nextState);
+      try {
+        window.localStorage.setItem(DESKTOP_OVERLAY_TOGGLE_KEY, nextState.toggleShortcut);
+        window.localStorage.setItem(DESKTOP_OVERLAY_LOCK_KEY, nextState.lockShortcut);
+      } catch {
+        // ignore storage errors
+      }
+      if (nextState.shortcutsError) {
+        showToast(
+          tx('一部のホットキーが競合しています', 'Shortcut Conflict Detected'),
+          nextState.shortcutsError,
+          true
+        );
+      } else {
+        showToast(
+          tx('ホットキーを保存しました', 'Hotkeys Saved'),
+          tx(
+            `表示: ${nextState.toggleShortcut || '無効'} / 透過: ${nextState.lockShortcut || '無効'}`,
+            `Show: ${nextState.toggleShortcut || 'Disabled'} / Lock: ${nextState.lockShortcut || 'Disabled'}`
+          )
+        );
+      }
+    },
+    [showToast, tx]
+  );
+
+  const handleResetOverlayPosition = useCallback(() => {
+    void resetOverlayPosition().then((st) => setOverlayState(st));
+  }, []);
+
+  // Keep overlay snapshot synced with latest matches, today W/L, streak, and 1-line reflection
+  useEffect(() => {
+    const snapshot = buildOverlaySnapshot({
+      matches,
+      matchRosters,
+      heroStatsMap,
+      heroImageMap,
+    });
+    saveOverlaySnapshotToStorage(snapshot);
+    if (isDesktop) {
+      void syncOverlaySnapshot(JSON.stringify(snapshot));
+    }
+  }, [matches, matchRosters, heroStatsMap, heroImageMap, isDesktop]);
+
+  // Desktop startup: sync tray preference, fetch app version, auto-detect Steam, listen for tray/notif/update/overlay events
   useEffect(() => {
     if (!isDesktop) return;
     void setDesktopMinimizeToTray(minimizeToTray);
@@ -1717,7 +1788,42 @@ export default function App() {
     let unlistenTrayUpdate: (() => void) | null = null;
     let unlistenNotif: (() => void) | null = null;
     let unlistenProgress: (() => void) | null = null;
+    let unlistenOverlay: (() => void) | null = null;
     let disposed = false;
+
+    try {
+      const savedToggle = window.localStorage.getItem(DESKTOP_OVERLAY_TOGGLE_KEY);
+      const savedLock = window.localStorage.getItem(DESKTOP_OVERLAY_LOCK_KEY);
+      if (savedToggle !== null || savedLock !== null) {
+        void setOverlayShortcuts(
+          savedToggle ?? DEFAULT_OVERLAY_STATE.toggleShortcut,
+          savedLock ?? DEFAULT_OVERLAY_STATE.lockShortcut
+        )
+          .then((st) => {
+            if (!disposed) setOverlayState(st);
+          })
+          .catch(() => {
+            void getOverlayState().then((st) => {
+              if (!disposed) setOverlayState(st);
+            });
+          });
+      } else {
+        void getOverlayState().then((st) => {
+          if (!disposed) setOverlayState(st);
+        });
+      }
+    } catch {
+      void getOverlayState().then((st) => {
+        if (!disposed) setOverlayState(st);
+      });
+    }
+
+    void listenOverlayStateChanged((st) => {
+      if (!disposed) setOverlayState(st);
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenOverlay = fn;
+    });
 
     void listenTrayRefresh(() => {
       if (accountIdRef.current.trim()) {
@@ -1764,6 +1870,7 @@ export default function App() {
       if (unlistenTrayUpdate) unlistenTrayUpdate();
       if (unlistenNotif) unlistenNotif();
       if (unlistenProgress) unlistenProgress();
+      if (unlistenOverlay) unlistenOverlay();
     };
     // Run once on desktop startup
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2246,6 +2353,11 @@ export default function App() {
                 updateError={updateError}
                 isCheckingLatest={isCheckingLatest}
                 lastWatchCheckLabel={lastWatchCheckLabel}
+                overlayState={overlayState}
+                onToggleOverlay={handleToggleOverlay}
+                onToggleOverlayLock={handleToggleOverlayLock}
+                onSaveOverlayHotkeys={handleSaveOverlayHotkeys}
+                onResetOverlayPosition={handleResetOverlayPosition}
                 onRedetectSteam={() =>
                   void handleDetectSteamAccounts({ autoFetchIfEmpty: false, notify: true })
                 }

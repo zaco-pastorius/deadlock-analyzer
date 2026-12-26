@@ -50,3 +50,10 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+html.overlay-window,
+body.overlay-window,
+body.overlay-window #root {
+  background: transparent !important;
+  overflow: hidden;
+}

@@ -20,6 +20,25 @@
         "minHeight": 640,
         "resizable": true,
         "center": true
+      },
+      {
+        "label": "overlay",
+        "title": "DLAZ Overlay",
+        "url": "index.html?overlay=1",
+        "width": 392,
+        "height": 640,
+        "minWidth": 328,
+        "minHeight": 360,
+        "resizable": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "shadow": false,
+        "x": 24,
+        "y": 48
       }
     ],
     "security": {

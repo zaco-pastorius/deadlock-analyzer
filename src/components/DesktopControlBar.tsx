@@ -1,16 +1,26 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Download,
   ExternalLink,
+  Keyboard,
+  Layers,
+  Lock,
   Monitor,
   Pin,
   RefreshCw,
+  RotateCcw,
   SearchCheck,
   Sparkles,
+  Unlock,
   UserCheck,
 } from 'lucide-react';
-import type { DetectedSteamAccount, UpdateDownloadProgress } from '../utils/desktopBridge';
+import {
+  formatKeyboardEventToShortcut,
+  type DetectedSteamAccount,
+  type OverlayState,
+  type UpdateDownloadProgress,
+} from '../utils/desktopBridge';
 import type { DesktopUpdateInfo } from '../utils/desktopUpdate';
 import { useI18n } from '../i18n';
 
@@ -37,6 +47,11 @@ interface DesktopControlBarProps {
   updateError: string | null;
   isCheckingLatest: boolean;
   lastWatchCheckLabel: string | null;
+  overlayState: OverlayState;
+  onToggleOverlay: () => void;
+  onToggleOverlayLock: () => void;
+  onSaveOverlayHotkeys: (toggleShortcut: string, lockShortcut: string) => Promise<void>;
+  onResetOverlayPosition: () => void;
   onRedetectSteam: () => void;
   onSelectSteamAccount: (account: DetectedSteamAccount) => void;
   onToggleAutoWatch: (enabled: boolean) => void;
@@ -67,6 +82,11 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   updateError,
   isCheckingLatest,
   lastWatchCheckLabel,
+  overlayState,
+  onToggleOverlay,
+  onToggleOverlayLock,
+  onSaveOverlayHotkeys,
+  onResetOverlayPosition,
   onRedetectSteam,
   onSelectSteamAccount,
   onToggleAutoWatch,
@@ -81,6 +101,53 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   const isBusyUpdating = updateStatus === 'downloading' || updateStatus === 'installing';
   const isCheckingUpdate = updateStatus === 'checking';
   const updateSizeLabel = availableUpdate ? formatMb(availableUpdate.assetSize) : '';
+
+  const [showHotkeySettings, setShowHotkeySettings] = useState(false);
+  const [toggleDraft, setToggleDraft] = useState(overlayState.toggleShortcut);
+  const [lockDraft, setLockDraft] = useState(overlayState.lockShortcut);
+  const [isSavingHotkeys, setIsSavingHotkeys] = useState(false);
+  const [hotkeyFormError, setHotkeyFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setToggleDraft(overlayState.toggleShortcut);
+    setLockDraft(overlayState.lockShortcut);
+  }, [overlayState.toggleShortcut, overlayState.lockShortcut]);
+
+  const handleShortcutKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    setter: (val: string) => void
+  ) => {
+    if (e.key === 'Tab') return;
+    e.preventDefault();
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      setter('');
+      return;
+    }
+    const combo = formatKeyboardEventToShortcut({
+      key: e.key,
+      code: e.code,
+      ctrlKey: e.ctrlKey,
+      altKey: e.altKey,
+      shiftKey: e.shiftKey,
+      metaKey: e.metaKey,
+    });
+    if (combo) {
+      setter(combo);
+      setHotkeyFormError(null);
+    }
+  };
+
+  const handleSaveHotkeysClick = async () => {
+    setIsSavingHotkeys(true);
+    setHotkeyFormError(null);
+    try {
+      await onSaveOverlayHotkeys(toggleDraft, lockDraft);
+    } catch (err) {
+      setHotkeyFormError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsSavingHotkeys(false);
+    }
+  };
 
   return (
     <section
@@ -101,6 +168,37 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            id="btn-desktop-toggle-overlay"
+            type="button"
+            onClick={onToggleOverlay}
+            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+              overlayState.visible
+                ? 'bg-dl-amber border-dl-amber text-black hover:bg-dl-amberLight'
+                : 'bg-dl-card border-dl-border text-slate-200 hover:border-dl-amber hover:text-dl-amberLight'
+            }`}
+          >
+            <Layers className="w-3 h-3 shrink-0" />
+            <span>
+              {overlayState.visible
+                ? tx('オーバーレイ表示中', 'Overlay On')
+                : tx('オーバーレイ', 'Overlay')}
+            </span>
+          </button>
+          <button
+            id="btn-desktop-overlay-hotkeys"
+            type="button"
+            onClick={() => setShowHotkeySettings((v) => !v)}
+            className={`px-2 py-1 rounded-md border text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+              showHotkeySettings || overlayState.shortcutsError
+                ? 'bg-dl-spirit/20 border-dl-spirit/60 text-dl-spirit'
+                : 'bg-dl-card border-dl-border text-slate-200 hover:border-dl-spirit hover:text-dl-spirit'
+            }`}
+            title={tx('オーバーレイのホットキー設定', 'Overlay Hotkey Settings')}
+          >
+            <Keyboard className="w-3 h-3 shrink-0" />
+            <span>{tx('ホットキー', 'Hotkeys')}</span>
+          </button>
           <button
             id="btn-desktop-check-update"
             type="button"
@@ -148,6 +246,91 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Overlay Hotkey & Controls Drawer */}
+      {showHotkeySettings && (
+        <div
+          id="desktop-overlay-settings"
+          className="rounded-lg border border-dl-border bg-dl-card/90 px-3.5 py-2.5 space-y-2 text-[11px]"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5 text-slate-300">
+              <span className="whitespace-nowrap">{tx('表示/非表示:', 'Show/Hide:')}</span>
+              <input
+                type="text"
+                readOnly
+                value={toggleDraft}
+                placeholder={tx('キーを押して設定', 'Press key combo')}
+                onKeyDown={(e) => handleShortcutKeyDown(e, setToggleDraft)}
+                className="w-36 px-2 py-1 rounded bg-dl-panel border border-dl-border font-mono text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-amber cursor-pointer"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-300">
+              <span className="whitespace-nowrap">{tx('透過ロック:', 'Click-Through:')}</span>
+              <input
+                type="text"
+                readOnly
+                value={lockDraft}
+                placeholder={tx('キーを押して設定', 'Press key combo')}
+                onKeyDown={(e) => handleShortcutKeyDown(e, setLockDraft)}
+                className="w-36 px-2 py-1 rounded bg-dl-panel border border-dl-border font-mono text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-spirit cursor-pointer"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+              <button
+                type="button"
+                onClick={onToggleOverlayLock}
+                className={`px-2 py-1 rounded-md border font-semibold inline-flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
+                  overlayState.clickThrough
+                    ? 'bg-dl-spirit/20 border-dl-spirit text-dl-spirit'
+                    : 'bg-dl-panel border-dl-border text-slate-200 hover:border-dl-spirit'
+                }`}
+              >
+                {overlayState.clickThrough ? (
+                  <Lock className="w-3 h-3" />
+                ) : (
+                  <Unlock className="w-3 h-3" />
+                )}
+                <span>
+                  {overlayState.clickThrough
+                    ? tx('ロック解除', 'Unlock')
+                    : tx('透過ロック', 'Lock')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={onResetOverlayPosition}
+                className="px-2 py-1 rounded-md bg-dl-panel border border-dl-border text-slate-200 hover:border-dl-amber inline-flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>{tx('位置リセット', 'Reset Pos')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSavingHotkeys}
+                onClick={() => void handleSaveHotkeysClick()}
+                className="px-3 py-1 rounded-md bg-dl-amber hover:bg-dl-amberLight text-black font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                {isSavingHotkeys ? tx('保存中...', 'Saving...') : tx('保存', 'Save')}
+              </button>
+            </div>
+          </div>
+
+          <p className="text-[10.5px] text-slate-400">
+            {tx(
+              '※ 入力欄をクリックして希望のキー組み合わせを押してください（Backspace / Delete で無効化）。他のアプリと競合する場合は別キーへ変更できます。',
+              '* Click an input and press a key combo (Backspace/Delete disables it). Change keys if they conflict with another app.'
+            )}
+          </p>
+
+          {(hotkeyFormError || overlayState.shortcutsError) && (
+            <p className="text-[11px] text-dl-danger font-semibold">
+              {hotkeyFormError || overlayState.shortcutsError}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Update Notification Banner */}
       {(availableUpdate || isBusyUpdating || (updateStatus === 'error' && updateError)) && (

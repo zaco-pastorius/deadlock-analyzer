@@ -1,0 +1,209 @@
+#[cfg(not(test_standalone))]
+use serde::Serialize;
+
+pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Alt+Shift+O";
+pub const DEFAULT_LOCK_SHORTCUT: &str = "Alt+Shift+L";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test_standalone), derive(Serialize))]
+#[cfg_attr(not(test_standalone), serde(rename_all = "camelCase"))]
+pub struct OverlayStatePayload {
+    pub visible: bool,
+    pub click_through: bool,
+    pub toggle_shortcut: String,
+    pub lock_shortcut: String,
+    pub shortcuts_error: Option<String>,
+}
+
+impl Default for OverlayStatePayload {
+    fn default() -> Self {
+        Self {
+            visible: false,
+            click_through: false,
+            toggle_shortcut: DEFAULT_TOGGLE_SHORTCUT.to_string(),
+            lock_shortcut: DEFAULT_LOCK_SHORTCUT.to_string(),
+            shortcuts_error: None,
+        }
+    }
+}
+
+fn canonical_modifier(token: &str) -> Option<(usize, &'static str)> {
+    match token.to_ascii_lowercase().as_str() {
+        "ctrl" | "control" => Some((0, "Control")),
+        "alt" | "option" => Some((1, "Alt")),
+        "shift" => Some((2, "Shift")),
+        "super" | "win" | "meta" | "cmd" | "command" => Some((3, "Super")),
+        "cmdorctrl" | "commandorcontrol" => Some((4, "CommandOrControl")),
+        _ => None,
+    }
+}
+
+fn canonical_key(token: &str) -> Option<String> {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+
+    // Single ASCII letter A-Z
+    if lower.len() == 1 {
+        let ch = lower.chars().next()?;
+        if ch.is_ascii_alphabetic() {
+            return Some(ch.to_ascii_uppercase().to_string());
+        }
+        if ch.is_ascii_digit() {
+            return Some(ch.to_string());
+        }
+    }
+
+    // Function keys F1-F24
+    if let Some(rest) = lower.strip_prefix('f') {
+        if let Ok(num) = rest.parse::<u8>() {
+            if (1..=24).contains(&num) {
+                return Some(format!("F{num}"));
+            }
+        }
+    }
+
+    // Numpad0-Numpad9
+    if let Some(rest) = lower.strip_prefix("numpad") {
+        if rest.len() == 1 && rest.chars().all(|c| c.is_ascii_digit()) {
+            return Some(format!("Numpad{rest}"));
+        }
+    }
+
+    // Optional KeyX / DigitX compatibility
+    if let Some(rest) = lower.strip_prefix("key") {
+        if rest.len() == 1 && rest.chars().all(|c| c.is_ascii_alphabetic()) {
+            return Some(rest.to_ascii_uppercase());
+        }
+    }
+    if let Some(rest) = lower.strip_prefix("digit") {
+        if rest.len() == 1 && rest.chars().all(|c| c.is_ascii_digit()) {
+            return Some(rest.to_string());
+        }
+    }
+
+    let mapped = match lower.as_str() {
+        "space" => "Space",
+        "tab" => "Tab",
+        "escape" | "esc" => "Escape",
+        "insert" | "ins" => "Insert",
+        "delete" | "del" => "Delete",
+        "home" => "Home",
+        "end" => "End",
+        "pageup" | "pgup" => "PageUp",
+        "pagedown" | "pgdn" => "PageDown",
+        "up" | "arrowup" => "Up",
+        "down" | "arrowdown" => "Down",
+        "left" | "arrowleft" => "Left",
+        "right" | "arrowright" => "Right",
+        "minus" => "Minus",
+        "equal" => "Equal",
+        "bracketleft" => "BracketLeft",
+        "bracketright" => "BracketRight",
+        "backslash" => "Backslash",
+        "semicolon" => "Semicolon",
+        "quote" => "Quote",
+        "comma" => "Comma",
+        "period" => "Period",
+        "slash" => "Slash",
+        "backquote" => "Backquote",
+        _ => return None,
+    };
+
+    Some(mapped.to_string())
+}
+
+/// Validates and canonicalizes a global shortcut string (empty string = disabled).
+pub fn normalize_shortcut(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+
+    let mut modifiers: [Option<&'static str>; 5] = [None; 5];
+    let mut main_key: Option<String> = None;
+
+    for part in trimmed.split('+') {
+        let token = part.trim();
+        if token.is_empty() {
+            return Err(format!("Invalid shortcut syntax: '{trimmed}'"));
+        }
+
+        if let Some((idx, canon)) = canonical_modifier(token) {
+            if modifiers[idx].is_some() {
+                return Err(format!("Duplicate modifier '{canon}' in shortcut '{trimmed}'"));
+            }
+            modifiers[idx] = Some(canon);
+            continue;
+        }
+
+        let key = canonical_key(token)
+            .ok_or_else(|| format!("Unsupported key '{token}' in shortcut '{trimmed}'"))?;
+        if main_key.is_some() {
+            return Err(format!("Shortcut '{trimmed}' must contain only one main key"));
+        }
+        main_key = Some(key);
+    }
+
+    let key = main_key
+        .ok_or_else(|| format!("Shortcut '{trimmed}' must include a non-modifier key"))?;
+
+    let mut parts: Vec<String> = Vec::new();
+    for m in modifiers.iter().flatten() {
+        parts.push((*m).to_string());
+    }
+    parts.push(key);
+
+    Ok(parts.join("+"))
+}
+
+/// Validates both overlay shortcuts and ensures they do not collide with each other.
+pub fn validate_shortcut_pair(toggle_raw: &str, lock_raw: &str) -> Result<(String, String), String> {
+    let toggle = normalize_shortcut(toggle_raw)?;
+    let lock = normalize_shortcut(lock_raw)?;
+
+    if !toggle.is_empty() && !lock.is_empty() && toggle.eq_ignore_ascii_case(&lock) {
+        return Err("Toggle and lock shortcuts must be different".to_string());
+    }
+
+    Ok((toggle, lock))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_modifiers_and_keys() {
+        assert_eq!(normalize_shortcut("shift+ctrl+o").unwrap(), "Control+Shift+O");
+        assert_eq!(normalize_shortcut("option+shift+KeyL").unwrap(), "Alt+Shift+L");
+        assert_eq!(normalize_shortcut("  F7  ").unwrap(), "F7");
+        assert_eq!(normalize_shortcut("cmdorctrl+numpad1").unwrap(), "CommandOrControl+Numpad1");
+    }
+
+    #[test]
+    fn allows_empty_to_disable_shortcut() {
+        assert_eq!(normalize_shortcut("").unwrap(), "");
+        assert_eq!(normalize_shortcut("   ").unwrap(), "");
+    }
+
+    #[test]
+    fn rejects_invalid_shortcuts() {
+        assert!(normalize_shortcut("Ctrl+Shift").is_err());
+        assert!(normalize_shortcut("Ctrl+Ctrl+O").is_err());
+        assert!(normalize_shortcut("Ctrl+O+P").is_err());
+        assert!(normalize_shortcut("Alt++O").is_err());
+        assert!(normalize_shortcut("Ctrl+UnsupportedKey").is_err());
+    }
+
+    #[test]
+    fn validates_shortcut_pair_collision() {
+        let (t, l) = validate_shortcut_pair("alt+shift+o", "alt+shift+l").unwrap();
+        assert_eq!(t, "Alt+Shift+O");
+        assert_eq!(l, "Alt+Shift+L");
+        assert!(validate_shortcut_pair("Alt+Shift+O", "shift+alt+o").is_err());
+        assert_eq!(validate_shortcut_pair("", "").unwrap(), (String::new(), String::new()));
+    }
+}

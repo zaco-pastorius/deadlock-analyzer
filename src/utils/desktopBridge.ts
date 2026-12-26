@@ -14,6 +14,22 @@ export const DESKTOP_APP_VERSION = '1.2.0';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
+export const DESKTOP_OVERLAY_OPACITY_KEY = 'deadlock_overlay_opacity_v1';
+export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
+export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
+export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
+export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
+
+export const DEFAULT_OVERLAY_TOGGLE_SHORTCUT = 'Alt+Shift+O';
+export const DEFAULT_OVERLAY_LOCK_SHORTCUT = 'Alt+Shift+L';
+
+export interface OverlayState {
+  visible: boolean;
+  clickThrough: boolean;
+  toggleShortcut: string;
+  lockShortcut: string;
+  shortcutsError: string | null;
+}
 
 export interface UpdateDownloadProgress {
   downloaded: number;
@@ -176,4 +192,208 @@ export async function listenNotificationOpenMatch(
   } catch {
     return () => {};
   }
+}
+
+export const DEFAULT_OVERLAY_STATE: OverlayState = {
+  visible: false,
+  clickThrough: false,
+  toggleShortcut: DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
+  lockShortcut: DEFAULT_OVERLAY_LOCK_SHORTCUT,
+  shortcutsError: null,
+};
+
+export async function showMainWindow(): Promise<void> {
+  if (!isTauriDesktop()) return;
+  try {
+    await invoke('show_main_window');
+  } catch {
+    // ignore
+  }
+}
+
+export async function getOverlayState(): Promise<OverlayState> {
+  if (!isTauriDesktop()) return DEFAULT_OVERLAY_STATE;
+  try {
+    return await invoke<OverlayState>('get_overlay_state');
+  } catch {
+    return DEFAULT_OVERLAY_STATE;
+  }
+}
+
+export async function setOverlayVisible(visible: boolean): Promise<OverlayState> {
+  if (!isTauriDesktop()) return { ...DEFAULT_OVERLAY_STATE, visible };
+  try {
+    return await invoke<OverlayState>('set_overlay_visible', { visible });
+  } catch {
+    return DEFAULT_OVERLAY_STATE;
+  }
+}
+
+export async function toggleOverlayVisible(): Promise<OverlayState> {
+  if (!isTauriDesktop()) return DEFAULT_OVERLAY_STATE;
+  try {
+    return await invoke<OverlayState>('toggle_overlay_visible');
+  } catch {
+    return DEFAULT_OVERLAY_STATE;
+  }
+}
+
+export async function setOverlayClickThrough(locked: boolean): Promise<OverlayState> {
+  if (!isTauriDesktop()) return { ...DEFAULT_OVERLAY_STATE, clickThrough: locked };
+  try {
+    return await invoke<OverlayState>('set_overlay_click_through', { locked });
+  } catch {
+    return DEFAULT_OVERLAY_STATE;
+  }
+}
+
+export async function setOverlayShortcuts(
+  toggleShortcut: string,
+  lockShortcut: string
+): Promise<OverlayState> {
+  if (!isTauriDesktop()) {
+    return {
+      ...DEFAULT_OVERLAY_STATE,
+      toggleShortcut,
+      lockShortcut,
+    };
+  }
+  return await invoke<OverlayState>('set_overlay_shortcuts', {
+    toggleShortcut,
+    lockShortcut,
+  });
+}
+
+export async function resetOverlayPosition(): Promise<OverlayState> {
+  if (!isTauriDesktop()) return DEFAULT_OVERLAY_STATE;
+  try {
+    return await invoke<OverlayState>('reset_overlay_position');
+  } catch {
+    return DEFAULT_OVERLAY_STATE;
+  }
+}
+
+export async function syncOverlaySnapshot(snapshotJson: string): Promise<void> {
+  if (!isTauriDesktop()) return;
+  try {
+    await invoke('sync_overlay_snapshot', { snapshotJson });
+  } catch {
+    // ignore
+  }
+}
+
+export async function getOverlaySnapshot(): Promise<string | null> {
+  if (!isTauriDesktop()) return null;
+  try {
+    const res = await invoke<string | null>('get_overlay_snapshot');
+    return typeof res === 'string' && res.trim() ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function listenOverlayStateChanged(
+  handler: (state: OverlayState) => void
+): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen<OverlayState>('overlay-state-changed', (event) => {
+      if (event.payload && typeof event.payload.visible === 'boolean') {
+        handler(event.payload);
+      }
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export async function listenOverlaySnapshotUpdated(
+  handler: (snapshotJson: string) => void
+): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen<string>('overlay-snapshot-updated', (event) => {
+      if (typeof event.payload === 'string' && event.payload.trim()) {
+        handler(event.payload);
+      }
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+const CODE_TO_KEY_MAP: Record<string, string> = {
+  Space: 'Space',
+  Tab: 'Tab',
+  Escape: 'Escape',
+  Insert: 'Insert',
+  Delete: 'Delete',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Minus: 'Minus',
+  Equal: 'Equal',
+  BracketLeft: 'BracketLeft',
+  BracketRight: 'BracketRight',
+  Backslash: 'Backslash',
+  Semicolon: 'Semicolon',
+  Quote: 'Quote',
+  Comma: 'Comma',
+  Period: 'Period',
+  Slash: 'Slash',
+  Backquote: 'Backquote',
+};
+
+/**
+ * Converts a browser KeyboardEvent into a canonical Tauri global-shortcut string.
+ * Returns null when the event is a standalone modifier or an unsupported key.
+ */
+export function formatKeyboardEventToShortcut(e: {
+  key: string;
+  code: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+}): string | null {
+  const code = e.code || '';
+  if (
+    code.startsWith('Control') ||
+    code.startsWith('Alt') ||
+    code.startsWith('Shift') ||
+    code.startsWith('Meta') ||
+    code.startsWith('OS')
+  ) {
+    return null;
+  }
+
+  let mainKey: string | null = null;
+  if (/^Key[A-Z]$/.test(code)) {
+    mainKey = code.slice(3);
+  } else if (/^Digit[0-9]$/.test(code)) {
+    mainKey = code.slice(5);
+  } else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
+    mainKey = code;
+  } else if (/^Numpad[0-9]$/.test(code)) {
+    mainKey = code;
+  } else if (CODE_TO_KEY_MAP[code]) {
+    mainKey = CODE_TO_KEY_MAP[code];
+  } else if (/^[a-zA-Z0-9]$/.test(e.key)) {
+    mainKey = e.key.toUpperCase();
+  }
+
+  if (!mainKey) return null;
+
+  const mods: string[] = [];
+  if (e.ctrlKey) mods.push('Control');
+  if (e.altKey) mods.push('Alt');
+  if (e.shiftKey) mods.push('Shift');
+  if (e.metaKey) mods.push('Super');
+
+  return [...mods, mainKey].join('+');
 }

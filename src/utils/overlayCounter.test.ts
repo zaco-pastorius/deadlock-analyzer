@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BUILTIN_HEROES } from '../data/heroes';
+import {
+  HERO_THREAT_TAGS_BY_ID,
+  computeEnemyDangerMeter,
+  computeOverlayCounterRecommendations,
+  resolveOverlayHeroList,
+} from './overlayCounter';
+
+const JA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
+
+function assertNoJapanese(value: unknown, path = 'root') {
+  if (typeof value === 'string') {
+    assert.equal(JA_REGEX.test(value), false, `Found Japanese text at ${path}: ${value}`);
+  } else if (Array.isArray(value)) {
+    value.forEach((v, i) => assertNoJapanese(v, `${path}[${i}]`));
+  } else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      assertNoJapanese(v, `${path}.${k}`);
+    }
+  }
+}
+
+test('all 44 builtin heroes have curated threat tags', () => {
+  for (const h of BUILTIN_HEROES) {
+    const tags = HERO_THREAT_TAGS_BY_ID[h.id];
+    assert.ok(Array.isArray(tags) && tags.length > 0, `Missing threat tags for ${h.en} (${h.id})`);
+  }
+  const list = resolveOverlayHeroList();
+  assert.equal(list.length, BUILTIN_HEROES.length);
+});
+
+test('Paige (no headshot) excludes Crippling Headshot from recommendations', () => {
+  const res = computeOverlayCounterRecommendations({
+    selfHeroId: 67, // Paige
+    enemyHeroIds: [6, 87, 4], // Abrams, Nurse Harrow, Lady Geist (heavy heal)
+    lang: 'en',
+    limit: 20,
+  });
+
+  const names = res.recommendations.map((r) => r.enName);
+  assert.equal(names.includes('Crippling Headshot'), false);
+  assert.ok(res.excludedCount > 0);
+});
+
+test('spirit support vs gun carry receive role-tailored counters and exclude poor fits', () => {
+  const healEnemies = [6, 87, 4, 1]; // Abrams, Nurse Harrow, Lady Geist, Infernus
+
+  const hazeRes = computeOverlayCounterRecommendations({
+    selfHeroId: 13, // Haze (gun/assassin)
+    enemyHeroIds: healEnemies,
+    lang: 'en',
+    limit: 6,
+  });
+  const dynamoRes = computeOverlayCounterRecommendations({
+    selfHeroId: 11, // Dynamo (support_initiator)
+    enemyHeroIds: healEnemies,
+    lang: 'en',
+    limit: 6,
+  });
+
+  assert.ok(hazeRes.excludedCount > 0);
+  assert.ok(dynamoRes.excludedCount > 0);
+
+  const hazeTop = hazeRes.recommendations[0];
+  const dynamoTop = dynamoRes.recommendations[0];
+  assert.ok(hazeTop && dynamoTop);
+  assert.equal(hazeRes.recommendations.some((r) => r.enName === 'Toxic Bullets'), true);
+  assert.equal(dynamoRes.recommendations.some((r) => r.enName === 'Toxic Bullets'), false);
+  assert.equal(dynamoRes.recommendations.some((r) => r.enName === 'Healbane' || r.enName === 'Decay'), true);
+});
+
+test('danger meter highlights heal/spirit vs weapon comps accurately', () => {
+  const healSpirit = computeEnemyDangerMeter([87, 4, 66], 'ja');
+  assert.equal(healSpirit.summaryLabel, '回復・スピリット警戒');
+  const healAxis = healSpirit.axes.find((a) => a.key === 'heal');
+  assert.equal(healAxis?.count, 3);
+  assert.equal(healAxis?.level, 'high');
+
+  const weaponHeavy = computeEnemyDangerMeter([3, 13, 58, 65], 'en');
+  assert.equal(weaponHeavy.summaryLabel, 'Watch Weapon');
+  const wAxis = weaponHeavy.axes.find((a) => a.key === 'weapon');
+  assert.equal(wAxis?.count, 4);
+  assert.equal(wAxis?.level, 'high');
+
+  const empty = computeEnemyDangerMeter([], 'en');
+  assert.equal(empty.summaryLabel, 'No enemies selected');
+});
+
+test('EN mode outputs zero Japanese characters', () => {
+  const res = computeOverlayCounterRecommendations({
+    selfHeroId: 13,
+    enemyHeroIds: [1, 2, 3, 6, 11, 87],
+    lang: 'en',
+    limit: 10,
+  });
+  assertNoJapanese(res);
+});

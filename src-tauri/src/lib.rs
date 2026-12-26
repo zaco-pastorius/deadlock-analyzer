@@ -1,13 +1,17 @@
+mod overlay;
 mod steam;
 mod updater;
 
+use overlay::OverlayStatePayload;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use steam::DetectedSteamAccount;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, State, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, Manager, State, WindowEvent,
 };
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
 pub struct TraySettings {
@@ -22,12 +26,153 @@ impl Default for TraySettings {
     }
 }
 
+pub struct OverlaySettings {
+    state: Mutex<OverlayStatePayload>,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        Self {
+            state: Mutex::new(OverlayStatePayload::default()),
+        }
+    }
+}
+
+pub struct OverlaySnapshotStore {
+    json: Mutex<Option<String>>,
+}
+
+impl Default for OverlaySnapshotStore {
+    fn default() -> Self {
+        Self {
+            json: Mutex::new(None),
+        }
+    }
+}
+
 fn reveal_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+fn emit_overlay_state(app: &AppHandle, payload: &OverlayStatePayload) {
+    let _ = app.emit("overlay-state-changed", payload.clone());
+}
+
+fn read_overlay_state(app: &AppHandle) -> OverlayStatePayload {
+    let settings = app.state::<OverlaySettings>();
+    settings
+        .state
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_else(|e| e.into_inner().clone())
+}
+
+fn apply_overlay_visible(app: &AppHandle, visible: bool) -> OverlayStatePayload {
+    let payload = {
+        let settings = app.state::<OverlaySettings>();
+        let mut guard = settings
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        guard.visible = visible;
+        guard.clone()
+    };
+
+    if let Some(win) = app.get_webview_window("overlay") {
+        if visible {
+            let _ = win.show();
+            let _ = win.set_always_on_top(true);
+            let _ = win.set_ignore_cursor_events(payload.click_through);
+        } else {
+            let _ = win.hide();
+        }
+    }
+
+    emit_overlay_state(app, &payload);
+    payload
+}
+
+fn apply_overlay_click_through(app: &AppHandle, locked: bool) -> OverlayStatePayload {
+    let payload = {
+        let settings = app.state::<OverlaySettings>();
+        let mut guard = settings
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        guard.click_through = locked;
+        guard.clone()
+    };
+
+    if payload.visible {
+        if let Some(win) = app.get_webview_window("overlay") {
+            let _ = win.set_ignore_cursor_events(locked);
+        }
+    }
+
+    emit_overlay_state(app, &payload);
+    payload
+}
+
+fn apply_overlay_shortcuts(
+    app: &AppHandle,
+    toggle_raw: &str,
+    lock_raw: &str,
+) -> Result<OverlayStatePayload, String> {
+    let (toggle, lock) = overlay::validate_shortcut_pair(toggle_raw, lock_raw)?;
+
+    let _ = app.global_shortcut().unregister_all();
+    let mut errors: Vec<String> = Vec::new();
+
+    if !toggle.is_empty() {
+        let res = app
+            .global_shortcut()
+            .on_shortcut(toggle.as_str(), move |app_handle, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    let current = read_overlay_state(app_handle);
+                    let _ = apply_overlay_visible(app_handle, !current.visible);
+                }
+            });
+        if let Err(err) = res {
+            errors.push(format!("Toggle ({toggle}): {err}"));
+        }
+    }
+
+    if !lock.is_empty() {
+        let res = app
+            .global_shortcut()
+            .on_shortcut(lock.as_str(), move |app_handle, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    let current = read_overlay_state(app_handle);
+                    let _ = apply_overlay_click_through(app_handle, !current.click_through);
+                }
+            });
+        if let Err(err) = res {
+            errors.push(format!("Lock ({lock}): {err}"));
+        }
+    }
+
+    let payload = {
+        let settings = app.state::<OverlaySettings>();
+        let mut guard = settings
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        guard.toggle_shortcut = toggle;
+        guard.lock_shortcut = lock;
+        guard.shortcuts_error = if errors.is_empty() {
+            None
+        } else {
+            Some(errors.join(" / "))
+        };
+        guard.clone()
+    };
+
+    emit_overlay_state(app, &payload);
+    Ok(payload)
 }
 
 #[tauri::command]
@@ -49,6 +194,63 @@ fn set_minimize_to_tray(enabled: bool, state: State<'_, TraySettings>) -> bool {
 #[tauri::command]
 fn show_main_window(app: AppHandle) {
     reveal_main_window(&app);
+}
+
+#[tauri::command]
+fn get_overlay_state(app: AppHandle) -> OverlayStatePayload {
+    read_overlay_state(&app)
+}
+
+#[tauri::command]
+fn set_overlay_visible(app: AppHandle, visible: bool) -> OverlayStatePayload {
+    apply_overlay_visible(&app, visible)
+}
+
+#[tauri::command]
+fn toggle_overlay_visible(app: AppHandle) -> OverlayStatePayload {
+    let current = read_overlay_state(&app);
+    apply_overlay_visible(&app, !current.visible)
+}
+
+#[tauri::command]
+fn set_overlay_click_through(app: AppHandle, locked: bool) -> OverlayStatePayload {
+    apply_overlay_click_through(&app, locked)
+}
+
+#[tauri::command]
+fn set_overlay_shortcuts(
+    app: AppHandle,
+    toggle_shortcut: String,
+    lock_shortcut: String,
+) -> Result<OverlayStatePayload, String> {
+    apply_overlay_shortcuts(&app, &toggle_shortcut, &lock_shortcut)
+}
+
+#[tauri::command]
+fn reset_overlay_position(app: AppHandle) -> OverlayStatePayload {
+    if let Some(win) = app.get_webview_window("overlay") {
+        let _ = win.set_position(LogicalPosition::new(24.0, 48.0));
+    }
+    apply_overlay_visible(&app, true)
+}
+
+#[tauri::command]
+fn sync_overlay_snapshot(app: AppHandle, snapshot_json: String) {
+    {
+        let store = app.state::<OverlaySnapshotStore>();
+        let mut guard = store.json.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(snapshot_json.clone());
+    }
+    let _ = app.emit("overlay-snapshot-updated", snapshot_json);
+}
+
+#[tauri::command]
+fn get_overlay_snapshot(state: State<'_, OverlaySnapshotStore>) -> Option<String> {
+    state
+        .json
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_else(|e| e.into_inner().clone())
 }
 
 #[tauri::command]
@@ -130,20 +332,52 @@ fn send_match_notification(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .manage(TraySettings::default())
+        .manage(OverlaySettings::default())
+        .manage(OverlaySnapshotStore::default())
         .invoke_handler(tauri::generate_handler![
             detect_steam_accounts,
             get_minimize_to_tray,
             set_minimize_to_tray,
             show_main_window,
+            get_overlay_state,
+            set_overlay_visible,
+            toggle_overlay_visible,
+            set_overlay_click_through,
+            set_overlay_shortcuts,
+            reset_overlay_position,
+            sync_overlay_snapshot,
+            get_overlay_snapshot,
             get_desktop_app_version,
             install_desktop_update,
             send_match_notification
         ])
         .setup(|app| {
+            // Never abort startup if another app already owns the default global shortcut.
+            let _ = apply_overlay_shortcuts(
+                app.handle(),
+                overlay::DEFAULT_TOGGLE_SHORTCUT,
+                overlay::DEFAULT_LOCK_SHORTCUT,
+            );
+
             let show_item =
                 MenuItem::with_id(app, "show", "画面を開く (Open)", true, None::<&str>)?;
+            let toggle_overlay_item = MenuItem::with_id(
+                app,
+                "toggle_overlay",
+                "オーバーレイ表示/非表示 (Toggle Overlay)",
+                true,
+                None::<&str>,
+            )?;
+            let toggle_overlay_lock_item = MenuItem::with_id(
+                app,
+                "toggle_overlay_lock",
+                "オーバーレイ透過ロック切替 (Toggle Click-Through)",
+                true,
+                None::<&str>,
+            )?;
             let refresh_item = MenuItem::with_id(
                 app,
                 "refresh",
@@ -163,7 +397,15 @@ pub fn run() {
 
             let menu = Menu::with_items(
                 app,
-                &[&show_item, &refresh_item, &check_update_item, &sep, &quit_item],
+                &[
+                    &show_item,
+                    &toggle_overlay_item,
+                    &toggle_overlay_lock_item,
+                    &refresh_item,
+                    &check_update_item,
+                    &sep,
+                    &quit_item,
+                ],
             )?;
 
             let mut tray_builder = TrayIconBuilder::new()
@@ -172,6 +414,14 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => reveal_main_window(app),
+                    "toggle_overlay" => {
+                        let current = read_overlay_state(app);
+                        let _ = apply_overlay_visible(app, !current.visible);
+                    }
+                    "toggle_overlay_lock" => {
+                        let current = read_overlay_state(app);
+                        let _ = apply_overlay_click_through(app, !current.click_through);
+                    }
                     "refresh" => {
                         reveal_main_window(app);
                         let _ = app.emit("tray-refresh-now", ());
@@ -205,10 +455,18 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let settings = window.app_handle().state::<TraySettings>();
-                if settings.minimize_to_tray.load(Ordering::Relaxed) {
+                if window.label() == "overlay" {
                     api.prevent_close();
-                    let _ = window.hide();
+                    let _ = apply_overlay_visible(window.app_handle(), false);
+                } else if window.label() == "main" {
+                    let settings = window.app_handle().state::<TraySettings>();
+                    if settings.minimize_to_tray.load(Ordering::Relaxed) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        // Ensure the hidden overlay window does not keep the process alive.
+                        window.app_handle().exit(0);
+                    }
                 }
             }
         })
