@@ -567,9 +567,69 @@ export default function OverlayApp() {
     [ensureTemplatesLoaded, tx]
   );
 
+  const analyzeImageBlob = useCallback(
+    async (blob: Blob) => {
+      if (isScanningRef.current) return;
+      isScanningRef.current = true;
+      setIsScanning(true);
+      setScanStatus({
+        kind: 'info',
+        text: tx('スクリーンショットを解析中...', 'Analyzing screenshot...'),
+      });
+
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Failed to read image file'));
+          reader.readAsDataURL(blob);
+        });
+        const img = await loadImageRgba(dataUrl);
+        if (!img) {
+          throw new Error(tx('画像のデコードに失敗しました', 'Could not decode image'));
+        }
+        const strip = cropCanonicalStripFromFullRgba(img.rgba, img.w, img.h);
+        await applyHudScanFromStrip(strip, 640, 60);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setScanStatus({
+          kind: 'err',
+          text: tx(`解析失敗: ${msg}`, `Analysis failed: ${msg}`),
+        });
+      } finally {
+        isScanningRef.current = false;
+        setIsScanning(false);
+      }
+    },
+    [applyHudScanFromStrip, loadImageRgba, tx]
+  );
+
   const handleScanHud = useCallback(async () => {
     if (isScanningRef.current) return;
     if (!isDesktop) {
+      // Try one-click clipboard image read first (no Explorer dialog needed).
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.read) {
+        try {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imgType = item.types.find((t) => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              await analyzeImageBlob(blob);
+              return;
+            }
+          }
+          setScanStatus({
+            kind: 'warn',
+            text: tx(
+              'クリップボードに画像がありません（Win+Shift+S 後に Ctrl+V またはファイル選択）',
+              'No image in clipboard (copy a screenshot & press Ctrl+V, or choose a file)'
+            ),
+          });
+        } catch {
+          // Permission denied or unsupported browser — fall back to file picker.
+        }
+      }
       fileInputRef.current?.click();
       return;
     }
@@ -598,46 +658,47 @@ export default function OverlayApp() {
       isScanningRef.current = false;
       setIsScanning(false);
     }
-  }, [applyHudScanFromStrip, isDesktop, overlayState.visible, tx]);
+  }, [analyzeImageBlob, applyHudScanFromStrip, isDesktop, overlayState.visible, tx]);
 
   const handleScreenshotFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       e.target.value = '';
-      if (!file || isScanningRef.current) return;
+      if (!file) return;
+      await analyzeImageBlob(file);
+    },
+    [analyzeImageBlob]
+  );
 
-      isScanningRef.current = true;
-      setIsScanning(true);
-      setScanStatus({
-        kind: 'info',
-        text: tx('スクリーンショットを解析中...', 'Analyzing screenshot...'),
-      });
-
-      try {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = () => reject(new Error('Failed to read image file'));
-          reader.readAsDataURL(file);
-        });
-        const img = await loadImageRgba(dataUrl);
-        if (!img) {
-          throw new Error(tx('画像のデコードに失敗しました', 'Could not decode image'));
+  // Instant Ctrl+V screenshot paste anywhere inside the overlay window
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            e.preventDefault();
+            void analyzeImageBlob(blob);
+            return;
+          }
         }
-        const strip = cropCanonicalStripFromFullRgba(img.rgba, img.w, img.h);
-        await applyHudScanFromStrip(strip, 640, 60);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setScanStatus({
-          kind: 'err',
-          text: tx(`解析失敗: ${msg}`, `Analysis failed: ${msg}`),
-        });
-      } finally {
-        isScanningRef.current = false;
-        setIsScanning(false);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [analyzeImageBlob]);
+
+  const handleDropImage = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) {
+        e.preventDefault();
+        void analyzeImageBlob(file);
       }
     },
-    [applyHudScanFromStrip, loadImageRgba, tx]
+    [analyzeImageBlob]
   );
 
   const handleScanHudRef = useRef(handleScanHud);
@@ -740,7 +801,15 @@ export default function OverlayApp() {
   };
 
   return (
-    <div className="h-screen w-screen p-1 select-none">
+    <div
+      className="h-screen w-screen p-1 select-none"
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+        }
+      }}
+      onDrop={handleDropImage}
+    >
       <div
         style={{ opacity }}
         className={`h-full w-full rounded-xl border bg-dl-bg/95 text-slate-100 shadow-2xl flex flex-col overflow-hidden transition-opacity duration-150 ${
@@ -932,8 +1001,8 @@ export default function OverlayApp() {
                         `Auto-detect 6 enemies + your hero from top HUD (${overlayState.scanShortcut || 'F8'})`
                       )
                     : tx(
-                        'Deadlock の試合中スクショを選んで自動認識をテスト',
-                        'Select a Deadlock match screenshot to test auto-detection'
+                        'コピーしたスクショを自動貼り付け認識（Ctrl+V / ドラッグ&ドロップ / ファイル選択にも対応）',
+                        'Auto-read copied screenshot from clipboard (also supports Ctrl+V, drag & drop, or file select)'
                       )
                 }
                 className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[10.5px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
@@ -947,7 +1016,7 @@ export default function OverlayApp() {
                           `スキャン${overlayState.scanShortcut ? ` (${overlayState.scanShortcut})` : ''}`,
                           `Scan${overlayState.scanShortcut ? ` (${overlayState.scanShortcut})` : ''}`
                         )
-                      : tx('スクショ認識', 'Scan Image')}
+                      : tx('貼り付け / Ctrl+V', 'Paste / Scan')}
                 </span>
               </button>
               <input
