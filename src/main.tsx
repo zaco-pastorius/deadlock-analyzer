@@ -2,6 +2,7 @@ import {lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import {I18nProvider} from './i18n';
+import {isTauriDesktop} from './utils/desktopBridge';
 import './index.css';
 
 const AdminDashboard = lazy(() => import('./admin/AdminDashboard'));
@@ -33,7 +34,37 @@ createRoot(document.getElementById('root')!).render(
   </I18nProvider>
 );
 
-if (import.meta.env.PROD && !isOverlay && 'serviceWorker' in navigator) {
+if (isTauriDesktop()) {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      void (async () => {
+        try {
+          const hadController = Boolean(navigator.serviceWorker.controller);
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          const unregistered = await Promise.all(
+            registrations.map((reg) => reg.unregister().catch(() => false))
+          );
+          let deletedCaches = false;
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            if (keys.length > 0) {
+              await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
+              deletedCaches = true;
+            }
+          }
+          const removedAny =
+            hadController || unregistered.some(Boolean) || (registrations.length > 0 && deletedCaches);
+          if (removedAny && !sessionStorage.getItem('dlaz_sw_cleared')) {
+            sessionStorage.setItem('dlaz_sw_cleared', '1');
+            window.location.reload();
+          }
+        } catch {
+          // ignore cleanup failures in restricted WebView2 environments
+        }
+      })();
+    });
+  }
+} else if (import.meta.env.PROD && !isOverlay && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // ignore service worker registration failures in restricted environments

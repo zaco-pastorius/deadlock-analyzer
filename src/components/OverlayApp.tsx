@@ -24,6 +24,7 @@ import {
 } from '../utils/deadlockApi';
 import {
   DEFAULT_OVERLAY_STATE,
+  DESKTOP_APP_VERSION,
   DESKTOP_OVERLAY_CUSTOM_NOTE_KEY,
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
@@ -31,6 +32,7 @@ import {
   captureHudTopStrip,
   clampOverlaySize,
   fetchDeadlockAssetDataUrl,
+  getDesktopAppVersion,
   getOverlaySnapshot,
   getOverlayState,
   isTauriDesktop,
@@ -200,7 +202,19 @@ export default function OverlayApp() {
   const isDesktop = isTauriDesktop();
 
   const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
+  const [appVersion, setAppVersion] = useState<string>(DESKTOP_APP_VERSION);
   const [activeTab, setActiveTab] = useState<'counter' | 'stats'>('counter');
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let cancelled = false;
+    void getDesktopAppVersion().then((ver) => {
+      if (!cancelled && ver) setAppVersion(ver);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDesktop]);
 
   const [opacity, setOpacity] = useState<number>(() => {
     try {
@@ -978,6 +992,14 @@ export default function OverlayApp() {
             <span data-tauri-drag-region className="text-xs font-bold tracking-wide truncate">
               DLAZ Overlay
             </span>
+            {isDesktop && (
+              <span
+                data-tauri-drag-region
+                className="px-1.5 py-0.5 rounded bg-dl-card border border-dl-border text-[9.5px] font-mono text-slate-300 shrink-0"
+              >
+                v{appVersion}
+              </span>
+            )}
             {overlayState.clickThrough && (
               <span className="px-1.5 py-0.5 rounded bg-dl-spirit/20 border border-dl-spirit/45 text-[10px] font-semibold text-dl-spirit shrink-0">
                 {tx('透過中', 'Locked')}
