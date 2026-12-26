@@ -311,6 +311,15 @@ export const DesktopAppSection: React.FC = () => {
               </span>
             </li>
             <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
+              <span>
+                {tx(
+                  'v1.2.0（実装済）：新勲章「ゲームメーカー」採用（全42種）・プレイヤー検索を50〜100件に拡大',
+                  'v1.2.0 (Live): New "Playmaker" community medal (42 total) & expanded player search (50–100 results)'
+                )}
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
               <Zap className="w-3.5 h-3.5 text-dl-amber shrink-0 mt-0.5" />
               <span>
                 {tx(
