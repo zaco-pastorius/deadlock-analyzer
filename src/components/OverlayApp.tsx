@@ -51,11 +51,14 @@ import {
   type ResizeDirection,
 } from '../utils/desktopBridge';
 import {
+  HUD_CANON_H,
+  HUD_CANON_W,
   buildHeroTemplateFromRgba,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
   matchHudPortraits,
   type HeroPortraitTemplate,
+  type TabEnemyBuildSignal,
 } from '../utils/hudScanner';
 import {
   computeOverlayCounterRecommendations,
@@ -65,6 +68,7 @@ import {
   type OverlayItemStage,
   type OverlayThreatFilter,
 } from '../utils/overlayCounter';
+import { computeHeroMatchups } from '../utils/overlayMatchups';
 import {
   OVERLAY_SNAPSHOT_STORAGE_KEY,
   loadOverlaySnapshotFromStorage,
@@ -205,7 +209,7 @@ export default function OverlayApp() {
 
   const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
   const [appVersion, setAppVersion] = useState<string>(DESKTOP_APP_VERSION);
-  const [activeTab, setActiveTab] = useState<'counter' | 'stats'>('counter');
+  const [activeTab, setActiveTab] = useState<'counter' | 'matchup' | 'stats'>('counter');
 
   useEffect(() => {
     if (!isDesktop) return;
@@ -263,6 +267,14 @@ export default function OverlayApp() {
   const [focusedEnemyIds, setFocusedEnemyIds] = useState<number[]>([]);
   const [threatFilter, setThreatFilter] = useState<OverlayThreatFilter>('all');
   const [gameStage, setGameStage] = useState<OverlayGameStage>('all');
+  const [enemyBuildSignals, setEnemyBuildSignals] = useState<Record<number, TabEnemyBuildSignal>>(
+    {}
+  );
+  const [tabScanMeta, setTabScanMeta] = useState<{
+    tabOpen: boolean;
+    inferredStage: 'early' | 'mid' | 'late';
+    isPreMatch: boolean;
+  } | null>(null);
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
     return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
   });
@@ -459,13 +471,38 @@ export default function OverlayApp() {
         enemyHeroIds: activeTargetIds,
         threatFilter,
         gameStage,
+        enemyBuildSignals,
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
         lang,
         limit: gameStage === 'all' ? 9 : 6,
       }),
-    [selfHeroId, activeTargetIds, threatFilter, gameStage, itemMap, selfHeroStats, heroMap, lang]
+    [
+      selfHeroId,
+      activeTargetIds,
+      threatFilter,
+      gameStage,
+      enemyBuildSignals,
+      itemMap,
+      selfHeroStats,
+      heroMap,
+      lang,
+    ]
+  );
+
+  const matchupSummary = useMemo(
+    () =>
+      selfHeroId
+        ? computeHeroMatchups({
+            selfHeroId,
+            enemyHeroIds: selectedEnemyIds,
+            enemyBuildSignals,
+            heroMap,
+            lang,
+          })
+        : null,
+    [selfHeroId, selectedEnemyIds, enemyBuildSignals, heroMap, lang]
   );
 
   const loadImageRgba = useCallback(async (url: string): Promise<{ rgba: Uint8Array; w: number; h: number } | null> => {
@@ -611,11 +648,67 @@ export default function OverlayApp() {
         setSelfHeroTouched(true);
         setSelfHeroId(result.selfHeroId);
       }
+
+      if (result.tabAnalysis?.tabOpen) {
+        const map: Record<number, TabEnemyBuildSignal> = {};
+        for (const sig of result.tabAnalysis.enemySignals) {
+          if (sig.heroId !== null) map[sig.heroId] = sig;
+        }
+        setEnemyBuildSignals(map);
+        setTabScanMeta({
+          tabOpen: true,
+          inferredStage: result.tabAnalysis.inferredStage,
+          isPreMatch: result.isPreMatch,
+        });
+      } else {
+        setEnemyBuildSignals({});
+        setTabScanMeta({
+          tabOpen: false,
+          inferredStage: 'early',
+          isPreMatch: result.isPreMatch,
+        });
+      }
+
       setGridCollapsed(true);
       setActiveTab('counter');
 
       const enemyCount = result.enemyHeroIds.length;
-      if (result.selfHeroId !== null) {
+      if (result.tabAnalysis?.tabOpen) {
+        const fedCount = result.tabAnalysis.enemySignals.filter((s) => s.isFed).length;
+        const stageJa =
+          result.tabAnalysis.inferredStage === 'early'
+            ? '序盤'
+            : result.tabAnalysis.inferredStage === 'mid'
+              ? '中盤'
+              : '終盤';
+        const stageEn =
+          result.tabAnalysis.inferredStage === 'early'
+            ? 'Early'
+            : result.tabAnalysis.inferredStage === 'mid'
+              ? 'Mid'
+              : 'Late';
+        setScanStatus({
+          kind: 'ok',
+          text: tx(
+            `TABビルド解析完了（敵${enemyCount}人・${stageJa}推定${fedCount > 0 ? `・優勢${fedCount}人反映` : ''}）`,
+            `TAB build scan done (${enemyCount} enemies, est. ${stageEn}${fedCount > 0 ? `, ${fedCount} fed` : ''})`
+          ),
+        });
+      } else if (result.isPreMatch) {
+        setScanStatus({
+          kind: 'ok',
+          text:
+            result.selfHeroId !== null
+              ? tx(
+                  `開始前HUDから敵${enemyCount}人＋自キャラを検出（微調整はアイコンから）`,
+                  `Pre-match HUD detected ${enemyCount} enemies + your hero`
+                )
+              : tx(
+                  `開始前HUDから敵${enemyCount}人を検出（自キャラは上から選択）`,
+                  `Pre-match HUD detected ${enemyCount} enemies (select your hero above)`
+                ),
+        });
+      } else if (result.selfHeroId !== null) {
         setScanStatus({
           kind: 'ok',
           text: tx(
@@ -658,7 +751,7 @@ export default function OverlayApp() {
           throw new Error(tx('画像のデコードに失敗しました', 'Could not decode image'));
         }
         const strip = cropCanonicalStripFromFullRgba(img.rgba, img.w, img.h);
-        await applyHudScanFromStrip(strip, 640, 60);
+        await applyHudScanFromStrip(strip, HUD_CANON_W, HUD_CANON_H);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         setScanStatus({
@@ -944,11 +1037,41 @@ export default function OverlayApp() {
   const filterPills: { key: OverlayThreatFilter; label: string }[] = [
     { key: 'all', label: tx('すべて', 'All') },
     { key: 'heal', label: tx('回復', 'Heal') },
-    { key: 'cc', label: 'CC' },
+    { key: 'weapon', label: tx('銃', 'Gun') },
     { key: 'spirit', label: tx('スピリット', 'Spirit') },
-    { key: 'weapon', label: tx('武器', 'Weapon') },
-    { key: 'mobility', label: tx('空中・機動', 'Air/Dive') },
+    { key: 'cc', label: 'CC' },
+    { key: 'melee', label: tx('近接', 'Melee') },
+    { key: 'tank', label: tx('タンク', 'Tank') },
+    { key: 'mobility', label: tx('対空・機動', 'Air/Dive') },
   ];
+
+  const buildLeanBadge = (lean?: string) => {
+    if (lean === 'weapon') {
+      return {
+        label: tx('銃', 'G'),
+        cls: 'bg-dl-weapon/25 text-dl-weapon border-dl-weapon/50',
+      };
+    }
+    if (lean === 'spirit') {
+      return {
+        label: tx('ス', 'S'),
+        cls: 'bg-dl-spirit/25 text-dl-spirit border-dl-spirit/50',
+      };
+    }
+    if (lean === 'vitality') {
+      return {
+        label: tx('耐', 'V'),
+        cls: 'bg-dl-vitality/25 text-dl-vitality border-dl-vitality/50',
+      };
+    }
+    if (lean === 'hybrid') {
+      return {
+        label: tx('混', 'H'),
+        cls: 'bg-slate-600/40 text-slate-200 border-slate-500/50',
+      };
+    }
+    return null;
+  };
 
   const stageTabs: { key: OverlayGameStage; label: string; sub?: string }[] = [
     { key: 'all', label: tx('序→中→終', 'All') },
@@ -1125,12 +1248,12 @@ export default function OverlayApp() {
           </div>
         )}
 
-        {/* 2-Tab Navigation */}
+        {/* 3-Tab Navigation */}
         <div className="flex items-center border-b border-dl-border bg-dl-panel/60 text-xs shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('counter')}
-            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer ${
+            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
               activeTab === 'counter'
                 ? 'border-dl-amber text-dl-amberLight'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1140,8 +1263,24 @@ export default function OverlayApp() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('matchup')}
+            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1 ${
+              activeTab === 'matchup'
+                ? 'border-dl-danger text-rose-300'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span>{tx('相性', 'Matchups')}</span>
+            {matchupSummary && matchupSummary.hardCount > 0 && (
+              <span className="px-1 rounded-full bg-dl-danger/25 border border-dl-danger/50 text-[9px] font-mono text-rose-300">
+                {matchupSummary.hardCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('stats')}
-            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer ${
+            className={`flex-1 py-2 font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
               activeTab === 'stats'
                 ? 'border-dl-spirit text-dl-spirit'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1294,6 +1433,8 @@ export default function OverlayApp() {
                     onClick={() => {
                       setSelectedEnemyIds([]);
                       setFocusedEnemyIds([]);
+                      setEnemyBuildSignals({});
+                      setTabScanMeta(null);
                     }}
                     className="text-slate-400 hover:text-white cursor-pointer"
                   >
@@ -1301,6 +1442,33 @@ export default function OverlayApp() {
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* Compact Passive Scan Hint */}
+            <div className="flex items-center justify-between gap-2 px-1 text-[9.5px] text-slate-400 shrink-0">
+              <span className="truncate">
+                {isDesktop
+                  ? tx(
+                      `${overlayState.scanShortcut || 'F8'}: 開始前/中 · TAB+${overlayState.scanShortcut || 'F8'}: ビルド解析（安全・自動入力なし）`,
+                      `${overlayState.scanShortcut || 'F8'}: Pre/In-match · Hold TAB+${overlayState.scanShortcut || 'F8'}: Build scan`
+                    )
+                  : tx(
+                      'Ctrl+V で開始前 / 試合中 / TAB スクショを自動解析',
+                      'Paste pre-match, in-match, or TAB screenshot (Ctrl+V)'
+                    )}
+              </span>
+              {tabScanMeta?.tabOpen && (
+                <button
+                  type="button"
+                  onClick={() => setGameStage(tabScanMeta.inferredStage)}
+                  className="px-1.5 py-0.2 rounded border border-dl-spirit/50 bg-dl-spirit/15 text-dl-spirit font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:bg-dl-spirit/25"
+                >
+                  {tx(
+                    `TAB反映·${tabScanMeta.inferredStage === 'early' ? '序盤' : tabScanMeta.inferredStage === 'mid' ? '中盤' : '終盤'}`,
+                    `TAB·${tabScanMeta.inferredStage}`
+                  )}
+                </button>
+              )}
             </div>
 
             {/* Inline Scan Status Banner */}
@@ -1337,15 +1505,19 @@ export default function OverlayApp() {
                     const isFocused = focusedEnemyIds.includes(eid);
                     const hasFocusMode = focusedEnemyIds.length > 0;
                     const label = isEn ? h.en : h.ja;
+                    const sig = enemyBuildSignals[eid];
+                    const leanBadge = buildLeanBadge(sig?.buildLean);
                     return (
                       <div
                         key={eid}
                         className={`inline-flex items-center rounded-full border text-[10.5px] transition ${
                           isFocused
                             ? 'bg-dl-amber/20 border-dl-amber text-dl-amberLight ring-1 ring-dl-amber/40'
-                            : hasFocusMode
-                              ? 'bg-dl-card/60 border-dl-border text-slate-300 opacity-55 hover:opacity-90'
-                              : 'bg-dl-card border-dl-border hover:border-dl-amber/50 text-slate-100'
+                            : sig?.isFed
+                              ? 'bg-dl-danger/15 border-dl-danger/60 text-rose-100'
+                              : hasFocusMode
+                                ? 'bg-dl-card/60 border-dl-border text-slate-300 opacity-55 hover:opacity-90'
+                                : 'bg-dl-card border-dl-border hover:border-dl-amber/50 text-slate-100'
                         }`}
                       >
                         <button
@@ -1374,7 +1546,22 @@ export default function OverlayApp() {
                           {isFocused && (
                             <Crosshair className="w-2.5 h-2.5 text-dl-amber shrink-0" />
                           )}
-                          <span className="max-w-[72px] truncate">{label}</span>
+                          <span className="max-w-[68px] truncate">{label}</span>
+                          {leanBadge && (
+                            <span
+                              className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
+                            >
+                              {leanBadge.label}
+                            </span>
+                          )}
+                          {sig?.isFed && (
+                            <span
+                              className="text-[9px] leading-none shrink-0"
+                              title={tx('TABで優勢検出', 'Fed in TAB scan')}
+                            >
+                              🔥
+                            </span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -1729,7 +1916,11 @@ export default function OverlayApp() {
                           <div
                             key={`${group.stage}-${item.enName}`}
                             title={item.reason}
-                            className="rounded-lg border border-dl-border bg-dl-panel px-2 py-1.5 flex items-start gap-2"
+                            className={`rounded-lg border px-2 py-1.5 flex items-start gap-2 ${
+                              item.isFirstBuy
+                                ? 'border-dl-amber/70 bg-dl-amber/8'
+                                : 'border-dl-border bg-dl-panel'
+                            }`}
                           >
                             <ItemAvatar
                               name={item.name}
@@ -1757,7 +1948,17 @@ export default function OverlayApp() {
                                   </span>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                              <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                                {item.isFirstBuy && (
+                                  <span className="px-1.5 py-0.2 rounded bg-dl-amber/25 border border-dl-amber/60 text-[9px] font-bold text-dl-amberLight shrink-0">
+                                    {tx('最初に買う', 'First Buy')}
+                                  </span>
+                                )}
+                                {item.boostedByTab && (
+                                  <span className="px-1.5 py-0.2 rounded bg-dl-spirit/20 border border-dl-spirit/50 text-[9px] font-bold text-dl-spirit shrink-0">
+                                    {tx('TAB反映', 'TAB Boost')}
+                                  </span>
+                                )}
                                 <span className="px-1.5 py-0.2 rounded bg-dl-card border border-dl-border/70 text-[9.5px] text-slate-200">
                                   {item.typeLabel}
                                 </span>
@@ -1777,6 +1978,162 @@ export default function OverlayApp() {
                 )}
               </div>
             </div>
+          </div>
+        ) : activeTab === 'matchup' ? (
+          /* Matchups Tab */
+          <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
+            {!selfHeroId || selectedEnemyIds.length === 0 || !matchupSummary ? (
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-3.5 text-[11px] text-slate-300 space-y-2 leading-relaxed">
+                <p className="font-bold text-slate-100">
+                  {tx('対面相性をチェック', 'Check Hero Matchups')}
+                </p>
+                <p className="text-slate-400">
+                  {tx(
+                    `「カウンター」タブで自キャラと敵ヒーローを選択（または ${overlayState.scanShortcut || 'F8'} でスキャン）すると、有利・互角・不利の判定と最初に積むべき対策が一覧表示されます。`,
+                    `Select your hero and enemies in Counters (or press ${overlayState.scanShortcut || 'F8'} to scan) to see favored, even, and hard matchups with key counters.`
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('counter')}
+                  className="px-2.5 py-1 rounded-md border border-dl-amber/60 bg-dl-amber/15 text-dl-amberLight text-[11px] font-semibold cursor-pointer hover:bg-dl-amber/25"
+                >
+                  {tx('カウンタータブへ', 'Go to Counters')}
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Self Hero Summary Header */}
+                <div className="rounded-lg border border-dl-border bg-dl-panel px-2.5 py-2 flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {activeSelfHero && (
+                      <HeroAvatar
+                        heroId={activeSelfHero.id}
+                        nameEn={activeSelfHero.en}
+                        imageUrl={activeSelfHero.imageUrl}
+                        sizeClass="w-7 h-7"
+                        textClass="text-[9px]"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-bold text-slate-100 truncate">
+                        {matchupSummary.selfHeroName}
+                      </div>
+                      <div className="text-[9.5px] text-slate-400 truncate">
+                        {matchupSummary.selfRoleLabel}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 text-[10px] font-mono shrink-0">
+                    <span className="px-1.5 py-0.5 rounded bg-dl-danger/20 border border-dl-danger/50 text-rose-300 font-bold">
+                      {tx('不利', 'Hard')} {matchupSummary.hardCount}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/45 text-dl-amberLight font-bold">
+                      {tx('互角', 'Even')} {matchupSummary.evenCount}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-dl-vitality/15 border border-dl-vitality/45 text-dl-vitality font-bold">
+                      {tx('有利', 'Fav')} {matchupSummary.favoredCount}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Enemy Matchup Cards (Hard -> Even -> Favored) */}
+                <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-1.5">
+                  {matchupSummary.entries.map((entry) => {
+                    const heroOpt = heroById.get(entry.enemyId);
+                    const leanBadge = buildLeanBadge(entry.tabBuildLean);
+                    const verdictCls =
+                      entry.verdict === 'hard'
+                        ? 'bg-dl-danger/20 border-dl-danger/55 text-rose-300'
+                        : entry.verdict === 'favored'
+                          ? 'bg-dl-vitality/20 border-dl-vitality/55 text-dl-vitality'
+                          : 'bg-dl-amber/20 border-dl-amber/55 text-dl-amberLight';
+                    const verdictLabel =
+                      entry.verdict === 'hard'
+                        ? tx('不利', 'Hard')
+                        : entry.verdict === 'favored'
+                          ? tx('有利', 'Favored')
+                          : tx('互角', 'Even');
+                    return (
+                      <div
+                        key={entry.enemyId}
+                        className={`rounded-lg border px-2 py-1.5 space-y-1 ${
+                          entry.verdict === 'hard'
+                            ? 'border-dl-danger/45 bg-dl-danger/6'
+                            : 'border-dl-border bg-dl-panel'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <HeroAvatar
+                              heroId={entry.enemyId}
+                              nameEn={heroOpt?.en || entry.enemyName}
+                              imageUrl={heroOpt?.imageUrl}
+                              sizeClass="w-6 h-6"
+                              textClass="text-[9px]"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1 min-w-0">
+                                <span className="font-bold text-[11.5px] text-slate-100 truncate">
+                                  {entry.enemyName}
+                                </span>
+                                {leanBadge && (
+                                  <span
+                                    className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
+                                  >
+                                    {leanBadge.label}
+                                  </span>
+                                )}
+                                {entry.isFed && (
+                                  <span
+                                    className="text-[9.5px] shrink-0"
+                                    title={tx('TABで優勢検出', 'Fed in TAB scan')}
+                                  >
+                                    🔥
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[9.5px] text-slate-400 truncate">
+                                {entry.enemyRoleLabel}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 ${verdictCls}`}
+                          >
+                            {verdictLabel}
+                          </span>
+                        </div>
+
+                        <p className="text-[10px] text-slate-300 leading-snug">{entry.reason}</p>
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[9.5px] text-slate-400 truncate">
+                            {entry.keyCounterName
+                              ? `${tx('推奨:', 'Key:')} ${entry.keyCounterName}${
+                                  entry.keyCounterCost
+                                    ? ` (${entry.keyCounterCost.toLocaleString()})`
+                                    : ''
+                                }`
+                              : tx('立ち回り重視', 'Play around positioning')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFocusedEnemyIds([entry.enemyId]);
+                              setActiveTab('counter');
+                            }}
+                            className="px-2 py-0.5 rounded border border-dl-amber/55 bg-dl-amber/15 hover:bg-dl-amber/25 text-[9.5px] font-bold text-dl-amberLight shrink-0 cursor-pointer transition"
+                          >
+                            {tx('対策', 'Counters')}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           /* Mini Stats Tab */

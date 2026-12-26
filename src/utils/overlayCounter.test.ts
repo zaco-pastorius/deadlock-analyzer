@@ -251,3 +251,96 @@ test('gameStage separates Early (<=1600), Mid (3200), and Late (6400) counters c
 
   assertNoJapanese({ allRes, earlyOnly, midOnly, lateOnly });
 });
+
+test('sharp melee, tank, and First Buy anchors plus TAB dynamic build shifts work accurately', () => {
+  // Melee filter surfaces Rebuttal (800) as First Buy
+  const meleeRes = computeOverlayCounterRecommendations({
+    selfHeroId: 25, // Warden
+    enemyHeroIds: [6, 18, 72], // Abrams, Mo & Krill, Billy
+    threatFilter: 'melee',
+    gameStage: 'early',
+    lang: 'en',
+    limit: 3,
+  });
+  assert.equal(meleeRes.recommendations[0]?.enName, 'Rebuttal');
+  assert.equal(meleeRes.recommendations[0]?.isFirstBuy, true);
+
+  // Tank filter surfaces Bullet Resist Shredder / Mystic Vulnerability (early) and Toxic Bullets (mid)
+  const tankMid = computeOverlayCounterRecommendations({
+    selfHeroId: 58, // Vyper
+    enemyHeroIds: [6, 18, 66], // Abrams, Mo & Krill, Victor
+    threatFilter: 'tank',
+    gameStage: 'mid',
+    lang: 'en',
+    limit: 3,
+  });
+  assert.equal(tankMid.recommendations[0]?.enName, 'Toxic Bullets');
+  assert.equal(tankMid.recommendations[0]?.isFirstBuy, true);
+
+  const tankEarly = computeOverlayCounterRecommendations({
+    selfHeroId: 58,
+    enemyHeroIds: [6, 18, 66],
+    threatFilter: 'tank',
+    gameStage: 'early',
+    lang: 'en',
+    limit: 3,
+  });
+  assert.equal(
+    tankEarly.recommendations.some((r) => r.enName === 'Bullet Resist Shredder'),
+    true
+  );
+
+  // Pure Spirit threat ranks Spirit Shielding as #1 First Buy in early game
+  const spiritEarly = computeOverlayCounterRecommendations({
+    selfHeroId: 25,
+    enemyHeroIds: [85, 78, 50], // Solomon, Deadman Danny, Pocket
+    threatFilter: 'spirit',
+    gameStage: 'early',
+    lang: 'en',
+    limit: 3,
+  });
+  assert.equal(spiritEarly.recommendations[0]?.enName, 'Spirit Shielding');
+  assert.equal(spiritEarly.recommendations[0]?.isFirstBuy, true);
+
+  // Healing Rite should no longer appear in counter recommendations
+  assert.equal(
+    spiritEarly.recommendations.some((r) => r.enName === 'Healing Rite'),
+    false
+  );
+
+  // TAB build shift: fed weapon-building enemies boost Weapon Shielding to top & mark boostedByTab
+  const fedWeaponRes = computeOverlayCounterRecommendations({
+    selfHeroId: 25,
+    enemyHeroIds: [17, 79, 85], // Normally spirit-leaning
+    gameStage: 'early',
+    enemyBuildSignals: {
+      17: {
+        slotIndex: 3,
+        heroId: 17,
+        itemCount: 5,
+        weaponScore: 110,
+        vitalityScore: 0,
+        spiritScore: 0,
+        buildLean: 'weapon',
+        isFed: true,
+        threatMultiplier: 1.55,
+      },
+      79: {
+        slotIndex: 1,
+        heroId: 79,
+        itemCount: 3,
+        weaponScore: 60,
+        vitalityScore: 0,
+        spiritScore: 0,
+        buildLean: 'weapon',
+        isFed: false,
+        threatMultiplier: 1.25,
+      },
+    },
+    lang: 'en',
+    limit: 3,
+  });
+  assert.equal(fedWeaponRes.recommendations[0]?.enName, 'Weapon Shielding');
+  assert.equal(fedWeaponRes.recommendations[0]?.boostedByTab, true);
+  assertNoJapanese({ meleeRes, tankMid, tankEarly, spiritEarly, fedWeaponRes });
+});

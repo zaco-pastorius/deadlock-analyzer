@@ -2,7 +2,7 @@
 use serde::Serialize;
 
 pub const HUD_CANON_W: u32 = 640;
-pub const HUD_CANON_H: u32 = 60;
+pub const HUD_CANON_H: u32 = 230;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CropRect {
@@ -24,13 +24,13 @@ pub struct CapturedHudStrip {
 }
 
 /// Computes the top-center Deadlock HUD strip covering all 6 ally and 6 enemy portraits
-/// across 16:9, 16:10, and ultrawide monitors (including negative secondary-monitor offsets).
+/// plus the TAB scoreboard columns below them across 16:9, 16:10, and ultrawide monitors.
 pub fn compute_hud_crop_rect(mon_left: i32, mon_top: i32, mon_w: u32, mon_h: u32) -> CropRect {
     let mw = mon_w.max(64);
-    let mh = mon_h.max(16);
+    let mh = mon_h.max(60);
     let hud_scale = (mw as f64 * 9.0 / 16.0).min(mh as f64);
     let crop_w = ((1.28 * hud_scale).round() as u32).clamp(64, mw);
-    let crop_h = ((0.12 * hud_scale).round() as u32).clamp(16, mh);
+    let crop_h = ((0.46 * hud_scale).round() as u32).clamp(60, mh);
     let crop_x = mon_left + ((mw as i32 - crop_w as i32) / 2);
     let crop_y = mon_top;
     CropRect {
@@ -473,25 +473,25 @@ mod tests {
     #[test]
     fn computes_crop_rect_across_aspect_ratios_and_monitors() {
         let r1080 = compute_hud_crop_rect(0, 0, 1920, 1080);
-        assert_eq!(r1080, CropRect { x: 269, y: 0, width: 1382, height: 130 });
+        assert_eq!(r1080, CropRect { x: 269, y: 0, width: 1382, height: 497 });
 
         let r1440 = compute_hud_crop_rect(0, 0, 2560, 1440);
-        assert_eq!(r1440, CropRect { x: 358, y: 0, width: 1843, height: 173 });
+        assert_eq!(r1440, CropRect { x: 358, y: 0, width: 1843, height: 662 });
 
         // Ultrawide 21:9 remains centered on HUD scale = 1440
         let r_ultra = compute_hud_crop_rect(0, 0, 3440, 1440);
         assert_eq!(r_ultra.width, 1843);
-        assert_eq!(r_ultra.height, 173);
+        assert_eq!(r_ultra.height, 662);
         assert_eq!(r_ultra.x, (3440 - 1843) / 2);
         assert_eq!(r_ultra.y, 0);
 
         // 16:10 uses 1920 * 9 / 16 = 1080 as HUD scale
         let r1610 = compute_hud_crop_rect(0, 0, 1920, 1200);
-        assert_eq!(r1610, CropRect { x: 269, y: 0, width: 1382, height: 130 });
+        assert_eq!(r1610, CropRect { x: 269, y: 0, width: 1382, height: 497 });
 
         // Secondary monitor with negative left offset
         let r_sec = compute_hud_crop_rect(-1920, 100, 1920, 1080);
-        assert_eq!(r_sec, CropRect { x: -1920 + 269, y: 100, width: 1382, height: 130 });
+        assert_eq!(r_sec, CropRect { x: -1920 + 269, y: 100, width: 1382, height: 497 });
     }
 
     #[test]

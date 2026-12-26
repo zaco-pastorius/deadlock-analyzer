@@ -290,3 +290,64 @@ test('detects self hero and HUD presence when self is on a killstreak (mint-gree
   fillRect(allMint, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 145, 255, 227);
   assert.equal(detectHudPresence(allMint).hudDetected, false);
 });
+
+test('detectHudPresence supports pre-match screen using center team bars without soul badges', () => {
+  const preMatch = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(preMatch, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 45, 55, 65);
+  // Center Sapphire left bar (278..314, y=22..35) and Amber right bar (326..362, y=22..35)
+  fillRect(preMatch, HUD_CANON_W, HUD_CANON_H, 278, 22, 314, 35, 78, 118, 196);
+  fillRect(preMatch, HUD_CANON_W, HUD_CANON_H, 326, 22, 362, 35, 212, 138, 16);
+  // Self highlight on Sapphire slot 0
+  const sCx = HUD_LEFT_CENTERS[0];
+  fillRect(preMatch, HUD_CANON_W, HUD_CANON_H, sCx - 16, 2, sCx + 16, 10, 60, 165, 235);
+
+  const pres = detectHudPresence(preMatch);
+  assert.equal(pres.hudDetected, true);
+  assert.equal(pres.isPreMatch, true);
+  assert.equal(pres.leftTeam, 'sapphire');
+
+  const self = detectSelfHeroSlotIndex(preMatch, HUD_CANON_W, HUD_CANON_H, pres.leftTeam);
+  assert.equal(self.slotIndex, 0);
+});
+
+test('matchHudPortraits detects open TAB scoreboard, build lean, and fed enemies', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 44, 48, 56);
+
+  // Team soul badges
+  for (const cx of HUD_LEFT_CENTERS) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+  }
+  for (const cx of HUD_RIGHT_CENTERS) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+  }
+
+  // Draw TAB signature across all 12 columns (purple resist icon y=123..129 + bright ability icons y=141..151)
+  for (const cx of [...HUD_LEFT_CENTERS, ...HUD_RIGHT_CENTERS]) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 2, 123, cx + 10, 128, 115, 88, 175);
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 14, 143, cx - 8, 149, 175, 175, 175);
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 4, 143, cx + 2, 149, 175, 175, 175);
+  }
+
+  // Enemy 0: 1 spirit item tile
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, HUD_RIGHT_CENTERS[0] - 15, 155, HUD_RIGHT_CENTERS[0] - 2, 168, 120, 82, 190);
+  // Enemy 1..4: 1 weapon item tile each
+  for (let i = 1; i <= 4; i++) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, HUD_RIGHT_CENTERS[i] - 15, 155, HUD_RIGHT_CENTERS[i] - 2, 168, 195, 115, 35);
+  }
+  // Enemy 5: fed weapon carry with 4 orange item tiles (rows 0 and 1)
+  const fedCx = HUD_RIGHT_CENTERS[5];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx - 15, 155, fedCx - 2, 168, 200, 120, 35);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx + 1, 155, fedCx + 14, 168, 200, 120, 35);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx - 15, 171, fedCx - 2, 184, 200, 120, 35);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx + 1, 171, fedCx + 14, 184, 200, 120, 35);
+
+  const res = matchHudPortraits({ stripRgba: strip, templates: [] });
+  assert.equal(res.hudDetected, true);
+  assert.equal(res.tabAnalysis?.tabOpen, true);
+  assert.equal(res.tabAnalysis?.enemySignals[0].buildLean, 'spirit');
+  assert.equal(res.tabAnalysis?.enemySignals[5].itemCount, 4);
+  assert.equal(res.tabAnalysis?.enemySignals[5].buildLean, 'weapon');
+  assert.equal(res.tabAnalysis?.enemySignals[5].isFed, true);
+  assert.equal(res.tabAnalysis?.enemySignals[0].isFed, false);
+});
