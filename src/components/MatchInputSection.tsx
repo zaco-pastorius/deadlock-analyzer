@@ -26,6 +26,7 @@ interface MatchInputSectionProps {
   playerSearchNote: string | null;
   onSelectPlayerCandidate: (candidate: SteamPlayerSearchCandidate, limit: number) => void;
   onDismissPlayerCandidates: () => void;
+  onLoadMorePlayerCandidates?: () => void;
   apiStatus: { type: 'idle' | 'loading' | 'success' | 'error'; message: string };
   onSyncDictionaries: () => void;
   onFetchAccountHistory: (accountId: string, limit: number) => void;
@@ -51,6 +52,7 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
   playerSearchNote,
   onSelectPlayerCandidate,
   onDismissPlayerCandidates,
+  onLoadMorePlayerCandidates,
   apiStatus,
   onSyncDictionaries,
   onFetchAccountHistory,
@@ -263,49 +265,73 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
                 </div>
 
                 {playerCandidates.length > 0 && (
-                  <div className="divide-y divide-dl-border/50 max-h-60 overflow-y-auto">
-                    {playerCandidates.map((cand) => (
-                      <button
-                        key={cand.accountId}
-                        type="button"
-                        disabled={isFetchingApi}
-                        onClick={() => onSelectPlayerCandidate(cand, fetchLimit)}
-                        className="w-full text-left py-2 px-1.5 hover:bg-dl-panel/75 transition flex items-center justify-between gap-2.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {cand.avatarUrl ? (
-                            <img
-                              src={cand.avatarUrl}
-                              alt=""
-                              className="w-7 h-7 rounded border border-dl-border object-cover shrink-0 bg-dl-panel"
-                            />
-                          ) : (
-                            <div className="w-7 h-7 rounded border border-dl-border bg-dl-panel flex items-center justify-center shrink-0 text-slate-400">
-                              <User className="w-3.5 h-3.5" />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-white truncate">
-                              {cand.personaName}
-                            </div>
-                            <div className="text-[10.5px] font-mono tabular-nums text-slate-400 truncate">
-                              ID {cand.accountId}
-                              {cand.matchesPlayedLast30d > 0
-                                ? tx(
-                                    ` · 直近30日 ${cand.matchesPlayedLast30d}試合`,
-                                    ` · ${cand.matchesPlayedLast30d} matches (30d)`
-                                  )
-                                : tx(' · 直近30日 履歴少/未集計', ' · Low/no recent 30d data')}
-                              {cand.countryCode ? ` · ${cand.countryCode}` : ''}
+                  <>
+                    <div className="divide-y divide-dl-border/50 max-h-80 overflow-y-auto">
+                      {playerCandidates.map((cand) => (
+                        <button
+                          key={cand.accountId}
+                          type="button"
+                          disabled={isFetchingApi}
+                          onClick={() => onSelectPlayerCandidate(cand, fetchLimit)}
+                          className="w-full text-left py-2 px-1.5 hover:bg-dl-panel/75 transition flex items-center justify-between gap-2.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {cand.avatarUrl ? (
+                              <img
+                                src={cand.avatarUrl}
+                                alt=""
+                                className="w-7 h-7 rounded border border-dl-border object-cover shrink-0 bg-dl-panel"
+                              />
+                            ) : (
+                              <div className="w-7 h-7 rounded border border-dl-border bg-dl-panel flex items-center justify-center shrink-0 text-slate-400">
+                                <User className="w-3.5 h-3.5" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-white truncate">
+                                {cand.personaName}
+                              </div>
+                              <div className="text-[10.5px] font-mono tabular-nums text-slate-400 truncate">
+                                ID {cand.accountId}
+                                {cand.matchesPlayedLast30d > 0
+                                  ? tx(
+                                      ` · 直近30日 ${cand.matchesPlayedLast30d}試合`,
+                                      ` · ${cand.matchesPlayedLast30d} matches (30d)`
+                                    )
+                                  : tx(' · 直近30日 履歴少/未集計', ' · Low/no recent 30d data')}
+                                {cand.countryCode ? ` · ${cand.countryCode}` : ''}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <span className="text-[11px] font-semibold text-dl-amber shrink-0 whitespace-nowrap">
-                          {tx('履歴を取得 →', 'Load History →')}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                          <span className="text-[11px] font-semibold text-dl-amber shrink-0 whitespace-nowrap">
+                            {tx('履歴を取得 →', 'Load History →')}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {onLoadMorePlayerCandidates && playerCandidates.length >= 50 && playerCandidates.length < 100 && (
+                      <div className="pt-1.5 flex justify-center">
+                        <button
+                          type="button"
+                          disabled={isSearchingPlayers}
+                          onClick={onLoadMorePlayerCandidates}
+                          className="px-3 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] font-semibold text-dl-spirit hover:border-dl-spirit transition cursor-pointer disabled:opacity-50"
+                        >
+                          {tx('もっと表示（最大100件）', 'Load more (up to 100)')}
+                        </button>
+                      </div>
+                    )}
+
+                    {playerCandidates.length >= 100 && (
+                      <p className="pt-1 text-[10.5px] text-slate-400 text-center">
+                        {tx(
+                          '上位100件を表示中。見つからない場合は文字数を増やすか、数値の Steam ID を直接入力してください。',
+                          'Showing top 100 matches. Add more characters or enter a numeric Steam ID to narrow results.'
+                        )}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             )}

@@ -1131,7 +1131,7 @@ export async function searchSteamPlayersByName(
   const query = String(rawQuery || '').trim();
   if (!query) return [];
 
-  const limit = Math.max(1, Math.min(30, options?.limit ?? 12));
+  const limit = Math.max(1, Math.min(100, options?.limit ?? 50));
   const controller = new AbortController();
   const externalSignal = options?.signal;
   const abortFromExternal = () => controller.abort();

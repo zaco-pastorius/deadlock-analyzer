@@ -583,7 +583,7 @@ export default function App() {
         message: tx(`プレイヤー名「${trimmedInput}」を検索中...`, `Searching Steam players for "${trimmedInput}"...`),
       });
       try {
-        const candidates = await searchSteamPlayersByName(trimmedInput, { limit: 12 });
+        const candidates = await searchSteamPlayersByName(trimmedInput, { limit: 50 });
         setIsSearchingPlayers(false);
         if (candidates.length === 0) {
           const msg = tx(
@@ -1977,6 +1977,21 @@ export default function App() {
               onDismissPlayerCandidates={() => {
                 setPlayerCandidates([]);
                 setPlayerSearchNote(null);
+              }}
+              onLoadMorePlayerCandidates={() => {
+                const trimmed = accountId.trim();
+                if (!trimmed || isSearchingPlayers) return;
+                setIsSearchingPlayers(true);
+                void searchSteamPlayersByName(trimmed, { limit: 100 })
+                  .then((list) => {
+                    setPlayerCandidates(list);
+                  })
+                  .catch(() => {
+                    // keep existing candidates on error
+                  })
+                  .finally(() => {
+                    setIsSearchingPlayers(false);
+                  });
               }}
               apiStatus={apiStatus}
               onSyncDictionaries={() => void handleSyncDictionaries(true)}
