@@ -1,0 +1,107 @@
+name: Build Microsoft Store MSIX
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-msix:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri release executable (no installer bundle)
+        run: npx --yes @tauri-apps/cli@2 build --no-bundle
+
+      - name: Package unsigned MSIX for Microsoft Store submission
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $conf = Get-Content "src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json
+          $baseVersion = ($conf.version -replace '^v', '').Trim()
+          $parts = $baseVersion.Split('.')
+          if ($parts.Length -eq 3) {
+            $msixVersion = "$baseVersion.0"
+          } elseif ($parts.Length -eq 4) {
+            $msixVersion = $baseVersion
+          } else {
+            throw "Unsupported version format in tauri.conf.json: $baseVersion"
+          }
+          Write-Host "Packaging MSIX version: $msixVersion"
+
+          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter "makeappx.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\makeappx\.exe$' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+
+          if (-not $makeappx) {
+            throw "makeappx.exe not found in Windows SDK directory."
+          }
+          Write-Host "Using makeappx: $makeappx"
+
+          $staging = Join-Path $env:RUNNER_TEMP "msix-staging"
+          if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+          New-Item -ItemType Directory -Path $staging | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $staging "Assets") | Out-Null
+
+          $exePath = "src-tauri\target\release\deadlock-analyzer-desktop.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Built executable not found at $exePath"
+          }
+          Copy-Item $exePath (Join-Path $staging "deadlock-analyzer-desktop.exe")
+
+          $wv2 = "src-tauri\target\release\WebView2Loader.dll"
+          if (Test-Path $wv2) {
+            Copy-Item $wv2 (Join-Path $staging "WebView2Loader.dll")
+          }
+
+          Copy-Item "src-tauri\msix\Assets\*.png" (Join-Path $staging "Assets")
+
+          $manifest = (Get-Content "src-tauri\msix\AppxManifest.xml" -Raw).Replace("__MSIX_VERSION__", $msixVersion)
+          [System.IO.File]::WriteAllText((Join-Path $staging "AppxManifest.xml"), $manifest, (New-Object System.Text.UTF8Encoding($false)))
+
+          $outDir = "src-tauri\target\msix"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $msixName = "DLAZ-MatchAnalyzerforDeadlock_${msixVersion}_x64.msix"
+          $msixPath = Join-Path $outDir $msixName
+
+          & $makeappx pack /d $staging /p $msixPath /o
+          if ($LASTEXITCODE -ne 0) {
+            throw "makeappx pack failed with exit code $LASTEXITCODE"
+          }
+
+          $sizeMb = [Math]::Round((Get-Item $msixPath).Length / 1MB, 2)
+          Write-Host "Created $msixPath ($sizeMb MB)"
+          "MSIX_PATH=$msixPath" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MSIX_NAME=$msixName" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Upload MSIX package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.MSIX_NAME }}
+          path: ${{ env.MSIX_PATH }}
+          retention-days: 30
