@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BarChart3,
   BookOpen,
   Compass,
@@ -225,6 +226,14 @@ export default function App() {
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [showAwardNotice, setShowAwardNotice] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem('deadlock_notice_gamemaker_v1') !== 'dismissed';
+    } catch {
+      return true;
+    }
+  });
   const [isCheckingLatest, setIsCheckingLatest] = useState<boolean>(false);
   const [lastWatchCheckLabel, setLastWatchCheckLabel] = useState<string | null>(null);
   const lastSeenMatchIdRef = useRef<string | null>(null);
@@ -2166,6 +2175,62 @@ export default function App() {
           />
         ) : (
           <>
+            {showAwardNotice && (
+              <div
+                id="home-award-announcement"
+                role="status"
+                className="rounded-xl border border-dl-amber/40 bg-gradient-to-r from-dl-amber/12 via-dl-panel to-dl-card/80 px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dl-amber/20 border border-dl-amber/45 text-[10.5px] font-bold text-dl-amberLight whitespace-nowrap shrink-0">
+                    <Award className="w-3 h-3 shrink-0" />
+                    <span>{tx('採用のお知らせ', 'Community Pick')}</span>
+                  </span>
+                  <span className="text-slate-200 leading-snug">
+                    {tx(
+                      'ユーザー応募から新勲章「ゲームメーカー」を採用しました！（通算20戦以上・チーム内スコア1〜2位率60%以上）',
+                      'New community-requested medal "Playmaker" is now live! (20+ career games · Top-2 team score rate >= 60%)'
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    id="btn-notice-view-awards"
+                    type="button"
+                    onClick={() => {
+                      setActivePage('guide');
+                      if (typeof window !== 'undefined') {
+                        const targetUrl = `${buildRelativePageUrl('guide', lang)}#guide-awards-catalog`;
+                        window.history.replaceState(null, '', targetUrl);
+                        window.setTimeout(() => {
+                          const el = document.getElementById('guide-awards-catalog');
+                          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 60);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-md bg-dl-amber/20 border border-dl-amber/50 text-dl-amberLight hover:bg-dl-amber hover:text-black font-semibold transition cursor-pointer whitespace-nowrap text-[11px]"
+                  >
+                    {tx('勲章一覧を見る →', 'View Medals →')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={tx('お知らせを閉じる', 'Dismiss announcement')}
+                    onClick={() => {
+                      setShowAwardNotice(false);
+                      try {
+                        window.localStorage.setItem('deadlock_notice_gamemaker_v1', 'dismissed');
+                      } catch {
+                        // ignore storage errors
+                      }
+                    }}
+                    className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {isDesktop && (
               <DesktopControlBar
                 appVersion={desktopAppVersion}
@@ -2346,6 +2411,7 @@ export default function App() {
                 isLoadingCareerStats={isLoadingCareerStats}
                 careerPlayerLabel={careerPlayerLabel}
                 heroStatsMap={heroStatsMap}
+                matchRosters={matchRosters}
                 activeHeroFilter={heroFilter}
                 heroImageMap={heroImageMap}
                 onSelectMatch={(id) => setSelectedMatchId(id)}

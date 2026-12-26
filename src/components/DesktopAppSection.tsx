@@ -172,8 +172,8 @@ export const DesktopAppSection: React.FC = () => {
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             {tx(
-              'Web版の全機能（戦績診断・Tier表・アイテム＆ブローカー67種図鑑・称号41種）に加え、「Steam ID自動検出」「タスクトレイ常駐」「通知クリックで該当試合を開く」「アプリ内アップデート＆自動更新（SHA-256検証）」を軽量な Tauri v2 (.exe) にまとめました。',
-              'Everything from the web app (match diagnostics, hero tier list, items & 67 Broker items, 41 badges) wrapped in a tiny Tauri v2 desktop app with automatic Steam ID detection, system tray mode, clickable post-match alerts, and SHA-256 verified auto-updates.'
+              'Web版の全機能（戦績診断・Tier表・アイテム＆ブローカー67種図鑑・称号42種）に加え、「Steam ID自動検出」「タスクトレイ常駐」「通知クリックで該当試合を開く」「アプリ内アップデート＆自動更新（SHA-256検証）」を軽量な Tauri v2 (.exe) にまとめました。',
+              'Everything from the web app (match diagnostics, hero tier list, items & 67 Broker items, 42 badges) wrapped in a tiny Tauri v2 desktop app with automatic Steam ID detection, system tray mode, clickable post-match alerts, and SHA-256 verified auto-updates.'
             )}
           </p>
         </div>

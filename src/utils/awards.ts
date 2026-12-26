@@ -5,7 +5,10 @@ import type {
   PlayerHeroCareerStats,
   RosterPlayerAccountability,
 } from '../types/deadlock';
-import { getDurationMinutesFloat } from './deadlockLogic';
+import {
+  computeRosterAccountabilityBreakdown,
+  getDurationMinutesFloat,
+} from './deadlockLogic';
 
 export type AwardLang = 'ja' | 'en';
 export type AwardTone = 'gold' | 'vitality' | 'spirit' | 'weapon' | 'danger' | 'neutral';
@@ -28,7 +31,7 @@ export const ALL_AWARD_ICON_KEYS = [
   'patron_guardian',
   'lane_tyrant',
   'kamikaze_demolition',
-  // Profile medals (13)
+  // Profile medals (14)
   'one_trick',
   'flex_master',
   'bus_regular',
@@ -42,6 +45,7 @@ export const ALL_AWARD_ICON_KEYS = [
   'lost_wanderer',
   'grey_screen_regular',
   'reverse_karma',
+  'game_maker',
   // Hero medals (13)
   'hero_signature',
   'love_no_wins',
@@ -591,9 +595,10 @@ export function computeMatchTitles(params: {
 export function computeProfileMedals(params: {
   rows: PlayerHeroCareerStats[];
   recentMatches: MatchRecord[];
+  matchRosters?: Record<string, MatchRecord[]> | null;
   lang: AwardLang;
 }): AwardBadge[] {
-  const { rows, recentMatches, lang } = params;
+  const { rows, recentMatches, matchRosters, lang } = params;
   const isEn = lang === 'en';
   if (rows.length === 0) return [];
 
@@ -894,6 +899,42 @@ export function computeProfileMedals(params: {
     });
   }
 
+  // game_maker (Community Pick: 20+ career games and Top-2 team score >= 60% of analyzed matches)
+  if (totalGames >= 20 && matchRosters) {
+    let rankedGames = 0;
+    let top2Count = 0;
+    for (const m of recentMatches) {
+      const rosterKey = m.matchId ? String(m.matchId) : '';
+      const roster = rosterKey ? matchRosters[rosterKey] : undefined;
+      if (!roster || roster.length < 2) continue;
+      const breakdown = computeRosterAccountabilityBreakdown(m, roster);
+      const verdict = breakdown?.currentPlayerVerdict;
+      if (verdict && verdict.teamRank > 0) {
+        rankedGames += 1;
+        if (verdict.teamRank <= 2) {
+          top2Count += 1;
+        }
+      }
+    }
+    if (rankedGames >= 3 && top2Count / rankedGames >= 0.6) {
+      const top2Pct = Math.round((top2Count / rankedGames) * 100);
+      medals.push({
+        id: 'game_maker',
+        scope: 'profile',
+        iconKey: 'game_maker',
+        tone: 'gold',
+        label: isEn ? 'Playmaker' : 'ゲームメーカー',
+        subtitle: isEn
+          ? 'Consistently finishes top 2 on the team score chart, driving tempo and dictating matches.'
+          : '常にチーム上位1〜2位のスコアを叩き出し、試合展開を牽引する頼れる司令塔。',
+        condition: isEn
+          ? `${totalGames} career games · Top-2 team score in ${top2Count}/${rankedGames} analyzed games (${top2Pct}%)`
+          : `通算${totalGames}戦 · 取得済${rankedGames}戦中 1〜2位 ${top2Count}回（${top2Pct}%）`,
+        priority: 94,
+      });
+    }
+  }
+
   // Paradox fusion: carried in wins AND carrying in losses -> reverse_karma
   let resolvedProfile = [...medals];
   const rawProfileIds = new Set(resolvedProfile.map((m) => m.id));
@@ -924,6 +965,9 @@ export function computeProfileMedals(params: {
       return false;
     }
     if (profileIds.has('grey_screen_regular') && m.id === 'immortal_cautious') {
+      return false;
+    }
+    if (profileIds.has('game_maker') && m.id === 'bus_regular') {
       return false;
     }
     return true;
@@ -1652,6 +1696,20 @@ export function getAwardCatalog(lang: AwardLang): AwardCatalogEntry[] {
       unlockRule: isEn
         ? 'Paradox fusion: Lucky Charm (carried wins) combined with Unbreakable Grinder (strong losses)'
         : '合体勲章：「乗り勝利常連」と「苦労人（抗戦の鬼）」が同時に成立したとき',
+    },
+    {
+      id: 'game_maker',
+      scope: 'profile',
+      iconKey: 'game_maker',
+      tone: 'gold',
+      spicy: false,
+      label: isEn ? 'Playmaker' : 'ゲームメーカー',
+      subtitle: isEn
+        ? 'Consistently finishes top 2 on the team score chart, driving tempo and dictating matches.'
+        : '常にチーム上位1〜2位のスコアを叩き出し、試合展開を牽引する頼れる司令塔。（ユーザー応募採用）',
+      unlockRule: isEn
+        ? '20+ career games with Top-2 team score in >=60% of analyzed matches (3+ scored games)'
+        : '通算20試合以上で、取得済みスコアボードのチーム内スコア1〜2位率が60%以上（3戦以上）',
     },
 
     // === Hero Medals (13) ===

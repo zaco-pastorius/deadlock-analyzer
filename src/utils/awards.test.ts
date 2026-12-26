@@ -121,9 +121,9 @@ function makeRichRoster(): MatchRecord[] {
   ];
 }
 
-test('ALL_AWARD_ICON_KEYS contains exactly 41 unique icon keys', () => {
-  assert.equal(ALL_AWARD_ICON_KEYS.length, 41);
-  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 41);
+test('ALL_AWARD_ICON_KEYS contains exactly 42 unique icon keys', () => {
+  assert.equal(ALL_AWARD_ICON_KEYS.length, 42);
+  assert.equal(new Set(ALL_AWARD_ICON_KEYS).size, 42);
 });
 
 test('computeMatchTitles awards key humorous JA titles and constructive EN titles across full roster', () => {
@@ -543,19 +543,19 @@ test('contradiction guards block opposing tags across match and profile scopes',
   assert.ok(!passiveBadges.some((b) => b.id === 'patron_guardian'));
 });
 
-test('getAwardCatalog returns all 41 unique badges covering ALL_AWARD_ICON_KEYS with zero JP in EN mode', () => {
+test('getAwardCatalog returns all 42 unique badges covering ALL_AWARD_ICON_KEYS with zero JP in EN mode', () => {
   const jaCatalog = getAwardCatalog('ja');
   const enCatalog = getAwardCatalog('en');
 
-  assert.equal(jaCatalog.length, 41);
-  assert.equal(enCatalog.length, 41);
+  assert.equal(jaCatalog.length, 42);
+  assert.equal(enCatalog.length, 42);
 
   assert.equal(jaCatalog.filter((e) => e.scope === 'match').length, 15);
-  assert.equal(jaCatalog.filter((e) => e.scope === 'profile').length, 13);
+  assert.equal(jaCatalog.filter((e) => e.scope === 'profile').length, 14);
   assert.equal(jaCatalog.filter((e) => e.scope === 'hero').length, 13);
 
-  assert.equal(new Set(jaCatalog.map((e) => e.id)).size, 41);
-  assert.equal(new Set(jaCatalog.map((e) => e.iconKey)).size, 41);
+  assert.equal(new Set(jaCatalog.map((e) => e.id)).size, 42);
+  assert.equal(new Set(jaCatalog.map((e) => e.iconKey)).size, 42);
   for (const key of ALL_AWARD_ICON_KEYS) {
     assert.ok(
       jaCatalog.some((e) => e.iconKey === key),
@@ -581,4 +581,67 @@ test('getAwardCatalog returns all 41 unique badges covering ALL_AWARD_ICON_KEYS 
     assert.ok(!JP_RE.test(e.subtitle), `EN catalog subtitle leaked JP: ${e.subtitle}`);
     assert.ok(!JP_RE.test(e.unlockRule), `EN catalog unlockRule leaked JP: ${e.unlockRule}`);
   }
+});
+
+test('computeProfileMedals awards game_maker when 20+ career games and Top-2 team score >= 60%', () => {
+  const baseRoster = makeRichRoster();
+  // w1 is top-1 win driver, w2 is top-2 win driver, w5 is lower-ranked on winning team
+  const m1: MatchRecord = { ...baseRoster.find((p) => p.id === 'w1')!, id: 'gm1', matchId: '9001' };
+  const m2: MatchRecord = { ...baseRoster.find((p) => p.id === 'w2')!, id: 'gm2', matchId: '9002' };
+  const m3: MatchRecord = { ...baseRoster.find((p) => p.id === 'w1')!, id: 'gm3', matchId: '9003' };
+  const m4: MatchRecord = { ...baseRoster.find((p) => p.id === 'w5')!, id: 'gm4', matchId: '9004' };
+  const m5: MatchRecord = { ...baseRoster.find((p) => p.id === 'w5')!, id: 'gm5', matchId: '9005' };
+
+  const rosters: Record<string, MatchRecord[]> = {
+    '9001': baseRoster.map((p) => ({ ...p, matchId: '9001' })),
+    '9002': baseRoster.map((p) => ({ ...p, matchId: '9002' })),
+    '9003': baseRoster.map((p) => ({ ...p, matchId: '9003' })),
+    '9004': baseRoster.map((p) => ({ ...p, matchId: '9004' })),
+    '9005': baseRoster.map((p) => ({ ...p, matchId: '9005' })),
+  };
+
+  // 20+ career games, 3/5 (60%) Top-2 -> unlocks!
+  const career20 = [makeHeroRow({ hero: 'インフェルナス (Infernus)', games: 24, wins: 14, winRate: 58 })];
+  const earnedJa = computeProfileMedals({
+    rows: career20,
+    recentMatches: [m1, m2, m3, m4, m5],
+    matchRosters: rosters,
+    lang: 'ja',
+  });
+  const gmJa = earnedJa.find((m) => m.id === 'game_maker');
+  assert.ok(gmJa, 'Expected game_maker medal for 24 career games and 3/5 Top-2');
+  assert.equal(gmJa.label, 'ゲームメーカー');
+  assert.ok(gmJa.condition.includes('60%'));
+
+  const earnedEn = computeProfileMedals({
+    rows: career20,
+    recentMatches: [m1, m2, m3, m4, m5],
+    matchRosters: rosters,
+    lang: 'en',
+  });
+  const gmEn = earnedEn.find((m) => m.id === 'game_maker');
+  assert.ok(gmEn);
+  assert.equal(gmEn.label, 'Playmaker');
+  assert.ok(!JP_RE.test(gmEn.label), `EN game_maker label leaked JP: ${gmEn.label}`);
+  assert.ok(!JP_RE.test(gmEn.subtitle), `EN game_maker subtitle leaked JP: ${gmEn.subtitle}`);
+  assert.ok(!JP_RE.test(gmEn.condition), `EN game_maker condition leaked JP: ${gmEn.condition}`);
+
+  // Below 20 career games -> does not unlock
+  const career19 = [makeHeroRow({ hero: 'インフェルナス (Infernus)', games: 19, wins: 12, winRate: 63 })];
+  const notEnoughGames = computeProfileMedals({
+    rows: career19,
+    recentMatches: [m1, m2, m3],
+    matchRosters: rosters,
+    lang: 'ja',
+  });
+  assert.ok(!notEnoughGames.some((m) => m.id === 'game_maker'));
+
+  // Below 60% Top-2 rate (2/5 = 40%) -> does not unlock
+  const lowRate = computeProfileMedals({
+    rows: career20,
+    recentMatches: [m1, m2, m4, m5, { ...m4, id: 'gm6' }],
+    matchRosters: rosters,
+    lang: 'ja',
+  });
+  assert.ok(!lowRate.some((m) => m.id === 'game_maker'));
 });

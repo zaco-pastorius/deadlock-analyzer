@@ -605,5 +605,23 @@ function renderIconPaths(iconKey: AwardIconKey): React.ReactNode {
           <path d="m7.5 18.2 1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4" />
         </>
       );
+
+    // 42. Playmaker tactical hub: connected teammate nodes radiating from central star
+    case 'game_maker':
+      return (
+        <>
+          <circle cx="12" cy="12" r="8.2" strokeDasharray="3 2" />
+          <path d="M12 6.8v10.4M6.8 12h10.4" opacity={0.45} />
+          <circle cx="12" cy="5.2" r="1.5" fill="currentColor" fillOpacity={0.35} />
+          <circle cx="18.8" cy="12" r="1.5" fill="currentColor" fillOpacity={0.35} />
+          <circle cx="12" cy="18.8" r="1.5" fill="currentColor" fillOpacity={0.35} />
+          <circle cx="5.2" cy="12" r="1.5" fill="currentColor" fillOpacity={0.35} />
+          <path
+            d="m12 8.4 1.05 2.55 2.55 1.05-2.55 1.05L12 15.6l-1.05-2.55L8.4 12l2.55-1.05Z"
+            fill="currentColor"
+            fillOpacity={0.45}
+          />
+        </>
+      );
   }
 }

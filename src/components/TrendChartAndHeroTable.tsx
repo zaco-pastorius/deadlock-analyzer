@@ -34,6 +34,7 @@ interface TrendChartAndHeroTableProps {
   isLoadingCareerStats?: boolean;
   careerPlayerLabel?: string | null;
   heroStatsMap?: Record<number, HeroCommunityBenchmark> | null;
+  matchRosters?: Record<string, MatchRecord[]> | null;
   activeHeroFilter: string | null;
   heroImageMap?: Record<number, string> | null;
   onSelectMatch: (id: string) => void;
@@ -57,6 +58,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
   isLoadingCareerStats = false,
   careerPlayerLabel = null,
   heroStatsMap = null,
+  matchRosters = null,
   activeHeroFilter,
   heroImageMap,
   onSelectMatch,
@@ -140,8 +142,8 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
   }, [selectedRow, heroStatsMap, matches, lang]);
 
   const profileMedals = useMemo(
-    () => computeProfileMedals({ rows: activeRows, recentMatches: matches, lang }),
-    [activeRows, matches, lang]
+    () => computeProfileMedals({ rows: activeRows, recentMatches: matches, matchRosters, lang }),
+    [activeRows, matches, matchRosters, lang]
   );
 
   const heroMedals = useMemo(() => {
