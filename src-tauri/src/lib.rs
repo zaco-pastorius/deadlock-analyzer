@@ -51,7 +51,46 @@ fn show_main_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn send_match_notification(app: AppHandle, title: String, body: String) -> Result<(), String> {
+fn send_match_notification(
+    app: AppHandle,
+    title: String,
+    body: String,
+    match_id: Option<String>,
+    action_label: Option<String>,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri_winrt_notification::Toast;
+
+        let app_id = app.config().identifier.clone();
+        let app_handle = app.clone();
+        let target_match_id = match_id.clone();
+
+        let mut toast = Toast::new(&app_id).title(&title).text1(&body);
+        if let Some(label) = action_label.as_deref() {
+            if !label.trim().is_empty() {
+                toast = toast.add_button(label, "open_match");
+            }
+        }
+        toast = toast.on_activated(move |_action| {
+            reveal_main_window(&app_handle);
+            if let Some(mid) = target_match_id.as_deref() {
+                if !mid.trim().is_empty() {
+                    let _ = app_handle.emit("notification-open-match", mid.to_string());
+                }
+            }
+            Ok(())
+        });
+
+        match toast.show() {
+            Ok(()) => return Ok(()),
+            Err(_) => {
+                // Fallback to tauri-plugin-notification if WinRT Toast fails
+            }
+        }
+    }
+
+    let _ = (match_id, action_label);
     app.notification()
         .builder()
         .title(title)

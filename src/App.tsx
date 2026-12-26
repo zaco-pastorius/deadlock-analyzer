@@ -54,6 +54,7 @@ import {
   DESKTOP_MINIMIZE_TO_TRAY_KEY,
   detectLocalSteamAccounts,
   isTauriDesktop,
+  listenNotificationOpenMatch,
   listenTrayRefresh,
   sendDesktopNotification,
   setDesktopMinimizeToTray,
@@ -205,15 +206,23 @@ export default function App() {
   const lastSeenMatchIdRef = useRef<string | null>(null);
   const pendingNewMatchNotifyRef = useRef<string | null>(null);
   const accountIdRef = useRef<string>('');
+  const matchesRef = useRef<MatchRecord[]>([]);
   const careerPlayerLabelRef = useRef<string | null>(null);
   const isFetchingApiRef = useRef<boolean>(false);
   const handleFetchAccountHistoryRef = useRef<
     ((rawAccId: string, limit: number, knownPersonaName?: string | null) => Promise<void>) | null
   >(null);
+  const handleFetchSingleMatchRef = useRef<
+    ((matchId: string, rawAccId: string) => Promise<void>) | null
+  >(null);
 
   useEffect(() => {
     accountIdRef.current = accountId;
   }, [accountId]);
+
+  useEffect(() => {
+    matchesRef.current = matches;
+  }, [matches]);
 
   useEffect(() => {
     careerPlayerLabelRef.current = careerPlayerLabel;
@@ -1236,6 +1245,7 @@ export default function App() {
   }, [accountId, isFetchingApi, handleFetchAccountHistory]);
 
   handleFetchAccountHistoryRef.current = handleFetchAccountHistory;
+  handleFetchSingleMatchRef.current = handleFetchSingleMatch;
 
   const handleOpenDesktopAppGuide = useCallback(() => {
     setMobileMenuOpen(false);
@@ -1388,13 +1398,58 @@ export default function App() {
     [showToast, tx]
   );
 
+  const handleOpenMatchFromNotification = useCallback(
+    (rawMatchId: string) => {
+      const cleanId = rawMatchId.trim();
+      if (!cleanId) return;
+      setActivePage('analyzer');
+      setMobileMenuOpen(false);
+      const existing = matchesRef.current.find(
+        (m) => String(m.matchId || '') === cleanId || m.id === cleanId
+      );
+      if (existing) {
+        setResultFilter('ALL');
+        setHeroFilter(null);
+        setSelectedMatchId(existing.id);
+        window.setTimeout(() => {
+          document
+            .getElementById('diagnosis-panel-anchor')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+      } else if (!isFetchingApiRef.current) {
+        void handleFetchSingleMatchRef.current?.(cleanId, accountIdRef.current.trim());
+        window.setTimeout(() => {
+          document
+            .getElementById('diagnosis-panel-anchor')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+    },
+    [setActivePage]
+  );
+
   const handleTestDesktopNotification = useCallback(() => {
+    const sampleMatchId = matchesRef.current[0]?.matchId
+      ? String(matchesRef.current[0].matchId)
+      : undefined;
     void sendDesktopNotification(
       tx('Deadlock Analyzer 通知テスト', 'Deadlock Analyzer Alert Test'),
-      tx(
-        '試合終了を自動検知すると、ヒーロー名・勝敗・K/D/A・獲得した称号を通知します！',
-        'When a new match finishes, you will see your hero, result, K/D/A, and earned match title here.'
-      )
+      sampleMatchId
+        ? tx(
+            'クリックすると最新の試合診断が開きます！',
+            'Click this alert to jump straight to your latest match diagnosis!'
+          )
+        : tx(
+            '試合終了を自動検知すると、ヒーロー名・勝敗・K/D/A・獲得した称号を通知します！',
+            'When a new match finishes, you will see your hero, result, K/D/A, and earned match title here.'
+          ),
+      {
+        matchId: sampleMatchId,
+        actionLabel: sampleMatchId ? tx('診断を開く', 'Open Match') : undefined,
+        onClick: sampleMatchId
+          ? () => handleOpenMatchFromNotification(sampleMatchId)
+          : undefined,
+      }
     );
     showToast(
       tx('通知テストを送信しました', 'Test Notification Sent'),
@@ -1403,7 +1458,7 @@ export default function App() {
         'Check your desktop notification area for the test alert.'
       )
     );
-  }, [showToast, tx]);
+  }, [handleOpenMatchFromNotification, showToast, tx]);
 
   // Keep lastSeenMatchIdRef synced and fire desktop notification when an auto-detected match finishes loading
   useEffect(() => {
@@ -1433,11 +1488,15 @@ export default function App() {
             `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · Title: "${topTitle}"`
           )
         : `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · Match ID ${newestId}`;
-      void sendDesktopNotification(notifTitle, notifBody);
+      void sendDesktopNotification(notifTitle, notifBody, {
+        matchId: newestId,
+        actionLabel: tx('診断を開く', 'Open Match'),
+        onClick: () => handleOpenMatchFromNotification(newestId),
+      });
     }
-  }, [matches, matchRosters, heroStatsMap, lang, formatHeroName, tx]);
+  }, [matches, matchRosters, heroStatsMap, lang, formatHeroName, handleOpenMatchFromNotification, tx]);
 
-  // Desktop startup: sync tray preference, auto-detect Steam accounts, and listen for tray refresh
+  // Desktop startup: sync tray preference, auto-detect Steam accounts, and listen for tray / notification events
   useEffect(() => {
     if (!isDesktop) return;
     void setDesktopMinimizeToTray(minimizeToTray);
@@ -1446,20 +1505,30 @@ export default function App() {
     const hasUrlTarget = Boolean(params?.get('match') || params?.get('account'));
     void handleDetectSteamAccounts({ autoFetchIfEmpty: !hasUrlTarget, notify: false });
 
-    let unlisten: (() => void) | null = null;
+    let unlistenTray: (() => void) | null = null;
+    let unlistenNotif: (() => void) | null = null;
     let disposed = false;
+
     void listenTrayRefresh(() => {
       if (accountIdRef.current.trim()) {
         void handleCheckLatestMatch({ manual: true });
       }
     }).then((fn) => {
       if (disposed) fn();
-      else unlisten = fn;
+      else unlistenTray = fn;
+    });
+
+    void listenNotificationOpenMatch((matchId) => {
+      handleOpenMatchFromNotification(matchId);
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenNotif = fn;
     });
 
     return () => {
       disposed = true;
-      if (unlisten) unlisten();
+      if (unlistenTray) unlistenTray();
+      if (unlistenNotif) unlistenNotif();
     };
     // Run once on desktop startup
     // eslint-disable-next-line react-hooks/exhaustive-deps
