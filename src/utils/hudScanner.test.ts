@@ -215,3 +215,78 @@ test('cropCanonicalStripFromFullRgba crops 1920x1080 top center identically to R
   assert.equal(strip.length, HUD_CANON_W * HUD_CANON_H * 4);
   assert.equal(strip[(10 * HUD_CANON_W + 320) * 4], 210);
 });
+
+test('detects self hero and HUD presence when self is on a killstreak (mint-green banner & badge)', () => {
+  const portraits = new Map<number, Uint8Array>();
+  const templates: HeroPortraitTemplate[] = [];
+  for (let id = 1; id <= 12; id++) {
+    const rgba = makeSyntheticPortrait(id);
+    portraits.set(id, rgba);
+    templates.push(buildHeroTemplateFromRgba(id, rgba, 56, 74));
+  }
+
+  // Case 1: Sapphire left, Amber right, self hero at slot 0 with killstreak mint-green banner & badge
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 42, 52, 68);
+  const selfHero = 1;
+  const allies = [selfHero, 2, 3, 4, 5, 6];
+  const enemies = [7, 8, 9, 10, 11, 12];
+
+  allies.forEach((heroId, idx) => {
+    const cx = HUD_LEFT_CENTERS[idx];
+    if (idx === 0) {
+      // Killstreak mint-green top highlight banner & mint soul badge (mirrors Deadlock Vyper screenshot)
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 18, 1, cx + 18, 41, 147, 254, 215);
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 145, 255, 227);
+    } else {
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+    }
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+  });
+
+  enemies.forEach((heroId, idx) => {
+    const cx = HUD_RIGHT_CENTERS[idx];
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+  });
+
+  const pres = detectHudPresence(strip);
+  assert.equal(pres.hudDetected, true);
+  assert.equal(pres.leftTeam, 'sapphire');
+  assert.equal(pres.leftCount, 6);
+  assert.equal(pres.rightCount, 6);
+
+  const res = matchHudPortraits({ stripRgba: strip, templates });
+  assert.equal(res.hudDetected, true);
+  assert.equal(res.leftTeam, 'sapphire');
+  assert.equal(res.selfSlotIndex, 0);
+  assert.equal(res.selfHeroId, selfHero);
+  assert.deepEqual(res.enemyHeroIds, enemies);
+
+  // Case 2: Amber left with 3 killstreak allies (mint badges) + self killstreak at slot 3
+  const amberKs = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(amberKs, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 40, 45, 55);
+  HUD_LEFT_CENTERS.forEach((cx, idx) => {
+    if (idx === 3) {
+      fillRect(amberKs, HUD_CANON_W, HUD_CANON_H, cx - 18, 1, cx + 18, 41, 145, 250, 212);
+    }
+    if (idx < 3 || idx === 3) {
+      // 4 mint badges + 2 pure amber badges on left
+      fillRect(amberKs, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 145, 255, 227);
+    } else {
+      fillRect(amberKs, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+    }
+  });
+  for (const cx of HUD_RIGHT_CENTERS) {
+    fillRect(amberKs, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+  }
+  const presAmberKs = detectHudPresence(amberKs);
+  assert.equal(presAmberKs.hudDetected, true);
+  assert.equal(presAmberKs.leftTeam, 'amber');
+  assert.equal(detectSelfHeroSlotIndex(amberKs, HUD_CANON_W, HUD_CANON_H, 'amber').slotIndex, 3);
+
+  // Case 3: Pure all-mint non-HUD frame must still be rejected
+  const allMint = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(allMint, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 145, 255, 227);
+  assert.equal(detectHudPresence(allMint).hudDetected, false);
+});

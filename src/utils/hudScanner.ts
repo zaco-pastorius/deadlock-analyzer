@@ -153,6 +153,14 @@ function isSapphireBadgePixel(r: number, g: number, b: number): boolean {
   return r < 145 && g > 95 && g < 200 && b > 170;
 }
 
+function isKillstreakMintPixel(r: number, g: number, b: number): boolean {
+  return g > 180 && b > 130 && g - r > 35 && r < 190;
+}
+
+function isKillstreakGoldPixel(r: number, g: number, b: number): boolean {
+  return r > 205 && g > 165 && b < 135 && r - b > 80;
+}
+
 export function detectHudPresence(
   stripRgba: Uint8Array,
   w = HUD_CANON_W,
@@ -164,20 +172,17 @@ export function detectHudPresence(
   const y1 = Math.min(h, Math.round(52 * scaleY));
   const halfW = Math.max(2, Math.round(7 * scaleX));
 
-  let leftAmber = 0;
-  let leftSapphire = 0;
-  let rightAmber = 0;
-  let rightSapphire = 0;
-
   const measureBoxes = (centers: readonly number[]) => {
     let amber = 0;
     let sapphire = 0;
+    let mint = 0;
     for (const c of centers) {
       const cx = Math.round(c * scaleX);
       const x0 = Math.max(0, cx - halfW);
       const x1 = Math.min(w, cx + halfW);
       let aCnt = 0;
       let sCnt = 0;
+      let mCnt = 0;
       let total = 0;
       for (let y = y0; y < y1; y++) {
         for (let x = x0; x < x1; x++) {
@@ -187,32 +192,32 @@ export function detectHudPresence(
           const b = stripRgba[idx + 2];
           if (isAmberBadgePixel(r, g, b)) aCnt += 1;
           else if (isSapphireBadgePixel(r, g, b)) sCnt += 1;
+          else if (isKillstreakMintPixel(r, g, b)) mCnt += 1;
           total += 1;
         }
       }
       if (total > 0) {
-        if (aCnt / total > 0.3) amber += 1;
-        if (sCnt / total > 0.3) sapphire += 1;
+        if (aCnt / total > 0.25) amber += 1;
+        if (sCnt / total > 0.25) sapphire += 1;
+        if (mCnt / total > 0.3) mint += 1;
       }
     }
-    return { amber, sapphire };
+    return { amber, sapphire, mint };
   };
 
   const left = measureBoxes(HUD_LEFT_CENTERS);
   const right = measureBoxes(HUD_RIGHT_CENTERS);
-  leftAmber = left.amber;
-  leftSapphire = left.sapphire;
-  rightAmber = right.amber;
-  rightSapphire = right.sapphire;
 
-  const amberLeftScore = leftAmber + rightSapphire;
-  const sapphireLeftScore = leftSapphire + rightAmber;
+  const amberLeftScore = left.amber + right.sapphire;
+  const sapphireLeftScore = left.sapphire + right.amber;
   const leftTeam: 'amber' | 'sapphire' = amberLeftScore >= sapphireLeftScore ? 'amber' : 'sapphire';
-  const leftCount = leftTeam === 'amber' ? leftAmber : leftSapphire;
-  const rightCount = leftTeam === 'amber' ? rightSapphire : rightAmber;
+  const leftPure = leftTeam === 'amber' ? left.amber : left.sapphire;
+  const rightPure = leftTeam === 'amber' ? right.sapphire : right.amber;
+  const leftCount = Math.min(6, leftPure + left.mint);
+  const rightCount = Math.min(6, rightPure + right.mint);
 
   return {
-    hudDetected: leftCount >= 3 && rightCount >= 3,
+    hudDetected: leftCount >= 3 && rightCount >= 3 && leftPure + rightPure >= 4,
     leftTeam,
     leftCount,
     rightCount,
@@ -247,10 +252,12 @@ export function detectSelfHeroSlotIndex(
         const r = stripRgba[p];
         const g = stripRgba[p + 1];
         const b = stripRgba[p + 2];
-        const isHighlight =
+        const isTeamHighlight =
           leftTeam === 'amber'
-            ? r > 175 && g > 75 && g < 215 && b < 120 && r - b > 70
-            : b > 175 && g > 95 && g < 235 && r < 125 && b - r > 70;
+            ? r > 175 && g > 75 && g < 225 && b < 130 && r - b > 65
+            : b > 170 && g > 95 && g < 240 && r < 150 && b - r > 55;
+        const isHighlight =
+          isTeamHighlight || isKillstreakMintPixel(r, g, b) || isKillstreakGoldPixel(r, g, b);
         if (isHighlight) hit += 1;
         total += 1;
       }
