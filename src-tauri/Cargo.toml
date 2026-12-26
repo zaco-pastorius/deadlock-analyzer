@@ -1,6 +1,6 @@
 [package]
 name = "deadlock-analyzer-desktop"
-version = "1.0.0"
+version = "1.1.0"
 description = "Deadlock Match Analyzer Desktop App (Steam ID auto-detect, tray resident, post-match notifications)"
 authors = ["Deadlock Analyzer"]
 license = "MIT"

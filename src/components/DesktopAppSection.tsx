@@ -302,6 +302,15 @@ export const DesktopAppSection: React.FC = () => {
               </span>
             </li>
             <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
+              <span>
+                {tx(
+                  'v1.1.0（実装済）：通知クリックで該当試合を開く・アプリ内アップデート通知＆自動更新（SHA-256検証）',
+                  'v1.1.0 (Live): Clickable match alerts, in-app update banner & opt-in auto-update (SHA-256 verified)'
+                )}
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
               <Zap className="w-3.5 h-3.5 text-dl-amber shrink-0 mt-0.5" />
               <span>
                 {tx(
