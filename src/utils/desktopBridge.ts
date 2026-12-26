@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 
 export interface DetectedSteamAccount {
   accountId: string;
@@ -15,11 +16,29 @@ export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
 export const DESKTOP_OVERLAY_OPACITY_KEY = 'deadlock_overlay_opacity_v1';
+export const DESKTOP_OVERLAY_SIZE_KEY = 'deadlock_overlay_size_v1';
 export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
 export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
 export const DESKTOP_OVERLAY_SCAN_KEY = 'deadlock_overlay_scan_hotkey_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
+
+export const OVERLAY_SIZE_PRESETS = {
+  sm: { width: 328, height: 480 },
+  md: { width: 392, height: 640 },
+  lg: { width: 472, height: 740 },
+} as const;
+
+export type OverlaySizePreset = keyof typeof OVERLAY_SIZE_PRESETS;
+export type ResizeDirection =
+  | 'East'
+  | 'North'
+  | 'NorthEast'
+  | 'NorthWest'
+  | 'South'
+  | 'SouthEast'
+  | 'SouthWest'
+  | 'West';
 
 export const DEFAULT_OVERLAY_TOGGLE_SHORTCUT = 'Alt+Shift+O';
 export const DEFAULT_OVERLAY_LOCK_SHORTCUT = 'Alt+Shift+L';
@@ -436,4 +455,60 @@ export function formatKeyboardEventToShortcut(e: {
   if (e.metaKey) mods.push('Super');
 
   return [...mods, mainKey].join('+');
+}
+
+export function clampOverlaySize(width: number, height: number): { width: number; height: number } {
+  return {
+    width: Math.min(760, Math.max(300, Math.round(width))),
+    height: Math.min(1080, Math.max(320, Math.round(height))),
+  };
+}
+
+export function loadOverlaySizePreference(): { width: number; height: number } | null {
+  try {
+    const raw = window.localStorage.getItem(DESKTOP_OVERLAY_SIZE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { width?: number; height?: number };
+    if (
+      typeof parsed?.width === 'number' &&
+      typeof parsed?.height === 'number' &&
+      Number.isFinite(parsed.width) &&
+      Number.isFinite(parsed.height)
+    ) {
+      return clampOverlaySize(parsed.width, parsed.height);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveOverlaySizePreference(width: number, height: number): void {
+  try {
+    window.localStorage.setItem(
+      DESKTOP_OVERLAY_SIZE_KEY,
+      JSON.stringify(clampOverlaySize(width, height))
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function startOverlayResizeDragging(direction: ResizeDirection): Promise<void> {
+  if (!isTauriDesktop()) return;
+  try {
+    await getCurrentWindow().startResizeDragging(direction);
+  } catch {
+    // ignore if unsupported or denied
+  }
+}
+
+export async function setOverlayWindowSize(width: number, height: number): Promise<void> {
+  const clamped = clampOverlaySize(width, height);
+  if (!isTauriDesktop()) return;
+  try {
+    await getCurrentWindow().setSize(new LogicalSize(clamped.width, clamped.height));
+  } catch {
+    // ignore if unsupported or denied
+  }
 }

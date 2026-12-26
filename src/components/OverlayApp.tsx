@@ -2,14 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown,
   ChevronUp,
+  Crosshair,
   ExternalLink,
-  Eye,
   Lock,
   Pencil,
   Pin,
   ScanLine,
   Search,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Swords,
   Unlock,
@@ -26,7 +27,9 @@ import {
   DESKTOP_OVERLAY_CUSTOM_NOTE_KEY,
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
+  OVERLAY_SIZE_PRESETS,
   captureHudTopStrip,
+  clampOverlaySize,
   fetchDeadlockAssetDataUrl,
   getOverlaySnapshot,
   getOverlayState,
@@ -34,10 +37,16 @@ import {
   listenOverlayScanHud,
   listenOverlaySnapshotUpdated,
   listenOverlayStateChanged,
+  loadOverlaySizePreference,
+  saveOverlaySizePreference,
   setOverlayClickThrough,
   setOverlayVisible,
+  setOverlayWindowSize,
   showMainWindow,
+  startOverlayResizeDragging,
+  type OverlaySizePreset,
   type OverlayState,
+  type ResizeDirection,
 } from '../utils/desktopBridge';
 import {
   buildHeroTemplateFromRgba,
@@ -50,6 +59,7 @@ import {
   computeOverlayCounterRecommendations,
   resolveOverlayHeroList,
   type OverlayHeroOption,
+  type OverlayThreatFilter,
 } from '../utils/overlayCounter';
 import {
   OVERLAY_SNAPSHOT_STORAGE_KEY,
@@ -234,6 +244,11 @@ export default function OverlayApp() {
   const [selfHeroTouched, setSelfHeroTouched] = useState(false);
   const [enemyMode, setEnemyMode] = useState<'team' | 'lane'>('team');
   const [selectedEnemyIds, setSelectedEnemyIds] = useState<number[]>([]);
+  const [focusedEnemyIds, setFocusedEnemyIds] = useState<number[]>([]);
+  const [threatFilter, setThreatFilter] = useState<OverlayThreatFilter>('all');
+  const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
+    return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
+  });
   const [heroViewMode, setHeroViewMode] = useState<'icon' | 'name'>('icon');
   const [searchQuery, setSearchQuery] = useState('');
   const [gridCollapsed, setGridCollapsed] = useState(false);
@@ -386,18 +401,53 @@ export default function OverlayApp() {
 
   const selfHeroStats = selfHeroId ? heroItemStatsMap[selfHeroId] || null : null;
 
+  // Keep focus list pruned to currently selected enemies
+  useEffect(() => {
+    setFocusedEnemyIds((prev) => {
+      const next = prev.filter((id) => selectedEnemyIds.includes(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [selectedEnemyIds]);
+
+  // Restore saved desktop window size on mount & persist user drag resizes
+  useEffect(() => {
+    if (!isDesktop) return;
+    const saved = loadOverlaySizePreference();
+    if (saved) {
+      void setOverlayWindowSize(saved.width, saved.height);
+    }
+    let timer: number | null = null;
+    const onResize = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        saveOverlaySizePreference(window.innerWidth, window.innerHeight);
+      }, 200);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [isDesktop]);
+
+  const activeTargetIds = useMemo(
+    () => (focusedEnemyIds.length > 0 ? focusedEnemyIds : selectedEnemyIds),
+    [focusedEnemyIds, selectedEnemyIds]
+  );
+
   const counterResult = useMemo(
     () =>
       computeOverlayCounterRecommendations({
         selfHeroId,
-        enemyHeroIds: selectedEnemyIds,
+        enemyHeroIds: activeTargetIds,
+        threatFilter,
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
         lang,
-        limit: 4,
+        limit: 6,
       }),
-    [selfHeroId, selectedEnemyIds, itemMap, selfHeroStats, heroMap, lang]
+    [selfHeroId, activeTargetIds, threatFilter, itemMap, selfHeroStats, heroMap, lang]
   );
 
   const loadImageRgba = useCallback(async (url: string): Promise<{ rgba: Uint8Array; w: number; h: number } | null> => {
@@ -538,6 +588,7 @@ export default function OverlayApp() {
 
       setEnemyMode('team');
       setSelectedEnemyIds(result.enemyHeroIds);
+      setFocusedEnemyIds([]);
       if (result.selfHeroId !== null) {
         setSelfHeroTouched(true);
         setSelfHeroId(result.selfHeroId);
@@ -744,6 +795,70 @@ export default function OverlayApp() {
     }
   }, []);
 
+  const handleToggleFocusEnemy = useCallback((heroId: number) => {
+    setFocusedEnemyIds((prev) =>
+      prev.includes(heroId) ? prev.filter((id) => id !== heroId) : [...prev, heroId]
+    );
+  }, []);
+
+  const handleApplySizePreset = useCallback(
+    (preset: OverlaySizePreset) => {
+      const target = OVERLAY_SIZE_PRESETS[preset];
+      saveOverlaySizePreference(target.width, target.height);
+      if (isDesktop) {
+        void setOverlayWindowSize(target.width, target.height);
+      } else {
+        setPreviewSize({ width: target.width, height: target.height });
+      }
+    },
+    [isDesktop]
+  );
+
+  const handleResizeHandlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>, direction: ResizeDirection) => {
+      if (overlayState.clickThrough) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (isDesktop) {
+        void startOverlayResizeDragging(direction);
+        return;
+      }
+
+      // Smooth browser-preview resizing
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = previewSize.width;
+      const startH = previewSize.height;
+      const hasEast = direction.includes('East');
+      const hasWest = direction.includes('West');
+      const hasSouth = direction.includes('South');
+      const hasNorth = direction.includes('North');
+
+      const onMove = (ev: PointerEvent) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        const nextW = hasEast ? startW + dx : hasWest ? startW - dx : startW;
+        const nextH = hasSouth ? startH + dy : hasNorth ? startH - dy : startH;
+        setPreviewSize(clampOverlaySize(nextW, nextH));
+      };
+      const onUp = (ev: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        const nextW = hasEast ? startW + dx : hasWest ? startW - dx : startW;
+        const nextH = hasSouth ? startH + dy : hasNorth ? startH - dy : startH;
+        const clamped = clampOverlaySize(nextW, nextH);
+        setPreviewSize(clamped);
+        saveOverlaySizePreference(clamped.width, clamped.height);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [isDesktop, overlayState.clickThrough, previewSize.height, previewSize.width]
+  );
+
   const handleOpacityChange = useCallback((nextVal: number) => {
     setOpacity(nextVal);
     try {
@@ -800,9 +915,33 @@ export default function OverlayApp() {
     return 'bg-dl-danger';
   };
 
+  const activePreset: OverlaySizePreset | null = isDesktop
+    ? null
+    : (['sm', 'md', 'lg'] as const).find(
+        (key) =>
+          Math.abs(previewSize.width - OVERLAY_SIZE_PRESETS[key].width) <= 8 &&
+          Math.abs(previewSize.height - OVERLAY_SIZE_PRESETS[key].height) <= 8
+      ) || null;
+
+  const filterPills: { key: OverlayThreatFilter; label: string }[] = [
+    { key: 'all', label: tx('すべて', 'All') },
+    { key: 'heal', label: tx('回復', 'Heal') },
+    { key: 'cc', label: 'CC' },
+    { key: 'spirit', label: tx('スピリット', 'Spirit') },
+    { key: 'weapon', label: tx('武器', 'Weapon') },
+    { key: 'mobility', label: tx('空中・機動', 'Air/Dive') },
+  ];
+
+  const focusedNames = focusedEnemyIds
+    .map((id) => heroById.get(id))
+    .filter((h): h is OverlayHeroOption => Boolean(h))
+    .map((h) => (isEn ? h.en : h.ja));
+
   return (
     <div
-      className="h-screen w-screen p-1 select-none"
+      className={`h-screen w-screen p-1 select-none ${
+        isDesktop ? '' : 'flex items-start justify-center bg-dl-bg/95 overflow-auto p-3'
+      }`}
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault();
@@ -811,10 +950,19 @@ export default function OverlayApp() {
       onDrop={handleDropImage}
     >
       <div
-        style={{ opacity }}
-        className={`h-full w-full rounded-xl border bg-dl-bg/95 text-slate-100 shadow-2xl flex flex-col overflow-hidden transition-opacity duration-150 ${
-          overlayState.clickThrough ? 'border-dl-spirit/65' : 'border-dl-border'
-        }`}
+        style={{
+          opacity,
+          ...(isDesktop
+            ? undefined
+            : {
+                width: `${previewSize.width}px`,
+                height: `${previewSize.height}px`,
+                maxWidth: '100%',
+              }),
+        }}
+        className={`relative rounded-xl border bg-dl-bg/95 text-slate-100 shadow-2xl flex flex-col overflow-hidden transition-opacity duration-150 shrink-0 ${
+          isDesktop ? 'h-full w-full' : ''
+        } ${overlayState.clickThrough ? 'border-dl-spirit/65' : 'border-dl-border'}`}
       >
         {/* Drag Titlebar */}
         <header
@@ -840,13 +988,13 @@ export default function OverlayApp() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              title={tx('透明度', 'Opacity')}
+              title={tx('サイズ・透明度', 'Size & Opacity')}
               onClick={() => setShowOpacitySlider((v) => !v)}
               className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
                 showOpacitySlider ? 'text-dl-amberLight' : 'text-slate-400 hover:text-slate-100'
               }`}
             >
-              <Eye className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -875,21 +1023,50 @@ export default function OverlayApp() {
           </div>
         </header>
 
-        {/* Optional Opacity Bar */}
+        {/* Optional Size & Opacity Bar */}
         {showOpacitySlider && (
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-dl-card border-b border-dl-border text-[11px] shrink-0">
-            <span className="text-slate-400 shrink-0">{tx('透明度', 'Opacity')}</span>
-            <input
-              type="range"
-              min={40}
-              max={100}
-              value={Math.round(opacity * 100)}
-              onChange={(e) => handleOpacityChange(Number(e.target.value) / 100)}
-              className="flex-1 accent-dl-amber cursor-pointer"
-            />
-            <span className="font-mono tabular-nums text-slate-200 w-9 text-right">
-              {Math.round(opacity * 100)}%
-            </span>
+          <div className="px-3 py-2 bg-dl-card border-b border-dl-border text-[11px] space-y-1.5 shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 shrink-0">{tx('透明度', 'Opacity')}</span>
+              <input
+                type="range"
+                min={40}
+                max={100}
+                value={Math.round(opacity * 100)}
+                onChange={(e) => handleOpacityChange(Number(e.target.value) / 100)}
+                className="flex-1 accent-dl-amber cursor-pointer"
+              />
+              <span className="font-mono tabular-nums text-slate-200 w-9 text-right">
+                {Math.round(opacity * 100)}%
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-400 shrink-0">{tx('サイズ', 'Size')}</span>
+              <div className="inline-flex items-center gap-1">
+                {(['sm', 'md', 'lg'] as const).map((key) => {
+                  const preset = OVERLAY_SIZE_PRESETS[key];
+                  const active = activePreset === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      title={`${preset.width} × ${preset.height}`}
+                      onClick={() => handleApplySizePreset(key)}
+                      className={`px-2 py-0.5 rounded border font-mono text-[10.5px] font-bold uppercase cursor-pointer transition ${
+                        active
+                          ? 'border-dl-amber bg-dl-amber text-black'
+                          : 'border-dl-border bg-dl-panel text-slate-200 hover:border-dl-amber/60'
+                      }`}
+                    >
+                      {key}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[10px] text-slate-500 truncate">
+                {tx('枠ドラッグでも調整可', 'or drag border')}
+              </span>
+            </div>
           </div>
         )}
 
@@ -1059,7 +1236,10 @@ export default function OverlayApp() {
                 {selectedEnemyIds.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setSelectedEnemyIds([])}
+                    onClick={() => {
+                      setSelectedEnemyIds([]);
+                      setFocusedEnemyIds([]);
+                    }}
                     className="text-slate-400 hover:text-white cursor-pointer"
                   >
                     {tx('クリア', 'Clear')}
@@ -1092,31 +1272,97 @@ export default function OverlayApp() {
               </div>
             )}
 
-            {/* Selected Enemy Chips */}
+            {/* Selected Enemy Chips (Click to Focus Target / X to Remove) */}
             {selectedEnemyIds.length > 0 && (
-              <div className="flex flex-wrap gap-1 shrink-0">
-                {selectedEnemyIds.map((eid) => {
-                  const h = heroById.get(eid);
-                  if (!h) return null;
-                  return (
+              <div className="space-y-1 shrink-0">
+                <div className="flex flex-wrap gap-1">
+                  {selectedEnemyIds.map((eid) => {
+                    const h = heroById.get(eid);
+                    if (!h) return null;
+                    const isFocused = focusedEnemyIds.includes(eid);
+                    const hasFocusMode = focusedEnemyIds.length > 0;
+                    const label = isEn ? h.en : h.ja;
+                    return (
+                      <div
+                        key={eid}
+                        className={`inline-flex items-center rounded-full border text-[10.5px] transition ${
+                          isFocused
+                            ? 'bg-dl-amber/20 border-dl-amber text-dl-amberLight ring-1 ring-dl-amber/40'
+                            : hasFocusMode
+                              ? 'bg-dl-card/60 border-dl-border text-slate-300 opacity-55 hover:opacity-90'
+                              : 'bg-dl-card border-dl-border hover:border-dl-amber/50 text-slate-100'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFocusEnemy(eid)}
+                          title={
+                            isFocused
+                              ? tx(
+                                  `${label} の重点絞り込みを解除`,
+                                  `Remove ${label} from focus`
+                                )
+                              : tx(
+                                  `${label} を重点対策に絞り込む`,
+                                  `Focus counters on ${label}`
+                                )
+                          }
+                          className="inline-flex items-center gap-1 pl-1 pr-1 py-0.5 cursor-pointer"
+                        >
+                          <HeroAvatar
+                            heroId={h.id}
+                            nameEn={h.en}
+                            imageUrl={h.imageUrl}
+                            sizeClass="w-4 h-4"
+                            textClass="text-[8px]"
+                          />
+                          {isFocused && (
+                            <Crosshair className="w-2.5 h-2.5 text-dl-amber shrink-0" />
+                          )}
+                          <span className="max-w-[72px] truncate">{label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleEnemy(eid);
+                          }}
+                          title={tx(`${label} を外す`, `Remove ${label}`)}
+                          aria-label={tx(`${label} を外す`, `Remove ${label}`)}
+                          className="pr-1.5 pl-0.5 py-0.5 text-slate-400 hover:text-dl-danger cursor-pointer"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {focusedNames.length > 0 ? (
+                  <div className="flex items-center justify-between gap-2 px-1 text-[10px]">
+                    <span className="inline-flex items-center gap-1 text-dl-amberLight truncate">
+                      <Crosshair className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        {tx('重点対象:', 'Focus:')} {focusedNames.join(', ')}
+                      </span>
+                    </span>
                     <button
-                      key={eid}
                       type="button"
-                      onClick={() => handleToggleEnemy(eid)}
-                      className="inline-flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full bg-dl-card border border-dl-border hover:border-dl-danger/60 text-[10.5px] text-slate-100 cursor-pointer transition"
+                      onClick={() => setFocusedEnemyIds([])}
+                      className="text-slate-300 hover:text-white underline underline-offset-2 shrink-0 cursor-pointer"
                     >
-                      <HeroAvatar
-                        heroId={h.id}
-                        nameEn={h.en}
-                        imageUrl={h.imageUrl}
-                        sizeClass="w-4 h-4"
-                        textClass="text-[8px]"
-                      />
-                      <span className="max-w-[72px] truncate">{isEn ? h.en : h.ja}</span>
-                      <X className="w-2.5 h-2.5 text-slate-400" />
+                      {tx('全員に戻す', 'All')}
                     </button>
-                  );
-                })}
+                  </div>
+                ) : (
+                  selectedEnemyIds.length >= 2 && (
+                    <div className="px-1 text-[9.5px] text-slate-500 truncate">
+                      {tx(
+                        'キャラをクリックで重点対策に絞り込み',
+                        'Tap a chip to focus counters'
+                      )}
+                    </div>
+                  )
+                )}
               </div>
             )}
 
@@ -1222,36 +1468,68 @@ export default function OverlayApp() {
               </div>
             )}
 
-            {/* Danger Mini Meter */}
+            {/* Danger Mini Meter (click an axis to filter counters) */}
             <div className="rounded-lg border border-dl-border bg-dl-panel px-2.5 py-1.5 space-y-1 shrink-0">
               <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="text-slate-400">{tx('敵構成の危険度', 'Threat Meter')}</span>
+                <span className="text-slate-400">
+                  {focusedNames.length > 0
+                    ? tx('重点対象の危険度', 'Focused Threat')
+                    : tx('敵構成の危険度', 'Threat Meter')}
+                </span>
                 <span className="font-semibold text-dl-amberLight truncate">
                   {counterResult.dangerMeter.summaryLabel}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {counterResult.dangerMeter.axes.map((axis) => (
-                  <div key={axis.key}>
-                    <div className="flex items-center justify-between text-[10px] mb-0.5">
-                      <span className="text-slate-400 truncate">{axis.label}</span>
-                      <span className="font-mono tabular-nums text-slate-200">{axis.count}</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-dl-bg border border-dl-border/70 overflow-hidden">
-                      <div
-                        style={{ width: `${axis.pct}%` }}
-                        className={`h-full rounded-full transition-all duration-200 ${meterColor(axis.key)}`}
-                      />
-                    </div>
-                  </div>
-                ))}
+              <div className="grid grid-cols-4 gap-1.5">
+                {counterResult.dangerMeter.axes.map((axis) => {
+                  const active = threatFilter === axis.key;
+                  return (
+                    <button
+                      key={axis.key}
+                      type="button"
+                      onClick={() =>
+                        setThreatFilter((prev) => (prev === axis.key ? 'all' : axis.key))
+                      }
+                      title={
+                        active
+                          ? tx('クリックで絞り込み解除', 'Click to clear filter')
+                          : tx(
+                              `${axis.label}対策に絞り込む`,
+                              `Filter counters for ${axis.label}`
+                            )
+                      }
+                      className={`text-left rounded px-1 py-0.5 -mx-0.5 transition cursor-pointer ${
+                        active
+                          ? 'bg-dl-card ring-1 ring-dl-amber/75'
+                          : 'hover:bg-dl-card/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] mb-0.5">
+                        <span
+                          className={`truncate ${
+                            active ? 'text-dl-amberLight font-semibold' : 'text-slate-400'
+                          }`}
+                        >
+                          {axis.label}
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-200">{axis.count}</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-dl-bg border border-dl-border/70 overflow-hidden">
+                        <div
+                          style={{ width: `${axis.pct}%` }}
+                          className={`h-full rounded-full transition-all duration-200 ${meterColor(axis.key)}`}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Counter Recommendations */}
             <div className="flex-1 min-h-0 flex flex-col border-t border-dl-border pt-1.5 overflow-hidden">
-              <div className="flex items-center justify-between gap-2 mb-1.5 shrink-0">
-                <span className="text-[11px] font-bold text-slate-100">
+              <div className="flex items-center justify-between gap-2 mb-1 shrink-0">
+                <span className="text-[11px] font-bold text-slate-100 truncate">
                   {tx('おすすめカウンター', 'Recommended Counters')}
                 </span>
                 {selectedEnemyIds.length > 0 && (
@@ -1266,6 +1544,27 @@ export default function OverlayApp() {
                 )}
               </div>
 
+              {/* 1-line Threat Filter Pill Bar */}
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 mb-0.5 shrink-0">
+                {filterPills.map((pill) => {
+                  const active = threatFilter === pill.key;
+                  return (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setThreatFilter(pill.key)}
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${
+                        active
+                          ? 'bg-dl-amber text-black border-dl-amber'
+                          : 'bg-dl-panel border-dl-border text-slate-300 hover:border-dl-amber/50 hover:text-white'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-1.5">
                 {selectedEnemyIds.length === 0 ? (
                   <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 leading-relaxed">
@@ -1275,10 +1574,34 @@ export default function OverlayApp() {
                     )}
                   </div>
                 ) : counterResult.recommendations.length === 0 ? (
-                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400">
-                    {tx(
-                      '条件に一致する適合アイテムが見つかりませんでした。',
-                      'No compatible counter items matched this selection.'
+                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 space-y-2">
+                    <p>
+                      {tx(
+                        '条件に一致する適合アイテムが見つかりませんでした。',
+                        'No compatible counter items matched this filter.'
+                      )}
+                    </p>
+                    {(threatFilter !== 'all' || focusedEnemyIds.length > 0) && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {threatFilter !== 'all' && (
+                          <button
+                            type="button"
+                            onClick={() => setThreatFilter('all')}
+                            className="px-2 py-0.5 rounded border border-dl-amber/50 bg-dl-amber/15 text-dl-amberLight text-[10.5px] font-semibold cursor-pointer hover:bg-dl-amber/25"
+                          >
+                            {tx('絞り込みを解除', 'Reset filter')}
+                          </button>
+                        )}
+                        {focusedEnemyIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setFocusedEnemyIds([])}
+                            className="px-2 py-0.5 rounded border border-dl-border bg-dl-card text-slate-200 text-[10.5px] font-semibold cursor-pointer hover:border-dl-amber/50"
+                          >
+                            {tx('全員に戻す', 'Show all enemies')}
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 ) : (
@@ -1526,7 +1849,11 @@ export default function OverlayApp() {
         )}
 
         {/* Footer Hotkey Hint */}
-        <footer className="px-3 py-1 bg-dl-panel/80 border-t border-dl-border flex items-center justify-between text-[10px] text-slate-400 font-mono shrink-0">
+        <footer
+          className={`pl-3 py-1 bg-dl-panel/80 border-t border-dl-border flex items-center justify-between text-[10px] text-slate-400 font-mono shrink-0 ${
+            overlayState.clickThrough ? 'pr-3' : 'pr-6'
+          }`}
+        >
           <span className="truncate">
             {overlayState.toggleShortcut || '—'} {tx('表示', 'Show')} ·{' '}
             {overlayState.lockShortcut || '—'} {tx('透過', 'Lock')} ·{' '}
@@ -1534,6 +1861,67 @@ export default function OverlayApp() {
           </span>
           <span className="text-emerald-400 shrink-0">VAC Safe</span>
         </footer>
+
+        {/* Perimeter Resize Handles + Visible Bottom-Right Grip */}
+        {!overlayState.clickThrough && (
+          <>
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'North')}
+              className="absolute top-0 left-3 right-3 h-1.5 cursor-ns-resize z-30"
+              aria-hidden="true"
+            />
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'South')}
+              className="absolute bottom-0 left-3 right-4 h-1.5 cursor-ns-resize z-30"
+              aria-hidden="true"
+            />
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'West')}
+              className="absolute top-3 bottom-3 left-0 w-1.5 cursor-ew-resize z-30"
+              aria-hidden="true"
+            />
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'East')}
+              className="absolute top-3 bottom-4 right-0 w-1.5 cursor-ew-resize z-30"
+              aria-hidden="true"
+            />
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'NorthWest')}
+              className="absolute top-0 left-0 w-3 h-3 cursor-nwse-resize z-40"
+              aria-hidden="true"
+            />
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'NorthEast')}
+              className="absolute top-0 right-0 w-3 h-3 cursor-nesw-resize z-40"
+              aria-hidden="true"
+            />
+            <div
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'SouthWest')}
+              className="absolute bottom-0 left-0 w-3 h-3 cursor-nesw-resize z-40"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              onPointerDown={(e) => handleResizeHandlePointerDown(e, 'SouthEast')}
+              title={tx('ドラッグでサイズ変更', 'Drag to resize')}
+              aria-label={tx('ドラッグでサイズ変更', 'Drag to resize')}
+              className="absolute bottom-0.5 right-0.5 w-4 h-4 flex items-end justify-end p-0.5 text-slate-400/75 hover:text-dl-amberLight cursor-nwse-resize z-40 transition"
+            >
+              <svg
+                viewBox="0 0 12 12"
+                className="w-3 h-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              >
+                <path d="M10.5 3.5L3.5 10.5" />
+                <path d="M10.5 6.8L6.8 10.5" />
+                <path d="M10.5 10L10 10.5" />
+              </svg>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

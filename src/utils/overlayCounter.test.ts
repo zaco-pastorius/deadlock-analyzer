@@ -126,3 +126,61 @@ test('EN mode outputs zero Japanese characters', () => {
   });
   assertNoJapanese(res);
 });
+
+test('threatFilter narrows recommendations and matched enemies cleanly across categories', () => {
+  const enemies = [1, 2, 3, 6, 11, 87]; // Infernus, Seven, Vindicta, Abrams, Dynamo, Nurse Harrow
+
+  const healRes = computeOverlayCounterRecommendations({
+    selfHeroId: 13, // Haze
+    enemyHeroIds: enemies,
+    threatFilter: 'heal',
+    lang: 'en',
+    limit: 10,
+  });
+  assert.ok(healRes.recommendations.length > 0);
+  assert.equal(healRes.recommendations.some((r) => r.enName === 'Toxic Bullets'), true);
+  assert.equal(healRes.recommendations.some((r) => r.enName === 'Knockdown'), false);
+  // All matched names should be clean builtin names even if heroMap had noisy entries
+  const polluted = { 1: '変な名前 (WeirdInfernus)', 87: '変なハロウ (WeirdHarrow)' };
+  const cleanRes = computeOverlayCounterRecommendations({
+    selfHeroId: 13,
+    enemyHeroIds: [1, 87],
+    threatFilter: 'heal',
+    heroMap: polluted,
+    lang: 'ja',
+    limit: 5,
+  });
+  assert.equal(cleanRes.recommendations[0]?.matchedEnemyNames.includes('インファーナス'), true);
+  assert.equal(cleanRes.recommendations[0]?.matchedEnemyNames.includes('変な名前'), false);
+
+  const mobRes = computeOverlayCounterRecommendations({
+    selfHeroId: 11, // Dynamo
+    enemyHeroIds: [3, 13, 31], // Vindicta, Haze, Lash (air/dive)
+    threatFilter: 'mobility',
+    lang: 'en',
+    limit: 10,
+  });
+  assert.ok(mobRes.recommendations.length > 0);
+  assert.equal(mobRes.recommendations.some((r) => r.enName === 'Knockdown'), true);
+  assert.equal(mobRes.recommendations.some((r) => r.enName === 'Healbane'), false);
+
+  const weaponRes = computeOverlayCounterRecommendations({
+    selfHeroId: 11,
+    enemyHeroIds: enemies,
+    threatFilter: 'weapon',
+    lang: 'en',
+    limit: 10,
+  });
+  assert.equal(weaponRes.recommendations.some((r) => r.enName === 'Disarming Hex'), true);
+  assert.equal(weaponRes.recommendations.some((r) => r.enName === 'Healbane'), false);
+
+  const ccRes = computeOverlayCounterRecommendations({
+    selfHeroId: 13,
+    enemyHeroIds: enemies,
+    threatFilter: 'cc',
+    lang: 'en',
+    limit: 10,
+  });
+  assert.equal(ccRes.recommendations.some((r) => r.enName === 'Debuff Remover' || r.enName === 'Unstoppable'), true);
+  assertNoJapanese({ healRes, mobRes, weaponRes, ccRes });
+});

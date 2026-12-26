@@ -637,9 +637,26 @@ export function computeEnemyDangerMeter(
   };
 }
 
+export type OverlayThreatFilter = 'all' | 'heal' | 'cc' | 'spirit' | 'weapon' | 'mobility';
+
+function resolveFilterTags(filter: OverlayThreatFilter): HeroThreatTag[] | null {
+  switch (filter) {
+    case 'all':
+      return null;
+    case 'mobility':
+      return ['dive', 'air_channel'];
+    case 'heal':
+    case 'cc':
+    case 'spirit':
+    case 'weapon':
+      return [filter];
+  }
+}
+
 export function computeOverlayCounterRecommendations(params: {
   selfHeroId: number | null;
   enemyHeroIds: number[];
+  threatFilter?: OverlayThreatFilter;
   itemMap?: Record<string, ItemDictionaryEntry> | null;
   heroItemStats?: HeroItemStatsSnapshot | null;
   heroMap?: Record<number, string> | null;
@@ -649,6 +666,7 @@ export function computeOverlayCounterRecommendations(params: {
   const {
     selfHeroId,
     enemyHeroIds,
+    threatFilter = 'all',
     itemMap,
     heroItemStats,
     heroMap,
@@ -675,6 +693,7 @@ export function computeOverlayCounterRecommendations(params: {
     };
   }
 
+  const allowedTags = resolveFilterTags(threatFilter);
   const tagCounts: Record<HeroThreatTag, number> = {
     heal: 0,
     cc: 0,
@@ -691,7 +710,7 @@ export function computeOverlayCounterRecommendations(params: {
   if (heroMap) {
     for (const [idStr, label] of Object.entries(heroMap)) {
       const id = Number(idStr);
-      if (!Number.isFinite(id) || id <= 0) continue;
+      if (!Number.isFinite(id) || id <= 0 || heroNameMap.has(id)) continue;
       const parsed = parseBilingualName(label, label, label);
       heroNameMap.set(id, lang === 'en' ? parsed.en : parsed.ja);
     }
@@ -708,7 +727,12 @@ export function computeOverlayCounterRecommendations(params: {
   const scored: OverlayCounterItem[] = [];
 
   for (const entry of OVERLAY_COUNTER_CATALOG) {
-    const threatHits = entry.tags.reduce((sum, tag) => sum + tagCounts[tag], 0);
+    const activeTags = allowedTags
+      ? entry.tags.filter((tag) => allowedTags.includes(tag))
+      : entry.tags;
+    if (activeTags.length === 0) continue;
+
+    const threatHits = activeTags.reduce((sum, tag) => sum + tagCounts[tag], 0);
     if (threatHits <= 0) continue;
 
     // 1. Hard mechanical / shop compatibility filter
@@ -738,7 +762,7 @@ export function computeOverlayCounterRecommendations(params: {
     const matchedEnemyNames = uniqueEnemies
       .filter((eid) => {
         const eTags = getHeroThreatTags(eid);
-        return entry.tags.some((t) => eTags.includes(t));
+        return activeTags.some((t) => eTags.includes(t));
       })
       .map((eid) => heroNameMap.get(eid) || `#${eid}`);
 
