@@ -105,14 +105,14 @@ export const DesktopAppSection: React.FC = () => {
         {
           icon: BellRing,
           tone: 'text-dl-vitality bg-dl-vitality/15 border-dl-vitality/35',
-          title: 'Post-Match Title Desktop Alerts',
-          desc: 'Receive an instant Windows toast notification when a new match lands, showing your hero, WIN/LOSS result, K/D/A, and earned match title right away.',
+          title: 'Clickable Post-Match Title Alerts',
+          desc: 'Receive a Windows toast notification with your hero, WIN/LOSS result, K/D/A, and earned match title. Click the alert (or "Open Match") to jump straight to that diagnosis.',
         },
         {
           icon: ShieldCheck,
           tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35',
-          title: 'Ultra-Light Tauri v2 & 100% VAC-Safe',
-          desc: 'No game memory reading, no DLL injection, and zero overlays hooking DirectX. Only uses public Deadlock API data and Steam’s local login file.',
+          title: 'Auto-Update, Ultra-Light & VAC-Safe',
+          desc: 'Built-in SHA-256 verified one-click and opt-in auto-updates. No game memory reading, no DLL injection, and zero DirectX hooks — only public API data and local Steam config.',
         },
       ]
     : [
@@ -131,14 +131,14 @@ export const DesktopAppSection: React.FC = () => {
         {
           icon: BellRing,
           tone: 'text-dl-vitality bg-dl-vitality/15 border-dl-vitality/35',
-          title: '試合後の「称号」デスクトップ通知',
-          desc: '試合が終わってデータが届くと、ヒーロー名・勝敗・K/D/A・獲得した称号（「観戦席から勝利」など）を Windows 通知でお知らせします。',
+          title: '試合後の「称号」通知 ＆ クリックで診断へ',
+          desc: '試合データが届くとヒーロー名・勝敗・K/D/A・獲得した称号（「観戦席から勝利」など）を Windows 通知でお知らせ。通知（または「診断を開く」）をクリックするとその試合の診断画面が開きます。',
         },
         {
           icon: ShieldCheck,
           tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35',
-          title: '超軽量 Tauri v2 ＆ VAC 完全安全設計',
-          desc: 'ゲームプロセスのメモリ読み取りや DLL 注入は一切行いません。公開 API と Steam の設定ファイル参照のみなので、ゲームの FPS をほぼ落とさず安心して使えます。',
+          title: 'アプリ内自動更新 ＆ 超軽量・VAC安全設計',
+          desc: 'SHA-256 検証付きのワンクリック更新・自動アップデート設定を搭載。ゲームメモリ読み取りや DLL 注入は一切行わず、公開 API と Steam の設定ファイル参照のみで軽量動作します。',
         },
       ];
 
@@ -172,8 +172,8 @@ export const DesktopAppSection: React.FC = () => {
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             {tx(
-              'Web版の全機能（戦績診断・Tier表・アイテム＆ブローカー67種図鑑・称号41種）に加え、デスクトップアプリならではの「Steam ID自動検出」「タスクトレイ常駐」「試合終了の自動取得＆通知」を軽量な Tauri v2 (.exe) にまとめました。',
-              'Everything from the web app (match diagnostics, hero tier list, items & 67 Broker items, 41 badges) wrapped in a tiny Tauri v2 desktop app with automatic Steam ID detection, system tray mode, and instant post-match notifications.'
+              'Web版の全機能（戦績診断・Tier表・アイテム＆ブローカー67種図鑑・称号41種）に加え、「Steam ID自動検出」「タスクトレイ常駐」「通知クリックで該当試合を開く」「アプリ内アップデート＆自動更新（SHA-256検証）」を軽量な Tauri v2 (.exe) にまとめました。',
+              'Everything from the web app (match diagnostics, hero tier list, items & 67 Broker items, 41 badges) wrapped in a tiny Tauri v2 desktop app with automatic Steam ID detection, system tray mode, clickable post-match alerts, and SHA-256 verified auto-updates.'
             )}
           </p>
         </div>

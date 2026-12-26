@@ -400,8 +400,8 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
               <Monitor className="w-4 h-4 text-dl-spirit shrink-0" />
               <span className="leading-snug">
                 {tx(
-                  'Windowsアプリ版 (.exe) なら Steam ID 自動検出 ＆ タスクトレイ常駐で試合終了を自動通知！',
-                  'Try the Windows App (.exe) for auto Steam ID detection, system tray mode & post-match alerts!'
+                  'Windowsアプリ版 (.exe) なら Steam ID 自動検出・トレイ常駐・通知クリックで診断表示・自動更新に対応！',
+                  'Try the Windows App (.exe) for auto Steam ID detection, tray mode, clickable match alerts & auto-update!'
                 )}
               </span>
             </div>
