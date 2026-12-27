@@ -116,7 +116,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/utils/overlayCounter.ts`: 序盤 / 中盤 / 終盤カウンター提案・脅威タグ（`HERO_THREAT_TAGS_BY_ID`）
   - `src/components/HeroMatchupEncyclopediaView.tsx`: Web版「相性・カウンター・スキル効果表」＋「デバフ・効果別 逆引き表」（`条件付き` バッジ対応）
 - **デスクトップアプリ & オーバーレイ**
-  - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。Web の `/overlay` は確認用として残置。
+  - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。デスクトップ版専用で、本番 Web の `/overlay` と `?overlay=1` はトップページになる（UI 確認は `npm run dev` で可）。
   - `src/utils/hudScanner.ts`: 上部HUD 6v6認識・Pass 1A/1B 自キャラ枠検出（長髪/コーナー対応 & キルストリーク分離）・味方6人 `allySlots` 保持・ダウン中シルエット形状判別 & 自己修復構成ロック・TAB ビルド解析
   - `src/utils/desktopBridge.ts`, `src/utils/desktopUpdate.ts`, `src/components/DesktopControlBar.tsx`
   - `src-tauri/src/{lib,main,steam,updater,overlay,capture}.rs`, `src-tauri/tauri.conf.json`

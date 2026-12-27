@@ -10,8 +10,14 @@ const OverlayApp = lazy(() => import('./components/OverlayApp'));
 
 const pathname = location.pathname.replace(/\/+$/, '');
 const isAdmin = pathname === '/admin';
-const isOverlay =
+const isOverlayUrl =
   new URLSearchParams(location.search).get('overlay') === '1' || pathname === '/overlay';
+// The overlay ships only in the desktop app; `npm run dev` keeps it reachable for UI work
+const isOverlay = isOverlayUrl && (isTauriDesktop() || import.meta.env.DEV);
+
+if (isOverlayUrl && !isOverlay) {
+  history.replaceState(null, '', '/');
+}
 
 if (isOverlay) {
   document.documentElement.classList.add('overlay-window');
