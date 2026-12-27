@@ -92,6 +92,18 @@ export interface HudScanResult {
   enemyMatches: HudSlotMatch[];
   allyMatches?: HudSlotMatch[];
   tabAnalysis: TabScoreboardAnalysis | null;
+  /** Alignment the scan was matched with, reusable for the next frame of the same scan. */
+  alignment?: HudAlignment;
+}
+
+/**
+ * Where the game's top bar actually sits relative to the canonical 640px strip
+ * (HUD scale setting, windowed mode, or a patch that nudged the bar).
+ */
+export interface HudAlignment {
+  scale: number;
+  dx: number;
+  dy: number;
 }
 
 export function decodeBase64ToBytes(b64: string): Uint8Array {
@@ -969,6 +981,227 @@ function scoreMaskedPatchAgainstTemplate(
   return 0.25 * rgbNcc + 0.25 * lumNcc + 0.32 * gradNcc + 0.18 * gmagNcc;
 }
 
+const COARSE_W = TEMPLATE_W / 2;
+const COARSE_H = TEMPLATE_H / 2;
+const COARSE_N = COARSE_W * COARSE_H;
+
+interface CoarseTemplate {
+  weights: Float32Array;
+  weightSum: number;
+  /** Weighted, zero-mean, unit-norm R/G/B planes laid out back to back. */
+  planes: Float32Array;
+}
+
+const coarseTemplateCache = new WeakMap<HeroPortraitTemplate, CoarseTemplate>();
+
+function getCoarseTemplate(tpl: HeroPortraitTemplate): CoarseTemplate {
+  const cached = coarseTemplateCache.get(tpl);
+  if (cached) return cached;
+
+  const weights = new Float32Array(COARSE_N);
+  const planes = new Float32Array(COARSE_N * 3);
+  const channels = [tpl.rRaw, tpl.gRaw, tpl.bRaw];
+  let weightSum = 0;
+  for (let y = 0; y < COARSE_H; y++) {
+    for (let x = 0; x < COARSE_W; x++) {
+      const i = y * COARSE_W + x;
+      let w = 0;
+      const sums = [0, 0, 0];
+      for (let sy = 0; sy < 2; sy++) {
+        for (let sx = 0; sx < 2; sx++) {
+          const si = (y * 2 + sy) * TEMPLATE_W + x * 2 + sx;
+          const sw = tpl.maskWeights[si];
+          w += sw;
+          for (let c = 0; c < 3; c++) sums[c] += channels[c][si] * sw;
+        }
+      }
+      weights[i] = w;
+      weightSum += w;
+      if (w > 0) {
+        for (let c = 0; c < 3; c++) planes[c * COARSE_N + i] = sums[c] / w;
+      }
+    }
+  }
+  for (let c = 0; c < 3; c++) {
+    const off = c * COARSE_N;
+    let mean = 0;
+    for (let i = 0; i < COARSE_N; i++) mean += planes[off + i] * weights[i];
+    if (weightSum > 0) mean /= weightSum;
+    let sq = 0;
+    for (let i = 0; i < COARSE_N; i++) {
+      const d = planes[off + i] - mean;
+      sq += weights[i] * d * d;
+    }
+    const inv = sq > 1e-6 ? 1 / Math.sqrt(sq) : 0;
+    for (let i = 0; i < COARSE_N; i++) {
+      planes[off + i] = (planes[off + i] - mean) * weights[i] * inv;
+    }
+  }
+  const built = { weights, weightSum, planes };
+  coarseTemplateCache.set(tpl, built);
+  return built;
+}
+
+/** Color correlation (-1..1) of a COARSE_W x COARSE_H RGBA patch against one coarse template. */
+function scoreCoarsePatch(patch: Uint8Array, tpl: CoarseTemplate): number {
+  if (tpl.weightSum <= 0) return 0;
+  let total = 0;
+  for (let c = 0; c < 3; c++) {
+    const off = c * COARSE_N;
+    let cross = 0;
+    let sum = 0;
+    let sq = 0;
+    for (let i = 0; i < COARSE_N; i++) {
+      const v = patch[i * 4 + c];
+      const wv = tpl.weights[i] * v;
+      cross += tpl.planes[off + i] * v;
+      sum += wv;
+      sq += wv * v;
+    }
+    const variance = sq - (sum * sum) / tpl.weightSum;
+    if (variance > 1e-3) total += cross / Math.sqrt(variance);
+  }
+  return total / 3;
+}
+
+const IDENTITY_ALIGNMENT: HudAlignment = { scale: 1, dx: 0, dy: 0 };
+const ALIGN_PROBE_CENTERS = [0, 2, 3, 5].flatMap((i) => [HUD_LEFT_CENTERS[i], HUD_RIGHT_CENTERS[i]]);
+const ALIGN_PROBE_KEEP = 4;
+const ALIGN_GOOD_ENOUGH = 0.86;
+const ALIGN_MIN_SCORE = 0.55;
+const ALIGN_MIN_GAIN = 0.06;
+
+/**
+ * Finds the HUD scale and offset at which the portraits best line up with the hero templates.
+ * Returns identity when the default position already fits, or when nothing fits clearly better.
+ */
+export function estimateHudAlignment(
+  stripRgba: Uint8Array,
+  width: number,
+  height: number,
+  templates: HeroPortraitTemplate[]
+): HudAlignment {
+  if (templates.length === 0) return IDENTITY_ALIGNMENT;
+  const seen = new Set<number>();
+  const allCoarse = templates.map(getCoarseTemplate);
+  // The wide search only tries each hero's first (normal) portrait to stay fast
+  const primaryCoarse = allCoarse.filter((_, i) => {
+    if (seen.has(templates[i].heroId)) return false;
+    seen.add(templates[i].heroId);
+    return true;
+  });
+  const scaleX = width / HUD_CANON_W;
+  const scaleY = resolveTopBarScaleY(height);
+
+  const evaluate = (a: HudAlignment, coarse: CoarseTemplate[]): number => {
+    const scores = ALIGN_PROBE_CENTERS.map((c) => {
+      const cx = 320 + (c - 320) * a.scale + a.dx;
+      const patch = resampleRgbaRegion(
+        stripRgba,
+        width,
+        height,
+        (cx - 14 * a.scale) * scaleX,
+        (4 * a.scale + a.dy) * scaleY,
+        28 * a.scale * scaleX,
+        37 * a.scale * scaleY,
+        COARSE_W,
+        COARSE_H
+      );
+      let best = 0;
+      for (const tpl of coarse) best = Math.max(best, scoreCoarsePatch(patch, tpl));
+      return best;
+    });
+    // Dead or killstreak portraits score low at any position, so judge by the clearest slots
+    scores.sort((x, y) => y - x);
+    let sum = 0;
+    for (let i = 0; i < ALIGN_PROBE_KEEP; i++) sum += scores[i];
+    return sum / ALIGN_PROBE_KEEP;
+  };
+
+  const identityScore = evaluate(IDENTITY_ALIGNMENT, allCoarse);
+  if (identityScore >= ALIGN_GOOD_ENOUGH) return IDENTITY_ALIGNMENT;
+
+  let best = IDENTITY_ALIGNMENT;
+  let bestScore = evaluate(IDENTITY_ALIGNMENT, primaryCoarse);
+  const consider = (a: HudAlignment, coarse: CoarseTemplate[]) => {
+    const score = evaluate(a, coarse);
+    if (score > bestScore) {
+      best = a;
+      bestScore = score;
+    }
+  };
+  for (let step = -10; step <= 10; step++) {
+    for (const dx of [-6, -3, 0, 3, 6]) {
+      for (const dy of [-3, 0, 3, 6]) {
+        consider({ scale: 1 + step * 0.02, dx, dy }, primaryCoarse);
+      }
+    }
+  }
+  const center = best;
+  bestScore = evaluate(center, allCoarse);
+  for (const ds of [-0.01, 0, 0.01]) {
+    for (const dx of [-1.5, 0, 1.5]) {
+      for (const dy of [-1.5, 0, 1.5]) {
+        consider(
+          { scale: center.scale + ds, dx: center.dx + dx, dy: center.dy + dy },
+          allCoarse
+        );
+      }
+    }
+  }
+  return bestScore >= ALIGN_MIN_SCORE && bestScore >= identityScore + ALIGN_MIN_GAIN
+    ? best
+    : IDENTITY_ALIGNMENT;
+}
+
+function applyHudAlignment(
+  stripRgba: Uint8Array,
+  width: number,
+  height: number,
+  a: HudAlignment
+): Uint8Array {
+  if (a.scale === 1 && a.dx === 0 && a.dy === 0) return stripRgba;
+  const scaleX = width / HUD_CANON_W;
+  const scaleY = resolveTopBarScaleY(height);
+  return resampleRgbaRegion(
+    stripRgba,
+    width,
+    height,
+    (320 - 320 * a.scale + a.dx) * scaleX,
+    a.dy * scaleY,
+    width * a.scale,
+    height * a.scale,
+    width,
+    height
+  );
+}
+
+const TEMPLATE_SHORTLIST = 14;
+
+/** Shortlists the templates worth full scoring, using the cheap coarse score over all shifts. */
+function shortlistTemplates(
+  patches: Uint8Array[],
+  templates: HeroPortraitTemplate[]
+): HeroPortraitTemplate[] {
+  if (templates.length <= TEMPLATE_SHORTLIST) return templates;
+  const coarsePatches = patches.map((p) =>
+    resampleRgbaRegion(p, TEMPLATE_W, TEMPLATE_H, 0, 0, TEMPLATE_W, TEMPLATE_H, COARSE_W, COARSE_H)
+  );
+  return templates
+    .map((tpl) => {
+      const coarse = getCoarseTemplate(tpl);
+      let score = -1;
+      for (const p of coarsePatches) score = Math.max(score, scoreCoarsePatch(p, coarse));
+      return { tpl, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, TEMPLATE_SHORTLIST)
+    .map((e) => e.tpl);
+}
+
+const CLEAR_MATCH_SCORE = 0.6;
+const MIN_RUNNER_UP_MARGIN = 0.09;
+
 /**
  * Detects whether the TAB scoreboard overlay is open and extracts per-enemy live build lean,
  * item slot count, and fed threat multiplier from the 640x230 canonical strip.
@@ -1234,16 +1467,26 @@ export function matchHudPortraits(params: {
   height?: number;
   templates: HeroPortraitTemplate[];
   minConfidence?: number;
+  /** Reuse the alignment found on an earlier frame of the same scan. */
+  alignment?: HudAlignment;
 }): HudScanResult {
   const {
-    stripRgba,
+    stripRgba: rawStripRgba,
     width = HUD_CANON_W,
     height = HUD_CANON_H,
     templates,
     minConfidence = 0.25,
   } = params;
 
-  const presence = detectHudPresence(stripRgba, width, height);
+  let alignment =
+    params.alignment ?? estimateHudAlignment(rawStripRgba, width, height, templates);
+  let stripRgba = applyHudAlignment(rawStripRgba, width, height, alignment);
+  let presence = detectHudPresence(stripRgba, width, height);
+  if (!presence.hudDetected && stripRgba !== rawStripRgba) {
+    alignment = IDENTITY_ALIGNMENT;
+    stripRgba = rawStripRgba;
+    presence = detectHudPresence(stripRgba, width, height);
+  }
   if (!presence.hudDetected) {
     return {
       hudDetected: false,
@@ -1354,7 +1597,14 @@ export function matchHudPortraits(params: {
     const bestByHero = new Map<number, number>();
     const slotMinConf = target.overlay.isDead ? Math.max(0.22, minConfidence - 0.03) : minConfidence;
 
-    for (const tpl of templates) {
+    // Dead portraits are grayscale, so color cannot be used to rule heroes out
+    const slotTemplates = target.overlay.hasRedOverlay
+      ? templates
+      : shortlistTemplates(
+          sampledShifts.map((s) => s.patch),
+          templates
+        );
+    for (const tpl of slotTemplates) {
       let bestScore = -1;
       for (const sample of sampledShifts) {
         let s: number;
@@ -1371,7 +1621,17 @@ export function matchHudPortraits(params: {
         }
         if (s > bestScore) bestScore = s;
       }
-      bestByHero.set(tpl.heroId, bestScore);
+      bestByHero.set(tpl.heroId, Math.max(bestScore, bestByHero.get(tpl.heroId) ?? -1));
+    }
+
+    // Leave the slot empty (shown as "?") when no hero is clearly ahead of the runner-up
+    const ranked = [...bestByHero.values()].sort((a, b) => b - a);
+    if (
+      ranked.length >= 2 &&
+      ranked[0] < CLEAR_MATCH_SCORE &&
+      ranked[0] - ranked[1] < MIN_RUNNER_UP_MARGIN
+    ) {
+      continue;
     }
 
     const isPrimary = !target.isAlly || target.isSelf;
@@ -1446,6 +1706,105 @@ export function matchHudPortraits(params: {
     enemyMatches,
     allyMatches,
     tabAnalysis: tab.tabOpen ? tab : null,
+    alignment,
+  };
+}
+
+/** Portrait art the game can show for a hero: normal first, then low-health and taunting versions. */
+export function getHeroPortraitVariantUrls(cardUrl: string): string[] {
+  const m = /^(.*_card)(\.(?:webp|png))$/.exec(cardUrl);
+  return m ? [cardUrl, `${m[1]}_critical${m[2]}`, `${m[1]}_gloat${m[2]}`] : [cardUrl];
+}
+
+/** Whether one frame is clear enough that capturing more frames would not change the result. */
+export function isClearHudScan(scan: HudScanResult): boolean {
+  if (!scan.hudDetected || scan.selfHeroId === null) return false;
+  return scan.enemyMatches.every((m) => m.heroId !== null && m.confidence >= CLEAR_MATCH_SCORE);
+}
+
+/**
+ * Merges several frames of the same moment by majority vote, so one frame with a flame effect
+ * or a bright background behind a portrait cannot decide a slot on its own.
+ */
+export function combineHudScans(scans: HudScanResult[]): HudScanResult {
+  const frames = scans.filter((s) => s.hudDetected);
+  if (frames.length === 0) return scans[0];
+  if (frames.length === 1) return frames[0];
+
+  const voteSlots = (pick: (s: HudScanResult) => HudSlotMatch[]): HudSlotMatch[] => {
+    const slots = Array.from({ length: 6 }, (_, slotIndex) => {
+      const seen = frames
+        .map((f) => pick(f).find((m) => m.slotIndex === slotIndex))
+        .filter((m): m is HudSlotMatch => m !== undefined);
+      const isDead = seen.filter((m) => m.isDead).length * 2 > seen.length;
+      const tally = new Map<number, { votes: number; sum: number; max: number }>();
+      for (const m of seen) {
+        if (m.heroId === null) continue;
+        const t = tally.get(m.heroId) ?? { votes: 0, sum: 0, max: 0 };
+        t.votes += 1;
+        t.sum += m.confidence;
+        t.max = Math.max(t.max, m.confidence);
+        tally.set(m.heroId, t);
+      }
+      const ranked = [...tally.entries()].sort((a, b) => b[1].sum - a[1].sum);
+      const top = ranked[0];
+      const accepted =
+        top !== undefined &&
+        (top[1].votes * 2 > frames.length ||
+          (ranked.length === 1 && top[1].max >= CLEAR_MATCH_SCORE));
+      return {
+        slotIndex,
+        heroId: accepted ? top[0] : null,
+        confidence: accepted ? Number((top[1].sum / top[1].votes).toFixed(3)) : 0,
+        isDead,
+      };
+    });
+    // Frames can disagree on where a hero sits; keep only the stronger slot
+    for (const a of slots) {
+      const stronger = slots.some(
+        (b) =>
+          b !== a &&
+          a.heroId !== null &&
+          b.heroId === a.heroId &&
+          (b.confidence > a.confidence ||
+            (b.confidence === a.confidence && b.slotIndex < a.slotIndex))
+      );
+      if (stronger) {
+        a.heroId = null;
+        a.confidence = 0;
+      }
+    }
+    return slots;
+  };
+
+  const enemyMatches = voteSlots((s) => s.enemyMatches);
+  const allyMatches = voteSlots((s) => s.allyMatches ?? []);
+
+  const selfVotes = new Map<number, number>();
+  for (const f of frames) {
+    if (f.selfSlotIndex !== null) {
+      selfVotes.set(f.selfSlotIndex, (selfVotes.get(f.selfSlotIndex) ?? 0) + 1);
+    }
+  }
+  const rankedSelf = [...selfVotes.entries()].sort((a, b) => b[1] - a[1]);
+  const selfSlotIndex =
+    rankedSelf.length > 0 && (rankedSelf.length === 1 || rankedSelf[0][1] > rankedSelf[1][1])
+      ? rankedSelf[0][0]
+      : null;
+  const selfMatch = selfSlotIndex !== null ? allyMatches[selfSlotIndex] : null;
+  const lastTab = [...frames].reverse().find((f) => f.tabAnalysis)?.tabAnalysis ?? null;
+
+  return {
+    ...frames[0],
+    selfSlotIndex,
+    selfHeroId: selfMatch?.heroId ?? null,
+    selfConfidence: selfMatch?.confidence ?? 0,
+    enemyHeroIds: enemyMatches
+      .map((m) => m.heroId)
+      .filter((id): id is number => id !== null),
+    enemyMatches,
+    allyMatches,
+    tabAnalysis: lastTab,
   };
 }
 
@@ -1616,7 +1975,8 @@ export function isSameMatchAsRoster(
 
 /**
  * Safely merges a subsequent same-match scan into a locked roster:
- * - Never overwrites a slot that was already locked while alive.
+ * - Overwrites a slot locked while alive only when a clear alive match contradicts a weak one,
+ *   so a wrong first read can be corrected (manual picks have confidence 1 and are never replaced).
  * - Fills previously empty (null) slots and upgrades tentative dead-matched slots
  *   when a later scan sees those heroes alive (or much more clearly).
  */
@@ -1685,8 +2045,15 @@ export function mergeScanIntoLockedRoster(
     const curDead = nextFromDead[m.slotIndex];
     const curConf = nextConfs[m.slotIndex] ?? 0;
 
-    // Never overwrite an already alive-confirmed hero slot!
-    if (curId !== null && !curDead) continue;
+    const shouldCorrectWeakLock =
+      curId !== null &&
+      !curDead &&
+      m.heroId !== curId &&
+      !m.isDead &&
+      curConf < CLEAR_MATCH_SCORE &&
+      m.confidence >= CLEAR_MATCH_SCORE &&
+      m.confidence >= curConf + 0.15;
+    if (curId !== null && !curDead && !shouldCorrectWeakLock) continue;
 
     // Avoid duplicating a hero already confirmed in another slot
     if (confirmedUsed.has(m.heroId)) continue;
@@ -1696,7 +2063,12 @@ export function mergeScanIntoLockedRoster(
     const shouldUpgradeDeadBetter =
       curDead && Boolean(m.isDead) && m.confidence >= curConf + 0.15;
 
-    if (shouldFillEmpty || shouldUpgradeDeadToAlive || shouldUpgradeDeadBetter) {
+    if (
+      shouldFillEmpty ||
+      shouldUpgradeDeadToAlive ||
+      shouldUpgradeDeadBetter ||
+      shouldCorrectWeakLock
+    ) {
       // Remove any stale duplicate in another tentative dead slot
       for (let j = 0; j < 6; j++) {
         if (j !== m.slotIndex && nextFromDead[j] && nextSlots[j] === m.heroId) {
@@ -1706,6 +2078,7 @@ export function mergeScanIntoLockedRoster(
         }
       }
       const changedHero = curId !== m.heroId;
+      if (changedHero && curId !== null) confirmedUsed.delete(curId);
       nextSlots[m.slotIndex] = m.heroId;
       nextConfs[m.slotIndex] = m.confidence;
       nextFromDead[m.slotIndex] = Boolean(m.isDead);

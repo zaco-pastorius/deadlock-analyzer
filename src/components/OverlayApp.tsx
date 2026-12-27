@@ -67,6 +67,7 @@ import {
   HUD_CANON_H,
   HUD_CANON_W,
   buildHeroTemplateFromRgba,
+  combineHudScans,
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
@@ -74,8 +75,11 @@ import {
   getAllEnemiesFromRoster,
   getLaneColorForPair,
   getLaneEnemiesFromRoster,
+  getLaneEnemySlotIndices,
   getLanePairIndex,
   isSameMatchAsRoster,
+  getHeroPortraitVariantUrls,
+  isClearHudScan,
   matchHudPortraits,
   mergeScanIntoLockedRoster,
   remapTabSignalsToRoster,
@@ -598,6 +602,19 @@ export default function OverlayApp() {
     return new Set(getLaneEnemiesFromRoster(lockedRoster, activeLanePair));
   }, [lockedRoster, activeLanePair]);
 
+  // Locked slots the scan could not identify, shown as "?" chips the user can fill in
+  const unknownEnemyCount = useMemo(() => {
+    if (!lockedRoster) return 0;
+    const slots =
+      enemyMode === 'team'
+        ? lockedRoster.enemySlots
+        : activeLanePair !== null
+          ? getLaneEnemySlotIndices(activeLanePair * 2).map((i) => lockedRoster.enemySlots[i])
+          : [];
+    const emptySlots = slots.filter((id) => id === null).length;
+    return Math.max(0, Math.min(emptySlots, maxSelect - selectedEnemyIds.length));
+  }, [activeLanePair, enemyMode, lockedRoster, maxSelect, selectedEnemyIds]);
+
   const counterResult = useMemo(
     () =>
       computeOverlayCounterRecommendations({
@@ -726,15 +743,14 @@ export default function OverlayApp() {
       const results = await Promise.all(
         slice.map(async (h) => {
           const url = activeCardMap[h.id] || activeImageMap[h.id];
-          if (!url) return null;
-          const img = await loadImageRgba(url);
-          if (!img) return null;
-          return buildHeroTemplateFromRgba(h.id, img.rgba, img.w, img.h);
+          if (!url) return [];
+          const images = await Promise.all(getHeroPortraitVariantUrls(url).map(loadImageRgba));
+          return images.flatMap((img) =>
+            img ? [buildHeroTemplateFromRgba(h.id, img.rgba, img.w, img.h)] : []
+          );
         })
       );
-      for (const tpl of results) {
-        if (tpl) built.push(tpl);
-      }
+      for (const heroTemplates of results) built.push(...heroTemplates);
     }
 
     if (built.length > 0) {
@@ -744,7 +760,12 @@ export default function OverlayApp() {
   }, [heroCardImageMap, heroImageMap, heroMap, playableHeroIds, loadImageRgba]);
 
   const applyHudScanFromStrip = useCallback(
-    async (stripRgba: Uint8Array, width: number, height: number) => {
+    async (
+      stripRgba: Uint8Array,
+      width: number,
+      height: number,
+      captureNextFrame?: () => Promise<Uint8Array>
+    ) => {
       const templates = await ensureTemplatesLoaded();
       if (templates.length === 0) {
         setScanStatus({
@@ -757,12 +778,27 @@ export default function OverlayApp() {
         return;
       }
 
-      const result = matchHudPortraits({
-        stripRgba,
-        width,
-        height,
-        templates,
-      });
+      const firstScan = matchHudPortraits({ stripRgba, width, height, templates });
+      const frames = [firstScan];
+      if (captureNextFrame && firstScan.hudDetected && !isClearHudScan(firstScan)) {
+        // Unclear first frame: look twice more and let the majority decide each slot
+        try {
+          while (frames.length < 3) {
+            frames.push(
+              matchHudPortraits({
+                stripRgba: await captureNextFrame(),
+                width,
+                height,
+                templates,
+                alignment: firstScan.alignment,
+              })
+            );
+          }
+        } catch {
+          // Use the frames captured so far
+        }
+      }
+      const result = combineHudScans(frames);
 
       if (!result.hudDetected) {
         setScanStatus({
@@ -840,6 +876,17 @@ export default function OverlayApp() {
             ),
           });
         }
+        return;
+      }
+
+      if (result.enemyHeroIds.length === 0) {
+        setScanStatus({
+          kind: 'warn',
+          text: tx(
+            '敵ヒーローをはっきり判別できませんでした（少し待ってもう一度スキャン）',
+            'Could not clearly identify any enemy hero (wait a moment and scan again)'
+          ),
+        });
         return;
       }
 
@@ -1030,7 +1077,9 @@ export default function OverlayApp() {
     try {
       const strip = await captureHudTopStrip();
       const rgba = decodeBase64ToBytes(strip.rgbaBase64);
-      await applyHudScanFromStrip(rgba, strip.width, strip.height);
+      await applyHudScanFromStrip(rgba, strip.width, strip.height, async () =>
+        decodeBase64ToBytes((await captureHudTopStrip()).rgbaBase64)
+      );
       if (!overlayState.visible) {
         void setOverlayVisible(true);
       }
@@ -2191,7 +2240,7 @@ export default function OverlayApp() {
             )}
 
             {/* Selected Enemy Chips (Click to Focus Target / X to Remove) */}
-            {selectedEnemyIds.length > 0 && (
+            {(selectedEnemyIds.length > 0 || unknownEnemyCount > 0) && (
               <div className="space-y-1 shrink-0">
                 <div className="flex flex-wrap gap-1">
                   {selectedEnemyIds.map((eid) => {
@@ -2281,6 +2330,21 @@ export default function OverlayApp() {
                       </div>
                     );
                   })}
+                  {Array.from({ length: unknownEnemyCount }, (_, i) => (
+                    <button
+                      key={`unknown-${i}`}
+                      type="button"
+                      onClick={() => setGridCollapsed(false)}
+                      title={tx(
+                        '判別できなかった敵です。押すと一覧から選べます',
+                        'Unidentified enemy. Click to pick from the list'
+                      )}
+                      aria-label={tx('判別できなかった敵を選ぶ', 'Pick the unidentified enemy')}
+                      className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 rounded-full border border-dashed border-dl-amber/60 bg-dl-amber/10 text-[10.5px] font-bold text-dl-amberLight cursor-pointer hover:bg-dl-amber/20"
+                    >
+                      ?
+                    </button>
+                  ))}
                 </div>
                 {focusedNames.length > 0 ? (
                   <div className="flex items-center justify-between gap-2 px-1 text-[10px]">

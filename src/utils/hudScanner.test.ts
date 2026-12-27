@@ -6,6 +6,7 @@ import {
   HUD_LEFT_CENTERS,
   HUD_RIGHT_CENTERS,
   buildHeroTemplateFromRgba,
+  combineHudScans,
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
@@ -14,16 +15,19 @@ import {
   detectSlotOverlayState,
   findAllySlotIndexInRoster,
   getAllEnemiesFromRoster,
+  getHeroPortraitVariantUrls,
   getLaneColorForPair,
   getLaneEnemiesFromRoster,
   getLaneEnemySlotIndices,
   getLanePairIndex,
+  isClearHudScan,
   isSameMatchAsRoster,
   matchHudPortraits,
   mergeScanIntoLockedRoster,
   remapTabSignalsToRoster,
   type HeroPortraitTemplate,
   type HudScanResult,
+  type HudSlotMatch,
 } from './hudScanner';
 
 function fillRect(
@@ -804,4 +808,118 @@ test('matchHudPortraits populates allyMatches and findAllySlotIndexInRoster reso
   assert.deepEqual(getLaneEnemiesFromRoster(roster, bluePair), [9, 10]);
 });
 
+/** Draws a full top bar whose scale and offset differ from the canonical layout. */
+function makeShiftedHudStrip(
+  portraitFor: (heroId: number) => Uint8Array,
+  heroIds: number[],
+  scale: number,
+  dx: number,
+  dy: number
+): Uint8Array {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 38, 44, 58);
+  const mapX = (x: number) => 320 + (x - 320) * scale + dx;
+  const mapY = (y: number) => y * scale + dy;
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, mapX(278), mapY(22), mapX(314), mapY(35), 230, 150, 40);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, mapX(326), mapY(22), mapX(362), mapY(35), 80, 150, 230);
+  [...HUD_LEFT_CENTERS, ...HUD_RIGHT_CENTERS].forEach((cx, idx) => {
+    compositePortrait(
+      strip, HUD_CANON_W, HUD_CANON_H, portraitFor(heroIds[idx]), 56, 74,
+      mapX(cx), mapY(4), Math.round(28 * scale), Math.round(37 * scale)
+    );
+  });
+  return strip;
+}
 
+test('matchHudPortraits finds the bar when HUD scale or position differs from the default', () => {
+  const ids = Array.from({ length: 20 }, (_, i) => i + 1);
+  const portraits = new Map(ids.map((id) => [id, makeSyntheticPortrait(id)]));
+  const templates = ids.map((id) => buildHeroTemplateFromRgba(id, portraits.get(id)!, 56, 74));
+  const heroIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  for (const [scale, dx, dy] of [[0.9, 0, 0], [1, 6, 0], [1, 0, 5]]) {
+    const strip = makeShiftedHudStrip((id) => portraits.get(id)!, heroIds, scale, dx, dy);
+    const scan = matchHudPortraits({ stripRgba: strip, templates });
+    assert.equal(scan.hudDetected, true);
+    assert.deepEqual(scan.enemyMatches.map((m) => m.heroId), heroIds.slice(6), `${scale}/${dx}/${dy}`);
+  }
+});
+
+test('matchHudPortraits accepts any portrait variant of a hero and leaves unknown heroes empty', () => {
+  const ids = Array.from({ length: 20 }, (_, i) => i + 1);
+  const normal = new Map(ids.map((id) => [id, makeSyntheticPortrait(id)]));
+  const variant = new Map(ids.map((id) => [id, makeSyntheticPortrait(id + 50)]));
+  const templates = [normal, variant].flatMap((art) =>
+    ids.map((id) => buildHeroTemplateFromRgba(id, art.get(id)!, 56, 74))
+  );
+  const heroIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const strip = makeShiftedHudStrip(
+    (id) => (id % 2 ? variant : normal).get(id)!, heroIds, 1, 0, 0
+  );
+  const scan = matchHudPortraits({ stripRgba: strip, templates });
+  assert.deepEqual(scan.enemyMatches.map((m) => m.heroId), heroIds.slice(6));
+
+  // A portrait that resembles no known hero must stay empty instead of taking the closest hero
+  const flat = makeShiftedHudStrip((id) => normal.get(id)!, heroIds, 1, 0, 0);
+  const cx = HUD_RIGHT_CENTERS[0];
+  fillRect(flat, HUD_CANON_W, HUD_CANON_H, cx - 14, 4, cx + 14, 41, 90, 90, 90);
+  const blankScan = matchHudPortraits({ stripRgba: flat, templates });
+  assert.equal(blankScan.enemyMatches[0].heroId, null);
+  assert.deepEqual(blankScan.enemyMatches.slice(1).map((m) => m.heroId), heroIds.slice(7));
+});
+
+test('getHeroPortraitVariantUrls derives low-health and taunt art only for hero cards', () => {
+  assert.deepEqual(getHeroPortraitVariantUrls('https://x.test/heroes/inferno_card.webp'), [
+    'https://x.test/heroes/inferno_card.webp',
+    'https://x.test/heroes/inferno_card_critical.webp',
+    'https://x.test/heroes/inferno_card_gloat.webp',
+  ]);
+  assert.deepEqual(getHeroPortraitVariantUrls('https://x.test/heroes/inferno_sm.webp'), [
+    'https://x.test/heroes/inferno_sm.webp',
+  ]);
+});
+
+function makeScan(enemies: [number | null, number][], selfSlotIndex: number | null = 0): HudScanResult {
+  const enemyMatches: HudSlotMatch[] = enemies.map(([heroId, confidence], slotIndex) => ({
+    slotIndex, heroId, confidence, isDead: false,
+  }));
+  const allyMatches: HudSlotMatch[] = [21, 22, 23, 24, 25, 26].map((heroId, slotIndex) => ({
+    slotIndex, heroId, confidence: 0.8, isDead: false,
+  }));
+  return {
+    hudDetected: true,
+    isPreMatch: false,
+    leftTeam: 'amber',
+    selfSlotIndex,
+    selfHeroId: selfSlotIndex === null ? null : 21 + selfSlotIndex,
+    selfConfidence: 0.8,
+    enemyHeroIds: enemies.map(([id]) => id).filter((id): id is number => id !== null),
+    enemyMatches,
+    allyMatches,
+    tabAnalysis: null,
+  };
+}
+
+test('combineHudScans decides each slot by majority and leaves split slots empty', () => {
+  const rest: [number | null, number][] = [[3, 0.8], [4, 0.8], [5, 0.8], [6, 0.8]];
+  const combined = combineHudScans([
+    makeScan([[99, 0.5], [2, 0.4], ...rest], null),
+    makeScan([[1, 0.7], [50, 0.4], ...rest]),
+    makeScan([[1, 0.72], [51, 0.4], ...rest]),
+  ]);
+  assert.deepEqual(combined.enemyMatches.map((m) => m.heroId), [1, null, 3, 4, 5, 6]);
+  assert.deepEqual(combined.enemyHeroIds, [1, 3, 4, 5, 6]);
+  assert.equal(combined.selfSlotIndex, 0);
+  assert.equal(combined.selfHeroId, 21);
+  assert.equal(isClearHudScan(combined), false);
+  assert.equal(isClearHudScan(makeScan([[1, 0.8], [2, 0.8], ...rest])), true);
+});
+
+test('mergeScanIntoLockedRoster corrects a weak wrong lock but keeps strong and manual picks', () => {
+  const rest: [number | null, number][] = [[4, 0.8], [5, 0.8], [6, 0.8]];
+  const roster = createLockedMatchRoster(makeScan([[99, 0.4], [2, 0.75], [3, 1], ...rest]));
+  const later = makeScan([[1, 0.85], [98, 0.9], [97, 0.95], ...rest]);
+  const merged = mergeScanIntoLockedRoster(roster, later);
+  assert.deepEqual(merged.roster.enemySlots, [1, 2, 3, 4, 5, 6]);
+  assert.equal(merged.healedCount, 1);
+});
