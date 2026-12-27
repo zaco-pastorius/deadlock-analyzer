@@ -1,0 +1,155 @@
+# CLAUDE.md — Deadlock Match Analyzer (`dlaz.win`)
+
+Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作業**するための共通ルール・引き継ぎファイルです。
+作業開始時は必ずこのファイルと `git pull --rebase origin main` を確認してください。
+
+---
+
+## 1. プロジェクト概要 & 公式リンク
+
+- **リポジトリ**: `https://github.com/zaco-pastorius/deadlock-analyzer`（ブランチ: `main`, Public）
+- **本番 Web サイト**: `https://dlaz.win`（`origin main` へ push で Cloudflare Workers + Static Assets へ自動デプロイ）
+- **Cloudflare D1 DB**: `deadlock-analytics`（`wrangler.jsonc` の binding: `DB`）
+- **公式 Instagram**: `https://www.instagram.com/dlaz_zacopastorius/`（`@dlaz_zacopastorius`）
+- **Microsoft Store**: App ID `9NTXWBSKW220`（`DLAZ - Match Analyzer for Deadlock`）
+- **技術スタック**:
+  - Frontend: React 19 + TypeScript + Vite 8 + Tailwind CSS v4
+  - Backend / Edge: Cloudflare Workers + D1 (`worker/index.ts`)
+  - Desktop App: Tauri v2 + Rust (`src-tauri/`)
+
+---
+
+## 2. 絶対厳守ルール（CRITICAL Constraints）
+
+### ① Microsoft Store 審査中のバージョンロック
+- Submission 1（`1.2.0.0`）が **審査中** です。審査通過まで、以下 **4ファイル** のバージョンは必ず **`1.2.0`** 固定にし、変更しないでください。
+  - `package.json`
+  - `src-tauri/tauri.conf.json`
+  - `src-tauri/Cargo.toml`
+  - `src/utils/desktopBridge.ts`（`DESKTOP_APP_VERSION`）
+
+### ② `git tag` (`v*`) / GitHub Release 作成禁止（審査通過まで）
+- `v*` タグを push すると `.github/workflows/release-desktop.yml` と `.github/workflows/build-msix.yml` が自動起動します。
+- MS Store 審査が通るまでは、**`origin main` への通常 push のみ** を行ってください。
+
+### ③ テスト版デスクトップアプリのビルド手順
+- GitHub Actions の **`Build Preview Installer (Artifact Only)`**（`.github/workflows/build-preview-exe.yml`）を手動実行（`workflow_dispatch`）します。
+- CI ワークスペース内だけバージョンを `1.3.0`（指定値）に一時書き換えし、GitHub Release を公開せず `.exe` を Artifact として出力します。
+
+### ④ MS Store 審査通過後の `v1.3.0` リリース手順
+ユーザーから「MS審査通った」「`v1.3.0` を公開して」などの指示が来たら：
+1. 上記 4ファイルのバージョンを `1.3.0` に更新
+2. `.github/workflows/release-desktop.yml` のリリースノート文面を最新内容に更新
+3. `origin main` へコミット & push → `v1.3.0` タグを作成して push
+4. `build-msix.yml` が生成する `1.3.0.0` MSIX を Microsoft Partner Center へ提出するよう案内
+
+### ⑤ VAC 完全安全（絶対原則）
+- ゲームメモリ読み取り・DLL 注入・キー入力自動送信マクロは **絶対に実装しない**。
+- 許可される手段は「画面キャプチャ画像の解析」「公開 API 参照」「Steam ローカル設定 `loginusers.vdf` 読み取り」のみ。
+
+### ⑥ 日英バイリンガル（JA / EN）厳守
+- UI テキストは `useI18n()` の `tx(ja, en)` を使用。
+- 英語モード出力（相性理由・称号・お知らせ初期データ・シェアカード・スキル説明等）に **日本語文字を1文字も混ぜないこと**（単体テストで自動検証）。
+
+### ⑦ 応答・作業スタイル
+- ユーザーへの回答は **日本語で簡潔** に。
+- 調査 → 実装 → 検証（lint / test / build）→ 必要に応じ `origin main` へ push まで完遂する。
+- ゲーム仕様（スキル効果・詠唱中断可否・デバフ等）は検証済みデータに基づき、推測で捏造しない。
+- 既存の無関係なコメント・docstring は保持する。
+
+---
+
+## 3. Antigravity との並行作業ルール（Git Sync Protocol）
+
+1. **作業開始前**: 必ず `git pull --rebase origin main` を実行して最新状態にする。
+2. **コミット・push 前**: 必ずセクション 4 の検証コマンド 3点をすべて通す。
+3. **共通メモリの更新**: 大きな機能追加・仕様変更・制約変更（MS Store 審査通過など）を行った場合は、このファイルの **「6. 現在の状態・申し送り」** も更新して一緒に push する。
+4. **シークレット厳禁**: トークン・API キー・認証情報をコードや `CLAUDE.md` に絶対に書かない。
+
+---
+
+## 4. 必須検証コマンド
+
+```bash
+# 1. 型チェック（エラー 0 必須）
+npm run lint
+
+# 2. 単体テスト全件（現在 121 / 121 pass）
+npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
+
+# 3. 本番ビルド
+npm run build
+```
+
+バージョンロック確認：
+```bash
+grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src/utils/desktopBridge.ts
+```
+
+---
+
+## 5. 主要アーキテクチャ & ファイルマップ
+
+- **Web アプリ本体・ルーティング・i18n**
+  - `src/App.tsx`: メインアプリ・ヘッダー・ナビ・デスクトップ制御・ライブお知らせ統合
+  - `src/main.tsx`: エントリ（`/admin` 分岐・WebView2 古い Service Worker キャッシュ自動解除処理を含む）
+  - `src/seo/routes.ts`: SPA ルーティング & SEO メタデータ定義
+  - `src/i18n/index.tsx`, `src/i18n/localizeAnalysis.ts`: 日英切替・診断文言ローカライズ
+- **戦績取得・診断・称号 / 勲章**
+  - `src/utils/deadlockApi.ts`: Deadlock API 通信・プレイヤー検索（50〜100件）
+  - `src/utils/deadlockLogic.ts`: 戦績評価・KPI・スコアボード分析
+  - `src/utils/awards.ts`: 称号・勲章判定（全42種、ゲームメーカー含む）
+  - `src/utils/shareCardGenerator.ts`: 診断シェアカード画像生成
+  - `src/components/DiagnosisPanel.tsx`, `src/components/AwardCatalog.tsx`, `src/components/AwardRequestForm.tsx`
+- **全44ヒーロー スキルDB・相性・カウンターエンジン**
+  - `src/data/heroes.ts`: 全44プレイアブルヒーロー定義
+  - `src/data/heroAbilityProfiles.ts`: 全44体の4スキル・状態異常・発動タイプ・`interruptsChannel`・`conditional`
+    - **重要不変条件**: 純粋 `knockup` / 純粋 `silence` / `sleep` は **絶対に `interruptsChannel: true` にしない**（テストで強制）。壁当て限定・リアクティブ・死亡パッシブ等は `conditional: true`。
+  - `src/utils/overlayMatchups.ts`: 12ルール相性計算エンジン
+  - `src/utils/overlayCounter.ts`: 序盤 / 中盤 / 終盤カウンター提案・脅威タグ（`HERO_THREAT_TAGS_BY_ID`）
+  - `src/components/HeroMatchupEncyclopediaView.tsx`: Web版「相性・カウンター・スキル効果表」＋「デバフ・効果別 逆引き表」（`条件付き` バッジ対応）
+- **デスクトップアプリ & オーバーレイ**
+  - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。Web の `/overlay` は確認用として残置。
+  - `src/utils/hudScanner.ts`: 上部HUD 6v6認識・Pass 1A/1B 自キャラ枠検出（長髪/コーナー対応 & キルストリーク分離）・味方6人 `allySlots` 保持・ダウン中シルエット形状判別 & 自己修復構成ロック・TAB ビルド解析
+  - `src/utils/desktopBridge.ts`, `src/utils/desktopUpdate.ts`, `src/components/DesktopControlBar.tsx`
+  - `src-tauri/src/{lib,main,steam,updater,overlay,capture}.rs`, `src-tauri/tauri.conf.json`
+- **ライブお知らせ & 管理画面 & Cloudflare Worker**
+  - `worker/index.ts`:
+    - `POST /api/collect`: 匿名 PV / イベント解析（Cookie 不使用、生 IP 非保存）
+    - `GET /api/download/desktop`, `POST /api/desktop-download`, `GET /api/admin/desktop-downloads`: デスクトップ DL 計測・GitHub API 累計集計
+    - `POST /api/award-requests`, `GET/PATCH/DELETE /api/admin/award-requests`: 称号・勲章応募管理
+    - `GET /api/announcements`（CORS 対応・デスクトップ自動同期）, `GET/POST/PATCH/DELETE /api/admin/announcements`: D1 ライブお知らせ
+    - `/meta`, `/items`, `/macro`, `/guide` 等のエッジ SEO HTML リライト
+  - `src/utils/announcements.ts`, `src/components/HomeAnnouncementsBar.tsx`
+  - `src/admin/AdminDashboard.tsx`: `/admin`（利用状況 / デスクトップDL / お知らせ管理 / 称号・勲章リクエスト）
+  - `src/components/InstagramFollowButton.tsx`: 公式 Instagram フォローボタン共通部品
+- **その他コンテンツ**
+  - `src/components/HeroMetaTierView.tsx`
+  - `src/components/ItemEncyclopediaView.tsx`
+  - `src/components/BrokerHolidayItemsSection.tsx`
+  - `src/components/MacroTimelineGuideView.tsx`
+  - `src/components/GuideArticleSection.tsx`
+  - `src/components/SiteFooter.tsx`
+
+---
+
+## 6. 現在の状態・申し送り（2026-12-27 時点, commit `cd8bdb0` 以降）
+
+### 完了済みの直近変更
+- `ac39f1c`: 全44ヒーローのスキル・詠唱中断（純粋 knockup / silence / sleep 除外）・条件付き CC（`conditional: true`）の精査と修正、図鑑 UI バッジ追加
+- `c457b6a`: D1 バックエンドのライブお知らせ機能（Instagram 開設お知らせ & 新勲章「ゲームメーカー」初回自動シード、Admin CRUD、テンプレート・プレビュー・期限・配信対象切替、デスクトップ自動同期）
+- `0f1c3b2`: スマホ幅の「デバフ・効果別 逆引き表」サブタブ見切れ修正、オーバーレイのビルド傾向タグ表記改善（`武器` / `スピリット` / `耐久` / `バランス` + ツールチップ）
+- `cd8bdb0`: オーバーレイ HUD スキャナー修正（シヴ等の長髪キャラ自枠を左右上部コーナーで検出・味方キルストリーク干渉防止・味方6人 `allySlots` 保持・前試合の自キャラ残留防止・未確定時に黄色レーンを誤って「対面」表示しないよう修正）
+
+### 保留・次のアクション待ち
+- **MS Store `1.2.0.0` 審査通過待ち**: 通過後、`v1.3.0` 正式リリース（セクション 2-④ の手順）。
+- プレビュー版デスクトップアプリで上記 `ac39f1c`〜`cd8bdb0` の修正を確認する場合は、`Build Preview Installer (Artifact Only)` を手動実行。
+
+---
+
+## 7. 既知の注意点（Pitfalls）
+
+- **`worker/index.test.ts` の `fakeEnv`**: 手書きの簡易 SQL マッチャーです。`worker/index.ts` に新しいテーブルや SQL クエリを追加したら、必ず `fakeEnv` 側にも該当ケースを追加してください。
+- **デスクトップアプリからの API 通信**: Tauri 内では相対パス `/api/...` がローカルオリジンになるため、本番 Worker へ通信する処理（例: `fetchLiveAnnouncements`）は `isTauriDesktop()` 時に `https://dlaz.win/api/...` を叩き、Worker 側で CORS ヘッダーを返す必要があります。
+- **WebView2 キャッシュ**: 古い Service Worker キャッシュが残る問題に対する自動解除処理が `src/main.tsx` に入っています。
+- **編集対象外**: ルートの `deadlock-dist-cloudflare-pages.zip` は古いアーカイブなので触らないでください。
