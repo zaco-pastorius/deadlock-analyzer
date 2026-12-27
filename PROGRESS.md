@@ -16,11 +16,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 次の試合の目標チェックを追加する
 - 担当: Claude（スレッド「Webとデスクトップの便利機能を提案する」）
-- 状態: 実装中（選んだ目標を、次に取得した試合で自動判定する）
+- 状態: 確認待ち（PR #1。型チェック・単体テスト139件・ビルドは成功）
 - 触るファイル: `src/utils/matchGoals.ts`、`src/utils/matchGoals.test.ts`、`src/components/MatchGoalsCard.tsx`、`src/App.tsx`
 - ブランチ: `claude/project-thread-hvuc6o`
-- 次の一手: 検証を通してプルリクエストを作り、須藤さんに確認してもらう
-- 更新: 2026-12-27 23:50 JST
+- 次の一手: 須藤さんが確認し、問題なければ `main` へマージする
+- 更新: 2026-12-27 23:52 JST
 
 ## 待ち
 
