@@ -23,15 +23,60 @@ export interface Env {
   DB?: D1DB;
   ADMIN_TOKEN?: string;
   ANALYTICS_SALT?: string;
+  GITHUB_TOKEN?: string;
+  FETCH_GITHUB?: typeof fetch;
 }
 
 export const ALLOWED_EVENTS = new Set([
   'pageview', 'load_sample', 'api_fetch', 'manual_submit', 'share_card',
   'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_items', 'view_macro', 'view_guide', 'award_request', 'lang_switch',
+  'desktop_download',
 ]);
 
 export const ALLOWED_REQUEST_CATEGORIES = new Set(['title', 'medal', 'spicy']);
 export const ALLOWED_REQUEST_STATUSES = new Set(['new', 'adopted', 'archived']);
+export const ALLOWED_DOWNLOAD_CHANNELS = new Set(['exe', 'msi', 'releases', 'ms_store'] as const);
+export type DownloadChannel = 'exe' | 'msi' | 'releases' | 'ms_store';
+
+export const GITHUB_RELEASES_API_URL =
+  'https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases?per_page=30';
+export const GITHUB_RELEASES_LATEST_PAGE_URL =
+  'https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest';
+export const GITHUB_RELEASE_DOWNLOAD_PREFIX =
+  'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/';
+export const GITHUB_RELEASE_TAG_PREFIX =
+  'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/';
+export const MS_STORE_URL = 'https://apps.microsoft.com/detail/9NTXWBSKW220';
+
+export type ReleaseAssetFormat = 'exe' | 'msi' | 'msix' | 'other';
+
+export interface GitHubReleaseAssetSummary {
+  name: string;
+  format: ReleaseAssetFormat;
+  size: number;
+  downloadCount: number;
+  browserDownloadUrl: string;
+}
+
+export interface GitHubReleaseItemSummary {
+  tagName: string;
+  name: string;
+  publishedAt: string;
+  htmlUrl: string;
+  prerelease: boolean;
+  installerDownloads: number;
+  assets: GitHubReleaseAssetSummary[];
+}
+
+export interface GitHubReleaseSummary {
+  totalInstallerDownloads: number;
+  auxiliaryDownloads: number;
+  byFormat: Record<ReleaseAssetFormat, number>;
+  latestTag: string;
+  latestExeAsset: { tagName: string; name: string; browserDownloadUrl: string } | null;
+  latestMsiAsset: { tagName: string; name: string; browserDownloadUrl: string } | null;
+  releases: GitHubReleaseItemSummary[];
+}
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS events (
   ts INTEGER NOT NULL, day TEXT NOT NULL, event TEXT NOT NULL,
@@ -51,7 +96,29 @@ const REQUESTS_SCHEMA = `CREATE TABLE IF NOT EXISTS award_requests (
   vid TEXT
 )`;
 const REQUESTS_INDEX = `CREATE INDEX IF NOT EXISTS idx_award_requests_ts ON award_requests(ts DESC)`;
+const DESKTOP_DOWNLOADS_SCHEMA = `CREATE TABLE IF NOT EXISTS desktop_downloads (
+  ts INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  version TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  lang TEXT,
+  device TEXT,
+  ref TEXT,
+  country TEXT,
+  region TEXT,
+  vid TEXT
+)`;
+const DESKTOP_DOWNLOADS_DAY_INDEX = `CREATE INDEX IF NOT EXISTS idx_desktop_downloads_day ON desktop_downloads(day)`;
+const DESKTOP_DOWNLOADS_COUNTRY_INDEX = `CREATE INDEX IF NOT EXISTS idx_desktop_downloads_country ON desktop_downloads(country)`;
 const initializedDbs = new WeakSet<D1DB>();
+
+const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000;
+let githubReleasesCache: { fetchedAt: number; summary: GitHubReleaseSummary } | null = null;
+
+export function resetGitHubReleasesCacheForTest(): void {
+  githubReleasesCache = null;
+}
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -200,6 +267,9 @@ async function ensure(db: D1DB) {
   await db.exec(INDEX);
   await db.exec(REQUESTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(REQUESTS_INDEX);
+  await db.exec(DESKTOP_DOWNLOADS_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(DESKTOP_DOWNLOADS_DAY_INDEX);
+  await db.exec(DESKTOP_DOWNLOADS_COUNTRY_INDEX);
   initializedDbs.add(db);
 }
 
@@ -375,13 +445,518 @@ async function deleteAwardRequest(req: Request, env: Env, id: number): Promise<R
   return json({ ok: true, id });
 }
 
+export function classifyReleaseAssetFormat(name: string): ReleaseAssetFormat | null {
+  const lower = String(name || '').trim().toLowerCase();
+  if (!lower) return null;
+  if (/\.(sig|json|txt|sha256|sha512|yml|yaml|blockmap|asc|md)$/i.test(lower)) return null;
+  if (lower.endsWith('.exe')) return 'exe';
+  if (lower.endsWith('.msi')) return 'msi';
+  if (lower.endsWith('.msix') || lower.endsWith('.msixbundle')) return 'msix';
+  if (/\.(dmg|appimage|deb|rpm|zip)$/i.test(lower)) return 'other';
+  return null;
+}
+
+export function sanitizeVersionTag(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 32);
+  if (!trimmed || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\')) return null;
+  if (!/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(trimmed)) return null;
+  return trimmed.startsWith('v') || trimmed.startsWith('V') ? `v${trimmed.slice(1)}` : `v${trimmed}`;
+}
+
+export function sanitizeInstallerAssetName(raw: unknown, channel: 'exe' | 'msi'): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 128 || trimmed.includes('..') || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(trimmed)) {
+    return null;
+  }
+  if (channel === 'exe' && !trimmed.toLowerCase().endsWith('.exe')) return null;
+  if (channel === 'msi' && !trimmed.toLowerCase().endsWith('.msi')) return null;
+  return trimmed;
+}
+
+export function emptyGitHubReleaseSummary(): GitHubReleaseSummary {
+  return {
+    totalInstallerDownloads: 0,
+    auxiliaryDownloads: 0,
+    byFormat: { exe: 0, msi: 0, msix: 0, other: 0 },
+    latestTag: '',
+    latestExeAsset: null,
+    latestMsiAsset: null,
+    releases: [],
+  };
+}
+
+export function summarizeGitHubReleases(raw: unknown): GitHubReleaseSummary {
+  const summary = emptyGitHubReleaseSummary();
+  if (!Array.isArray(raw)) return summary;
+
+  for (const rel of raw) {
+    if (!rel || typeof rel !== 'object') continue;
+    const r = rel as Record<string, unknown>;
+    if (r.draft === true) continue;
+
+    const tagName = typeof r.tag_name === 'string' ? r.tag_name.trim() : '';
+    const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim() : tagName;
+    const publishedAt =
+      typeof r.published_at === 'string'
+        ? r.published_at
+        : typeof r.created_at === 'string'
+          ? r.created_at
+          : '';
+    const htmlUrl =
+      typeof r.html_url === 'string' && r.html_url.startsWith('https://github.com/zaco-pastorius/deadlock-analyzer/')
+        ? r.html_url
+        : GITHUB_RELEASES_LATEST_PAGE_URL;
+    const prerelease = r.prerelease === true;
+    const rawAssets = Array.isArray(r.assets) ? r.assets : [];
+
+    let releaseInstallerDownloads = 0;
+    const installerAssets: GitHubReleaseAssetSummary[] = [];
+
+    for (const rawAsset of rawAssets) {
+      if (!rawAsset || typeof rawAsset !== 'object') continue;
+      const a = rawAsset as Record<string, unknown>;
+      const assetName = typeof a.name === 'string' ? a.name.trim() : '';
+      const dlCount = Math.max(0, Math.floor(Number(a.download_count) || 0));
+      const size = Math.max(0, Math.floor(Number(a.size) || 0));
+      const browserDownloadUrl =
+        typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith(GITHUB_RELEASE_DOWNLOAD_PREFIX)
+          ? a.browser_download_url
+          : '';
+
+      const format = classifyReleaseAssetFormat(assetName);
+      if (!format) {
+        summary.auxiliaryDownloads += dlCount;
+        continue;
+      }
+
+      releaseInstallerDownloads += dlCount;
+      summary.totalInstallerDownloads += dlCount;
+      summary.byFormat[format] += dlCount;
+      installerAssets.push({
+        name: assetName,
+        format,
+        size,
+        downloadCount: dlCount,
+        browserDownloadUrl,
+      });
+    }
+
+    summary.releases.push({
+      tagName,
+      name,
+      publishedAt,
+      htmlUrl,
+      prerelease,
+      installerDownloads: releaseInstallerDownloads,
+      assets: installerAssets,
+    });
+
+    if (!prerelease && !summary.latestTag && tagName) {
+      summary.latestTag = tagName;
+    }
+    if (!prerelease && !summary.latestExeAsset) {
+      const exe =
+        installerAssets.find((a) => a.format === 'exe' && /setup/i.test(a.name) && a.browserDownloadUrl) ||
+        installerAssets.find((a) => a.format === 'exe' && a.browserDownloadUrl);
+      if (exe) {
+        summary.latestExeAsset = { tagName, name: exe.name, browserDownloadUrl: exe.browserDownloadUrl };
+      }
+    }
+    if (!prerelease && !summary.latestMsiAsset) {
+      const msi = installerAssets.find((a) => a.format === 'msi' && a.browserDownloadUrl);
+      if (msi) {
+        summary.latestMsiAsset = { tagName, name: msi.name, browserDownloadUrl: msi.browserDownloadUrl };
+      }
+    }
+  }
+
+  return summary;
+}
+
+async function fetchGitHubReleaseStats(
+  env: Env,
+  forceRefresh = false
+): Promise<{ summary: GitHubReleaseSummary; fetchedAt: string; cached: boolean; error: string | null }> {
+  const now = Date.now();
+  if (!forceRefresh && githubReleasesCache && now - githubReleasesCache.fetchedAt < GITHUB_CACHE_TTL_MS) {
+    return {
+      summary: githubReleasesCache.summary,
+      fetchedAt: new Date(githubReleasesCache.fetchedAt).toISOString(),
+      cached: true,
+      error: null,
+    };
+  }
+
+  const fetchImpl = env.FETCH_GITHUB ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const headers: Record<string, string> = {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'deadlock-analyzer-worker',
+    };
+    if (env.GITHUB_TOKEN) {
+      headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+    }
+    const res = await fetchImpl(GITHUB_RELEASES_API_URL, { headers, signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`GitHub API HTTP ${res.status}`);
+    }
+    const raw = await res.json();
+    const summary = summarizeGitHubReleases(raw);
+    githubReleasesCache = { fetchedAt: now, summary };
+    return {
+      summary,
+      fetchedAt: new Date(now).toISOString(),
+      cached: false,
+      error: null,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (githubReleasesCache) {
+      return {
+        summary: githubReleasesCache.summary,
+        fetchedAt: new Date(githubReleasesCache.fetchedAt).toISOString(),
+        cached: true,
+        error: message,
+      };
+    }
+    return {
+      summary: emptyGitHubReleaseSummary(),
+      fetchedAt: new Date(now).toISOString(),
+      cached: false,
+      error: message,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function resolveDesktopDownloadTarget(
+  params: { channel?: string | null; version?: string | null; asset?: string | null },
+  latestSummary?: GitHubReleaseSummary | null
+): { url: string; channel: DownloadChannel; version: string; asset: string } {
+  const rawChannel = typeof params.channel === 'string' ? params.channel.trim().toLowerCase() : 'exe';
+  const channel: DownloadChannel = ALLOWED_DOWNLOAD_CHANNELS.has(rawChannel as DownloadChannel)
+    ? (rawChannel as DownloadChannel)
+    : 'exe';
+  const cleanVer = sanitizeVersionTag(params.version);
+
+  if (channel === 'ms_store') {
+    return {
+      url: MS_STORE_URL,
+      channel,
+      version: cleanVer ?? latestSummary?.latestTag ?? '',
+      asset: 'ms_store',
+    };
+  }
+
+  if (channel === 'releases') {
+    const tag = cleanVer ?? '';
+    return {
+      url: tag ? `${GITHUB_RELEASE_TAG_PREFIX}${encodeURIComponent(tag)}` : GITHUB_RELEASES_LATEST_PAGE_URL,
+      channel,
+      version: tag || latestSummary?.latestTag || '',
+      asset: 'releases_page',
+    };
+  }
+
+  const cleanAsset = sanitizeInstallerAssetName(params.asset, channel);
+  if (cleanVer && cleanAsset) {
+    return {
+      url: `${GITHUB_RELEASE_DOWNLOAD_PREFIX}${encodeURIComponent(cleanVer)}/${encodeURIComponent(cleanAsset)}`,
+      channel,
+      version: cleanVer,
+      asset: cleanAsset,
+    };
+  }
+
+  const fallbackAsset = channel === 'msi' ? latestSummary?.latestMsiAsset : latestSummary?.latestExeAsset;
+  if (fallbackAsset && fallbackAsset.browserDownloadUrl.startsWith(GITHUB_RELEASE_DOWNLOAD_PREFIX)) {
+    return {
+      url: fallbackAsset.browserDownloadUrl,
+      channel,
+      version: fallbackAsset.tagName || cleanVer || '',
+      asset: fallbackAsset.name,
+    };
+  }
+
+  return {
+    url: cleanVer ? `${GITHUB_RELEASE_TAG_PREFIX}${encodeURIComponent(cleanVer)}` : GITHUB_RELEASES_LATEST_PAGE_URL,
+    channel,
+    version: cleanVer ?? latestSummary?.latestTag ?? '',
+    asset: cleanAsset ?? 'releases_latest',
+  };
+}
+
+function inferDeviceFromUa(ua: string): 'mobile' | 'tablet' | 'desktop' {
+  if (/ipad|tablet|playbook|silk/i.test(ua)) return 'tablet';
+  if (/mobile|iphone|ipod|android.*mobile/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+
+function isLikelyPreviewBot(ua: string): boolean {
+  return /\b(bot|crawler|spider|discordbot|twitterbot|facebookexternalhit|slackbot|linkedinbot|whatsapp|telegrambot|googlebot|bingbot|applebot|preview)\b/i.test(
+    ua
+  );
+}
+
+function extractReferrerHost(req: Request, queryRef: string | null, selfHost: string): string {
+  const fromQuery = cleanToken(queryRef, 64);
+  if (fromQuery && fromQuery !== selfHost) return fromQuery;
+  const referer = req.headers.get('referer');
+  if (!referer) return '';
+  try {
+    const host = new URL(referer).hostname.replace(/^www\./, '');
+    if (!host || host === selfHost || host === selfHost.replace(/^www\./, '')) return '';
+    return cleanToken(host, 64) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+async function recordDesktopDownload(
+  req: Request,
+  env: Env,
+  data: {
+    channel: DownloadChannel;
+    version: string;
+    asset: string;
+    lang: 'ja' | 'en';
+    device: 'mobile' | 'tablet' | 'desktop';
+    ref: string;
+  }
+): Promise<void> {
+  if (!env.DB) return;
+  const cf = (req as Request & { cf?: { country?: string; region?: string; regionCode?: string } }).cf;
+  const country = cleanToken(cf?.country, 8)?.toUpperCase() ?? '';
+  const region = cleanText(cf?.region ?? cf?.regionCode ?? '', 48);
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const vid = await computeVisitorHash(req, env, day);
+  try {
+    await ensure(env.DB);
+    await Promise.all([
+      env.DB.prepare(
+        'INSERT INTO desktop_downloads (ts, day, channel, version, asset, lang, device, ref, country, region, vid) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+      )
+        .bind(now.getTime(), day, data.channel, data.version, data.asset, data.lang, data.device, data.ref, country, region, vid)
+        .run(),
+      env.DB.prepare('INSERT INTO events (ts, day, event, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?,?)')
+        .bind(now.getTime(), day, 'desktop_download', data.lang, data.device, data.ref, country, vid)
+        .run(),
+    ]);
+  } catch {
+    /* never break download redirects due to analytics write issues */
+  }
+}
+
+async function handleDesktopDownloadRedirect(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const channelParam = url.searchParams.get('channel');
+  const versionParam = url.searchParams.get('version');
+  const assetParam = url.searchParams.get('asset');
+
+  const needsGitHubLookup =
+    (channelParam === null || channelParam === 'exe' || channelParam === 'msi') &&
+    (!sanitizeVersionTag(versionParam) ||
+      !sanitizeInstallerAssetName(assetParam, channelParam === 'msi' ? 'msi' : 'exe'));
+
+  let latestSummary: GitHubReleaseSummary | null = null;
+  if (needsGitHubLookup) {
+    const fetched = await fetchGitHubReleaseStats(env, false);
+    latestSummary = fetched.summary;
+  }
+
+  const target = resolveDesktopDownloadTarget(
+    { channel: channelParam, version: versionParam, asset: assetParam },
+    latestSummary
+  );
+
+  const ua = req.headers.get('user-agent') ?? '';
+  if (req.method === 'GET' && !isLikelyPreviewBot(ua)) {
+    const langParam = url.searchParams.get('lang')?.toLowerCase();
+    const acceptLang = (req.headers.get('accept-language') ?? '').toLowerCase();
+    const lang: 'ja' | 'en' =
+      langParam === 'en' ? 'en' : langParam === 'ja' ? 'ja' : acceptLang.startsWith('ja') ? 'ja' : 'en';
+    const device = inferDeviceFromUa(ua);
+    const ref = extractReferrerHost(req, url.searchParams.get('r'), url.hostname);
+    await recordDesktopDownload(req, env, {
+      channel: target.channel,
+      version: target.version,
+      asset: target.asset,
+      lang,
+      device,
+      ref,
+    });
+  }
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: target.url,
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+async function handleDesktopDownloadBeacon(req: Request, env: Env): Promise<Response> {
+  if (!env.DB) return new Response(null, { status: 204 });
+  if (req.headers.get('dnt') === '1') return new Response(null, { status: 204 });
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const rawChannel = typeof body.channel === 'string' ? body.channel.trim().toLowerCase() : '';
+  if (!ALLOWED_DOWNLOAD_CHANNELS.has(rawChannel as DownloadChannel)) {
+    return new Response(null, { status: 400 });
+  }
+  const channel = rawChannel as DownloadChannel;
+  const version = sanitizeVersionTag(body.version) ?? '';
+  const asset =
+    channel === 'exe' || channel === 'msi'
+      ? sanitizeInstallerAssetName(body.asset, channel) ?? ''
+      : cleanToken(body.asset, 64) ?? '';
+  const lang: 'ja' | 'en' = body.lang === 'en' ? 'en' : 'ja';
+  const device = body.device === 'mobile' || body.device === 'tablet' ? body.device : 'desktop';
+  const ref = cleanToken(body.r, 64) ?? '';
+
+  await recordDesktopDownload(req, env, { channel, version, asset, lang, device, ref });
+  return new Response(null, { status: 204 });
+}
+
+async function desktopDownloadStats(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+
+  const url = new URL(req.url);
+  const rawDays = url.searchParams.get('days') ?? '30';
+  const isAll = rawDays === 'all';
+  const daysNum = isAll ? 0 : Math.min(365, Math.max(1, Number(rawDays) || 30));
+  const now = Date.now();
+  const todayStr = new Date(now).toISOString().slice(0, 10);
+  const last7dStr = new Date(now - 6 * 86400000).toISOString().slice(0, 10);
+  const since = isAll ? null : new Date(now - (daysNum - 1) * 86400000).toISOString().slice(0, 10);
+  const sinceParam = since ?? '0000-01-01';
+  const forceRefresh = url.searchParams.get('refresh') === '1';
+
+  await ensure(env.DB!);
+  const qSince = async <T,>(sql: string) => (await env.DB!.prepare(sql).bind(sinceParam).all<T>()).results;
+
+  const [
+    githubRes,
+    allTimeRes,
+    periodRes,
+    todayRes,
+    last7dRes,
+    daily,
+    countries,
+    regions,
+    channels,
+    versions,
+    langs,
+    devices,
+    refs,
+    recent,
+  ] = await Promise.all([
+    fetchGitHubReleaseStats(env, forceRefresh),
+    env.DB!.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors FROM desktop_downloads').all<{
+      n: number;
+      visitors: number;
+    }>(),
+    qSince<{ n: number; visitors: number }>(
+      'SELECT COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors FROM desktop_downloads WHERE day >= ?'
+    ),
+    env.DB!.prepare('SELECT COUNT(*) AS n FROM desktop_downloads WHERE day = ?').bind(todayStr).all<{ n: number }>(),
+    env.DB!.prepare('SELECT COUNT(*) AS n FROM desktop_downloads WHERE day >= ?')
+      .bind(last7dStr)
+      .all<{ n: number }>(),
+    qSince<{ day: string; downloads: number; visitors: number }>(
+      'SELECT day, COUNT(*) AS downloads, COUNT(DISTINCT vid) AS visitors FROM desktop_downloads WHERE day >= ? GROUP BY day ORDER BY day'
+    ),
+    qSince<{ k: string; n: number; visitors: number }>(
+      'SELECT country AS k, COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors FROM desktop_downloads WHERE day >= ? GROUP BY country ORDER BY n DESC LIMIT 30'
+    ),
+    qSince<{ country: string; region: string; n: number }>(
+      `SELECT country, region, COUNT(*) AS n FROM desktop_downloads WHERE day >= ? AND region != '' GROUP BY country, region ORDER BY n DESC LIMIT 20`
+    ),
+    qSince<{ k: string; n: number }>(
+      'SELECT channel AS k, COUNT(*) AS n FROM desktop_downloads WHERE day >= ? GROUP BY channel ORDER BY n DESC'
+    ),
+    qSince<{ k: string; n: number }>(
+      'SELECT version AS k, COUNT(*) AS n FROM desktop_downloads WHERE day >= ? GROUP BY version ORDER BY n DESC LIMIT 15'
+    ),
+    qSince<{ k: string; n: number }>(
+      'SELECT lang AS k, COUNT(*) AS n FROM desktop_downloads WHERE day >= ? GROUP BY lang ORDER BY n DESC'
+    ),
+    qSince<{ k: string; n: number }>(
+      'SELECT device AS k, COUNT(*) AS n FROM desktop_downloads WHERE day >= ? GROUP BY device ORDER BY n DESC'
+    ),
+    qSince<{ k: string; n: number }>(
+      'SELECT ref AS k, COUNT(*) AS n FROM desktop_downloads WHERE day >= ? GROUP BY ref ORDER BY n DESC LIMIT 15'
+    ),
+    env.DB!.prepare(
+      'SELECT ts, day, channel, version, asset, country, region, lang, device, ref FROM desktop_downloads ORDER BY ts DESC LIMIT 25'
+    ).all<{
+      ts: number;
+      day: string;
+      channel: string;
+      version: string;
+      asset: string;
+      country: string;
+      region: string;
+      lang: string;
+      device: string;
+      ref: string;
+    }>(),
+  ]);
+
+  return json({
+    days: isAll ? 'all' : daysNum,
+    since,
+    github: {
+      ...githubRes.summary,
+      fetchedAt: githubRes.fetchedAt,
+      cached: githubRes.cached,
+      error: githubRes.error,
+    },
+    tracked: {
+      allTimeTotal: Number(allTimeRes.results[0]?.n) || 0,
+      allTimeVisitors: Number(allTimeRes.results[0]?.visitors) || 0,
+      periodTotal: Number(periodRes[0]?.n) || 0,
+      periodVisitors: Number(periodRes[0]?.visitors) || 0,
+      today: Number(todayRes.results[0]?.n) || 0,
+      last7d: Number(last7dRes.results[0]?.n) || 0,
+      daily,
+      countries,
+      regions,
+      channels,
+      versions,
+      langs,
+      devices,
+      refs,
+      recent: recent.results,
+    },
+  });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
     if (pathname === '/api/collect' && req.method === 'POST') return collect(req, env);
+    if (pathname === '/api/desktop-download' && req.method === 'POST') return handleDesktopDownloadBeacon(req, env);
+    if (pathname === '/api/download/desktop' && (req.method === 'GET' || req.method === 'HEAD')) {
+      return handleDesktopDownloadRedirect(req, env);
+    }
     if (pathname === '/api/award-requests' && req.method === 'POST') return submitAwardRequest(req, env);
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
+    if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
     if (pathname === '/api/admin/award-requests' && req.method === 'GET') return listAwardRequests(req, env);
     const reqMatch = /^\/api\/admin\/award-requests\/(\d+)$/.exec(pathname);
     if (reqMatch) {

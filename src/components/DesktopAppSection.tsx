@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { DESKTOP_APP_VERSION } from '../utils/desktopBridge';
+import { DESKTOP_APP_VERSION, isTauriDesktop } from '../utils/desktopBridge';
 
 const RELEASES_PAGE_URL =
   'https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest';
@@ -40,8 +40,39 @@ function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function getExternalReferrerHost(): string {
+  try {
+    if (typeof document === 'undefined' || !document.referrer) return '';
+    const host = new URL(document.referrer).hostname.replace(/^www\./, '');
+    if (!host || host === window.location.hostname.replace(/^www\./, '')) return '';
+    return host;
+  } catch {
+    return '';
+  }
+}
+
+function buildTrackedDesktopDownloadUrl(opts: {
+  channel: 'exe' | 'msi' | 'releases';
+  version?: string;
+  asset?: string;
+  lang: 'ja' | 'en';
+  fallbackUrl: string;
+}): string {
+  if (!import.meta.env.PROD || isTauriDesktop()) {
+    return opts.fallbackUrl;
+  }
+  const params = new URLSearchParams();
+  params.set('channel', opts.channel);
+  if (opts.version) params.set('version', opts.version);
+  if (opts.asset) params.set('asset', opts.asset);
+  params.set('lang', opts.lang);
+  const extRef = getExternalReferrerHost();
+  if (extRef) params.set('r', extRef);
+  return `/api/download/desktop?${params.toString()}`;
+}
+
 export const DesktopAppSection: React.FC = () => {
-  const { tx, isEn } = useI18n();
+  const { tx, isEn, lang } = useI18n();
   const [release, setRelease] = useState<DesktopReleaseInfo>(
     () =>
       cachedReleaseInfo || {
@@ -84,7 +115,29 @@ export const DesktopAppSection: React.FC = () => {
     };
   }, []);
 
-  const primaryUrl = release.exeAsset?.browser_download_url || release.htmlUrl || RELEASES_PAGE_URL;
+  const primaryDirectUrl = release.exeAsset?.browser_download_url || release.htmlUrl || RELEASES_PAGE_URL;
+  const primaryUrl = buildTrackedDesktopDownloadUrl({
+    channel: 'exe',
+    version: release.exeAsset ? release.tagName : undefined,
+    asset: release.exeAsset?.name,
+    lang,
+    fallbackUrl: primaryDirectUrl,
+  });
+  const msiUrl = release.msiAsset
+    ? buildTrackedDesktopDownloadUrl({
+        channel: 'msi',
+        version: release.tagName,
+        asset: release.msiAsset.name,
+        lang,
+        fallbackUrl: release.msiAsset.browser_download_url,
+      })
+    : '';
+  const releasesPageUrl = buildTrackedDesktopDownloadUrl({
+    channel: 'releases',
+    version: release.loaded ? release.tagName : undefined,
+    lang,
+    fallbackUrl: release.htmlUrl || RELEASES_PAGE_URL,
+  });
   const primarySize = release.exeAsset ? formatMb(release.exeAsset.size) : '';
   const msiSize = release.msiAsset ? formatMb(release.msiAsset.size) : '';
 
@@ -198,7 +251,8 @@ export const DesktopAppSection: React.FC = () => {
           <div className="flex items-center gap-2">
             {release.msiAsset && (
               <a
-                href={release.msiAsset.browser_download_url}
+                id="btn-download-desktop-msi"
+                href={msiUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border hover:border-dl-spirit text-[11px] font-semibold text-slate-200 hover:text-dl-spirit transition inline-flex items-center justify-center gap-1 whitespace-nowrap"
@@ -208,7 +262,8 @@ export const DesktopAppSection: React.FC = () => {
               </a>
             )}
             <a
-              href={release.htmlUrl || RELEASES_PAGE_URL}
+              id="btn-download-desktop-releases"
+              href={releasesPageUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border hover:border-slate-400 text-[11px] font-semibold text-slate-300 hover:text-white transition inline-flex items-center justify-center gap-1 whitespace-nowrap"

@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { cleanText, cleanToken, rewriteHtmlForSeo, timingSafeEqual, type Env } from './index.ts';
+import worker, {
+  classifyReleaseAssetFormat,
+  cleanText,
+  cleanToken,
+  resetGitHubReleasesCacheForTest,
+  resolveDesktopDownloadTarget,
+  rewriteHtmlForSeo,
+  sanitizeInstallerAssetName,
+  sanitizeVersionTag,
+  summarizeGitHubReleases,
+  timingSafeEqual,
+  type Env,
+} from './index.ts';
 
 const INDEX_HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -18,12 +30,28 @@ interface MockRequestRow {
   vid: string;
 }
 
+interface MockDownloadRow {
+  ts: number;
+  day: string;
+  channel: string;
+  version: string;
+  asset: string;
+  lang: string;
+  device: string;
+  ref: string;
+  country: string;
+  region: string;
+  vid: string;
+}
+
 function fakeEnv(
   withDb = true,
-  htmlAsset = false
-): { env: Env; rows: unknown[][]; awardRows: MockRequestRow[] } {
+  htmlAsset = false,
+  fetchGithub?: typeof fetch
+): { env: Env; rows: unknown[][]; awardRows: MockRequestRow[]; downloadRows: MockDownloadRow[] } {
   const rows: unknown[][] = [];
   const awardRows: MockRequestRow[] = [];
+  const downloadRows: MockDownloadRow[] = [];
   let nextReqId = 1;
 
   const stmt = (sql: string) => ({
@@ -32,6 +60,21 @@ function fakeEnv(
     async run() {
       if (sql.startsWith('INSERT INTO events')) {
         rows.push(this.args);
+      } else if (sql.startsWith('INSERT INTO desktop_downloads')) {
+        const [ts, day, channel, version, asset, lang, device, ref, country, region, vid] = this.args;
+        downloadRows.push({
+          ts: Number(ts),
+          day: String(day),
+          channel: String(channel),
+          version: String(version),
+          asset: String(asset),
+          lang: String(lang),
+          device: String(device),
+          ref: String(ref),
+          country: String(country),
+          region: String(region),
+          vid: String(vid),
+        });
       } else if (sql.startsWith('INSERT INTO award_requests')) {
         const [ts, category, title, description, condition_idea, submitter, lang, status, vid] = this.args;
         awardRows.push({
@@ -76,6 +119,88 @@ function fakeEnv(
           .map(({ vid: _vid, ...pub }) => pub);
         return { results: filtered };
       }
+      if (sql.includes('FROM desktop_downloads')) {
+        const filterDayEq = sql.includes('WHERE day = ?') ? String(this.args[0]) : null;
+        const filterDayGe = sql.includes('WHERE day >= ?') ? String(this.args[0]) : null;
+        const subset = downloadRows.filter((r) => {
+          if (filterDayEq && r.day !== filterDayEq) return false;
+          if (filterDayGe && r.day < filterDayGe) return false;
+          return true;
+        });
+        if (sql.startsWith('SELECT COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors FROM desktop_downloads')) {
+          return { results: [{ n: subset.length, visitors: new Set(subset.map((r) => r.vid)).size }] };
+        }
+        if (sql.startsWith('SELECT COUNT(*) AS n FROM desktop_downloads')) {
+          return { results: [{ n: subset.length }] };
+        }
+        if (sql.includes('GROUP BY day ORDER BY day')) {
+          const map = new Map<string, { downloads: number; vids: Set<string> }>();
+          for (const r of subset) {
+            const cur = map.get(r.day) ?? { downloads: 0, vids: new Set() };
+            cur.downloads += 1;
+            cur.vids.add(r.vid);
+            map.set(r.day, cur);
+          }
+          return {
+            results: Array.from(map.entries())
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([day, v]) => ({ day, downloads: v.downloads, visitors: v.vids.size })),
+          };
+        }
+        if (sql.includes('SELECT country AS k, COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors')) {
+          const map = new Map<string, { n: number; vids: Set<string> }>();
+          for (const r of subset) {
+            const cur = map.get(r.country) ?? { n: 0, vids: new Set() };
+            cur.n += 1;
+            cur.vids.add(r.vid);
+            map.set(r.country, cur);
+          }
+          return {
+            results: Array.from(map.entries())
+              .sort((a, b) => b[1].n - a[1].n)
+              .map(([k, v]) => ({ k, n: v.n, visitors: v.vids.size })),
+          };
+        }
+        if (sql.includes('GROUP BY country, region')) {
+          const map = new Map<string, number>();
+          for (const r of subset) {
+            if (!r.region) continue;
+            const key = `${r.country}\0${r.region}`;
+            map.set(key, (map.get(key) ?? 0) + 1);
+          }
+          return {
+            results: Array.from(map.entries())
+              .sort((a, b) => b[1] - a[1])
+              .map(([key, n]) => {
+                const [country, region] = key.split('\0');
+                return { country, region, n };
+              }),
+          };
+        }
+        const simpleGroupMatch = /^SELECT (\w+) AS k, COUNT\(\*\) AS n FROM desktop_downloads/.exec(sql);
+        if (simpleGroupMatch) {
+          const col = simpleGroupMatch[1] as keyof MockDownloadRow;
+          const map = new Map<string, number>();
+          for (const r of subset) {
+            const k = String(r[col] ?? '');
+            map.set(k, (map.get(k) ?? 0) + 1);
+          }
+          return {
+            results: Array.from(map.entries())
+              .sort((a, b) => b[1] - a[1])
+              .map(([k, n]) => ({ k, n })),
+          };
+        }
+        if (sql.startsWith('SELECT ts, day, channel, version, asset, country, region, lang, device, ref FROM desktop_downloads')) {
+          return {
+            results: subset
+              .slice()
+              .sort((a, b) => b.ts - a.ts)
+              .slice(0, 25)
+              .map(({ vid: _vid, ...pub }) => pub),
+          };
+        }
+      }
       return { results: [] };
     },
   });
@@ -87,9 +212,10 @@ function fakeEnv(
           : new Response('asset'),
     },
     ADMIN_TOKEN: 'secret-token',
+    FETCH_GITHUB: fetchGithub,
     DB: withDb ? { prepare: (q: string) => stmt(q), exec: async () => ({}) } : undefined,
   } as unknown as Env;
-  return { env, rows, awardRows };
+  return { env, rows, awardRows, downloadRows };
 }
 const post = (body: unknown, h: Record<string, string> = {}) =>
   new Request('https://x.test/api/collect', { method: 'POST', body: JSON.stringify(body), headers: h });
@@ -304,3 +430,301 @@ test('admin award requests endpoints require auth and support list, status updat
   assert.equal(delRes.status, 200);
   assert.equal(awardRows.length, 0);
 });
+
+const SAMPLE_GITHUB_RELEASES = [
+  {
+    tag_name: 'v1.2.0',
+    name: 'Deadlock Analyzer Desktop v1.2.0',
+    draft: false,
+    prerelease: false,
+    published_at: '2026-12-26T06:00:00Z',
+    html_url: 'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/v1.2.0',
+    assets: [
+      {
+        name: 'Deadlock.Analyzer_1.2.0_x64-setup.exe',
+        size: 10_485_760,
+        download_count: 42,
+        browser_download_url:
+          'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/Deadlock.Analyzer_1.2.0_x64-setup.exe',
+      },
+      {
+        name: 'Deadlock.Analyzer_1.2.0_x64_en-US.msi',
+        size: 12_582_912,
+        download_count: 8,
+        browser_download_url:
+          'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/Deadlock.Analyzer_1.2.0_x64_en-US.msi',
+      },
+      {
+        name: 'latest.json',
+        size: 512,
+        download_count: 300,
+        browser_download_url:
+          'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/latest.json',
+      },
+      {
+        name: 'Deadlock.Analyzer_1.2.0_x64-setup.exe.sig',
+        size: 256,
+        download_count: 15,
+        browser_download_url:
+          'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/Deadlock.Analyzer_1.2.0_x64-setup.exe.sig',
+      },
+    ],
+  },
+  {
+    tag_name: 'v1.1.0',
+    name: 'Deadlock Analyzer Desktop v1.1.0',
+    draft: false,
+    prerelease: false,
+    published_at: '2026-12-24T06:00:00Z',
+    html_url: 'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/v1.1.0',
+    assets: [
+      {
+        name: 'Deadlock.Analyzer_1.1.0_x64-setup.exe',
+        size: 10_000_000,
+        download_count: 75,
+        browser_download_url:
+          'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.1.0/Deadlock.Analyzer_1.1.0_x64-setup.exe',
+      },
+    ],
+  },
+  {
+    tag_name: 'v1.3.0-draft',
+    name: 'Draft release',
+    draft: true,
+    prerelease: false,
+    published_at: '2026-12-27T00:00:00Z',
+    html_url: 'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/v1.3.0-draft',
+    assets: [
+      {
+        name: 'draft-setup.exe',
+        size: 10_000_000,
+        download_count: 999,
+        browser_download_url:
+          'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.3.0-draft/draft-setup.exe',
+      },
+    ],
+  },
+];
+
+test('classifyReleaseAssetFormat and summarizeGitHubReleases sum installers and exclude metadata/drafts', () => {
+  assert.equal(classifyReleaseAssetFormat('App_1.2.0_x64-setup.exe'), 'exe');
+  assert.equal(classifyReleaseAssetFormat('App_1.2.0_x64.msi'), 'msi');
+  assert.equal(classifyReleaseAssetFormat('App_1.2.0.msix'), 'msix');
+  assert.equal(classifyReleaseAssetFormat('latest.json'), null);
+  assert.equal(classifyReleaseAssetFormat('App_1.2.0_x64-setup.exe.sig'), null);
+  assert.equal(classifyReleaseAssetFormat('SHA256SUMS.txt'), null);
+
+  const summary = summarizeGitHubReleases(SAMPLE_GITHUB_RELEASES);
+  assert.equal(summary.releases.length, 2); // draft skipped
+  assert.equal(summary.totalInstallerDownloads, 42 + 8 + 75);
+  assert.equal(summary.auxiliaryDownloads, 300 + 15);
+  assert.deepEqual(summary.byFormat, { exe: 117, msi: 8, msix: 0, other: 0 });
+  assert.equal(summary.latestTag, 'v1.2.0');
+  assert.equal(summary.latestExeAsset?.name, 'Deadlock.Analyzer_1.2.0_x64-setup.exe');
+  assert.equal(summary.latestMsiAsset?.name, 'Deadlock.Analyzer_1.2.0_x64_en-US.msi');
+});
+
+test('resolveDesktopDownloadTarget enforces strict allowlist and prevents open redirects', () => {
+  assert.equal(sanitizeVersionTag('1.2.0'), 'v1.2.0');
+  assert.equal(sanitizeVersionTag('v1.2.0'), 'v1.2.0');
+  assert.equal(sanitizeVersionTag('../evil'), null);
+  assert.equal(sanitizeInstallerAssetName('App_1.2.0_x64-setup.exe', 'exe'), 'App_1.2.0_x64-setup.exe');
+  assert.equal(sanitizeInstallerAssetName('App_1.2.0.msi', 'exe'), null);
+  assert.equal(sanitizeInstallerAssetName('../../evil.exe', 'exe'), null);
+  assert.equal(sanitizeInstallerAssetName('https://evil.com/a.exe', 'exe'), null);
+
+  const summary = summarizeGitHubReleases(SAMPLE_GITHUB_RELEASES);
+
+  const directExe = resolveDesktopDownloadTarget(
+    { channel: 'exe', version: 'v1.2.0', asset: 'Deadlock.Analyzer_1.2.0_x64-setup.exe' },
+    summary
+  );
+  assert.equal(
+    directExe.url,
+    'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/Deadlock.Analyzer_1.2.0_x64-setup.exe'
+  );
+
+  // Path traversal / external host attempt safely falls back to allowlisted latest asset
+  const attackAttempt = resolveDesktopDownloadTarget(
+    { channel: 'exe', version: '../../evil', asset: 'https://evil.test/malware.exe' },
+    summary
+  );
+  assert.ok(attackAttempt.url.startsWith('https://github.com/zaco-pastorius/deadlock-analyzer/releases/'));
+
+  const msStore = resolveDesktopDownloadTarget({ channel: 'ms_store' }, summary);
+  assert.equal(msStore.url, 'https://apps.microsoft.com/detail/9NTXWBSKW220');
+
+  const releases = resolveDesktopDownloadTarget({ channel: 'releases', version: 'v1.2.0' }, summary);
+  assert.equal(releases.url, 'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/v1.2.0');
+});
+
+test('GET /api/download/desktop records country/region anonymously, redirects 302, and ignores HEAD/bots', async () => {
+  resetGitHubReleasesCacheForTest();
+  const mockGithubFetch: typeof fetch = async () =>
+    new Response(JSON.stringify(SAMPLE_GITHUB_RELEASES), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  const { env, rows, downloadRows } = fakeEnv(true, false, mockGithubFetch);
+
+  const makeCfReq = (url: string, opts?: RequestInit, cf?: { country?: string; region?: string }) => {
+    const req = new Request(url, opts);
+    Object.defineProperty(req, 'cf', { value: cf });
+    return req;
+  };
+
+  // Explicit exe download from Japan
+  const resJp = await worker.fetch(
+    makeCfReq(
+      'https://dlaz.win/api/download/desktop?channel=exe&version=v1.2.0&asset=Deadlock.Analyzer_1.2.0_x64-setup.exe&lang=ja&r=x.com',
+      { headers: { 'cf-connecting-ip': '203.0.113.10', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } },
+      { country: 'JP', region: 'Tokyo' }
+    ),
+    env
+  );
+  assert.equal(resJp.status, 302);
+  assert.equal(
+    resJp.headers.get('location'),
+    'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/Deadlock.Analyzer_1.2.0_x64-setup.exe'
+  );
+  assert.equal(downloadRows.length, 1);
+  assert.equal(downloadRows[0].country, 'JP');
+  assert.equal(downloadRows[0].region, 'Tokyo');
+  assert.equal(downloadRows[0].channel, 'exe');
+  assert.equal(downloadRows[0].version, 'v1.2.0');
+  assert.equal(downloadRows[0].ref, 'x.com');
+  assert.ok(!JSON.stringify(downloadRows).includes('203.0.113.10'));
+  // Also recorded in events table
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0][2], 'desktop_download');
+
+  // Auto-resolved latest MSI download from US without asset param
+  const resUs = await worker.fetch(
+    makeCfReq(
+      'https://dlaz.win/api/download/desktop?channel=msi&lang=en',
+      { headers: { 'cf-connecting-ip': '198.51.100.20', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0)', referer: 'https://www.reddit.com/r/DeadlockTheGame/' } },
+      { country: 'US', region: 'California' }
+    ),
+    env
+  );
+  assert.equal(resUs.status, 302);
+  assert.equal(
+    resUs.headers.get('location'),
+    'https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/v1.2.0/Deadlock.Analyzer_1.2.0_x64_en-US.msi'
+  );
+  assert.equal(downloadRows.length, 2);
+  assert.equal(downloadRows[1].country, 'US');
+  assert.equal(downloadRows[1].region, 'California');
+  assert.equal(downloadRows[1].ref, 'reddit.com');
+
+  // HEAD request redirects but does NOT inflate download counts
+  const resHead = await worker.fetch(
+    makeCfReq(
+      'https://dlaz.win/api/download/desktop?channel=exe',
+      { method: 'HEAD', headers: { 'user-agent': 'Mozilla/5.0' } },
+      { country: 'JP', region: 'Osaka' }
+    ),
+    env
+  );
+  assert.equal(resHead.status, 302);
+  assert.equal(downloadRows.length, 2);
+
+  // Preview bot redirects but does NOT inflate download counts
+  const resBot = await worker.fetch(
+    makeCfReq(
+      'https://dlaz.win/api/download/desktop?channel=exe',
+      { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)' } },
+      { country: 'US', region: 'Virginia' }
+    ),
+    env
+  );
+  assert.equal(resBot.status, 302);
+  assert.equal(downloadRows.length, 2);
+});
+
+test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and country/region D1 analytics', async () => {
+  resetGitHubReleasesCacheForTest();
+  let githubCalls = 0;
+  const mockGithubFetch: typeof fetch = async () => {
+    githubCalls += 1;
+    return new Response(JSON.stringify(SAMPLE_GITHUB_RELEASES), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  const { env } = fakeEnv(true, false, mockGithubFetch);
+  const auth = { authorization: 'Bearer secret-token' };
+
+  // Unauthorized rejected
+  assert.equal(
+    (await worker.fetch(new Request('https://dlaz.win/api/admin/desktop-downloads'), env)).status,
+    401
+  );
+
+  // Record 2 downloads via beacon (JP + DE)
+  const beaconReq = (body: unknown, ip: string, country: string, region: string) => {
+    const req = new Request('https://dlaz.win/api/desktop-download', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify(body),
+    });
+    Object.defineProperty(req, 'cf', { value: { country, region } });
+    return req;
+  };
+  assert.equal(
+    (await worker.fetch(beaconReq({ channel: 'exe', version: 'v1.2.0', asset: 'Deadlock.Analyzer_1.2.0_x64-setup.exe', lang: 'ja', r: 'google.com' }, '192.0.2.1', 'JP', 'Tokyo'), env)).status,
+    204
+  );
+  assert.equal(
+    (await worker.fetch(beaconReq({ channel: 'exe', version: 'v1.2.0', asset: 'Deadlock.Analyzer_1.2.0_x64-setup.exe', lang: 'en', r: 'reddit.com' }, '192.0.2.2', 'DE', 'Berlin'), env)).status,
+    204
+  );
+  assert.equal(
+    (await worker.fetch(beaconReq({ channel: 'invalid' }, '192.0.2.3', 'US', 'Texas'), env)).status,
+    400
+  );
+
+  // First admin fetch hits GitHub API
+  const res1 = await worker.fetch(
+    new Request('https://dlaz.win/api/admin/desktop-downloads?days=30', { headers: auth }),
+    env
+  );
+  assert.equal(res1.status, 200);
+  const data1 = (await res1.json()) as {
+    github: { totalInstallerDownloads: number; cached: boolean; releases: unknown[] };
+    tracked: {
+      allTimeTotal: number;
+      periodTotal: number;
+      countries: { k: string; n: number; visitors: number }[];
+      regions: { country: string; region: string; n: number }[];
+      recent: Record<string, unknown>[];
+    };
+  };
+  assert.equal(githubCalls, 1);
+  assert.equal(data1.github.cached, false);
+  assert.equal(data1.github.totalInstallerDownloads, 125);
+  assert.equal(data1.github.releases.length, 2);
+  assert.equal(data1.tracked.allTimeTotal, 2);
+  assert.equal(data1.tracked.periodTotal, 2);
+  assert.equal(data1.tracked.countries.length, 2);
+  assert.equal(data1.tracked.regions.length, 2);
+  assert.equal('vid' in data1.tracked.recent[0], false);
+
+  // Second fetch uses cache; ?refresh=1 bypasses cache
+  const res2 = await worker.fetch(
+    new Request('https://dlaz.win/api/admin/desktop-downloads?days=all', { headers: auth }),
+    env
+  );
+  const data2 = (await res2.json()) as { github: { cached: boolean } };
+  assert.equal(githubCalls, 1);
+  assert.equal(data2.github.cached, true);
+
+  const res3 = await worker.fetch(
+    new Request('https://dlaz.win/api/admin/desktop-downloads?days=30&refresh=1', { headers: auth }),
+    env
+  );
+  const data3 = (await res3.json()) as { github: { cached: boolean } };
+  assert.equal(githubCalls, 2);
+  assert.equal(data3.github.cached, false);
+});
+

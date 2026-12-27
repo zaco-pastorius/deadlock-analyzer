@@ -3,7 +3,7 @@ import { isTauriDesktop } from './desktopBridge';
 
 export type AnalyticsEvent =
   | 'pageview' | 'load_sample' | 'api_fetch' | 'manual_submit' | 'share_card'
-  | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_items' | 'view_macro' | 'view_guide' | 'award_request' | 'lang_switch';
+  | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_items' | 'view_macro' | 'view_guide' | 'award_request' | 'lang_switch' | 'desktop_download';
 
 export function trackEvent(event: AnalyticsEvent, lang: 'ja' | 'en'): void {
   try {
