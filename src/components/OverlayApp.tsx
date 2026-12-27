@@ -37,8 +37,10 @@ import {
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
   DESKTOP_OVERLAY_SCAN_KEY,
+  DESKTOP_OVERLAY_AUTO_SHOW_KEY,
   DESKTOP_OVERLAY_TOGGLE_KEY,
   OVERLAY_SIZE_PRESETS,
+  captureHudIfInGame,
   captureHudTopStrip,
   clampOverlaySize,
   fetchDeadlockAssetDataUrl,
@@ -47,6 +49,7 @@ import {
   getOverlaySnapshot,
   getOverlayState,
   isTauriDesktop,
+  listenOverlayAutoTick,
   listenOverlayScanHud,
   listenOverlaySnapshotUpdated,
   listenOverlayStateChanged,
@@ -55,7 +58,10 @@ import {
   saveOverlaySizePreference,
   setOverlayClickThrough,
   setOverlayShortcuts,
+  loadOverlayAutoShow,
+  saveOverlayAutoShow,
   setOverlayVisible,
+  showOverlayWithoutFocus,
   setOverlayWindowSize,
   showMainWindow,
   startOverlayResizeDragging,
@@ -77,6 +83,7 @@ import {
   getLaneEnemiesFromRoster,
   getLaneEnemySlotIndices,
   getLanePairIndex,
+  isConfidentMatchScan,
   isSameMatchAsRoster,
   getHeroPortraitVariantUrls,
   isClearHudScan,
@@ -85,6 +92,7 @@ import {
   remapTabSignalsToRoster,
   type HeroPortraitTemplate,
   type LaneColorKey,
+  type HudScanResult,
   type LockedMatchRoster,
   type TabEnemyBuildSignal,
 } from '../utils/hudScanner';
@@ -118,6 +126,8 @@ import {
 
 const OVERLAY_LOCKED_ROSTER_KEY = 'dl_overlay_locked_roster_v1';
 const OVERLAY_LOCKED_ROSTER_TTL_MS = 90 * 60 * 1000;
+/** Ticks arrive every 3 seconds, so a match that is already known is rechecked every 15 seconds. */
+const OVERLAY_AUTO_TICKS_SKIPPED_IN_MATCH = 4;
 
 function loadPersistedLockedRoster(): LockedMatchRoster | null {
   try {
@@ -353,6 +363,11 @@ export default function OverlayApp() {
     templates: [],
   });
   const isScanningRef = useRef(false);
+  /** The match the overlay was last shown or scanned for, kept even after the user unlocks it. */
+  const knownMatchRef = useRef<LockedMatchRoster | null>(null);
+  const isAutoCheckingRef = useRef(false);
+  const autoTicksToSkipRef = useRef(0);
+  const [autoShow, setAutoShow] = useState<boolean>(() => loadOverlayAutoShow());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [snapshot, setSnapshot] = useState<OverlayMatchSnapshot | null>(() =>
@@ -499,6 +514,8 @@ export default function OverlayApp() {
       } else if (e.key === DESKTOP_OVERLAY_OPACITY_KEY && e.newValue) {
         const num = Number(e.newValue);
         if (Number.isFinite(num) && num >= 0.4 && num <= 1) setOpacity(num);
+      } else if (e.key === DESKTOP_OVERLAY_AUTO_SHOW_KEY) {
+        setAutoShow(e.newValue !== '0');
       } else if (e.key === DESKTOP_OVERLAY_TOGGLE_KEY && e.newValue !== null) {
         setOverlayState((prev) => ({ ...prev, toggleShortcut: e.newValue ?? '' }));
       } else if (e.key === DESKTOP_OVERLAY_LOCK_KEY && e.newValue !== null) {
@@ -759,47 +776,8 @@ export default function OverlayApp() {
     return built;
   }, [heroCardImageMap, heroImageMap, heroMap, playableHeroIds, loadImageRgba]);
 
-  const applyHudScanFromStrip = useCallback(
-    async (
-      stripRgba: Uint8Array,
-      width: number,
-      height: number,
-      captureNextFrame?: () => Promise<Uint8Array>
-    ) => {
-      const templates = await ensureTemplatesLoaded();
-      if (templates.length === 0) {
-        setScanStatus({
-          kind: 'err',
-          text: tx(
-            '公式ヒーロー画像の読み込みに失敗しました（ネットワーク接続を確認）',
-            'Failed to load hero portrait assets for matching'
-          ),
-        });
-        return;
-      }
-
-      const firstScan = matchHudPortraits({ stripRgba, width, height, templates });
-      const frames = [firstScan];
-      if (captureNextFrame && firstScan.hudDetected && !isClearHudScan(firstScan)) {
-        // Unclear first frame: look twice more and let the majority decide each slot
-        try {
-          while (frames.length < 3) {
-            frames.push(
-              matchHudPortraits({
-                stripRgba: await captureNextFrame(),
-                width,
-                height,
-                templates,
-                alignment: firstScan.alignment,
-              })
-            );
-          }
-        } catch {
-          // Use the frames captured so far
-        }
-      }
-      const result = combineHudScans(frames);
-
+  const applyHudScanResult = useCallback(
+    (result: HudScanResult) => {
       if (!result.hudDetected) {
         setScanStatus({
           kind: 'warn',
@@ -820,6 +798,7 @@ export default function OverlayApp() {
       if (shouldKeepLocked && lockedRoster) {
         const merged = mergeScanIntoLockedRoster(lockedRoster, result);
         const activeRoster = merged.roster;
+        knownMatchRef.current = activeRoster;
         if (merged.healedCount > 0 || merged.selfUpdated) {
           setLockedRoster(activeRoster);
           if (merged.selfUpdated && activeRoster.selfHeroId !== null) {
@@ -916,6 +895,7 @@ export default function OverlayApp() {
         }
       }
 
+      knownMatchRef.current = nextRoster;
       setLockedRoster(nextRoster);
       setLanePairOverride(null);
 
@@ -997,7 +977,52 @@ export default function OverlayApp() {
         });
       }
     },
-    [enemyMode, ensureTemplatesLoaded, lanePairOverride, lockedRoster, selfHeroId, tx]
+    [enemyMode, lanePairOverride, lockedRoster, selfHeroId, tx]
+  );
+
+  const applyHudScanFromStrip = useCallback(
+    async (
+      stripRgba: Uint8Array,
+      width: number,
+      height: number,
+      captureNextFrame?: () => Promise<Uint8Array>
+    ) => {
+      const templates = await ensureTemplatesLoaded();
+      if (templates.length === 0) {
+        setScanStatus({
+          kind: 'err',
+          text: tx(
+            '公式ヒーロー画像の読み込みに失敗しました（ネットワーク接続を確認）',
+            'Failed to load hero portrait assets for matching'
+          ),
+        });
+        return;
+      }
+
+      const firstScan = matchHudPortraits({ stripRgba, width, height, templates });
+      const frames = [firstScan];
+      if (captureNextFrame && firstScan.hudDetected && !isClearHudScan(firstScan)) {
+        // Unclear first frame: look twice more and let the majority decide each slot
+        try {
+          while (frames.length < 3) {
+            frames.push(
+              matchHudPortraits({
+                stripRgba: await captureNextFrame(),
+                width,
+                height,
+                templates,
+                alignment: firstScan.alignment,
+              })
+            );
+          }
+        } catch {
+          // Use the frames captured so far
+        }
+      }
+      const result = combineHudScans(frames);
+      applyHudScanResult(result);
+    },
+    [applyHudScanResult, ensureTemplatesLoaded, tx]
   );
 
   const analyzeImageBlob = useCallback(
@@ -1156,6 +1181,80 @@ export default function OverlayApp() {
       if (unlistenScan) unlistenScan();
     };
   }, [isDesktop]);
+
+  // Watches for a new match while Deadlock is in front, then locks its roster and shows the overlay
+  // once. Hiding the overlay or unlocking the roster during that match is respected.
+  const handleAutoTick = useCallback(async () => {
+    if (!autoShow || isScanningRef.current || isAutoCheckingRef.current) return;
+    if (autoTicksToSkipRef.current > 0) {
+      autoTicksToSkipRef.current -= 1;
+      return;
+    }
+    isAutoCheckingRef.current = true;
+    try {
+      const strip = await captureHudIfInGame();
+      if (!strip) return;
+      const templates = await ensureTemplatesLoaded();
+      if (templates.length === 0) return;
+      const scan = matchHudPortraits({
+        stripRgba: decodeBase64ToBytes(strip.rgbaBase64),
+        width: strip.width,
+        height: strip.height,
+        templates,
+      });
+      if (!scan.hudDetected) {
+        // Menus and loading screens: every other tick is enough
+        autoTicksToSkipRef.current = 1;
+        return;
+      }
+      const known = knownMatchRef.current;
+      if (known && isSameMatchAsRoster(known, scan)) {
+        if (lockedRoster && !isScanningRef.current && isConfidentMatchScan(scan)) {
+          const { healedCount, selfUpdated } = mergeScanIntoLockedRoster(lockedRoster, scan);
+          if (healedCount > 0 || selfUpdated) applyHudScanResultRef.current(scan);
+        }
+        // Nothing else to do until the next match, so look less often to stay light on the CPU
+        autoTicksToSkipRef.current = OVERLAY_AUTO_TICKS_SKIPPED_IN_MATCH;
+        return;
+      }
+      // A manual scan that started meanwhile takes priority
+      if (!isConfidentMatchScan(scan) || isScanningRef.current) return;
+      applyHudScanResultRef.current(scan);
+      await showOverlayWithoutFocus();
+    } catch {
+      // The next tick tries again
+    } finally {
+      isAutoCheckingRef.current = false;
+    }
+  }, [autoShow, ensureTemplatesLoaded, lockedRoster]);
+
+  const applyHudScanResultRef = useRef(applyHudScanResult);
+  const handleAutoTickRef = useRef(handleAutoTick);
+  useEffect(() => {
+    applyHudScanResultRef.current = applyHudScanResult;
+    handleAutoTickRef.current = handleAutoTick;
+  }, [applyHudScanResult, handleAutoTick]);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let disposed = false;
+    let unlistenTick: (() => void) | null = null;
+    void listenOverlayAutoTick(() => {
+      void handleAutoTickRef.current();
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenTick = fn;
+    });
+    return () => {
+      disposed = true;
+      if (unlistenTick) unlistenTick();
+    };
+  }, [isDesktop]);
+
+  const handleAutoShowChange = useCallback((enabled: boolean) => {
+    setAutoShow(enabled);
+    saveOverlayAutoShow(enabled);
+  }, []);
 
   const handleToggleEnemy = useCallback(
     (heroId: number) => {
@@ -1867,6 +1966,19 @@ export default function OverlayApp() {
                 );
               })}
             </div>
+
+            {isDesktop && (
+              <label className="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+                <input
+                  id="overlay-auto-show"
+                  type="checkbox"
+                  checked={autoShow}
+                  onChange={(e) => handleAutoShowChange(e.target.checked)}
+                  className="accent-dl-amber cursor-pointer"
+                />
+                <span>{tx('試合が始まったら自動で表示', 'Show automatically when a match starts')}</span>
+              </label>
+            )}
 
             <div className="flex items-center justify-between gap-1.5 pt-0.5">
               <div className="flex items-center gap-1">

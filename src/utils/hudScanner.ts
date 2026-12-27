@@ -1932,51 +1932,47 @@ export function createLockedMatchRoster(
   };
 }
 
+/** Clear, living portraits that must contradict the locked roster before it counts as a new match. */
+const NEW_MATCH_MIN_CONTRADICTIONS = 3;
+
 /**
  * Determines whether a fresh scan belongs to the same match as the locked roster.
- * Keeps the locked roster during noisy mid-game scans (dead/killstreak/obscured portraits),
- * never treats dead portraits as evidence of a new match, and only switches when 4+ ALIVE
- * high-confidence portraits clearly show a different match.
+ * Every player keeps their top-bar slot for the whole match, so both teams are compared slot by
+ * slot. Heroes shared by two matches (common, even on the same team) prove nothing on their own.
+ * Dead and unclear portraits never count as evidence of a new match.
  */
 export function isSameMatchAsRoster(
   roster: LockedMatchRoster,
   scan: HudScanResult
 ): boolean {
-  const lockedSet = new Set<number>();
-  for (const id of roster.enemySlots) {
-    if (id !== null && id > 0) lockedSet.add(id);
-  }
-  if (lockedSet.size === 0) return false;
+  if (!roster.enemySlots.some((id) => id !== null && id > 0)) return false;
 
-  let exactSlotMatches = 0;
-  let setOverlap = 0;
-  let aliveHighConfFresh = 0;
-
-  for (const m of scan.enemyMatches) {
-    if (m.heroId === null) continue;
-    if (!m.isDead && m.confidence >= 0.48) aliveHighConfFresh += 1;
-    if (m.slotIndex >= 0 && m.slotIndex < 6 && m.heroId === roster.enemySlots[m.slotIndex]) {
-      exactSlotMatches += 1;
+  let agreements = 0;
+  let contradictions = 0;
+  const compare = (lockedSlots: (number | null)[], matches: HudSlotMatch[]) => {
+    for (const m of matches) {
+      const lockedId = lockedSlots[m.slotIndex] ?? null;
+      if (m.heroId === null || lockedId === null) continue;
+      if (m.heroId === lockedId) agreements += 1;
+      else if (!m.isDead && m.confidence >= CLEAR_MATCH_SCORE) contradictions += 1;
     }
-    if (lockedSet.has(m.heroId)) {
-      setOverlap += 1;
-    }
-  }
+  };
+  compare(roster.enemySlots, scan.enemyMatches);
+  compare(roster.allySlots ?? [], scan.allyMatches ?? []);
 
-  if (exactSlotMatches >= 2) return true;
-  if (setOverlap >= 3) return true;
-  if (
-    scan.selfHeroId !== null &&
-    roster.selfHeroId !== null &&
-    scan.selfHeroId === roster.selfHeroId &&
-    setOverlap >= 1
-  ) {
-    return true;
-  }
-  // Never switch away from a locked roster unless at least 4 ALIVE high-confidence slots disagree
-  if (aliveHighConfFresh < 4) return true;
+  return contradictions < NEW_MATCH_MIN_CONTRADICTIONS || contradictions < agreements;
+}
 
-  return false;
+/**
+ * Whether a scan shows a running match clearly enough to act on it without the user asking:
+ * nearly every enemy alive and recognized, and most of the own team too.
+ */
+export function isConfidentMatchScan(scan: HudScanResult): boolean {
+  if (!scan.hudDetected) return false;
+  const isClear = (m: HudSlotMatch) => m.heroId !== null && m.confidence >= CLEAR_MATCH_SCORE;
+  const enemies = scan.enemyMatches.filter((m) => isClear(m) && !m.isDead).length;
+  const allies = (scan.allyMatches ?? []).filter(isClear).length;
+  return enemies >= 5 && allies >= 4;
 }
 
 /**

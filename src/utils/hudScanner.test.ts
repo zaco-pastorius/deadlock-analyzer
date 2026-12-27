@@ -21,6 +21,7 @@ import {
   getLaneEnemySlotIndices,
   getLanePairIndex,
   isClearHudScan,
+  isConfidentMatchScan,
   isSameMatchAsRoster,
   matchHudPortraits,
   mergeScanIntoLockedRoster,
@@ -934,6 +935,37 @@ test('combineHudScans decides each slot by majority and leaves split slots empty
   assert.equal(combined.selfHeroId, 21);
   assert.equal(isClearHudScan(combined), false);
   assert.equal(isClearHudScan(makeScan([[1, 0.8], [2, 0.8], ...rest])), true);
+});
+
+test('isSameMatchAsRoster notices a new match that shares heroes with the previous one', () => {
+  const previous = createLockedMatchRoster(
+    makeScan([[1, 0.8], [2, 0.8], [3, 0.8], [4, 0.8], [5, 0.8], [6, 0.8]])
+  );
+  // Same own hero in the same slot, three enemies seen again (one even in the same slot)
+  const next = makeScan([[1, 0.8], [3, 0.8], [2, 0.8], [40, 0.8], [41, 0.8], [42, 0.8]]);
+  next.allyMatches = [21, 32, 33, 34, 35, 36].map((heroId, slotIndex) => ({
+    slotIndex, heroId, confidence: 0.8, isDead: false,
+  }));
+  assert.equal(isSameMatchAsRoster(previous, next), false);
+
+  // The whole new enemy team is already dead: the own team still tells the matches apart
+  const wiped = { ...next, enemyMatches: next.enemyMatches.map((m) => ({ ...m, isDead: true })) };
+  assert.equal(isSameMatchAsRoster(previous, wiped), false);
+
+  // Same match with four enemies misread: the own team still matches, so keep the roster
+  const noisy = makeScan([[1, 0.8], [2, 0.8], [50, 0.7], [51, 0.7], [52, 0.7], [53, 0.7]]);
+  assert.equal(isSameMatchAsRoster(previous, noisy), true);
+});
+
+test('isConfidentMatchScan only accepts scans that clearly show both teams', () => {
+  const full = makeScan([[1, 0.8], [2, 0.8], [3, 0.8], [4, 0.8], [5, 0.8], [null, 0]]);
+  assert.equal(isConfidentMatchScan(full), true);
+  assert.equal(isConfidentMatchScan({ ...full, hudDetected: false }), false);
+  assert.equal(isConfidentMatchScan({ ...full, allyMatches: [] }), false);
+  assert.equal(
+    isConfidentMatchScan(makeScan([[1, 0.8], [2, 0.8], [3, 0.8], [4, 0.8], [5, 0.4], [6, 0.4]])),
+    false
+  );
 });
 
 test('mergeScanIntoLockedRoster corrects a weak wrong lock but keeps strong and manual picks', () => {

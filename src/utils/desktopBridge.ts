@@ -20,6 +20,7 @@ export const DESKTOP_OVERLAY_SIZE_KEY = 'deadlock_overlay_size_v1';
 export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
 export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
 export const DESKTOP_OVERLAY_SCAN_KEY = 'deadlock_overlay_scan_hotkey_v1';
+export const DESKTOP_OVERLAY_AUTO_SHOW_KEY = 'deadlock_overlay_auto_show_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 
@@ -303,6 +304,46 @@ export async function captureHudTopStrip(): Promise<CapturedHudStrip> {
     throw new Error('Screen capture is only available in the Windows desktop app.');
   }
   return await invoke<CapturedHudStrip>('capture_hud_top_strip');
+}
+
+/** Captures the top strip without hiding the overlay. Returns null unless Deadlock is in front. */
+export async function captureHudIfInGame(): Promise<CapturedHudStrip | null> {
+  if (!isTauriDesktop()) return null;
+  return await invoke<CapturedHudStrip | null>('capture_hud_if_in_game');
+}
+
+/** Shows the overlay while leaving keyboard and mouse focus on the game. */
+export async function showOverlayWithoutFocus(): Promise<void> {
+  if (!isTauriDesktop()) return;
+  await invoke('show_overlay_without_focus');
+}
+
+/** Fires every few seconds while Deadlock is the foreground window. */
+export async function listenOverlayAutoTick(handler: () => void): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen('overlay-auto-tick', () => {
+      handler();
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export function loadOverlayAutoShow(): boolean {
+  try {
+    return window.localStorage.getItem(DESKTOP_OVERLAY_AUTO_SHOW_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function saveOverlayAutoShow(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(DESKTOP_OVERLAY_AUTO_SHOW_KEY, enabled ? '1' : '0');
+  } catch {
+    // ignore
+  }
 }
 
 export async function fetchDeadlockAssetDataUrl(url: string): Promise<string> {

@@ -15,6 +15,8 @@ use tauri::{
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
+const OVERLAY_AUTO_TICK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3);
+
 pub struct TraySettings {
     minimize_to_tray: AtomicBool,
 }
@@ -269,6 +271,52 @@ async fn capture_hud_top_strip(app: AppHandle) -> Result<capture::CapturedHudStr
     result
 }
 
+/// Same capture for the automatic match check. The overlay is not hidden for it, so nothing flickers.
+#[tauri::command]
+async fn capture_hud_if_in_game() -> Result<Option<capture::CapturedHudStrip>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        if !capture::is_deadlock_foreground() {
+            return Ok(None);
+        }
+        capture::capture_hud_top_strip().map(Some)
+    })
+    .await
+    .map_err(|e| format!("Capture task failed: {e}"))?
+}
+
+/// Shows the overlay and hands focus straight back if Windows gave it to the overlay,
+/// so an automatic popup never interrupts the player's input.
+#[tauri::command]
+async fn show_overlay_without_focus(app: AppHandle) {
+    if read_overlay_state(&app).visible {
+        return;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let previous = capture::foreground_window();
+        apply_overlay_visible(&app, true);
+        let overlay = app
+            .get_webview_window("overlay")
+            .and_then(|win| win.hwnd().ok())
+            .map(|hwnd| hwnd.0 as isize);
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            for _ in 0..20 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                let current = capture::foreground_window();
+                if Some(current) == overlay && previous != current {
+                    capture::set_foreground_window(previous);
+                    break;
+                }
+            }
+        })
+        .await;
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    apply_overlay_visible(&app, true);
+}
+
 #[tauri::command]
 async fn fetch_deadlock_asset_data_url(url: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || capture::fetch_deadlock_asset_data_url(&url))
@@ -398,6 +446,8 @@ pub fn run() {
             set_overlay_click_through,
             set_overlay_shortcuts,
             capture_hud_top_strip,
+            capture_hud_if_in_game,
+            show_overlay_without_focus,
             fetch_deadlock_asset_data_url,
             reset_overlay_position,
             sync_overlay_snapshot,
@@ -414,6 +464,15 @@ pub fn run() {
                 overlay::DEFAULT_LOCK_SHORTCUT,
                 overlay::DEFAULT_SCAN_SHORTCUT,
             );
+
+            // Timers inside the hidden overlay page get throttled, so the match check is paced here.
+            let tick_handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(OVERLAY_AUTO_TICK_INTERVAL);
+                if capture::is_deadlock_foreground() {
+                    let _ = tick_handle.emit_to("overlay", "overlay-auto-tick", ());
+                }
+            });
 
             let show_item =
                 MenuItem::with_id(app, "show", "画面を開く (Open)", true, None::<&str>)?;

@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 130 / 130 pass）
+# 2. 単体テスト全件（現在 141 / 141 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -147,6 +147,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 - `c457b6a`: D1 バックエンドのライブお知らせ機能（Instagram 開設お知らせ & 新勲章「ゲームメーカー」初回自動シード、Admin CRUD、テンプレート・プレビュー・期限・配信対象切替、デスクトップ自動同期）
 - `0f1c3b2`: スマホ幅の「デバフ・効果別 逆引き表」サブタブ見切れ修正、オーバーレイのビルド傾向タグ表記改善（`武器` / `スピリット` / `耐久` / `バランス` + ツールチップ）
 - HUD スキャナー精度改善: 上部バーの位置・大きさ（80〜120%）の自動補正 `estimateHudAlignment`、顔絵3種（通常 / `_critical` / `_gloat`）照合、不明瞭時のみ最大3コマの多数決 `combineHudScans`、僅差は確定せず「?」表示、弱い誤固定の自動訂正。1920×1080 の実画面18枚（5試合・両チーム側・開始前・TAB 6枚）で顔絵の位置 `PORTRAIT_*` を合わせ、216枠のヒーローと敵36列のアイテム数がすべて正解。系統は投資バー、優勢は投資バーの合計で判定（`readTabColumn`）。キャプチャ範囲は6段目まで入るよう 640×260 に拡大（`capture.rs` と `hudScanner.ts` で揃える）。**ほかの解像度の実画面は未検証**
+- オーバーレイの試合切り替え: 同じ試合かどうかは両チームの枠ごとの一致・矛盾で判定（`isSameMatchAsRoster`、前の試合と同じヒーローがいても切り替わる）。Deadlock が最前面のとき Rust が3秒ごとに `overlay-auto-tick` を送り、新しい試合が見えたら構成を固定して1試合に1回だけ自動表示（`handleAutoTick`、設定 `DESKTOP_OVERLAY_AUTO_SHOW_KEY` で OFF 可）。最前面の判定はプロセス名一覧だけを使い、ゲームのプロセスは開かない
 - `cd8bdb0`: オーバーレイ HUD スキャナー修正（シヴ等の長髪キャラ自枠を左右上部コーナーで検出・味方キルストリーク干渉防止・味方6人 `allySlots` 保持・前試合の自キャラ残留防止・未確定時に黄色レーンを誤って「対面」表示しないよう修正）
 
 ### 保留・次のアクション待ち

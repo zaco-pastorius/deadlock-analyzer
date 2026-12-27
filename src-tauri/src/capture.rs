@@ -157,6 +157,11 @@ pub fn validate_deadlock_asset_url(url: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
+/// Matches the game's executable name (`project8.exe` was used before the rename).
+pub fn is_deadlock_exe_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("deadlock.exe") || name.eq_ignore_ascii_case("project8.exe")
+}
+
 #[cfg(all(target_os = "windows", not(test_standalone)))]
 mod win_impl {
     use super::*;
@@ -224,9 +229,36 @@ mod win_impl {
         bmi_colors: [RGBQUAD; 1],
     }
 
+    const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+    const INVALID_HANDLE_VALUE: isize = -1;
+
+    #[repr(C)]
+    struct PROCESSENTRY32W {
+        dw_size: u32,
+        cnt_usage: u32,
+        th32_process_id: u32,
+        th32_default_heap_id: usize,
+        th32_module_id: u32,
+        cnt_threads: u32,
+        th32_parent_process_id: u32,
+        pc_pri_class_base: i32,
+        dw_flags: u32,
+        sz_exe_file: [u16; 260],
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateToolhelp32Snapshot(dw_flags: u32, th32_process_id: u32) -> *mut c_void;
+        fn Process32FirstW(h_snapshot: *mut c_void, lppe: *mut PROCESSENTRY32W) -> i32;
+        fn Process32NextW(h_snapshot: *mut c_void, lppe: *mut PROCESSENTRY32W) -> i32;
+        fn CloseHandle(h_object: *mut c_void) -> i32;
+    }
+
     #[link(name = "user32")]
     extern "system" {
         fn GetForegroundWindow() -> HWND;
+        fn SetForegroundWindow(hwnd: HWND) -> i32;
+        fn GetWindowThreadProcessId(hwnd: HWND, lpdw_process_id: *mut u32) -> u32;
         fn MonitorFromWindow(hwnd: HWND, dw_flags: u32) -> HMONITOR;
         fn GetMonitorInfoW(h_monitor: HMONITOR, lpmi: *mut MONITORINFO) -> i32;
         fn GetDC(hwnd: HWND) -> HDC;
@@ -261,6 +293,54 @@ mod win_impl {
         ) -> i32;
         fn DeleteObject(ho: HGDIOBJ) -> i32;
         fn DeleteDC(hdc: HDC) -> i32;
+    }
+
+    pub fn foreground_window() -> isize {
+        unsafe { GetForegroundWindow() as isize }
+    }
+
+    pub fn set_foreground_window(hwnd: isize) {
+        unsafe {
+            SetForegroundWindow(hwnd as HWND);
+        }
+    }
+
+    /// Whether Deadlock owns the foreground window. Only the system's process name list is read;
+    /// no handle to the game process is ever opened.
+    pub fn is_deadlock_foreground() -> bool {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.is_null() {
+                return false;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid == 0 {
+                return false;
+            }
+            let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if snapshot as isize == INVALID_HANDLE_VALUE {
+                return false;
+            }
+            let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+            entry.dw_size = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+            let mut found = false;
+            let mut has_entry = Process32FirstW(snapshot, &mut entry) != 0;
+            while has_entry {
+                if entry.th32_process_id == pid {
+                    let len = entry
+                        .sz_exe_file
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.sz_exe_file.len());
+                    found = is_deadlock_exe_name(&String::from_utf16_lossy(&entry.sz_exe_file[..len]));
+                    break;
+                }
+                has_entry = Process32NextW(snapshot, &mut entry) != 0;
+            }
+            CloseHandle(snapshot);
+            found
+        }
     }
 
     fn active_monitor_rect() -> (i32, i32, u32, u32) {
@@ -453,11 +533,19 @@ mod win_impl {
 }
 
 #[cfg(all(target_os = "windows", not(test_standalone)))]
-pub use win_impl::{capture_hud_top_strip, fetch_deadlock_asset_data_url};
+pub use win_impl::{
+    capture_hud_top_strip, fetch_deadlock_asset_data_url, foreground_window,
+    is_deadlock_foreground, set_foreground_window,
+};
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
 pub fn capture_hud_top_strip() -> Result<CapturedHudStrip, String> {
     Err("Screen capture is only supported on Windows".to_string())
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn is_deadlock_foreground() -> bool {
+    false
 }
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
@@ -510,6 +598,14 @@ mod tests {
 
         let down = resample_bgra_to_canonical_rgba(&bgra, 2, 2, 1, 1);
         assert_eq!(down, vec![128, 128, 128, 255]);
+    }
+
+    #[test]
+    fn recognizes_only_the_game_executable() {
+        assert!(is_deadlock_exe_name("deadlock.exe"));
+        assert!(is_deadlock_exe_name("Project8.EXE"));
+        assert!(!is_deadlock_exe_name("deadlock-analyzer-desktop.exe"));
+        assert!(!is_deadlock_exe_name("chrome.exe"));
     }
 
     #[test]

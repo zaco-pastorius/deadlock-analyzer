@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import {
   formatKeyboardEventToShortcut,
+  loadOverlayAutoShow,
+  saveOverlayAutoShow,
   type DetectedSteamAccount,
   type OverlayState,
   type UpdateDownloadProgress,
@@ -111,6 +113,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   const [toggleDraft, setToggleDraft] = useState(overlayState.toggleShortcut);
   const [lockDraft, setLockDraft] = useState(overlayState.lockShortcut);
   const [scanDraft, setScanDraft] = useState(overlayState.scanShortcut);
+  const [overlayAutoShow, setOverlayAutoShow] = useState(() => loadOverlayAutoShow());
   const [isSavingHotkeys, setIsSavingHotkeys] = useState(false);
   const [hotkeyFormError, setHotkeyFormError] = useState<string | null>(null);
 
@@ -119,6 +122,11 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
     setLockDraft(overlayState.lockShortcut);
     setScanDraft(overlayState.scanShortcut);
   }, [overlayState.toggleShortcut, overlayState.lockShortcut, overlayState.scanShortcut]);
+
+  // The overlay window can change this setting too, so read it again each time the panel opens
+  useEffect(() => {
+    if (showHotkeySettings) setOverlayAutoShow(loadOverlayAutoShow());
+  }, [showHotkeySettings]);
 
   const handleShortcutKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
@@ -335,6 +343,24 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
               </button>
             </div>
           </div>
+
+          <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={overlayAutoShow}
+              onChange={(e) => {
+                setOverlayAutoShow(e.target.checked);
+                saveOverlayAutoShow(e.target.checked);
+              }}
+              className="accent-dl-amber cursor-pointer"
+            />
+            <span>
+              {tx(
+                '試合が始まったらオーバーレイを自動で表示',
+                'Show the overlay automatically when a match starts'
+              )}
+            </span>
+          </label>
 
           <p className="text-[10.5px] text-slate-400">
             {tx(
