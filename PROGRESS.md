@@ -14,14 +14,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: 新しいテスト版で須藤さんが試合中に確認し、外れた画面があれば調整する
 - 更新: 2026-12-27 23:14 JST
 
-### 次の試合の目標チェックを追加する
-- 担当: Claude（スレッド「Webとデスクトップの便利機能を提案する」）
-- 状態: 確認待ち（PR #1。型チェック・単体テスト139件・ビルドは成功）
-- 触るファイル: `src/utils/matchGoals.ts`、`src/utils/matchGoals.test.ts`、`src/components/MatchGoalsCard.tsx`、`src/App.tsx`
-- ブランチ: `claude/project-thread-hvuc6o`
-- 次の一手: 須藤さんが確認し、問題なければ `main` へマージする
-- 更新: 2026-12-27 23:52 JST
-
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
@@ -32,6 +24,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-28 07:46 JST Claude: 「次の試合の目標チェック」を追加（PR #1）。PRごとの確認用サイトが作られるよう `wrangler.jsonc` も設定
 - 2026-12-27 22:21 JST Antigravity: `AGENTS.md` / `CLAUDE.md` / `PROGRESS.md` の読み込みと `origin main` 同期を確認（現在待機中・触るファイルなし）
 - 2026-12-27 Claude: 進行状況ボード `PROGRESS.md` と Antigravity 用の入口 `AGENTS.md` を追加
 
