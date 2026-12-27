@@ -63,6 +63,7 @@ import {
   getLanePairIndex,
   isSameMatchAsRoster,
   matchHudPortraits,
+  mergeScanIntoLockedRoster,
   remapTabSignalsToRoster,
   type HeroPortraitTemplate,
   type LaneColorKey,
@@ -96,6 +97,47 @@ import {
   saveItemCache,
   savePlayableHeroIdsCache,
 } from '../utils/storage';
+
+const OVERLAY_LOCKED_ROSTER_KEY = 'dl_overlay_locked_roster_v1';
+const OVERLAY_LOCKED_ROSTER_TTL_MS = 90 * 60 * 1000;
+
+function loadPersistedLockedRoster(): LockedMatchRoster | null {
+  try {
+    const raw = window.localStorage.getItem(OVERLAY_LOCKED_ROSTER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LockedMatchRoster | null;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.enemySlots) ||
+      parsed.enemySlots.length !== 6 ||
+      typeof parsed.lockedAt !== 'number'
+    ) {
+      return null;
+    }
+    if (Date.now() - parsed.lockedAt > OVERLAY_LOCKED_ROSTER_TTL_MS) {
+      window.localStorage.removeItem(OVERLAY_LOCKED_ROSTER_KEY);
+      return null;
+    }
+    if (!parsed.enemySlots.some((id) => typeof id === 'number' && id > 0)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function savePersistedLockedRoster(roster: LockedMatchRoster | null): void {
+  try {
+    if (!roster) {
+      window.localStorage.removeItem(OVERLAY_LOCKED_ROSTER_KEY);
+    } else {
+      window.localStorage.setItem(OVERLAY_LOCKED_ROSTER_KEY, JSON.stringify(roster));
+    }
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
 
 const FALLBACK_COLORS = [
   'bg-amber-600/80',
@@ -269,10 +311,18 @@ export default function OverlayApp() {
     loadOverlaySnapshotFromStorage()
   );
 
-  const [selfHeroId, setSelfHeroId] = useState<number | null>(null);
-  const [selfHeroTouched, setSelfHeroTouched] = useState(false);
+  const initialLockedRoster = useMemo(() => loadPersistedLockedRoster(), []);
+
+  const [selfHeroId, setSelfHeroId] = useState<number | null>(
+    () => initialLockedRoster?.selfHeroId ?? null
+  );
+  const [selfHeroTouched, setSelfHeroTouched] = useState(
+    () => initialLockedRoster?.selfHeroId !== null && initialLockedRoster?.selfHeroId !== undefined
+  );
   const [enemyMode, setEnemyMode] = useState<'team' | 'lane'>('team');
-  const [selectedEnemyIds, setSelectedEnemyIds] = useState<number[]>([]);
+  const [selectedEnemyIds, setSelectedEnemyIds] = useState<number[]>(() =>
+    initialLockedRoster ? getAllEnemiesFromRoster(initialLockedRoster) : []
+  );
   const [focusedEnemyIds, setFocusedEnemyIds] = useState<number[]>([]);
   const [threatFilter, setThreatFilter] = useState<OverlayThreatFilter>('all');
   const [gameStage, setGameStage] = useState<OverlayGameStage>('all');
@@ -284,14 +334,20 @@ export default function OverlayApp() {
     inferredStage: 'early' | 'mid' | 'late';
     isPreMatch: boolean;
   } | null>(null);
-  const [lockedRoster, setLockedRoster] = useState<LockedMatchRoster | null>(null);
+  const [lockedRoster, setLockedRoster] = useState<LockedMatchRoster | null>(
+    () => initialLockedRoster
+  );
   const [lanePairOverride, setLanePairOverride] = useState<0 | 1 | 2 | null>(null);
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
     return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
   });
   const [heroViewMode, setHeroViewMode] = useState<'icon' | 'name'>('icon');
   const [searchQuery, setSearchQuery] = useState('');
-  const [gridCollapsed, setGridCollapsed] = useState(false);
+  const [gridCollapsed, setGridCollapsed] = useState(() => Boolean(initialLockedRoster));
+
+  useEffect(() => {
+    savePersistedLockedRoster(lockedRoster);
+  }, [lockedRoster]);
 
   const [lessonPinned, setLessonPinned] = useState<boolean>(() => {
     try {
@@ -672,17 +728,29 @@ export default function OverlayApp() {
         st === 'early' ? 'Early' : st === 'mid' ? 'Mid' : 'Late';
 
       if (shouldKeepLocked && lockedRoster) {
-        let activeRoster = lockedRoster;
-        if (lockedRoster.selfHeroId === null && result.selfHeroId !== null) {
-          activeRoster = {
-            ...lockedRoster,
-            selfHeroId: result.selfHeroId,
-            selfSlotIndex: result.selfSlotIndex ?? lockedRoster.selfSlotIndex,
-          };
+        const merged = mergeScanIntoLockedRoster(lockedRoster, result);
+        const activeRoster = merged.roster;
+        if (merged.healedCount > 0 || merged.selfUpdated) {
           setLockedRoster(activeRoster);
-          setSelfHeroTouched(true);
-          setSelfHeroId(result.selfHeroId);
+          if (merged.selfUpdated && activeRoster.selfHeroId !== null) {
+            setSelfHeroTouched(true);
+            setSelfHeroId(activeRoster.selfHeroId);
+          }
+          if (merged.healedCount > 0) {
+            const refreshedEnemies =
+              enemyMode === 'lane' && activeRoster.selfSlotIndex !== null
+                ? getLaneEnemiesFromRoster(activeRoster, lanePairOverride)
+                : getAllEnemiesFromRoster(activeRoster);
+            setSelectedEnemyIds(refreshedEnemies);
+          }
         }
+
+        const healNoteJa =
+          merged.healedCount > 0
+            ? `・不足/ダウン枠${merged.healedCount}人を自動補完`
+            : '';
+        const healNoteEn =
+          merged.healedCount > 0 ? ` · healed ${merged.healedCount} slot(s)` : '';
 
         if (result.tabAnalysis?.tabOpen) {
           const remapped = remapTabSignalsToRoster(activeRoster, result.tabAnalysis);
@@ -696,8 +764,17 @@ export default function OverlayApp() {
           setScanStatus({
             kind: 'ok',
             text: tx(
-              `固定構成でTABビルド更新完了（${stageLabelJa(result.tabAnalysis.inferredStage)}推定${fedCount > 0 ? `・優勢${fedCount}人` : ''}・誤認識防止中）`,
-              `Updated TAB builds on locked roster (est. ${stageLabelEn(result.tabAnalysis.inferredStage)}${fedCount > 0 ? `, ${fedCount} fed` : ''})`
+              `固定構成でTABビルド更新完了（${stageLabelJa(result.tabAnalysis.inferredStage)}推定${fedCount > 0 ? `・優勢${fedCount}人` : ''}${healNoteJa}・誤認識防止中）`,
+              `Updated TAB builds on locked roster (est. ${stageLabelEn(result.tabAnalysis.inferredStage)}${fedCount > 0 ? `, ${fedCount} fed` : ''}${healNoteEn})`
+            ),
+          });
+        } else if (merged.healedCount > 0) {
+          const totalCount = getAllEnemiesFromRoster(activeRoster).length;
+          setScanStatus({
+            kind: 'ok',
+            text: tx(
+              `固定構成を維持しつつ不足/ダウン枠${merged.healedCount}人を自動補完しました（敵${totalCount}/6人）`,
+              `Kept locked roster & auto-healed ${merged.healedCount} slot(s) (${totalCount}/6 enemies)`
             ),
           });
         } else {
@@ -754,6 +831,11 @@ export default function OverlayApp() {
       setActiveTab('counter');
 
       const enemyCount = nextEnemies.length;
+      const deadSlotCount = result.enemyMatches.filter((m) => m.isDead).length;
+      const deadNoteJa =
+        deadSlotCount > 0 ? `・ダウン中${deadSlotCount}人は形状判別（復活後F8で自動確定）` : '';
+      const deadNoteEn =
+        deadSlotCount > 0 ? ` · ${deadSlotCount} dead matched by shape (auto-refines on respawn)` : '';
       const prefixJa = isNewMatchSwitch ? '新試合を検出・' : '';
       const prefixEn = isNewMatchSwitch ? 'New match detected · ' : '';
 
@@ -762,8 +844,8 @@ export default function OverlayApp() {
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `${prefixJa}構成固定＆TABビルド解析完了（敵${enemyCount}人・${stageLabelJa(result.tabAnalysis.inferredStage)}推定${fedCount > 0 ? `・優勢${fedCount}人` : ''}）`,
-            `${prefixEn}Locked roster + TAB scan (${enemyCount} enemies, est. ${stageLabelEn(result.tabAnalysis.inferredStage)}${fedCount > 0 ? `, ${fedCount} fed` : ''})`
+            `${prefixJa}構成固定＆TABビルド解析完了（敵${enemyCount}人・${stageLabelJa(result.tabAnalysis.inferredStage)}推定${fedCount > 0 ? `・優勢${fedCount}人` : ''}${deadNoteJa}）`,
+            `${prefixEn}Locked roster + TAB scan (${enemyCount} enemies, est. ${stageLabelEn(result.tabAnalysis.inferredStage)}${fedCount > 0 ? `, ${fedCount} fed` : ''}${deadNoteEn})`
           ),
         });
       } else if (result.isPreMatch) {
@@ -784,21 +866,21 @@ export default function OverlayApp() {
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `${prefixJa}敵${enemyCount}人＋自キャラを構成固定（以降はTAB+F8でビルドのみ更新）`,
-            `${prefixEn}Locked ${enemyCount} enemies + your hero (use TAB+F8 to refresh builds)`
+            `${prefixJa}敵${enemyCount}人＋自キャラを構成固定（以降はTAB+F8でビルドのみ更新${deadNoteJa}）`,
+            `${prefixEn}Locked ${enemyCount} enemies + your hero (use TAB+F8 to refresh builds${deadNoteEn})`
           ),
         });
       } else {
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `${prefixJa}敵${enemyCount}人を構成固定（自キャラは上から選択できます）`,
-            `${prefixEn}Locked ${enemyCount} enemies (select your hero above)`
+            `${prefixJa}敵${enemyCount}人を構成固定（自キャラは上から選択できます${deadNoteJa}）`,
+            `${prefixEn}Locked ${enemyCount} enemies (select your hero above${deadNoteEn})`
           ),
         });
       }
     },
-    [enemyMode, ensureTemplatesLoaded, lockedRoster, tx]
+    [enemyMode, ensureTemplatesLoaded, lanePairOverride, lockedRoster, tx]
   );
 
   const analyzeImageBlob = useCallback(
@@ -968,18 +1050,30 @@ export default function OverlayApp() {
 
       if (lockedRoster && enemyMode === 'team') {
         const nextSlots: (number | null)[] = [...lockedRoster.enemySlots];
+        const nextConfs: number[] = lockedRoster.slotConfidences
+          ? [...lockedRoster.slotConfidences]
+          : Array(6).fill(0.8);
+        const nextDead: boolean[] = lockedRoster.slotFromDead
+          ? [...lockedRoster.slotFromDead]
+          : Array(6).fill(false);
         const existingIdx = nextSlots.indexOf(heroId);
         if (exists && existingIdx >= 0) {
           nextSlots[existingIdx] = null;
+          nextConfs[existingIdx] = 0;
+          nextDead[existingIdx] = false;
         } else if (!exists && existingIdx < 0) {
           const emptyIdx = nextSlots.indexOf(null);
-          if (emptyIdx >= 0) {
-            nextSlots[emptyIdx] = heroId;
-          } else {
-            nextSlots[nextSlots.length - 1] = heroId;
-          }
+          const targetIdx = emptyIdx >= 0 ? emptyIdx : nextSlots.length - 1;
+          nextSlots[targetIdx] = heroId;
+          nextConfs[targetIdx] = 1;
+          nextDead[targetIdx] = false;
         }
-        setLockedRoster({ ...lockedRoster, enemySlots: nextSlots });
+        setLockedRoster({
+          ...lockedRoster,
+          enemySlots: nextSlots,
+          slotConfidences: nextConfs,
+          slotFromDead: nextDead,
+        });
       }
     },
     [enemyMode, lockedRoster, maxSelect, selectedEnemyIds]

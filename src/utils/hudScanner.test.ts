@@ -11,6 +11,7 @@ import {
   decodeBase64ToBytes,
   detectHudPresence,
   detectSelfHeroSlotIndex,
+  detectSlotOverlayState,
   getAllEnemiesFromRoster,
   getLaneColorForPair,
   getLaneEnemiesFromRoster,
@@ -18,6 +19,7 @@ import {
   getLanePairIndex,
   isSameMatchAsRoster,
   matchHudPortraits,
+  mergeScanIntoLockedRoster,
   remapTabSignalsToRoster,
   type HeroPortraitTemplate,
   type HudScanResult,
@@ -543,3 +545,182 @@ test('rejects one-sided dark wall and one-sided warm glow as self-hero highlight
   assert.equal(selfDetect.slotIndex, null);
   assert.equal(selfDetect.highlightStyle, 'none');
 });
+
+test('matches dead grayscale enemies with red respawn timers via shape features and masks red digits', () => {
+  const heroIds = [1, 2, 3, 4, 6, 7, 10, 11, 13, 14, 15, 16];
+  const templates: HeroPortraitTemplate[] = [];
+  const portraits = new Map<number, Uint8Array>();
+
+  for (const id of heroIds) {
+    const rgba = makeSyntheticPortrait(id * 7 + 3);
+    portraits.set(id, rgba);
+    templates.push(buildHeroTemplateFromRgba(id, rgba, 56, 74));
+  }
+
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 36, 42, 52);
+
+  // Team soul badges
+  HUD_LEFT_CENTERS.forEach((cx) =>
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 52, 224, 152, 36)
+  );
+  HUD_RIGHT_CENTERS.forEach((cx) =>
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 52, 92, 136, 218)
+  );
+
+  // Alive allies on left (L2 highlighted as self)
+  const selfHeroId = 1;
+  fillRect(
+    strip,
+    HUD_CANON_W,
+    HUD_CANON_H,
+    HUD_LEFT_CENTERS[2] - 18,
+    2,
+    HUD_LEFT_CENTERS[2] + 18,
+    9,
+    235,
+    165,
+    40
+  );
+  compositePortrait(
+    strip,
+    HUD_CANON_W,
+    HUD_CANON_H,
+    portraits.get(selfHeroId)!,
+    56,
+    74,
+    HUD_LEFT_CENTERS[2],
+    4,
+    28,
+    37
+  );
+
+  // Dead grayscale enemies on right with vivid #FE430F respawn numbers stamped across center-lower face
+  const enemies = [2, 3, 4, 6, 7, 10];
+  enemies.forEach((heroId, idx) => {
+    const cx = HUD_RIGHT_CENTERS[idx];
+    const src = portraits.get(heroId)!;
+    // Desaturate and darken portrait to simulate Deadlock dead portrait state
+    const gray = new Uint8Array(src.length);
+    for (let i = 0; i < src.length; i += 4) {
+      const lum = Math.round((0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]) * 0.65);
+      gray[i] = lum;
+      gray[i + 1] = lum;
+      gray[i + 2] = lum;
+      gray[i + 3] = src[i + 3];
+    }
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, gray, 56, 74, cx, 4, 28, 37);
+    // Draw vivid orange-red respawn countdown strokes (#FE430F = 254, 67, 15) across y=21..31
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 6, 21, cx - 2, 30, 254, 67, 15);
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 2, 21, cx + 6, 30, 254, 67, 15);
+  });
+
+  // Alive self slot must NOT be flagged dead; all 6 enemy slots MUST be flagged dead
+  assert.equal(
+    detectSlotOverlayState(strip, HUD_CANON_W, HUD_CANON_H, HUD_LEFT_CENTERS[2]).isDead,
+    false
+  );
+  for (const cx of HUD_RIGHT_CENTERS) {
+    const ov = detectSlotOverlayState(strip, HUD_CANON_W, HUD_CANON_H, cx);
+    assert.equal(ov.hasRedOverlay, true);
+    assert.equal(ov.isDead, true);
+  }
+
+  const res = matchHudPortraits({ stripRgba: strip, templates });
+  assert.equal(res.hudDetected, true);
+  assert.equal(res.selfHeroId, selfHeroId);
+  assert.deepEqual(res.enemyHeroIds, enemies);
+  assert.equal(res.enemyMatches.every((m) => m.isDead === true), true);
+});
+
+test('isSameMatchAsRoster never switches away from locked roster when fresh scan only sees dead enemies', () => {
+  const locked = createLockedMatchRoster({
+    hudDetected: true,
+    isPreMatch: false,
+    leftTeam: 'amber',
+    selfSlotIndex: 2,
+    selfHeroId: 85,
+    selfConfidence: 0.72,
+    enemyHeroIds: [13, 6, 16, 80, 19, 10],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 13, confidence: 0.81, isDead: false },
+      { slotIndex: 1, heroId: 6, confidence: 0.79, isDead: false },
+      { slotIndex: 2, heroId: 16, confidence: 0.76, isDead: false },
+      { slotIndex: 3, heroId: 80, confidence: 0.84, isDead: false },
+      { slotIndex: 4, heroId: 19, confidence: 0.8, isDead: false },
+      { slotIndex: 5, heroId: 10, confidence: 0.78, isDead: false },
+    ],
+    tabAnalysis: null,
+  });
+
+  // Noisy scan where all 6 enemies are dead and hypothetically misread with high scores
+  const noisyDeadScan: HudScanResult = {
+    hudDetected: true,
+    isPreMatch: false,
+    leftTeam: 'amber',
+    selfSlotIndex: 2,
+    selfHeroId: null,
+    selfConfidence: 0,
+    enemyHeroIds: [1, 2, 3, 4, 7, 11],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 1, confidence: 0.7, isDead: true },
+      { slotIndex: 1, heroId: 2, confidence: 0.72, isDead: true },
+      { slotIndex: 2, heroId: 3, confidence: 0.68, isDead: true },
+      { slotIndex: 3, heroId: 4, confidence: 0.75, isDead: true },
+      { slotIndex: 4, heroId: 7, confidence: 0.66, isDead: true },
+      { slotIndex: 5, heroId: 11, confidence: 0.71, isDead: true },
+    ],
+    tabAnalysis: null,
+  };
+
+  assert.equal(isSameMatchAsRoster(locked, noisyDeadScan), true);
+});
+
+test('mergeScanIntoLockedRoster heals null and dead tentative slots without overwriting alive-confirmed heroes', () => {
+  // Initial lock captured 4 alive enemies, 1 null slot (Abrams), and 1 tentative dead slot (wrong hero 99 instead of Calico 16)
+  const partialRoster = createLockedMatchRoster({
+    hudDetected: true,
+    isPreMatch: false,
+    leftTeam: 'amber',
+    selfSlotIndex: 2,
+    selfHeroId: 85,
+    selfConfidence: 0.72,
+    enemyHeroIds: [13, 99, 80, 19, 10],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 13, confidence: 0.81, isDead: false },
+      { slotIndex: 1, heroId: null, confidence: 0, isDead: true },
+      { slotIndex: 2, heroId: 99, confidence: 0.35, isDead: true },
+      { slotIndex: 3, heroId: 80, confidence: 0.84, isDead: false },
+      { slotIndex: 4, heroId: 19, confidence: 0.8, isDead: false },
+      { slotIndex: 5, heroId: 10, confidence: 0.78, isDead: false },
+    ],
+    tabAnalysis: null,
+  });
+
+  // Later scan: Abrams (slot 1) & Calico (slot 2) respawned alive, while Haze (slot 0) is now dead & misread as 77
+  const followUpScan: HudScanResult = {
+    hudDetected: true,
+    isPreMatch: false,
+    leftTeam: 'amber',
+    selfSlotIndex: 2,
+    selfHeroId: 85,
+    selfConfidence: 0.72,
+    enemyHeroIds: [77, 6, 16, 80, 19, 10],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 77, confidence: 0.6, isDead: true },
+      { slotIndex: 1, heroId: 6, confidence: 0.75, isDead: false },
+      { slotIndex: 2, heroId: 16, confidence: 0.73, isDead: false },
+      { slotIndex: 3, heroId: 80, confidence: 0.84, isDead: false },
+      { slotIndex: 4, heroId: 19, confidence: 0.8, isDead: false },
+      { slotIndex: 5, heroId: 10, confidence: 0.78, isDead: false },
+    ],
+    tabAnalysis: null,
+  };
+
+  const merged = mergeScanIntoLockedRoster(partialRoster, followUpScan);
+  assert.equal(merged.healedCount, 2);
+  // Slot 0 MUST remain Haze (13), NOT overwritten by dead misread 77; Slots 1 & 2 healed to Abrams (6) & Calico (16)
+  assert.deepEqual(merged.roster.enemySlots, [13, 6, 16, 80, 19, 10]);
+  assert.deepEqual(merged.roster.slotFromDead, [false, false, false, false, false, false]);
+});
+

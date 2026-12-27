@@ -52,17 +52,33 @@ export interface SelfHeroSlotResult {
 export interface HeroPortraitTemplate {
   heroId: number;
   maskWeights: Float32Array;
+  rRaw: Float32Array;
+  gRaw: Float32Array;
+  bRaw: Float32Array;
+  lumRaw: Float32Array;
+  gxRaw: Float32Array;
+  gyRaw: Float32Array;
+  gmagRaw: Float32Array;
   rNorm: Float32Array;
   gNorm: Float32Array;
   bNorm: Float32Array;
+  lumNorm: Float32Array;
   gxNorm: Float32Array;
   gyNorm: Float32Array;
+  gmagNorm: Float32Array;
+}
+
+export interface SlotOverlayState {
+  hasRedOverlay: boolean;
+  isDead: boolean;
+  redPixelCount: number;
 }
 
 export interface HudSlotMatch {
   slotIndex: number;
   heroId: number | null;
   confidence: number;
+  isDead?: boolean;
 }
 
 export interface HudScanResult {
@@ -293,7 +309,7 @@ export function detectHudPresence(
 
   return {
     hudDetected: badgeDetected || centerBarDetected,
-    isPreMatch: !badgeDetected && centerBarDetected,
+    isPreMatch: !badgeDetected && centerBarDetected && leftCount === 0 && rightCount === 0,
     leftTeam,
     leftCount,
     rightCount,
@@ -480,110 +496,303 @@ export function detectSelfHeroSlotIndex(
   return { slotIndex: null, score: bestScore, secondScore, highlightStyle: 'none' };
 }
 
-function computeNormalizedFeatures(
-  rgba: Uint8Array,
-  maskWeights: Float32Array
-): {
-  rNorm: Float32Array;
-  gNorm: Float32Array;
-  bNorm: Float32Array;
-  gxNorm: Float32Array;
-  gyNorm: Float32Array;
-} {
+/**
+ * Detects Deadlock's vivid orange-red respawn countdown & pause badge overlay (#FE430F)
+ * with anti-aliasing tolerance, while avoiding natural hero hair/clothing reds.
+ */
+export function isRespawnOverlayRedPixel(r: number, g: number, b: number): boolean {
+  return r >= 155 && g <= 115 && b <= 60 && r - g >= 85 && r - b >= 120;
+}
+
+function isVividRespawnCorePixel(r: number, g: number, b: number): boolean {
+  return r >= 175 && g >= 30 && g <= 100 && b <= 45 && r - g >= 115 && r - b >= 155;
+}
+
+/**
+ * Detects whether a HUD portrait slot has a red respawn timer / pause banner overlay
+ * and whether the underlying portrait is grayscale (dead).
+ */
+export function detectSlotOverlayState(
+  stripRgba: Uint8Array,
+  w: number,
+  h: number,
+  centerX: number
+): SlotOverlayState {
+  const scaleX = w / HUD_CANON_W;
+  const scaleY = resolveTopBarScaleY(h);
+  const cx = Math.round(centerX * scaleX);
+
+  const rx0 = Math.max(0, Math.round(cx - 11 * scaleX));
+  const rx1 = Math.min(w, Math.round(cx + 11 * scaleX));
+  const ry0 = Math.max(0, Math.round(16 * scaleY));
+  const ry1 = Math.min(h, Math.round(35 * scaleY));
+
+  let redCount = 0;
+  let redTotal = 0;
+  for (let y = ry0; y < ry1; y++) {
+    for (let x = rx0; x < rx1; x++) {
+      const p = (y * w + x) * 4;
+      if (isVividRespawnCorePixel(stripRgba[p], stripRgba[p + 1], stripRgba[p + 2])) {
+        redCount += 1;
+      }
+      redTotal += 1;
+    }
+  }
+
+  // Scale-normalized count (equivalent to canonical 640px strip pixels)
+  const normScale = redTotal > 0 ? (22 * 19) / redTotal : 1;
+  const normRedCount = Math.round(redCount * normScale);
+  const hasRedOverlay = normRedCount >= 18;
+
+  if (!hasRedOverlay) {
+    return { hasRedOverlay: false, isDead: false, redPixelCount: normRedCount };
+  }
+
+  // Measure non-red chroma inside core face area (dead portraits are desaturated grayscale)
+  const fx0 = Math.max(0, Math.round(cx - 8 * scaleX));
+  const fx1 = Math.min(w, Math.round(cx + 8 * scaleX));
+  const fy0 = Math.max(0, Math.round(8 * scaleY));
+  const fy1 = Math.min(h, Math.round(34 * scaleY));
+  let chromaSum = 0;
+  let chromaCnt = 0;
+  let redUpperHalf = 0;
+
+  for (let y = fy0; y < fy1; y++) {
+    for (let x = fx0; x < fx1; x++) {
+      const p = (y * w + x) * 4;
+      const r = stripRgba[p];
+      const g = stripRgba[p + 1];
+      const b = stripRgba[p + 2];
+      if (isRespawnOverlayRedPixel(r, g, b)) {
+        if (y < Math.round(25 * scaleY)) redUpperHalf += 1;
+        continue;
+      }
+      const mx = Math.max(r, g, b);
+      const mn = Math.min(r, g, b);
+      chromaSum += mx - mn;
+      chromaCnt += 1;
+    }
+  }
+
+  const avgChroma = chromaCnt > 0 ? chromaSum / chromaCnt : 0;
+  // Dead enemy respawn digits sit high in the middle of the portrait (y=16..25) on a desaturated face;
+  // pause banner sits lower (y=26..36) on a live colored portrait.
+  const isDead = avgChroma < 42 || redUpperHalf >= 10;
+
+  return { hasRedOverlay, isDead, redPixelCount: normRedCount };
+}
+
+function buildRedExclusionMask(patchRgba: Uint8Array): Float32Array {
   const n = TEMPLATE_W * TEMPLATE_H;
-  const rBuf = new Float32Array(n);
-  const gBuf = new Float32Array(n);
-  const bBuf = new Float32Array(n);
-  const lum = new Float32Array(n);
-
-  let wSum = 0;
-  let rMean = 0;
-  let gMean = 0;
-  let bMean = 0;
-
+  const isRed = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    const w = maskWeights[i];
-    const r = rgba[i * 4];
-    const g = rgba[i * 4 + 1];
-    const b = rgba[i * 4 + 2];
-    rBuf[i] = r;
-    gBuf[i] = g;
-    bBuf[i] = b;
-    lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+    const p = i * 4;
+    if (isRespawnOverlayRedPixel(patchRgba[p], patchRgba[p + 1], patchRgba[p + 2])) {
+      isRed[i] = 1;
+    }
+  }
+
+  const mask = new Float32Array(n);
+  for (let y = 0; y < TEMPLATE_H; y++) {
+    for (let x = 0; x < TEMPLATE_W; x++) {
+      let dilatedHit = false;
+      for (let dy = -1; dy <= 1 && !dilatedHit; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= TEMPLATE_H) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= TEMPLATE_W) continue;
+          if (isRed[ny * TEMPLATE_W + nx]) {
+            dilatedHit = true;
+            break;
+          }
+        }
+      }
+      if (dilatedHit) {
+        mask[y * TEMPLATE_W + x] = 0;
+      } else {
+        // Boost unobstructed upper head/hair/horns/helmet region when center/lower has red overlay
+        mask[y * TEMPLATE_W + x] = y < TEMPLATE_H * 0.5 ? 1.35 : 1.0;
+      }
+    }
+  }
+  return mask;
+}
+
+function normalizeWeightedVector(vals: Float32Array, weights: Float32Array): Float32Array {
+  const n = vals.length;
+  let wSum = 0;
+  let mean = 0;
+  for (let i = 0; i < n; i++) {
+    const w = weights[i];
     if (w > 0) {
       wSum += w;
-      rMean += r * w;
-      gMean += g * w;
-      bMean += b * w;
+      mean += vals[i] * w;
     }
   }
+  if (wSum > 0) mean /= wSum;
 
-  if (wSum > 0) {
-    rMean /= wSum;
-    gMean /= wSum;
-    bMean /= wSum;
+  const out = new Float32Array(n);
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    const w = weights[i];
+    if (w <= 0) continue;
+    const v = (vals[i] - mean) * w;
+    out[i] = v;
+    sq += v * v;
   }
+  const inv = sq > 1e-6 ? 1 / Math.sqrt(sq) : 0;
+  if (inv > 0) {
+    for (let i = 0; i < n; i++) out[i] *= inv;
+  }
+  return out;
+}
 
-  const normalizeWeighted = (vals: Float32Array, mean: number) => {
-    const out = new Float32Array(n);
-    let sq = 0;
-    for (let i = 0; i < n; i++) {
-      const w = maskWeights[i];
-      if (w <= 0) continue;
-      const v = (vals[i] - mean) * w;
-      out[i] = v;
-      sq += v * v;
-    }
-    const inv = sq > 1e-6 ? 1 / Math.sqrt(sq) : 0;
-    if (inv > 0) {
-      for (let i = 0; i < n; i++) out[i] *= inv;
-    }
-    return out;
-  };
+function weightedNcc(a: Float32Array, b: Float32Array, weights: Float32Array): number {
+  const n = weights.length;
+  let wSum = 0;
+  let aMean = 0;
+  let bMean = 0;
+  for (let i = 0; i < n; i++) {
+    const w = weights[i];
+    if (w <= 0) continue;
+    wSum += w;
+    aMean += a[i] * w;
+    bMean += b[i] * w;
+  }
+  if (wSum <= 1e-6) return 0;
+  aMean /= wSum;
+  bMean /= wSum;
 
-  const rNorm = normalizeWeighted(rBuf, rMean);
-  const gNorm = normalizeWeighted(gBuf, gMean);
-  const bNorm = normalizeWeighted(bBuf, bMean);
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < n; i++) {
+    const w = weights[i];
+    if (w <= 0) continue;
+    const da = (a[i] - aMean) * w;
+    const db = (b[i] - bMean) * w;
+    ab += da * db;
+    aa += da * da;
+    bb += db * db;
+  }
+  const denom = Math.sqrt(aa * bb);
+  return denom > 1e-6 ? ab / denom : 0;
+}
 
-  const gxBuf = new Float32Array(n);
-  const gyBuf = new Float32Array(n);
-  let gxMean = 0;
-  let gyMean = 0;
-  let gwSum = 0;
-
+function buildInteriorGradWeights(maskWeights: Float32Array): Float32Array {
+  const n = TEMPLATE_W * TEMPLATE_H;
+  const gw = new Float32Array(n);
   for (let y = 1; y < TEMPLATE_H - 1; y++) {
     for (let x = 1; x < TEMPLATE_W - 1; x++) {
       const i = y * TEMPLATE_W + x;
       const w = maskWeights[i];
       if (w <= 0) continue;
-      const tl = lum[(y - 1) * TEMPLATE_W + (x - 1)];
-      const tc = lum[(y - 1) * TEMPLATE_W + x];
-      const tr = lum[(y - 1) * TEMPLATE_W + (x + 1)];
-      const ml = lum[y * TEMPLATE_W + (x - 1)];
-      const mr = lum[y * TEMPLATE_W + (x + 1)];
-      const bl = lum[(y + 1) * TEMPLATE_W + (x - 1)];
-      const bc = lum[(y + 1) * TEMPLATE_W + x];
-      const br = lum[(y + 1) * TEMPLATE_W + (x + 1)];
-      const gx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
-      const gy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
-      gxBuf[i] = gx;
-      gyBuf[i] = gy;
-      gxMean += gx * w;
-      gyMean += gy * w;
-      gwSum += w;
+      // Require 3x3 neighborhood to be unmasked so red digit edges never inject fake contours
+      if (
+        maskWeights[(y - 1) * TEMPLATE_W + (x - 1)] <= 0 ||
+        maskWeights[(y - 1) * TEMPLATE_W + x] <= 0 ||
+        maskWeights[(y - 1) * TEMPLATE_W + (x + 1)] <= 0 ||
+        maskWeights[y * TEMPLATE_W + (x - 1)] <= 0 ||
+        maskWeights[y * TEMPLATE_W + (x + 1)] <= 0 ||
+        maskWeights[(y + 1) * TEMPLATE_W + (x - 1)] <= 0 ||
+        maskWeights[(y + 1) * TEMPLATE_W + x] <= 0 ||
+        maskWeights[(y + 1) * TEMPLATE_W + (x + 1)] <= 0
+      ) {
+        continue;
+      }
+      gw[i] = w;
     }
   }
-  if (gwSum > 0) {
-    gxMean /= gwSum;
-    gyMean /= gwSum;
+  return gw;
+}
+
+function computeRawPatchFeatures(rgba: Uint8Array): {
+  rRaw: Float32Array;
+  gRaw: Float32Array;
+  bRaw: Float32Array;
+  lumRaw: Float32Array;
+  gxRaw: Float32Array;
+  gyRaw: Float32Array;
+  gmagRaw: Float32Array;
+} {
+  const n = TEMPLATE_W * TEMPLATE_H;
+  const rRaw = new Float32Array(n);
+  const gRaw = new Float32Array(n);
+  const bRaw = new Float32Array(n);
+  const lumRaw = new Float32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const r = rgba[i * 4];
+    const g = rgba[i * 4 + 1];
+    const b = rgba[i * 4 + 2];
+    rRaw[i] = r;
+    gRaw[i] = g;
+    bRaw[i] = b;
+    lumRaw[i] = 0.299 * r + 0.587 * g + 0.114 * b;
   }
 
+  const gxRaw = new Float32Array(n);
+  const gyRaw = new Float32Array(n);
+  const gmagRaw = new Float32Array(n);
+  for (let y = 1; y < TEMPLATE_H - 1; y++) {
+    for (let x = 1; x < TEMPLATE_W - 1; x++) {
+      const i = y * TEMPLATE_W + x;
+      const tl = lumRaw[(y - 1) * TEMPLATE_W + (x - 1)];
+      const tc = lumRaw[(y - 1) * TEMPLATE_W + x];
+      const tr = lumRaw[(y - 1) * TEMPLATE_W + (x + 1)];
+      const ml = lumRaw[y * TEMPLATE_W + (x - 1)];
+      const mr = lumRaw[y * TEMPLATE_W + (x + 1)];
+      const bl = lumRaw[(y + 1) * TEMPLATE_W + (x - 1)];
+      const bc = lumRaw[(y + 1) * TEMPLATE_W + x];
+      const br = lumRaw[(y + 1) * TEMPLATE_W + (x + 1)];
+      const gx = tr + 2 * mr + br - (tl + 2 * ml + bl);
+      const gy = bl + 2 * bc + br - (tl + 2 * tc + tr);
+      gxRaw[i] = gx;
+      gyRaw[i] = gy;
+      gmagRaw[i] = Math.hypot(gx, gy);
+    }
+  }
+
+  return { rRaw, gRaw, bRaw, lumRaw, gxRaw, gyRaw, gmagRaw };
+}
+
+function computeNormalizedFeatures(
+  rgba: Uint8Array,
+  maskWeights: Float32Array
+): {
+  rRaw: Float32Array;
+  gRaw: Float32Array;
+  bRaw: Float32Array;
+  lumRaw: Float32Array;
+  gxRaw: Float32Array;
+  gyRaw: Float32Array;
+  gmagRaw: Float32Array;
+  rNorm: Float32Array;
+  gNorm: Float32Array;
+  bNorm: Float32Array;
+  lumNorm: Float32Array;
+  gxNorm: Float32Array;
+  gyNorm: Float32Array;
+  gmagNorm: Float32Array;
+} {
+  const raw = computeRawPatchFeatures(rgba);
+  const gradWeights = new Float32Array(TEMPLATE_W * TEMPLATE_H);
+  for (let y = 1; y < TEMPLATE_H - 1; y++) {
+    for (let x = 1; x < TEMPLATE_W - 1; x++) {
+      const i = y * TEMPLATE_W + x;
+      gradWeights[i] = maskWeights[i];
+    }
+  }
   return {
-    rNorm,
-    gNorm,
-    bNorm,
-    gxNorm: normalizeWeighted(gxBuf, gxMean),
-    gyNorm: normalizeWeighted(gyBuf, gyMean),
+    ...raw,
+    rNorm: normalizeWeightedVector(raw.rRaw, maskWeights),
+    gNorm: normalizeWeightedVector(raw.gRaw, maskWeights),
+    bNorm: normalizeWeightedVector(raw.bRaw, maskWeights),
+    lumNorm: normalizeWeightedVector(raw.lumRaw, maskWeights),
+    gxNorm: normalizeWeightedVector(raw.gxRaw, gradWeights),
+    gyNorm: normalizeWeightedVector(raw.gyRaw, gradWeights),
+    gmagNorm: normalizeWeightedVector(raw.gmagRaw, gradWeights),
   };
 }
 
@@ -648,6 +857,7 @@ export function buildHeroTemplateFromRgba(
     TEMPLATE_W,
     TEMPLATE_H
   );
+
   const maskWeights = buildSpatialMaskWeights(resampled);
   const feats = computeNormalizedFeatures(resampled, maskWeights);
 
@@ -669,8 +879,10 @@ function scorePatchAgainstTemplate(
     rNorm: Float32Array;
     gNorm: Float32Array;
     bNorm: Float32Array;
+    lumNorm: Float32Array;
     gxNorm: Float32Array;
     gyNorm: Float32Array;
+    gmagNorm: Float32Array;
   },
   tpl: HeroPortraitTemplate
 ): number {
@@ -679,9 +891,56 @@ function scorePatchAgainstTemplate(
       dot(patchFeats.gNorm, tpl.gNorm) +
       dot(patchFeats.bNorm, tpl.bNorm)) /
     3;
+  const lumNcc = dot(patchFeats.lumNorm, tpl.lumNorm);
   const gradNcc =
     (dot(patchFeats.gxNorm, tpl.gxNorm) + dot(patchFeats.gyNorm, tpl.gyNorm)) / 2;
-  return 0.65 * rgbNcc + 0.35 * gradNcc;
+  const gmagNcc = dot(patchFeats.gmagNorm, tpl.gmagNorm);
+  // 40% color + 60% shape & tonal structure (directional gradients + edge magnitude + luminance)
+  return 0.4 * rgbNcc + 0.14 * lumNcc + 0.28 * gradNcc + 0.18 * gmagNcc;
+}
+
+function scoreMaskedPatchAgainstTemplate(
+  patchRaw: {
+    rRaw: Float32Array;
+    gRaw: Float32Array;
+    bRaw: Float32Array;
+    lumRaw: Float32Array;
+    gxRaw: Float32Array;
+    gyRaw: Float32Array;
+    gmagRaw: Float32Array;
+  },
+  redExclusionMask: Float32Array,
+  tpl: HeroPortraitTemplate,
+  isDeadGrayscale: boolean
+): number {
+  const n = TEMPLATE_W * TEMPLATE_H;
+  const combined = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const rw = redExclusionMask[i];
+    const tw = tpl.maskWeights[i];
+    combined[i] = rw > 0 && tw > 0 ? tw * rw : 0;
+  }
+  const gradW = buildInteriorGradWeights(combined);
+
+  const lumNcc = weightedNcc(patchRaw.lumRaw, tpl.lumRaw, combined);
+  const gradNcc =
+    (weightedNcc(patchRaw.gxRaw, tpl.gxRaw, gradW) +
+      weightedNcc(patchRaw.gyRaw, tpl.gyRaw, gradW)) /
+    2;
+  const gmagNcc = weightedNcc(patchRaw.gmagRaw, tpl.gmagRaw, gradW);
+
+  if (isDeadGrayscale) {
+    // 100% color-independent shape & tonal matching for dead grayscale portraits
+    return 0.35 * lumNcc + 0.4 * gradNcc + 0.25 * gmagNcc;
+  }
+
+  // Alive slot with red overlay (e.g. "Paused" banner): exclude red pixels, keep moderate color weight
+  const rgbNcc =
+    (weightedNcc(patchRaw.rRaw, tpl.rRaw, combined) +
+      weightedNcc(patchRaw.gRaw, tpl.gRaw, combined) +
+      weightedNcc(patchRaw.bRaw, tpl.bRaw, combined)) /
+    3;
+  return 0.25 * rgbNcc + 0.25 * lumNcc + 0.32 * gradNcc + 0.18 * gmagNcc;
 }
 
 /**
@@ -1005,23 +1264,27 @@ export function matchHudPortraits(params: {
     isSelf: boolean;
     slotIndex: number;
     centerX: number;
+    overlay: SlotOverlayState;
   }
   const targets: SlotTarget[] = HUD_RIGHT_CENTERS.map((cx, slotIndex) => ({
     key: slotIndex,
     isSelf: false,
     slotIndex,
     centerX: cx,
+    overlay: detectSlotOverlayState(stripRgba, width, height, cx),
   }));
   if (selfDetect.slotIndex !== null) {
+    const selfCx = HUD_LEFT_CENTERS[selfDetect.slotIndex];
     targets.push({
       key: 6,
       isSelf: true,
       slotIndex: selfDetect.slotIndex,
-      centerX: HUD_LEFT_CENTERS[selfDetect.slotIndex],
+      centerX: selfCx,
+      overlay: detectSlotOverlayState(stripRgba, width, height, selfCx),
     });
   }
 
-  // Evaluate best shifted score per (slot, template)
+  // Evaluate best shifted score per (slot, template), caching resampled patches per shift
   const candidates: { targetKey: number; heroId: number; score: number }[] = [];
 
   for (const target of targets) {
@@ -1034,33 +1297,56 @@ export function matchHudPortraits(params: {
         ? [-2, 0, 2, 6, 8, 10, 12]
         : [-2, 0, 2];
 
+    const sampledShifts: {
+      patch: Uint8Array;
+      raw: ReturnType<typeof computeRawPatchFeatures>;
+      redMask: Float32Array | null;
+    }[] = [];
+
+    for (const dy of shiftsY) {
+      for (const dx of shiftsX) {
+        const patch = resampleRgbaRegion(
+          stripRgba,
+          width,
+          height,
+          baseCropX + dx * scaleX,
+          baseCropY + dy * scaleY,
+          baseCropW,
+          baseCropH,
+          TEMPLATE_W,
+          TEMPLATE_H
+        );
+        const raw = computeRawPatchFeatures(patch);
+        const redMask = target.overlay.hasRedOverlay ? buildRedExclusionMask(patch) : null;
+        sampledShifts.push({ patch, raw, redMask });
+      }
+    }
+
     const bestByHero = new Map<number, number>();
+    const slotMinConf = target.overlay.isDead ? Math.max(0.22, minConfidence - 0.03) : minConfidence;
 
     for (const tpl of templates) {
       let bestScore = -1;
-      for (const dy of shiftsY) {
-        for (const dx of shiftsX) {
-          const patch = resampleRgbaRegion(
-            stripRgba,
-            width,
-            height,
-            baseCropX + dx * scaleX,
-            baseCropY + dy * scaleY,
-            baseCropW,
-            baseCropH,
-            TEMPLATE_W,
-            TEMPLATE_H
+      for (const sample of sampledShifts) {
+        let s: number;
+        if (sample.redMask) {
+          s = scoreMaskedPatchAgainstTemplate(
+            sample.raw,
+            sample.redMask,
+            tpl,
+            target.overlay.isDead
           );
-          const patchFeats = computeNormalizedFeatures(patch, tpl.maskWeights);
-          const s = scorePatchAgainstTemplate(patchFeats, tpl);
-          if (s > bestScore) bestScore = s;
+        } else {
+          const patchFeats = computeNormalizedFeatures(sample.patch, tpl.maskWeights);
+          s = scorePatchAgainstTemplate(patchFeats, tpl);
         }
+        if (s > bestScore) bestScore = s;
       }
       bestByHero.set(tpl.heroId, bestScore);
     }
 
     for (const [heroId, score] of bestByHero.entries()) {
-      if (score >= minConfidence) {
+      if (score >= slotMinConf) {
         candidates.push({ targetKey: target.key, heroId, score });
       }
     }
@@ -1079,10 +1365,12 @@ export function matchHudPortraits(params: {
 
   const enemyMatches: HudSlotMatch[] = HUD_RIGHT_CENTERS.map((_, slotIndex) => {
     const match = assignedTarget.get(slotIndex);
+    const slotOverlay = targets[slotIndex]?.overlay;
     return {
       slotIndex,
       heroId: match ? match.heroId : null,
       confidence: match ? Number(match.score.toFixed(3)) : 0,
+      isDead: slotOverlay?.isDead ?? false,
     };
   });
 
@@ -1116,6 +1404,10 @@ export type LaneColorKey = 'yellow' | 'blue' | 'green';
 export interface LockedMatchRoster {
   /** Enemy hero IDs indexed by top-HUD right slot (0..5). */
   enemySlots: (number | null)[];
+  /** Per-slot match confidence (0..1) when that slot was locked. */
+  slotConfidences?: number[];
+  /** True when a slot was matched while the hero was dead (eligible for live upgrade later). */
+  slotFromDead?: boolean[];
   selfHeroId: number | null;
   selfSlotIndex: number | null;
   leftTeam: 'amber' | 'sapphire';
@@ -1182,13 +1474,19 @@ export function createLockedMatchRoster(
   now = Date.now()
 ): LockedMatchRoster {
   const enemySlots: (number | null)[] = Array(6).fill(null);
+  const slotConfidences: number[] = Array(6).fill(0);
+  const slotFromDead: boolean[] = Array(6).fill(false);
   for (const m of scan.enemyMatches) {
     if (m.slotIndex >= 0 && m.slotIndex < 6) {
       enemySlots[m.slotIndex] = m.heroId;
+      slotConfidences[m.slotIndex] = m.confidence;
+      slotFromDead[m.slotIndex] = Boolean(m.isDead);
     }
   }
   return {
     enemySlots,
+    slotConfidences,
+    slotFromDead,
     selfHeroId: scan.selfHeroId,
     selfSlotIndex: scan.selfSlotIndex,
     leftTeam: scan.leftTeam,
@@ -1199,7 +1497,8 @@ export function createLockedMatchRoster(
 /**
  * Determines whether a fresh scan belongs to the same match as the locked roster.
  * Keeps the locked roster during noisy mid-game scans (dead/killstreak/obscured portraits),
- * and only switches when 4+ high-confidence portraits clearly show a different match.
+ * never treats dead portraits as evidence of a new match, and only switches when 4+ ALIVE
+ * high-confidence portraits clearly show a different match.
  */
 export function isSameMatchAsRoster(
   roster: LockedMatchRoster,
@@ -1213,11 +1512,11 @@ export function isSameMatchAsRoster(
 
   let exactSlotMatches = 0;
   let setOverlap = 0;
-  let highConfFresh = 0;
+  let aliveHighConfFresh = 0;
 
   for (const m of scan.enemyMatches) {
     if (m.heroId === null) continue;
-    if (m.confidence >= 0.46) highConfFresh += 1;
+    if (!m.isDead && m.confidence >= 0.48) aliveHighConfFresh += 1;
     if (m.slotIndex >= 0 && m.slotIndex < 6 && m.heroId === roster.enemySlots[m.slotIndex]) {
       exactSlotMatches += 1;
     }
@@ -1236,9 +1535,103 @@ export function isSameMatchAsRoster(
   ) {
     return true;
   }
-  if (highConfFresh < 4) return true;
+  // Never switch away from a locked roster unless at least 4 ALIVE high-confidence slots disagree
+  if (aliveHighConfFresh < 4) return true;
 
   return false;
+}
+
+/**
+ * Safely merges a subsequent same-match scan into a locked roster:
+ * - Never overwrites a slot that was already locked while alive.
+ * - Fills previously empty (null) slots and upgrades tentative dead-matched slots
+ *   when a later scan sees those heroes alive (or much more clearly).
+ */
+export function mergeScanIntoLockedRoster(
+  roster: LockedMatchRoster,
+  scan: HudScanResult
+): { roster: LockedMatchRoster; healedCount: number; selfUpdated: boolean } {
+  const nextSlots: (number | null)[] = [...roster.enemySlots];
+  const nextConfs: number[] = roster.slotConfidences
+    ? [...roster.slotConfidences]
+    : Array(6).fill(0.75);
+  const nextFromDead: boolean[] = roster.slotFromDead
+    ? [...roster.slotFromDead]
+    : Array(6).fill(false);
+
+  let nextSelfHeroId = roster.selfHeroId;
+  let nextSelfSlotIndex = roster.selfSlotIndex;
+  let selfUpdated = false;
+  if (nextSelfHeroId === null && scan.selfHeroId !== null) {
+    nextSelfHeroId = scan.selfHeroId;
+    nextSelfSlotIndex = scan.selfSlotIndex ?? nextSelfSlotIndex;
+    selfUpdated = true;
+  }
+
+  // Confirmed alive heroes must never be duplicated into another slot
+  const confirmedUsed = new Set<number>();
+  if (nextSelfHeroId !== null) confirmedUsed.add(nextSelfHeroId);
+  for (let i = 0; i < 6; i++) {
+    const id = nextSlots[i];
+    if (id !== null && !nextFromDead[i]) {
+      confirmedUsed.add(id);
+    }
+  }
+
+  let healedCount = 0;
+  for (const m of scan.enemyMatches) {
+    if (m.slotIndex < 0 || m.slotIndex >= 6 || m.heroId === null) continue;
+    const curId = nextSlots[m.slotIndex];
+    const curDead = nextFromDead[m.slotIndex];
+    const curConf = nextConfs[m.slotIndex] ?? 0;
+
+    // Never overwrite an already alive-confirmed hero slot!
+    if (curId !== null && !curDead) continue;
+
+    // Avoid duplicating a hero already confirmed in another slot
+    if (confirmedUsed.has(m.heroId)) continue;
+
+    const shouldFillEmpty = curId === null && m.confidence >= (m.isDead ? 0.34 : 0.28);
+    const shouldUpgradeDeadToAlive = curDead && !m.isDead && m.confidence >= 0.36;
+    const shouldUpgradeDeadBetter =
+      curDead && Boolean(m.isDead) && m.confidence >= curConf + 0.15;
+
+    if (shouldFillEmpty || shouldUpgradeDeadToAlive || shouldUpgradeDeadBetter) {
+      // Remove any stale duplicate in another tentative dead slot
+      for (let j = 0; j < 6; j++) {
+        if (j !== m.slotIndex && nextFromDead[j] && nextSlots[j] === m.heroId) {
+          nextSlots[j] = null;
+          nextConfs[j] = 0;
+          nextFromDead[j] = false;
+        }
+      }
+      const changedHero = curId !== m.heroId;
+      nextSlots[m.slotIndex] = m.heroId;
+      nextConfs[m.slotIndex] = m.confidence;
+      nextFromDead[m.slotIndex] = Boolean(m.isDead);
+      if (!m.isDead) confirmedUsed.add(m.heroId);
+      if (changedHero || (curDead && !m.isDead)) {
+        healedCount += 1;
+      }
+    }
+  }
+
+  if (healedCount === 0 && !selfUpdated) {
+    return { roster, healedCount: 0, selfUpdated: false };
+  }
+
+  return {
+    roster: {
+      ...roster,
+      enemySlots: nextSlots,
+      slotConfidences: nextConfs,
+      slotFromDead: nextFromDead,
+      selfHeroId: nextSelfHeroId,
+      selfSlotIndex: nextSelfSlotIndex,
+    },
+    healedCount,
+    selfUpdated,
+  };
 }
 
 /**
