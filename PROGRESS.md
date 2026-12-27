@@ -8,11 +8,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
-- 状態: 確認待ち（1920×1080 の実画面18枚でヒーロー216枠とTABのアイテム数36列がすべて正解になるよう調整して push 済み。別の解像度の実画面は未検証）
-- 触るファイル: `src/utils/hudScanner.ts`、`src/utils/hudScanner.test.ts`、`src/components/OverlayApp.tsx`、`src/main.tsx`、`src-tauri/src/capture.rs`、`CLAUDE.md`
+- 状態: 実装中（新しい試合で前の試合の敵が残る不具合の修正と、試合開始時のオーバーレイ自動表示）
+- 触るファイル: `src/utils/hudScanner.ts`、`src/utils/hudScanner.test.ts`、`src/components/OverlayApp.tsx`、`src/main.tsx`、`src/components/DesktopControlBar.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src-tauri/src/capture.rs`、`src-tauri/src/lib.rs`、`CLAUDE.md`
 - ブランチ: `main`
-- 次の一手: 新しいテスト版で須藤さんが試合中に確認し、外れた画面があれば調整する
-- 更新: 2026-12-27 23:14 JST
+- 次の一手: 実画面サンプルで確認して push し、テスト版をビルドする
+- 更新: 2026-12-28 08:02 JST
 
 ## 待ち
 
