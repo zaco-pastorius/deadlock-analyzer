@@ -142,7 +142,7 @@ export const HERO_THREAT_TAGS_BY_ID: Record<number, HeroThreatTag[]> = {
   77: ['weapon', 'melee', 'dive', 'cc'], // Apollo (riposte / Itani Lo Sahn freeze & anti-heal)
   78: ['spirit', 'weapon', 'cc', 'air_channel'], // Deadman Danny (jetpack / grab slam)
   79: ['heal', 'cc', 'spirit'], // Rem (support heal / naptime sleep)
-  80: ['weapon', 'heal', 'dive', 'cc'], // Silver (werewolf carry / entangling bola)
+  80: ['weapon', 'heal', 'melee', 'dive', 'cc'], // Silver (werewolf carry / tail whack disarm / entangling bola)
   81: ['spirit', 'heal', 'cc'], // Celeste (dazzling trick silence / sky beam)
   84: ['weapon', 'spirit', 'tank', 'cc'], // Rat King (banner slow immunity / knockup / swarm)
   85: ['spirit', 'cc'], // Solomon (zone spirit / delayed queen stun / rook immobilize)

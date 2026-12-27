@@ -59,6 +59,7 @@ export interface HeroSkillEffect {
   delivery: EffectDelivery;
   upgradeOnly?: UpgradeTier;
   interruptsChannel?: boolean;
+  conditional?: boolean;
 }
 
 export interface HeroAbilityProfile {
@@ -212,7 +213,7 @@ function eff(
   skillJa: string,
   effect: HeroEffectType,
   delivery: EffectDelivery,
-  opts?: { upgradeOnly?: UpgradeTier; interruptsChannel?: boolean }
+  opts?: { upgradeOnly?: UpgradeTier; interruptsChannel?: boolean; conditional?: boolean }
 ): HeroSkillEffect {
   return {
     slot,
@@ -223,6 +224,7 @@ function eff(
     delivery,
     ...(opts?.upgradeOnly ? { upgradeOnly: opts.upgradeOnly } : {}),
     ...(opts?.interruptsChannel !== undefined ? { interruptsChannel: opts.interruptsChannel } : {}),
+    ...(opts?.conditional ? { conditional: true } : {}),
   };
 }
 
@@ -317,7 +319,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     effects: [
       eff(3, 'Malice', 'マリス', 'slow', 'skillshot'),
       eff(4, 'Soul Exchange', 'ソウルエクスチェンジ', 'slow', 'targeted'),
-      eff(4, 'Soul Exchange', 'ソウルエクスチェンジ', 'silence', 'aoe_instant', { upgradeOnly: '2AP', interruptsChannel: true }),
+      eff(4, 'Soul Exchange', 'ソウルエクスチェンジ', 'silence', 'aoe_instant', { upgradeOnly: '2AP', interruptsChannel: false }),
     ],
   },
   6: {
@@ -335,7 +337,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 4, nameEn: 'Seismic Impact', nameJa: 'サイズミックインパクト', summaryJa: '跳躍して着地範囲をスタン（5APで詠唱中アンストッパブル）', summaryEn: 'Leaps and slams to stun an area (5AP grants unstoppable).' },
     ],
     effects: [
-      eff(2, 'Shoulder Charge', 'ショルダーチャージ', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Shoulder Charge', 'ショルダーチャージ', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(2, 'Shoulder Charge', 'ショルダーチャージ', 'stun', 'aoe_instant', { interruptsChannel: true }),
       eff(2, 'Shoulder Charge', 'ショルダーチャージ', 'slow', 'aoe_instant', { upgradeOnly: '1AP' }),
       eff(3, 'Infernal Resilience', 'インファーナル・レジリエンス', 'debuff_resist', 'self_or_ally', { upgradeOnly: '5AP' }),
@@ -361,7 +363,8 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(1, 'Card Trick', 'カードトリック', 'spirit_resist_shred', 'skillshot'),
       eff(1, 'Card Trick', 'カードトリック', 'slow', 'skillshot'),
       eff(2, 'Project Mind', 'プロジェクトマインド', 'barrier', 'self_or_ally', { upgradeOnly: '2AP' }),
-      eff(4, 'Telekinesis', 'テレキネシス', 'knockup', 'targeted', { interruptsChannel: true }),
+      eff(4, 'Telekinesis', 'テレキネシス', 'stun', 'targeted', { interruptsChannel: true }),
+      eff(4, 'Telekinesis', 'テレキネシス', 'knockup', 'targeted', { interruptsChannel: false }),
       eff(4, 'Telekinesis', 'テレキネシス', 'immobilize', 'targeted'),
       eff(4, 'Telekinesis', 'テレキネシス', 'slow', 'targeted'),
     ],
@@ -400,15 +403,15 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     abilities: [
       { slot: 1, nameEn: 'Pulse Grenade', nameJa: 'パルスグレネード', summaryJa: '拡大しながらタイムスロウ＋被ダメ増加を付与する設置弾', summaryEn: 'Expanding pulsing grenade applying time slow and damage amp.' },
       { slot: 2, nameEn: 'Time Wall', nameJa: 'タイムウォール', summaryJa: '敵弾を止め通過敵をスロウ（2APでサイレンス2.3秒）', summaryEn: 'Stops enemy bullets and slows foes (2AP adds 2.3s silence).' },
-      { slot: 3, nameEn: 'Kinetic Carbine', nameJa: 'キネティック・カービン', summaryJa: 'チャージ弾で短時間タイムストップ（凍結系中断）', summaryEn: 'Charged shot dealing heavy damage with a brief time-stop freeze.' },
+      { slot: 3, nameEn: 'Kinetic Carbine', nameJa: 'キネティック・カービン', summaryJa: 'チャージ弾で短時間タイムストップ（※詠唱中断なし）', summaryEn: 'Charged shot dealing heavy damage with a brief time-stop (does not interrupt channels).' },
       { slot: 4, nameEn: 'Paradoxical Swap', nameJa: 'パラドキシカル・スワップ', summaryJa: '弾道ヒットした敵と位置交換（1APでバリア付与）', summaryEn: 'Skillshot projectile swapping positions (1AP grants barrier).' },
     ],
     effects: [
       eff(1, 'Pulse Grenade', 'パルスグレネード', 'slow', 'aoe_delayed'),
       eff(2, 'Time Wall', 'タイムウォール', 'slow', 'aoe_instant'),
-      eff(2, 'Time Wall', 'タイムウォール', 'silence', 'aoe_instant', { upgradeOnly: '2AP', interruptsChannel: true }),
-      eff(3, 'Kinetic Carbine', 'キネティック・カービン', 'freeze', 'skillshot', { interruptsChannel: true }),
-      eff(4, 'Paradoxical Swap', 'パラドキシカル・スワップ', 'knockup', 'skillshot', { interruptsChannel: true }),
+      eff(2, 'Time Wall', 'タイムウォール', 'silence', 'aoe_instant', { upgradeOnly: '2AP', interruptsChannel: false }),
+      eff(3, 'Kinetic Carbine', 'キネティック・カービン', 'freeze', 'skillshot', { interruptsChannel: false }),
+      eff(4, 'Paradoxical Swap', 'パラドキシカル・スワップ', 'freeze', 'skillshot', { interruptsChannel: true }),
       eff(4, 'Paradoxical Swap', 'パラドキシカル・スワップ', 'barrier', 'self_or_ally', { upgradeOnly: '1AP' }),
     ],
   },
@@ -422,16 +425,16 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     channeledUlt: true,
     abilities: [
       { slot: 1, nameEn: 'Kinetic Pulse', nameJa: 'キネティックパルス', summaryJa: '地面衝撃波でノックアップ（2APで弾薬耐性低下＆スロウ）', summaryEn: 'Ground shockwave knocking enemies up (2AP adds shred & slow).' },
-      { slot: 2, nameEn: 'Quantum Entanglement', nameJa: 'クァンタム・エンタングルメント', summaryJa: '味方も連れて無敵テレポート（5APで非ウルトデバフ50%短縮/解除枠）', summaryEn: 'Untargetable teleport bringing nearby allies (5AP cuts non-ult debuffs).' },
+      { slot: 2, nameEn: 'Quantum Entanglement', nameJa: 'クァンタム・エンタングルメント', summaryJa: '味方も連れて無敵テレポート（5APで非ウルトデバフ時間50%軽減）', summaryEn: 'Untargetable teleport bringing nearby allies (5AP reduces non-ult debuff duration by 50%).' },
       { slot: 3, nameEn: 'Rejuvenating Aurora', nameJa: 'リジュベネイティング・オーロラ', summaryJa: '周囲の味方を継続回復するオーラ', summaryEn: 'Channeled AoE heal for self and nearby allies.' },
       { slot: 4, nameEn: 'Singularity', nameJa: 'シンギュラリティ', summaryJa: '周囲の敵を引き寄せ続ける強力な範囲スタン詠唱ウルト', summaryEn: 'Channeled AoE vortex that pulls and stuns nearby enemies.' },
     ],
     effects: [
-      eff(1, 'Kinetic Pulse', 'キネティックパルス', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(1, 'Kinetic Pulse', 'キネティックパルス', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(1, 'Kinetic Pulse', 'キネティックパルス', 'bullet_resist_shred', 'aoe_instant', { upgradeOnly: '2AP' }),
       eff(1, 'Kinetic Pulse', 'キネティックパルス', 'slow', 'aoe_instant', { upgradeOnly: '2AP' }),
       eff(2, 'Quantum Entanglement', 'クァンタム・エンタングルメント', 'invulnerable', 'self_or_ally'),
-      eff(2, 'Quantum Entanglement', 'クァンタム・エンタングルメント', 'debuff_cleanse', 'self_or_ally', { upgradeOnly: '5AP' }),
+      eff(2, 'Quantum Entanglement', 'クァンタム・エンタングルメント', 'debuff_resist', 'self_or_ally', { upgradeOnly: '5AP' }),
       eff(4, 'Singularity', 'シンギュラリティ', 'stun', 'aoe_instant', { interruptsChannel: true }),
     ],
   },
@@ -454,7 +457,6 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(2, 'Ice Path', 'アイスパス', 'slow_resist', 'self_or_ally'),
       eff(3, 'Arctic Beam', 'アークティックビーム', 'slow', 'channel_cone'),
       eff(3, 'Arctic Beam', 'アークティックビーム', 'fire_rate_slow', 'channel_cone'),
-      eff(4, 'Frozen Shelter', 'フローズンシェルター', 'freeze', 'aoe_instant'),
       eff(4, 'Frozen Shelter', 'フローズンシェルター', 'slow', 'aoe_instant'),
       eff(4, 'Frozen Shelter', 'フローズンシェルター', 'fire_rate_slow', 'aoe_instant', { upgradeOnly: '2AP' }),
       eff(4, 'Frozen Shelter', 'フローズンシェルター', 'debuff_cleanse', 'self_or_ally', { upgradeOnly: '5AP' }),
@@ -499,7 +501,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 4, nameEn: 'Spirit Lasso', nameJa: 'スピリットラッソ', summaryJa: '対象を縄で拘束・スタンして引きずる対象指定ウルト', summaryEn: 'Targeted lasso pulling and stunning the enemy hero.' },
     ],
     effects: [
-      eff(1, 'Powder Keg', 'パウダーケグ', 'knockup', 'aoe_delayed', { interruptsChannel: true }),
+      eff(1, 'Powder Keg', 'パウダーケグ', 'knockup', 'aoe_delayed', { interruptsChannel: false }),
       eff(1, 'Powder Keg', 'パウダーケグ', 'burn', 'aoe_delayed'),
       eff(2, 'Bounce Pad', 'バウンスパッド', 'stun', 'aoe_instant', { upgradeOnly: '5AP', interruptsChannel: true }),
       eff(3, 'Crackshot', 'クラックショット', 'slow', 'skillshot'),
@@ -519,14 +521,15 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     abilities: [
       { slot: 1, nameEn: 'Exploding Uppercut', nameJa: 'エクスプローディング・アッパーカット', summaryJa: '敵を吹き飛ばし着地範囲の発射速度を低下', summaryEn: 'Knocks enemies back; landing AoE reduces fire rate.' },
       { slot: 2, nameEn: 'Sticky Bomb', nameJa: 'スティッキーボム', summaryJa: '起爆で永続スタック増加の付着爆弾（5APでデバフ耐性）', summaryEn: 'Delayed sticky bomb stacking damage (5AP grants debuff resist).' },
-      { slot: 3, nameEn: 'Grapple Arm', nameJa: 'グラップルアーム', summaryJa: '最初に当たった相手を引き寄せる長射程フック', summaryEn: 'Long-range skillshot hook that reels in the first hero hit.' },
+      { slot: 3, nameEn: 'Grapple Arm', nameJa: 'グラップルアーム', summaryJa: '最初に当たった相手を引き寄せ減速する長射程フック（※詠唱中断なし）', summaryEn: 'Long-range skillshot hook that reels in and slows the first hero hit (does not interrupt channels).' },
       { slot: 4, nameEn: 'Hyper Beam', nameJa: 'ハイパービーム', summaryJa: 'スロウ付き貫通ビームを放つ詠唱ウルト', summaryEn: 'Channeled long-range laser beam applying slow.' },
     ],
     effects: [
-      eff(1, 'Exploding Uppercut', 'エクスプローディング・アッパーカット', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(1, 'Exploding Uppercut', 'エクスプローディング・アッパーカット', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(1, 'Exploding Uppercut', 'エクスプローディング・アッパーカット', 'fire_rate_slow', 'aoe_instant'),
       eff(2, 'Sticky Bomb', 'スティッキーボム', 'debuff_resist', 'self_or_ally', { upgradeOnly: '5AP' }),
-      eff(3, 'Grapple Arm', 'グラップルアーム', 'knockup', 'skillshot', { interruptsChannel: true }),
+      eff(3, 'Grapple Arm', 'グラップルアーム', 'knockup', 'skillshot', { interruptsChannel: false }),
+      eff(3, 'Grapple Arm', 'グラップルアーム', 'slow', 'skillshot'),
       eff(4, 'Hyper Beam', 'ハイパービーム', 'slow', 'channel_cone'),
     ],
   },
@@ -592,7 +595,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 4, nameEn: 'Combo', nameJa: 'コンボ', summaryJa: '対象指定の確定長時間スタン＋キルで最大HP永続増加', summaryEn: 'Targeted lockdown stun dealing DPS and granting permanent max HP on kill.' },
     ],
     effects: [
-      eff(2, 'Burrow', 'バロウ', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Burrow', 'バロウ', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(2, 'Burrow', 'バロウ', 'slow', 'aoe_instant'),
       eff(3, 'Sand Blast', 'サンドブラスト', 'disarm', 'aoe_instant'),
       eff(3, 'Sand Blast', 'サンドブラスト', 'slow', 'aoe_instant', { upgradeOnly: '2AP' }),
@@ -641,7 +644,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(3, 'Stone Form', 'ストーンフォーム', 'stun', 'aoe_instant', { interruptsChannel: true }),
       eff(4, 'Air Drop', 'エアドロップ', 'slow', 'aoe_instant', { upgradeOnly: '1AP' }),
       eff(4, 'Air Drop', 'エアドロップ', 'barrier', 'self_or_ally', { upgradeOnly: '2AP' }),
-      eff(4, 'Air Drop', 'エアドロップ', 'silence', 'aoe_instant', { upgradeOnly: '5AP', interruptsChannel: true }),
+      eff(4, 'Air Drop', 'エアドロップ', 'silence', 'aoe_instant', { upgradeOnly: '5AP', interruptsChannel: false }),
     ],
   },
   25: {
@@ -666,7 +669,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(2, 'Willpower', 'ウィルパワー', 'barrier', 'self_or_ally'),
       eff(2, 'Willpower', 'ウィルパワー', 'debuff_resist', 'self_or_ally', { upgradeOnly: '5AP' }),
       eff(3, 'Binding Word', 'バインディングワード', 'immobilize', 'targeted_delayed'),
-      eff(3, 'Binding Word', 'バインディングワード', 'silence', 'targeted_delayed', { upgradeOnly: '5AP', interruptsChannel: true }),
+      eff(3, 'Binding Word', 'バインディングワード', 'silence', 'targeted_delayed', { upgradeOnly: '5AP', interruptsChannel: false }),
       eff(4, 'Last Stand', 'ラストスタンド', 'unstoppable', 'self_or_ally', { upgradeOnly: '5AP' }),
     ],
   },
@@ -709,7 +712,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 4, nameEn: 'Death Slam', nameJa: 'デススラム', summaryJa: '視線内の複数敵をロックして叩きつけスタン＆スロウ', summaryEn: 'Channeled AoE whip slam lifting, stunning, and slowing enemies.' },
     ],
     effects: [
-      eff(1, 'Ground Strike', 'グラウンドストライク', 'knockup', 'aoe_instant', { upgradeOnly: '2AP', interruptsChannel: true }),
+      eff(1, 'Ground Strike', 'グラウンドストライク', 'knockup', 'aoe_instant', { upgradeOnly: '2AP', interruptsChannel: false }),
       eff(1, 'Ground Strike', 'グラウンドストライク', 'slow', 'aoe_instant', { upgradeOnly: '2AP' }),
       eff(3, 'Flog', 'フロッグ', 'slow', 'aoe_instant', { upgradeOnly: '1AP' }),
       eff(3, 'Flog', 'フロッグ', 'fire_rate_slow', 'aoe_instant', { upgradeOnly: '2AP' }),
@@ -736,7 +739,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(1, 'Splatter', 'スプラッター', 'slow', 'aoe_instant'),
       eff(2, 'The Cube', 'ザ・キューブ', 'invulnerable', 'self_or_ally'),
       eff(2, 'The Cube', 'ザ・キューブ', 'debuff_cleanse', 'self_or_ally', { upgradeOnly: '5AP' }),
-      eff(3, 'Puddle Punch', 'パドルパンチ', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(3, 'Puddle Punch', 'パドルパンチ', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(3, 'Puddle Punch', 'パドルパンチ', 'slow', 'aoe_instant'),
       eff(4, 'Goo Ball', 'グーボール', 'stun', 'aoe_instant', { interruptsChannel: true }),
     ],
@@ -772,13 +775,14 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     sustain: true,
     abilities: [
       { slot: 1, nameEn: 'Fire Scarabs', nameJa: 'ファイアスカラベ', summaryJa: 'HP吸収＆与ダメージ低下を与える虫', summaryEn: 'Steals health and reduces enemy outgoing damage.' },
-      { slot: 2, nameEn: 'Dust Devil', nameJa: 'ダストデビル', summaryJa: '竜巻突進で打ち上げ＆スロウ＋弾薬回避', summaryEn: 'Tornado dash lifting and slowing foes; grants bullet evasion.' },
+      { slot: 2, nameEn: 'Dust Devil', nameJa: 'ダストデビル', summaryJa: '無敵の竜巻突進で打ち上げ＆スロウ＋弾薬回避', summaryEn: 'Invulnerable tornado dash lifting and slowing foes; grants bullet evasion.' },
       { slot: 3, nameEn: "Djinn's Mark", nameJa: 'ジンズマーク', summaryJa: '銃撃で指数増加マーク（1APスロウ、5AP最大スタック時スタン）', summaryEn: 'Stacking bullet marks (1AP slow, 5AP stuns at max marks).' },
       { slot: 4, nameEn: 'Traveler', nameJa: 'トラベラー', summaryJa: 'ミニマップ上の味方・敵へワープ＋バリア獲得', summaryEn: 'Global minimap teleport granting a barrier.' },
     ],
     effects: [
       eff(1, 'Fire Scarabs', 'ファイアスカラベ', 'damage_reduction', 'skillshot'),
-      eff(2, 'Dust Devil', 'ダストデビル', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Dust Devil', 'ダストデビル', 'knockup', 'aoe_instant', { interruptsChannel: false }),
+      eff(2, 'Dust Devil', 'ダストデビル', 'invulnerable', 'self_or_ally'),
       eff(2, 'Dust Devil', 'ダストデビル', 'slow', 'aoe_instant'),
       eff(2, 'Dust Devil', 'ダストデビル', 'bullet_evasion', 'self_or_ally'),
       eff(3, "Djinn's Mark", 'ジンズマーク', 'slow', 'targeted_delayed', { upgradeOnly: '1AP' }),
@@ -845,7 +849,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     effects: [
       eff(2, 'Sanguine Retreat', 'サングイン・リトリート', 'invulnerable', 'self_or_ally'),
       eff(3, 'Love Bites', 'ラブバイツ', 'slow', 'skillshot', { upgradeOnly: '1AP' }),
-      eff(4, 'Nox Nostra', 'ノックス・ノストラ', 'silence', 'channel_cone', { interruptsChannel: true }),
+      eff(4, 'Nox Nostra', 'ノックス・ノストラ', 'silence', 'channel_cone', { interruptsChannel: false }),
     ],
   },
   64: {
@@ -861,14 +865,13 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 1, nameEn: 'Rend', nameJa: 'レンド', summaryJa: '近距離で近接扱いになる扇撃（5APで2秒サイレンス）', summaryEn: 'Cone swipe hitting as melee up close (5AP adds 2s silence).' },
       { slot: 2, nameEn: "Stalker's Mark", nameJa: 'ストーカーズマーク', summaryJa: '出血弾＋背後ワープ（1AP弾薬耐性低下、5AP回復阻害）', summaryEn: 'Bleed mark with teleport behind (1AP shred, 5AP anti-heal).' },
       { slot: 3, nameEn: 'Bloodscent', nameJa: 'ブラッドセント', summaryJa: '孤立した敵へのダメ増＆キルで永続武器ダメUP', summaryEn: 'Amplifies damage vs isolated foes and scales permanently on kill.' },
-      { slot: 4, nameEn: 'Eternal Night', nameJa: 'エターナルナイト', summaryJa: '最大2体の視界を極端に奪い孤立判定＆与ダメ阻害', summaryEn: 'Blinds target heroes severely and treats them as isolated.' },
+      { slot: 4, nameEn: 'Eternal Night', nameJa: 'エターナルナイト', summaryJa: '最大2体の視界を極端に奪い孤立判定＆自身の速度・スピリット追撃UP', summaryEn: "Severely restricts target heroes' vision, treating them as isolated while boosting speed and spirit procs." },
     ],
     effects: [
-      eff(1, 'Rend', 'レンド', 'silence', 'aoe_instant', { upgradeOnly: '5AP', interruptsChannel: true }),
+      eff(1, 'Rend', 'レンド', 'silence', 'aoe_instant', { upgradeOnly: '5AP', interruptsChannel: false }),
       eff(2, "Stalker's Mark", 'ストーカーズマーク', 'bleed', 'skillshot'),
       eff(2, "Stalker's Mark", 'ストーカーズマーク', 'bullet_resist_shred', 'skillshot', { upgradeOnly: '1AP' }),
       eff(2, "Stalker's Mark", 'ストーカーズマーク', 'anti_heal', 'skillshot', { upgradeOnly: '5AP' }),
-      eff(4, 'Eternal Night', 'エターナルナイト', 'damage_reduction', 'targeted'),
     ],
   },
   65: {
@@ -888,8 +891,8 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     effects: [
       eff(1, 'Consecrating Grenade', 'コンセクレイティング・グレネード', 'burn', 'aoe_delayed'),
       eff(1, 'Consecrating Grenade', 'コンセクレイティング・グレネード', 'anti_heal', 'aoe_delayed'),
-      eff(2, 'Gutshot', 'ガットショット', 'knockup', 'aoe_instant'),
-      eff(2, 'Gutshot', 'ガットショット', 'stun', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Gutshot', 'ガットショット', 'knockup', 'aoe_instant', { interruptsChannel: false }),
+      eff(2, 'Gutshot', 'ガットショット', 'stun', 'aoe_instant', { interruptsChannel: true, conditional: true }),
       eff(3, 'Hex-Lined Snap Trap', 'スナップトラップ', 'immobilize', 'aoe_delayed'),
     ],
   },
@@ -913,7 +916,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(2, 'Jumpstart', 'ジャンプスタート', 'debuff_resist', 'self_or_ally', { upgradeOnly: '5AP' }),
       eff(3, 'Aura of Suffering', 'オーラ・オブ・サファリング', 'slow', 'aoe_instant', { upgradeOnly: '1AP' }),
       eff(4, 'Shocking Reanimation', 'ショッキング・リアニメーション', 'slow', 'aoe_delayed'),
-      eff(4, 'Shocking Reanimation', 'ショッキング・リアニメーション', 'stun', 'aoe_delayed', { interruptsChannel: true }),
+      eff(4, 'Shocking Reanimation', 'ショッキング・リアニメーション', 'stun', 'aoe_delayed', { interruptsChannel: true, conditional: true }),
     ],
   },
   67: {
@@ -925,19 +928,18 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     burstSpirit: true,
     sustain: true,
     abilities: [
-      { slot: 1, nameEn: 'Bookwyrm', nameJa: 'ブックワーム', summaryJa: '直進するドラゴンが燃焼スロウ軌跡を残す', summaryEn: 'Conjured dragon leaving a burning, slowing trail.' },
+      { slot: 1, nameEn: 'Bookwyrm', nameJa: 'ブックワーム', summaryJa: '直進するドラゴンが燃焼軌跡を残す', summaryEn: 'Conjured dragon leaving a burning trail.' },
       { slot: 2, nameEn: 'Plot Armor', nameJa: 'プロットアーマー', summaryJa: '味方にバリア＋武器ダメUP（5APで最大3体）', summaryEn: 'Grants ally barrier and weapon damage (5AP hits 3 allies).' },
       { slot: 3, nameEn: 'Captivating Read', nameJa: 'キャプティベイティング・リード', summaryJa: '範囲スロウ後に遅延移動不能（5APでスピリット耐性低下）', summaryEn: 'Delayed AoE slow into immobilize (5AP shreds spirit resist).' },
       { slot: 4, nameEn: 'Rallying Charge', nameJa: 'ラリイングチャージ', summaryJa: 'マップ横断で味方回復・敵をスタンする騎兵隊', summaryEn: 'Global spectral cavalry wave healing allies and stunning foes.' },
     ],
     effects: [
       eff(1, 'Bookwyrm', 'ブックワーム', 'burn', 'aoe_delayed'),
-      eff(1, 'Bookwyrm', 'ブックワーム', 'slow', 'aoe_delayed'),
       eff(2, 'Plot Armor', 'プロットアーマー', 'barrier', 'self_or_ally'),
       eff(3, 'Captivating Read', 'キャプティベイティング・リード', 'slow', 'aoe_delayed'),
       eff(3, 'Captivating Read', 'キャプティベイティング・リード', 'immobilize', 'aoe_delayed'),
       eff(3, 'Captivating Read', 'キャプティベイティング・リード', 'spirit_resist_shred', 'aoe_delayed', { upgradeOnly: '5AP' }),
-      eff(4, 'Rallying Charge', 'ラリイングチャージ', 'stun', 'channel_cone', { interruptsChannel: true }),
+      eff(4, 'Rallying Charge', 'ラリイングチャージ', 'stun', 'skillshot', { interruptsChannel: true }),
     ],
   },
   69: {
@@ -957,8 +959,8 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(1, 'Call Bell', 'コールベル', 'slow', 'aoe_delayed'),
       eff(1, 'Call Bell', 'コールベル', 'damage_reduction', 'aoe_delayed'),
       eff(2, 'Doorway', 'ドアウェイ', 'barrier', 'self_or_ally', { upgradeOnly: '2AP' }),
-      eff(3, 'Luggage Cart', 'ラゲッジカート', 'knockup', 'skillshot', { interruptsChannel: true }),
-      eff(3, 'Luggage Cart', 'ラゲッジカート', 'stun', 'skillshot', { upgradeOnly: '5AP', interruptsChannel: true }),
+      eff(3, 'Luggage Cart', 'ラゲッジカート', 'knockup', 'skillshot', { interruptsChannel: false }),
+      eff(3, 'Luggage Cart', 'ラゲッジカート', 'stun', 'skillshot', { upgradeOnly: '5AP', interruptsChannel: true, conditional: true }),
       eff(4, 'Hotel Guest', 'ホテルゲスト', 'freeze', 'targeted', { interruptsChannel: true }),
       eff(4, 'Hotel Guest', 'ホテルゲスト', 'stun', 'targeted_delayed', { upgradeOnly: '2AP' }),
       eff(4, 'Hotel Guest', 'ホテルゲスト', 'unstoppable', 'self_or_ally', { upgradeOnly: '5AP' }),
@@ -979,8 +981,8 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 4, nameEn: 'Chain Gang', nameJa: 'チェーンギャング', summaryJa: '周囲を鎖で繋ぎ移動スキル封じ＋強スロウ後に引き寄せ', summaryEn: 'Chains nearby foes blocking movement abilities before yanking them in.' },
     ],
     effects: [
-      eff(1, 'Bashdown', 'バッシュダウン', 'knockup', 'aoe_instant', { interruptsChannel: true }),
-      eff(2, 'Rising Ram', 'ライジングラム', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(1, 'Bashdown', 'バッシュダウン', 'knockup', 'aoe_instant', { interruptsChannel: false }),
+      eff(2, 'Rising Ram', 'ライジングラム', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(4, 'Chain Gang', 'チェーンギャング', 'immobilize', 'aoe_delayed'),
       eff(4, 'Chain Gang', 'チェーンギャング', 'slow', 'aoe_delayed'),
       eff(4, 'Chain Gang', 'チェーンギャング', 'unstoppable', 'self_or_ally', { upgradeOnly: '5AP' }),
@@ -1020,7 +1022,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     execute: true,
     abilities: [
       { slot: 1, nameEn: 'Disengaging Sigil', nameJa: 'ディスエンゲージング・シギル', summaryJa: '後方跳躍しつつ前方を爆破スロウ', summaryEn: 'Leaps backward exploding a slowing sigil.' },
-      { slot: 2, nameEn: 'Riposte', nameJa: 'リポスト', summaryJa: '弾丸反射・スキル/近接防御→反撃で無敵突進＋スタミナ封じスロウ', summaryEn: 'Deflects abilities/melee and reflects bullets; counter knocks back & locks stamina.' },
+      { slot: 2, nameEn: 'Riposte', nameJa: 'リポスト', summaryJa: 'スキル/アイテム防御＆弾丸反射→反撃突進で小ノックバック＋50%スロウ＋スタミナ封じ', summaryEn: 'Reflects bullets and deflects abilities/items; reactive counter knocks back, slows 50%, and locks stamina.' },
       { slot: 3, nameEn: 'Flawless Advance', nameJa: 'フローレス・アドバンス', summaryJa: 'タイミング解放で大ダメの3連突き（2APで弾薬耐性60%）', summaryEn: 'Timed 3-lunge piercing strikes (2AP grants 60% bullet resist).' },
       { slot: 4, nameEn: 'Itani Lo Sahn', nameJa: 'イタニ・ロー・サン', summaryJa: '長距離斬撃で時間停止＋回復完全阻害→遅延処刑ダメ', summaryEn: 'Long dash slash applying time-stop freeze, anti-heal, and delayed execute burst.' },
     ],
@@ -1028,10 +1030,10 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(1, 'Disengaging Sigil', 'ディスエンゲージング・シギル', 'slow', 'aoe_instant'),
       eff(2, 'Riposte', 'リポスト', 'reflect', 'self_or_ally'),
       eff(2, 'Riposte', 'リポスト', 'invulnerable', 'self_or_ally'),
-      eff(2, 'Riposte', 'リポスト', 'knockup', 'targeted'),
-      eff(2, 'Riposte', 'リポスト', 'slow', 'targeted'),
-      eff(2, 'Riposte', 'リポスト', 'immobilize', 'targeted'),
+      eff(2, 'Riposte', 'リポスト', 'knockup', 'targeted', { interruptsChannel: false, conditional: true }),
+      eff(2, 'Riposte', 'リポスト', 'slow', 'targeted', { conditional: true }),
       eff(4, 'Itani Lo Sahn', 'イタニ・ロー・サン', 'freeze', 'skillshot', { interruptsChannel: true }),
+      eff(4, 'Itani Lo Sahn', 'イタニ・ロー・サン', 'curse', 'skillshot', { interruptsChannel: true }),
       eff(4, 'Itani Lo Sahn', 'イタニ・ロー・サン', 'anti_heal', 'skillshot'),
       eff(4, 'Itani Lo Sahn', 'イタニ・ロー・サン', 'invulnerable', 'self_or_ally'),
     ],
@@ -1046,16 +1048,16 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     burstSpirit: true,
     abilities: [
       { slot: 1, nameEn: 'Strix Salvo', nameJa: 'ストリクスサルヴォ', summaryJa: '時間差爆破ミサイル＆起爆スロウ', summaryEn: 'Line of delayed missiles marking targets; charged shot slows.' },
-      { slot: 2, nameEn: 'Chimera Mk1', nameJa: 'キメラ Mk1', summaryJa: 'ジェットパック飛行→急降下で敵打ち上げ（空振りで自スタン）', summaryEn: 'Jetpack flight and dive slam launching nearby enemies.' },
+      { slot: 2, nameEn: 'Chimera Mk1', nameJa: 'キメラ Mk1', summaryJa: 'ジェットパック飛行→急降下で敵打ち上げ（※詠唱中断なし・空振りで自スタン）', summaryEn: 'Jetpack flight and dive slam launching nearby enemies (does not interrupt channels; self-stuns on miss).' },
       { slot: 3, nameEn: 'Jettison Fuel', nameJa: 'ジェティソンフューエル', summaryJa: '燃料噴射で弾薬耐性低下＆後方爆発', summaryEn: 'Sprays fuel shredding bullet resist before backblast.' },
-      { slot: 4, nameEn: 'Close The Deal', nameJa: 'クローズ・ザ・ディール', summaryJa: '敵1体を掴んで上空から叩きつけ（5APでスタン延長）', summaryEn: 'Targeted grab flying high and crashing down (5AP adds stun).' },
+      { slot: 4, nameEn: 'Close The Deal', nameJa: 'クローズ・ザ・ディール', summaryJa: '敵1体を掴んで上空から叩きつけスタン（5APでスタン延長＆落下ダメ増）', summaryEn: 'Targeted grab flying high and crashing down with a stun (5AP extends stun and falling damage).' },
     ],
     effects: [
       eff(1, 'Strix Salvo', 'ストリクスサルヴォ', 'slow', 'skillshot'),
-      eff(2, 'Chimera Mk1', 'キメラ Mk1', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Chimera Mk1', 'キメラ Mk1', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(3, 'Jettison Fuel', 'ジェティソンフューエル', 'bullet_resist_shred', 'aoe_instant'),
-      eff(4, 'Close The Deal', 'クローズ・ザ・ディール', 'knockup', 'targeted', { interruptsChannel: true }),
-      eff(4, 'Close The Deal', 'クローズ・ザ・ディール', 'stun', 'targeted', { upgradeOnly: '5AP', interruptsChannel: true }),
+      eff(4, 'Close The Deal', 'クローズ・ザ・ディール', 'knockup', 'targeted', { interruptsChannel: false }),
+      eff(4, 'Close The Deal', 'クローズ・ザ・ディール', 'stun', 'targeted', { interruptsChannel: true }),
     ],
   },
   79: {
@@ -1070,14 +1072,14 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 1, nameEn: 'Pillow Toss', nameJa: 'ピロートス', summaryJa: '大ノックバック＆減衰スロウ（2APで発射速度低下）', summaryEn: 'Pillow projectile with knockback & slow (2AP slows fire rate).' },
       { slot: 2, nameEn: 'Tag Along', nameJa: 'タッグアロング', summaryJa: '味方に飛び付きバースト回復＆再生', summaryEn: 'Attaches to allies for missing-HP burst heal and regen.' },
       { slot: 3, nameEn: 'Lil Helpers', nameJa: 'リル・ヘルパーズ', summaryJa: '味方へスピリット耐性＆速度バフを配るヘルパー', summaryEn: 'Sends helpers granting allies spirit resist and move speed.' },
-      { slot: 4, nameEn: 'Naptime', nameJa: 'ナップタイム', summaryJa: '壁貫通の広範囲視線で移動スキル封じ→睡眠（5APアンストッパブル）', summaryEn: 'Wall-piercing channeled gaze blocking movement and putting foes to sleep.' },
+      { slot: 4, nameEn: 'Naptime', nameJa: 'ナップタイム', summaryJa: '壁貫通の広範囲視線で移動スキル封じ→睡眠（※詠唱中断なし・5APアンストッパブル）', summaryEn: 'Wall-piercing channeled gaze blocking movement and putting foes to sleep (does not interrupt channels; 5AP unstoppable).' },
     ],
     effects: [
-      eff(1, 'Pillow Toss', 'ピロートス', 'knockup', 'skillshot', { interruptsChannel: true }),
+      eff(1, 'Pillow Toss', 'ピロートス', 'knockup', 'skillshot', { interruptsChannel: false }),
       eff(1, 'Pillow Toss', 'ピロートス', 'slow', 'skillshot'),
       eff(1, 'Pillow Toss', 'ピロートス', 'fire_rate_slow', 'skillshot', { upgradeOnly: '2AP' }),
       eff(4, 'Naptime', 'ナップタイム', 'immobilize', 'channel_cone'),
-      eff(4, 'Naptime', 'ナップタイム', 'sleep', 'channel_cone', { interruptsChannel: true }),
+      eff(4, 'Naptime', 'ナップタイム', 'sleep', 'channel_cone', { interruptsChannel: false }),
       eff(4, 'Naptime', 'ナップタイム', 'unstoppable', 'self_or_ally', { upgradeOnly: '5AP' }),
     ],
   },
@@ -1087,18 +1089,22 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     mobility: 'high',
     durability: 'mid',
     primaryDamage: 'weapon',
+    meleeHeavy: true,
     sustainedGun: true,
     sustain: true,
     abilities: [
       { slot: 1, nameEn: 'Slam Fire', nameJa: 'スラムファイア', summaryJa: '即リロード＋超連射＆現在HP割合ダメージの3発', summaryEn: 'Instant reload granting 3 super-fast shots with % current HP damage.' },
       { slot: 2, nameEn: 'Boot Kick', nameJa: 'ブートキック', summaryJa: '突進蹴り離脱（5APで被弾敵の与ダメ-35%）', summaryEn: 'Dash kick marking foes (5AP reduces enemy damage by 35%).' },
       { slot: 3, nameEn: 'Entangling Bola', nameJa: 'エンタングリング・ボラ', summaryJa: 'スロウ＆移動スキル・スタミナを封じる投擲ボラ', summaryEn: 'Skillshot bola applying slow and locking movement abilities/stamina.' },
-      { slot: 4, nameEn: 'Lycan Curse', nameJa: 'ライカンカース', summaryJa: '人狼変身で回復・耐性・速度・超連射を獲得', summaryEn: 'Werewolf transform granting heal, resists, speed, and stacking fire rate.' },
+      { slot: 4, nameEn: 'Lycan Curse', nameJa: 'ライカンカース', summaryJa: '人狼変身で回復・耐性・超連射を獲得＋範囲ディスアーム＆弾薬耐性低下', summaryEn: 'Werewolf transform granting heal, resists, fire rate, plus AoE disarm (Tail Whack) and bullet resist shred (Mauling Leap).' },
     ],
     effects: [
       eff(2, 'Boot Kick', 'ブートキック', 'damage_reduction', 'aoe_instant', { upgradeOnly: '5AP' }),
       eff(3, 'Entangling Bola', 'エンタングリング・ボラ', 'immobilize', 'skillshot'),
       eff(3, 'Entangling Bola', 'エンタングリング・ボラ', 'slow', 'skillshot'),
+      eff(4, 'Lycan Curse (Tail Whack)', 'ライカンカース（テールワック）', 'disarm', 'aoe_instant'),
+      eff(4, 'Lycan Curse (Tail Whack)', 'ライカンカース（テールワック）', 'slow', 'aoe_instant'),
+      eff(4, 'Lycan Curse (Mauling Leap)', 'ライカンカース（モーリングリープ）', 'bullet_resist_shred', 'aoe_instant'),
     ],
   },
   81: {
@@ -1117,7 +1123,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     ],
     effects: [
       eff(2, 'Dazzling Trick', 'ダズリングトリック', 'barrier', 'self_or_ally'),
-      eff(2, 'Dazzling Trick', 'ダズリングトリック', 'silence', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Dazzling Trick', 'ダズリングトリック', 'silence', 'aoe_instant', { interruptsChannel: false, conditional: true }),
       eff(4, 'Shining Wonder', 'シャイニングワンダー', 'slow', 'targeted'),
     ],
   },
@@ -1141,7 +1147,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(3, 'Royal Pestments', 'ロイヤルペストメント', 'barrier', 'self_or_ally'),
       eff(3, 'Royal Pestments', 'ロイヤルペストメント', 'reflect', 'self_or_ally'),
       eff(4, 'Rule, Ratannia!', 'ルール・ラタニア！', 'slow_resist', 'self_or_ally'),
-      eff(4, 'Rule, Ratannia!', 'ルール・ラタニア！', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(4, 'Rule, Ratannia!', 'ルール・ラタニア！', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(4, 'Rule, Ratannia!', 'ルール・ラタニア！', 'slow', 'aoe_instant'),
     ],
   },
@@ -1190,8 +1196,8 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(2, 'Flow State', 'フローステート', 'slow', 'aoe_instant'),
       eff(3, 'Still Life', 'スティルライフ', 'stun', 'targeted_delayed', { interruptsChannel: true }),
       eff(3, 'Still Life', 'スティルライフ', 'damage_reduction', 'targeted_delayed', { upgradeOnly: '2AP' }),
-      eff(4, 'Abstract Landscape', 'アブストラクト・ランドスケープ', 'silence', 'aoe_delayed', { interruptsChannel: true }),
-      eff(4, 'Abstract Landscape', 'アブストラクト・ランドスケープ', 'slow', 'aoe_delayed'),
+      eff(4, 'Abstract Landscape', 'アブストラクト・ランドスケープ', 'silence', 'aoe_delayed', { interruptsChannel: false, conditional: true }),
+      eff(4, 'Abstract Landscape', 'アブストラクト・ランドスケープ', 'slow', 'aoe_delayed', { conditional: true }),
     ],
   },
   87: {
@@ -1207,7 +1213,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       { slot: 1, nameEn: 'Leech Therapy', nameJa: 'リーチセラピー', summaryJa: '敵のバフ時間を削り続けるヒル投擲＆自己強化スタック', summaryEn: 'Attaches leeches that drain enemy buff durations and stack regen/ROF.' },
       { slot: 2, nameEn: 'Wretched Vapors', nameJa: 'レッチド・ヴェイパーズ', summaryJa: '高速化後に反動遅延ダメ（5APで非ウルトデバフ解除）', summaryEn: 'Action speed surge then delayed crash (5AP cleanses non-ult debuffs).' },
       { slot: 3, nameEn: 'Healing Needles', nameJa: 'ヒーリングニードル', summaryJa: '味方を射撃回復する注射器マガジン', summaryEn: 'Loads healing syringe shots for allies.' },
-      { slot: 4, nameEn: 'Lurking Terrors', nameJa: 'ラーキング・テラーズ', summaryJa: '直視した敵の移動スキル封じ＋スロウ/発射速度低下→恐怖', summaryEn: 'Channeled cone locking movement, slowing, and inflicting fear on enemies looking at her.' },
+      { slot: 4, nameEn: 'Lurking Terrors', nameJa: 'ラーキング・テラーズ', summaryJa: '直視した敵の移動スキル封じ＋スロウ/発射速度低下→恐怖（5APで詠唱中ダメ無効）', summaryEn: 'Channeled cone locking movement, slowing, and fearing enemies looking at her (5AP damage immune while channeling).' },
     ],
     effects: [
       eff(2, 'Wretched Vapors', 'レッチド・ヴェイパーズ', 'debuff_cleanse', 'self_or_ally', { upgradeOnly: '5AP' }),
@@ -1215,6 +1221,7 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
       eff(4, 'Lurking Terrors', 'ラーキング・テラーズ', 'fear', 'channel_cone', { interruptsChannel: true }),
       eff(4, 'Lurking Terrors', 'ラーキング・テラーズ', 'slow', 'channel_cone'),
       eff(4, 'Lurking Terrors', 'ラーキング・テラーズ', 'fire_rate_slow', 'channel_cone'),
+      eff(4, 'Lurking Terrors', 'ラーキング・テラーズ', 'invulnerable', 'self_or_ally', { upgradeOnly: '5AP' }),
     ],
   },
   88: {
@@ -1228,21 +1235,21 @@ export const HERO_ABILITY_PROFILES: Record<number, HeroAbilityProfile> = {
     channeledUlt: true,
     abilities: [
       { slot: 1, nameEn: 'Threadsap', nameJa: 'スレッドサップ', summaryJa: '敵のスピリットを強奪（5APで7m引き寄せ）', summaryEn: 'Crosshair-guided thread stealing enemy spirit (5AP pulls 7m).' },
-      { slot: 2, nameEn: 'Granny Long Legs', nameJa: 'グラニー・ロングレッグス', summaryJa: 'デバフ耐性25%＋強近接ノックアップ＆スロウ', summaryEn: 'Grants debuff & melee resist plus knockback/knockup melee strikes.' },
+      { slot: 2, nameEn: 'Granny Long Legs', nameJa: 'グラニー・ロングレッグス', summaryJa: 'デバフ耐性30%＋強近接ノックアップ＆スロウ', summaryEn: 'Grants debuff & melee resist plus knockback/knockup melee strikes.' },
       { slot: 3, nameEn: "Baba's Brew", nameJa: 'バーバズブリュー', summaryJa: 'バリア・サイレンス・燃焼＋スピリット耐性低下が循環する茶壺', summaryEn: 'Area brew cycling between barrier, silence, and burn with spirit shred.' },
       { slot: 4, nameEn: 'Feed The Birds', nameJa: 'フィード・ザ・バーズ', summaryJa: 'パンで累積スロウ→終了時に鳩化（呪い）＆大ダメの詠唱ウルト', summaryEn: 'Channeled cone stacking slow before bombarding and cursing foes into pigeons.' },
     ],
     effects: [
-      eff(1, 'Threadsap', 'スレッドサップ', 'knockup', 'skillshot', { upgradeOnly: '5AP', interruptsChannel: true }),
+      eff(1, 'Threadsap', 'スレッドサップ', 'knockup', 'skillshot', { upgradeOnly: '5AP', interruptsChannel: false }),
       eff(2, 'Granny Long Legs', 'グラニー・ロングレッグス', 'debuff_resist', 'self_or_ally'),
-      eff(2, 'Granny Long Legs', 'グラニー・ロングレッグス', 'knockup', 'aoe_instant', { interruptsChannel: true }),
+      eff(2, 'Granny Long Legs', 'グラニー・ロングレッグス', 'knockup', 'aoe_instant', { interruptsChannel: false }),
       eff(2, 'Granny Long Legs', 'グラニー・ロングレッグス', 'slow', 'aoe_instant'),
       eff(3, "Baba's Brew", 'バーバズブリュー', 'barrier', 'self_or_ally'),
-      eff(3, "Baba's Brew", 'バーバズブリュー', 'silence', 'aoe_instant', { interruptsChannel: true }),
+      eff(3, "Baba's Brew", 'バーバズブリュー', 'silence', 'aoe_instant', { interruptsChannel: false }),
       eff(3, "Baba's Brew", 'バーバズブリュー', 'burn', 'aoe_instant'),
       eff(3, "Baba's Brew", 'バーバズブリュー', 'spirit_resist_shred', 'aoe_instant'),
       eff(4, 'Feed The Birds', 'フィード・ザ・バーズ', 'slow', 'channel_cone'),
-      eff(4, 'Feed The Birds', 'フィード・ザ・バーズ', 'curse', 'channel_cone', { interruptsChannel: true }),
+      eff(4, 'Feed The Birds', 'フィード・ザ・バーズ', 'curse', 'channel_cone', { interruptsChannel: false }),
     ],
   },
 };

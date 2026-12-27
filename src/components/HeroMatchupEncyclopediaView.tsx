@@ -405,6 +405,7 @@ export const HeroMatchupEncyclopediaView: React.FC<HeroMatchupEncyclopediaViewPr
                               <span className="opacity-75 font-mono text-[9px]">
                                 ({EFFECT_DELIVERY_LABELS[e.delivery][isEn ? 'shortEn' : 'shortJa']}
                                 {e.upgradeOnly ? `・${e.upgradeOnly}` : ''}
+                                {e.conditional ? tx('・条件付き', '・Cond') : ''}
                                 {e.interruptsChannel === true ? tx('・中断可', '・Int') : ''}
                                 {e.interruptsChannel === false ? tx('・中断不可', '・NoInt') : ''})
                               </span>
@@ -786,6 +787,11 @@ export const HeroMatchupEncyclopediaView: React.FC<HeroMatchupEncyclopediaViewPr
                               ) : (
                                 <span className="px-1.5 py-0.5 rounded bg-slate-500/15 border border-slate-500/40 text-slate-300 font-semibold">
                                   {tx('初期から保有', 'Base Kit')}
+                                </span>
+                              )}
+                              {e.conditional && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/45 text-amber-200 font-semibold">
+                                  {tx('条件付き', 'Conditional')}
                                 </span>
                               )}
                               {e.interruptsChannel === true && (

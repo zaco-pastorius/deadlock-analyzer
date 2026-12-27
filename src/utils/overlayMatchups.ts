@@ -100,7 +100,12 @@ function skillLabel(e: HeroSkillEffect, lang: 'ja' | 'en'): string {
 function hasEffect(
   p: HeroAbilityProfile,
   effect: HeroEffectType | HeroEffectType[],
-  opts?: { baseOnly?: boolean; deliveries?: EffectDelivery[]; interruptsOnly?: boolean }
+  opts?: {
+    baseOnly?: boolean;
+    deliveries?: EffectDelivery[];
+    interruptsOnly?: boolean;
+    excludeConditional?: boolean;
+  }
 ): HeroSkillEffect | undefined {
   const list = Array.isArray(effect) ? effect : [effect];
   return findEffect(p, (e) => {
@@ -108,6 +113,7 @@ function hasEffect(
     if (opts?.baseOnly && e.upgradeOnly) return false;
     if (opts?.deliveries && !opts.deliveries.includes(e.delivery)) return false;
     if (opts?.interruptsOnly && !e.interruptsChannel) return false;
+    if (opts?.excludeConditional && e.conditional) return false;
     return true;
   });
 }
@@ -167,13 +173,13 @@ function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): Pair
   // Rule 1: Guaranteed targeted hard CC vs fragile / high-mobility non-tank
   const selfTargetedCC = hasEffect(
     self,
-    ['stun', 'freeze', 'sleep', 'petrify', 'curse', 'knockup'],
-    { deliveries: ['targeted'] }
+    ['stun', 'freeze', 'sleep', 'petrify', 'curse'],
+    { deliveries: ['targeted'], excludeConditional: true }
   );
   const enemyTargetedCC = hasEffect(
     enemy,
-    ['stun', 'freeze', 'sleep', 'petrify', 'curse', 'knockup'],
-    { deliveries: ['targeted'] }
+    ['stun', 'freeze', 'sleep', 'petrify', 'curse'],
+    { deliveries: ['targeted'], excludeConditional: true }
   );
   if (selfTargetedCC && enemy.durability !== 'tanky' && (enemy.mobility === 'high' || enemy.range === 'short' || enemy.range === 'melee')) {
     const enemyEscape = hasEvadeOrCleanse(enemy);
@@ -196,31 +202,44 @@ function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): Pair
     );
   }
 
-  // Rule 2: Reliable channel interrupt (excludes delayed traps, Sleep Dagger/Rabbit Hex) vs channeled ult
-  // Non-ult, non-petrify interrupts are much more reliable (+2) than ult/petrify interrupts (+1).
+  // Rule 2: Reliable channel interrupt (excludes delayed traps, conditional CCs, pure knockups/silences/sleep) vs channeled ult
+  // Fast non-ult, non-petrify, non-delayed interrupts (+2) are more reliable than ult/petrify/targeted_delayed (+1).
   const pickInterrupt = (p: HeroAbilityProfile) =>
     p.effects.find(
       (e) =>
         e.category === 'cc' &&
         Boolean(e.interruptsChannel) &&
-        e.delivery !== 'aoe_delayed' &&
         !e.upgradeOnly &&
+        !e.conditional &&
+        e.delivery !== 'aoe_delayed' &&
         e.slot !== 4 &&
-        e.effect !== 'petrify'
+        e.effect !== 'petrify' &&
+        e.delivery !== 'targeted_delayed'
     ) ||
     p.effects.find(
       (e) =>
         e.category === 'cc' &&
         Boolean(e.interruptsChannel) &&
-        e.delivery !== 'aoe_delayed' &&
-        !e.upgradeOnly
+        !e.upgradeOnly &&
+        !e.conditional &&
+        e.delivery !== 'aoe_delayed'
     );
   const selfInterrupt = pickInterrupt(self);
   const enemyInterrupt = pickInterrupt(enemy);
   if (selfInterrupt && enemy.channeledUlt) {
-    const effNameJa = HERO_EFFECT_LABELS[selfInterrupt.effect].ja;
-    const effNameEn = HERO_EFFECT_LABELS[selfInterrupt.effect].en;
-    const w = selfInterrupt.slot !== 4 && selfInterrupt.effect !== 'petrify' ? 2 : 1;
+    const isDelayed = selfInterrupt.delivery === 'targeted_delayed';
+    const effNameJa = isDelayed
+      ? '遅延スタン'
+      : HERO_EFFECT_LABELS[selfInterrupt.effect].ja;
+    const effNameEn = isDelayed
+      ? 'Delayed stun'
+      : HERO_EFFECT_LABELS[selfInterrupt.effect].en;
+    const w =
+      selfInterrupt.slot !== 4 &&
+      selfInterrupt.effect !== 'petrify' &&
+      !isDelayed
+        ? 2
+        : 1;
     addPos(
       w,
       `「${skillLabel(selfInterrupt, 'ja')}」（${effNameJa}）で相手の詠唱ウルトを中断できる`,
@@ -229,9 +248,19 @@ function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): Pair
     );
   }
   if (enemyInterrupt && self.channeledUlt) {
-    const effNameJa = HERO_EFFECT_LABELS[enemyInterrupt.effect].ja;
-    const effNameEn = HERO_EFFECT_LABELS[enemyInterrupt.effect].en;
-    const w = enemyInterrupt.slot !== 4 && enemyInterrupt.effect !== 'petrify' ? 2 : 1;
+    const isDelayed = enemyInterrupt.delivery === 'targeted_delayed';
+    const effNameJa = isDelayed
+      ? '遅延スタン'
+      : HERO_EFFECT_LABELS[enemyInterrupt.effect].ja;
+    const effNameEn = isDelayed
+      ? 'Delayed stun'
+      : HERO_EFFECT_LABELS[enemyInterrupt.effect].en;
+    const w =
+      enemyInterrupt.slot !== 4 &&
+      enemyInterrupt.effect !== 'petrify' &&
+      !isDelayed
+        ? 2
+        : 1;
     addNeg(
       w,
       `詠唱ウルトを「${skillLabel(enemyInterrupt, 'ja')}」（${effNameJa}）で止められやすい`,
@@ -281,8 +310,12 @@ function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): Pair
   }
 
   // Rule 4: Silence / Curse vs ability-escape / invulnerable / mobile spirit heroes
-  const selfSilence = hasEffect(self, ['silence', 'curse']);
-  const enemySilence = hasEffect(enemy, ['silence', 'curse']);
+  const selfSilence =
+    hasEffect(self, ['silence', 'curse'], { excludeConditional: true }) ||
+    hasEffect(self, ['silence', 'curse']);
+  const enemySilence =
+    hasEffect(enemy, ['silence', 'curse'], { excludeConditional: true }) ||
+    hasEffect(enemy, ['silence', 'curse']);
   const isAbilityReliant = (p: HeroAbilityProfile) =>
     Boolean(
       hasEffect(p, ['invulnerable', 'invisible']) ||
@@ -290,7 +323,7 @@ function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): Pair
         (p.primaryDamage === 'spirit' && p.burstSpirit && p.durability === 'squishy')
     );
   if (selfSilence && isAbilityReliant(enemy)) {
-    const w = selfSilence.upgradeOnly === '5AP' ? 1.5 : 2;
+    const w = selfSilence.conditional ? 1 : selfSilence.upgradeOnly === '5AP' ? 1.5 : 2;
     addPos(
       w,
       `「${skillLabel(selfSilence, 'ja')}」（${HERO_EFFECT_LABELS[selfSilence.effect].ja}）で回避スキルや連携を封じられる`,
@@ -299,7 +332,7 @@ function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): Pair
     );
   }
   if (enemySilence && isAbilityReliant(self)) {
-    const w = enemySilence.upgradeOnly === '5AP' ? 1.5 : 2;
+    const w = enemySilence.conditional ? 1 : enemySilence.upgradeOnly === '5AP' ? 1.5 : 2;
     addNeg(
       w,
       `「${skillLabel(enemySilence, 'ja')}」（${HERO_EFFECT_LABELS[enemySilence.effect].ja}）で回避・主力スキルを封じられやすい`,
