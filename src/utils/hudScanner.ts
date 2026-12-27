@@ -332,7 +332,9 @@ export function detectHudPresence(
 
   return {
     hudDetected: badgeDetected || centerBarDetected,
-    isPreMatch: !badgeDetected && centerBarDetected && leftCount === 0 && rightCount === 0,
+    // Before the match, up to 2 same-colored lane icons can sit where our soul badges go.
+    // A wiped enemy team also hides its badges, but then most of ours are still visible.
+    isPreMatch: !badgeDetected && centerBarDetected && leftCount <= 2 && rightCount === 0,
     leftTeam,
     leftCount,
     rightCount,
@@ -1219,6 +1221,7 @@ function shortlistTemplates(
 
 const CLEAR_MATCH_SCORE = 0.6;
 const MIN_RUNNER_UP_MARGIN = 0.09;
+const CLAIM_SCORE = 0.7;
 
 type ItemCategory = 'weapon' | 'spirit' | 'vitality';
 
@@ -1542,6 +1545,12 @@ export function matchHudPortraits(params: {
   const primaryCandidates: { targetKey: number; heroId: number; score: number }[] = [];
   const allyCandidates: { targetKey: number; heroId: number; score: number }[] = [];
 
+  const slotRankings: {
+    target: SlotTarget;
+    slotMinConf: number;
+    ranked: [number, number][];
+  }[] = [];
+
   for (const target of targets) {
     const baseCropW = PORTRAIT_W * scaleX;
     const baseCropH = PORTRAIT_H * scaleY;
@@ -1607,22 +1616,36 @@ export function matchHudPortraits(params: {
       bestByHero.set(tpl.heroId, Math.max(bestScore, bestByHero.get(tpl.heroId) ?? -1));
     }
 
-    // Leave the slot empty (shown as "?") when no hero is clearly ahead of the runner-up
-    const ranked = [...bestByHero.values()].sort((a, b) => b - a);
-    if (
-      ranked.length >= 2 &&
-      ranked[0] < CLEAR_MATCH_SCORE &&
-      ranked[0] - ranked[1] < MIN_RUNNER_UP_MARGIN
-    ) {
-      continue;
-    }
+    slotRankings.push({
+      target,
+      slotMinConf,
+      ranked: [...bestByHero.entries()].sort((a, b) => b[1] - a[1]),
+    });
+  }
 
-    const isPrimary = !target.isAlly || target.isSelf;
-    const bucket = isPrimary ? primaryCandidates : allyCandidates;
-    for (const [heroId, score] of bestByHero.entries()) {
-      if (score >= slotMinConf) {
-        bucket.push({ targetKey: target.key, heroId, score });
-      }
+  const isClearLead = (ranked: [number, number][]) =>
+    ranked.length < 2 ||
+    ranked[0][1] >= CLEAR_MATCH_SCORE ||
+    ranked[0][1] - ranked[1][1] >= MIN_RUNNER_UP_MARGIN;
+
+  // A hero clearly seen in one slot cannot be the lookalike that blurs another slot
+  const claimedBy = new Map<number, { key: number; score: number }>();
+  for (const { target, ranked } of slotRankings) {
+    if (ranked.length === 0 || ranked[0][1] < CLAIM_SCORE || !isClearLead(ranked)) continue;
+    const [heroId, score] = ranked[0];
+    if (score > (claimedBy.get(heroId)?.score ?? 0)) claimedBy.set(heroId, { key: target.key, score });
+  }
+
+  for (const { target, slotMinConf, ranked } of slotRankings) {
+    const open = ranked.filter(([heroId]) => {
+      const claim = claimedBy.get(heroId);
+      return !claim || claim.key === target.key;
+    });
+    // Leave the slot empty (shown as "?") when no hero is clearly ahead of the runner-up
+    if (!isClearLead(open)) continue;
+    const bucket = !target.isAlly || target.isSelf ? primaryCandidates : allyCandidates;
+    for (const [heroId, score] of open) {
+      if (score >= slotMinConf) bucket.push({ targetKey: target.key, heroId, score });
     }
   }
 

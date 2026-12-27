@@ -975,3 +975,31 @@ test('detectSlotOverlayState does not call a burning LOW HP hero dead', () => {
   fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 5, 17, cx + 5, 24, 254, 67, 15);
   assert.equal(detectSlotOverlayState(strip, HUD_CANON_W, HUD_CANON_H, cx).isDead, true);
 });
+
+test('detectHudPresence tells pre-match lane icons apart from a wiped enemy team', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 90, 60, 40);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 278, 22, 314, 35, 212, 138, 16);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 326, 22, 362, 35, 78, 118, 196);
+  const badge = (cx: number) =>
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+
+  HUD_LEFT_CENTERS.slice(0, 2).forEach(badge);
+  assert.equal(detectHudPresence(strip).isPreMatch, true);
+
+  HUD_LEFT_CENTERS.forEach(badge);
+  const wiped = detectHudPresence(strip);
+  assert.equal(wiped.hudDetected, true);
+  assert.equal(wiped.isPreMatch, false);
+});
+
+test('a hero clearly seen in one slot does not blur a lookalike in another slot', () => {
+  const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const art = new Map(ids.map((id) => [id, makeSyntheticPortrait(id)]));
+  // Hero 7's portrait on screen is halfway between heroes 7 and 1
+  const blend = art.get(7)!.map((v, i) => (i % 4 === 3 ? v : Math.round(v * 0.5 + art.get(1)![i] * 0.5)));
+  const templates = ids.map((id) => buildHeroTemplateFromRgba(id, art.get(id)!, 56, 74));
+  const strip = makeShiftedHudStrip((id) => (id === 7 ? blend : art.get(id)!), ids, 1, 0, 0);
+  const scan = matchHudPortraits({ stripRgba: strip, templates });
+  assert.deepEqual(scan.enemyMatches.map((m) => m.heroId), [7, 8, 9, 10, 11, 12]);
+});
