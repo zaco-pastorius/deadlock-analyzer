@@ -12,6 +12,7 @@ import {
   detectHudPresence,
   detectSelfHeroSlotIndex,
   detectSlotOverlayState,
+  findAllySlotIndexInRoster,
   getAllEnemiesFromRoster,
   getLaneColorForPair,
   getLaneEnemiesFromRoster,
@@ -723,4 +724,84 @@ test('mergeScanIntoLockedRoster heals null and dead tentative slots without over
   assert.deepEqual(merged.roster.enemySlots, [13, 6, 16, 80, 19, 10]);
   assert.deepEqual(merged.roster.slotFromDead, [false, false, false, false, false, false]);
 });
+
+test('detectSelfHeroSlotIndex detects tall-hair self card (e.g. Shiv pompadour) via outer upper corners and ignores teammate killstreak flame', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 45, 55, 70);
+  for (const cx of HUD_LEFT_CENTERS) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+  }
+  for (const cx of HUD_RIGHT_CENTERS) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+  }
+
+  // Slot 2 (Shiv): Amber self-card behind portrait, with tall dark pompadour covering cx-12..cx in y=0..18
+  const shivCx = HUD_LEFT_CENTERS[2];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, shivCx - 18, 0, shivCx + 18, 40, 220, 155, 68);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, shivCx - 13, 0, shivCx + 2, 22, 32, 30, 34);
+
+  // Slot 3 (teammate on killstreak): Mint flame aura around top of slot 3
+  const ksCx = HUD_LEFT_CENTERS[3];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, ksCx - 17, 1, ksCx + 17, 20, 110, 238, 205);
+
+  const detected = detectSelfHeroSlotIndex(strip, HUD_CANON_W, HUD_CANON_H, 'amber');
+  assert.equal(detected.slotIndex, 2);
+  assert.equal(detected.highlightStyle, 'colored');
+
+  // When NO slot has a team-colored card and player (slot 0) is on a mint killstreak, Pass 1B still detects slot 0
+  const ksOnlyStrip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(ksOnlyStrip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 40, 48, 62);
+  const selfKsCx = HUD_LEFT_CENTERS[0];
+  fillRect(ksOnlyStrip, HUD_CANON_W, HUD_CANON_H, selfKsCx - 18, 0, selfKsCx + 18, 40, 115, 240, 208);
+  const ksDetected = detectSelfHeroSlotIndex(ksOnlyStrip, HUD_CANON_W, HUD_CANON_H, 'sapphire');
+  assert.equal(ksDetected.slotIndex, 0);
+  assert.equal(ksDetected.highlightStyle, 'colored');
+});
+
+test('matchHudPortraits populates allyMatches and findAllySlotIndexInRoster resolves manual self-hero lane accurately', () => {
+  const portraits = new Map<number, Uint8Array>();
+  const templates: HeroPortraitTemplate[] = [];
+  for (let id = 1; id <= 12; id++) {
+    const rgba = makeSyntheticPortrait(id);
+    portraits.set(id, rgba);
+    templates.push(buildHeroTemplateFromRgba(id, rgba, 56, 74));
+  }
+
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 38, 44, 58);
+  for (const cx of HUD_LEFT_CENTERS) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
+  }
+  for (const cx of HUD_RIGHT_CENTERS) {
+    fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
+  }
+
+  // Place 6 allies (IDs 1..6, no self-card highlight) and 6 enemies (IDs 7..12)
+  const allyIds = [1, 2, 3, 4, 5, 6];
+  const enemyIds = [7, 8, 9, 10, 11, 12];
+  allyIds.forEach((id, idx) => {
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(id)!, 56, 74, HUD_LEFT_CENTERS[idx], 4, 28, 37);
+  });
+  enemyIds.forEach((id, idx) => {
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(id)!, 56, 74, HUD_RIGHT_CENTERS[idx], 4, 28, 37);
+  });
+
+  const scan = matchHudPortraits({ stripRgba: strip, templates });
+  assert.equal(scan.selfSlotIndex, null);
+  assert.equal(scan.selfHeroId, null);
+  assert.deepEqual(scan.enemyHeroIds, enemyIds);
+  assert.deepEqual(
+    scan.allyMatches?.map((m) => m.heroId),
+    allyIds
+  );
+
+  // Locking roster stores allySlots so selecting ally hero ID 3 (slot 2 = Blue lane) resolves enemy slots 2 & 3 (IDs 9 & 10)
+  const roster = createLockedMatchRoster(scan);
+  assert.equal(findAllySlotIndexInRoster(roster, 3), 2);
+  assert.equal(findAllySlotIndexInRoster(roster, 99), null);
+  const bluePair = getLanePairIndex(findAllySlotIndexInRoster(roster, 3)!);
+  assert.equal(bluePair, 1);
+  assert.deepEqual(getLaneEnemiesFromRoster(roster, bluePair), [9, 10]);
+});
+
 

@@ -90,6 +90,7 @@ export interface HudScanResult {
   selfConfidence: number;
   enemyHeroIds: number[];
   enemyMatches: HudSlotMatch[];
+  allyMatches?: HudSlotMatch[];
   tabAnalysis: TabScoreboardAnalysis | null;
 }
 
@@ -328,59 +329,84 @@ export function detectSelfHeroSlotIndex(
   const y1 = Math.min(h, Math.round(8 * scaleY));
   const halfW = Math.max(4, Math.round(16 * scaleX));
 
-  let bestIdx = -1;
-  let bestScore = 0;
-  let secondScore = 0;
+  const scoreColoredPass = (mode: 'team' | 'killstreak'): SelfHeroSlotResult | null => {
+    const cornerY0 = Math.max(0, Math.round(1 * scaleY));
+    const cornerY1 = Math.min(h, Math.round(18 * scaleY));
+    const outerOffset = Math.max(6, Math.round(18 * scaleX));
+    const innerOffset = Math.max(3, Math.round(12 * scaleX));
 
-  // Pass 1: Colored banner (Amber / Sapphire / Killstreak Mint / Killstreak Gold)
-  HUD_LEFT_CENTERS.forEach((c, idx) => {
-    const cx = Math.round(c * scaleX);
-    const x0 = Math.max(0, cx - halfW);
-    const x1 = Math.min(w, cx + halfW);
-    let leftHit = 0;
-    let leftTotal = 0;
-    let rightHit = 0;
-    let rightTotal = 0;
-    for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x++) {
-        const p = (y * w + x) * 4;
-        const r = stripRgba[p];
-        const g = stripRgba[p + 1];
-        const b = stripRgba[p + 2];
-        const isTeamHighlight =
-          leftTeam === 'amber'
-            ? r > 175 && g > 75 && g < 225 && b < 130 && r - b > 65
-            : b > 170 && g > 95 && g < 240 && r < 150 && b - r > 55;
-        const isHighlight =
-          isTeamHighlight || isKillstreakMintPixel(r, g, b) || isKillstreakGoldPixel(r, g, b);
-        if (x < cx) {
-          if (isHighlight) leftHit += 1;
-          leftTotal += 1;
-        } else {
-          if (isHighlight) rightHit += 1;
-          rightTotal += 1;
+    const ratioBox = (
+      bx0: number,
+      bx1: number,
+      by0: number,
+      by1: number
+    ): number => {
+      const ix0 = Math.max(0, bx0);
+      const ix1 = Math.min(w, bx1);
+      const iy0 = Math.max(0, by0);
+      const iy1 = Math.min(h, by1);
+      let hit = 0;
+      let total = 0;
+      for (let y = iy0; y < iy1; y++) {
+        for (let x = ix0; x < ix1; x++) {
+          const p = (y * w + x) * 4;
+          const r = stripRgba[p];
+          const g = stripRgba[p + 1];
+          const b = stripRgba[p + 2];
+          const matched =
+            mode === 'team'
+              ? leftTeam === 'amber'
+                ? r > 175 && g > 75 && g < 225 && b < 130 && r - b > 65
+                : b > 170 && g > 95 && g < 240 && r < 150 && b - r > 55
+              : isKillstreakMintPixel(r, g, b) || isKillstreakGoldPixel(r, g, b);
+          if (matched) hit += 1;
+          total += 1;
         }
       }
-    }
-    const leftRatio = leftTotal > 0 ? leftHit / leftTotal : 0;
-    const rightRatio = rightTotal > 0 ? rightHit / rightTotal : 0;
-    const total = leftTotal + rightTotal;
-    const ratio =
-      total > 0 && Math.min(leftRatio, rightRatio) >= 0.15
-        ? (leftHit + rightHit) / total
-        : 0;
-    if (ratio > bestScore) {
-      secondScore = bestScore;
-      bestScore = ratio;
-      bestIdx = idx;
-    } else if (ratio > secondScore) {
-      secondScore = ratio;
-    }
-  });
+      return total > 0 ? hit / total : 0;
+    };
 
-  if (bestIdx >= 0 && bestScore >= 0.2 && bestScore >= secondScore * 2.0 + 0.08) {
-    return { slotIndex: bestIdx, score: bestScore, secondScore, highlightStyle: 'colored' };
-  }
+    let bestIdx = -1;
+    let bestScore = 0;
+    let secondScore = 0;
+
+    HUD_LEFT_CENTERS.forEach((c, idx) => {
+      const cx = Math.round(c * scaleX);
+      const topLeft = ratioBox(cx - halfW, cx, y0, y1);
+      const topRight = ratioBox(cx, cx + halfW, y0, y1);
+      // Outer upper corners stay visible even when tall hair/hats (e.g. Shiv pompadour) cover the center-top
+      const cornerLeft = ratioBox(cx - outerOffset, cx - innerOffset, cornerY0, cornerY1);
+      const cornerRight = ratioBox(cx + innerOffset, cx + outerOffset, cornerY0, cornerY1);
+      const leftScore = Math.max(topLeft, cornerLeft);
+      const rightScore = Math.max(topRight, cornerRight);
+      const ratio =
+        Math.min(leftScore, rightScore) >= 0.15 ? (leftScore + rightScore) / 2 : 0;
+
+      if (ratio > bestScore) {
+        secondScore = bestScore;
+        bestScore = ratio;
+        bestIdx = idx;
+      } else if (ratio > secondScore) {
+        secondScore = ratio;
+      }
+    });
+
+    if (bestIdx >= 0 && bestScore >= 0.2 && bestScore >= secondScore * 1.8 + 0.08) {
+      return { slotIndex: bestIdx, score: bestScore, secondScore, highlightStyle: 'colored' };
+    }
+    return null;
+  };
+
+  // Pass 1A: Pure team-colored self card (Amber / Sapphire) so teammate killstreak flames never beat self card
+  const teamPass = scoreColoredPass('team');
+  if (teamPass) return teamPass;
+
+  // Pass 1B: Killstreak-tinted self card (Mint / Gold) when player themselves is on a killstreak
+  const killstreakPass = scoreColoredPass('killstreak');
+  if (killstreakPass) return killstreakPass;
+
+  const bestScore = 0;
+  const secondScore = 0;
 
   // Pass 2a: Dark / Black translucent rectangular self-card (4-corner symmetric darkening)
   const avgLum = (rx0: number, rx1: number, ry0: number, ry1: number): number => {
@@ -1258,9 +1284,10 @@ export function matchHudPortraits(params: {
   const scaleY = resolveTopBarScaleY(height);
   const shiftsX = [-2, 0, 2];
 
-  // Collect slots to assign uniquely: 0..5 = enemy slots, 6 = optional self slot
+  // Collect slots to assign: 0..5 = enemy slots, 6..11 = ally slots
   interface SlotTarget {
     key: number;
+    isAlly: boolean;
     isSelf: boolean;
     slotIndex: number;
     centerX: number;
@@ -1268,24 +1295,26 @@ export function matchHudPortraits(params: {
   }
   const targets: SlotTarget[] = HUD_RIGHT_CENTERS.map((cx, slotIndex) => ({
     key: slotIndex,
+    isAlly: false,
     isSelf: false,
     slotIndex,
     centerX: cx,
     overlay: detectSlotOverlayState(stripRgba, width, height, cx),
   }));
-  if (selfDetect.slotIndex !== null) {
-    const selfCx = HUD_LEFT_CENTERS[selfDetect.slotIndex];
+  HUD_LEFT_CENTERS.forEach((cx, slotIndex) => {
     targets.push({
-      key: 6,
-      isSelf: true,
-      slotIndex: selfDetect.slotIndex,
-      centerX: selfCx,
-      overlay: detectSlotOverlayState(stripRgba, width, height, selfCx),
+      key: 6 + slotIndex,
+      isAlly: true,
+      isSelf: selfDetect.slotIndex === slotIndex,
+      slotIndex,
+      centerX: cx,
+      overlay: detectSlotOverlayState(stripRgba, width, height, cx),
     });
-  }
+  });
 
   // Evaluate best shifted score per (slot, template), caching resampled patches per shift
-  const candidates: { targetKey: number; heroId: number; score: number }[] = [];
+  const primaryCandidates: { targetKey: number; heroId: number; score: number }[] = [];
+  const allyCandidates: { targetKey: number; heroId: number; score: number }[] = [];
 
   for (const target of targets) {
     const baseCropW = 28 * scaleX;
@@ -1345,19 +1374,27 @@ export function matchHudPortraits(params: {
       bestByHero.set(tpl.heroId, bestScore);
     }
 
+    const isPrimary = !target.isAlly || target.isSelf;
+    const bucket = isPrimary ? primaryCandidates : allyCandidates;
     for (const [heroId, score] of bestByHero.entries()) {
       if (score >= slotMinConf) {
-        candidates.push({ targetKey: target.key, heroId, score });
+        bucket.push({ targetKey: target.key, heroId, score });
       }
     }
   }
 
-  // Unique greedy maximum-weight assignment (no duplicate hero IDs across the 7 slots)
-  candidates.sort((a, b) => b.score - a.score);
+  // Unique greedy assignment: enemies + detected self slot first, then remaining ally slots
+  primaryCandidates.sort((a, b) => b.score - a.score);
+  allyCandidates.sort((a, b) => b.score - a.score);
   const assignedTarget = new Map<number, { heroId: number; score: number }>();
   const usedHeroes = new Set<number>();
 
-  for (const c of candidates) {
+  for (const c of primaryCandidates) {
+    if (assignedTarget.has(c.targetKey) || usedHeroes.has(c.heroId)) continue;
+    assignedTarget.set(c.targetKey, { heroId: c.heroId, score: c.score });
+    usedHeroes.add(c.heroId);
+  }
+  for (const c of allyCandidates) {
     if (assignedTarget.has(c.targetKey) || usedHeroes.has(c.heroId)) continue;
     assignedTarget.set(c.targetKey, { heroId: c.heroId, score: c.score });
     usedHeroes.add(c.heroId);
@@ -1374,11 +1411,23 @@ export function matchHudPortraits(params: {
     };
   });
 
+  const allyMatches: HudSlotMatch[] = HUD_LEFT_CENTERS.map((_, slotIndex) => {
+    const match = assignedTarget.get(6 + slotIndex);
+    const slotOverlay = targets[6 + slotIndex]?.overlay;
+    return {
+      slotIndex,
+      heroId: match ? match.heroId : null,
+      confidence: match ? Number(match.score.toFixed(3)) : 0,
+      isDead: slotOverlay?.isDead ?? false,
+    };
+  });
+
   const enemyHeroIds = enemyMatches
     .map((m) => m.heroId)
     .filter((id): id is number => id !== null);
 
-  const selfMatch = assignedTarget.get(6);
+  const selfMatch =
+    selfDetect.slotIndex !== null ? assignedTarget.get(6 + selfDetect.slotIndex) : undefined;
   const tab = analyzeTabScoreboard(
     stripRgba,
     width,
@@ -1395,6 +1444,7 @@ export function matchHudPortraits(params: {
     selfConfidence: selfMatch ? Number(selfMatch.score.toFixed(3)) : 0,
     enemyHeroIds,
     enemyMatches,
+    allyMatches,
     tabAnalysis: tab.tabOpen ? tab : null,
   };
 }
@@ -1404,6 +1454,8 @@ export type LaneColorKey = 'yellow' | 'blue' | 'green';
 export interface LockedMatchRoster {
   /** Enemy hero IDs indexed by top-HUD right slot (0..5). */
   enemySlots: (number | null)[];
+  /** Ally hero IDs indexed by top-HUD left slot (0..5), used to infer self lane when picked manually. */
+  allySlots?: (number | null)[];
   /** Per-slot match confidence (0..1) when that slot was locked. */
   slotConfidences?: number[];
   /** True when a slot was matched while the hero was dead (eligible for live upgrade later). */
@@ -1412,6 +1464,15 @@ export interface LockedMatchRoster {
   selfSlotIndex: number | null;
   leftTeam: 'amber' | 'sapphire';
   lockedAt: number;
+}
+
+export function findAllySlotIndexInRoster(
+  roster: LockedMatchRoster | null | undefined,
+  heroId: number | null | undefined
+): number | null {
+  if (!roster?.allySlots || !heroId || heroId <= 0) return null;
+  const idx = roster.allySlots.findIndex((id) => id === heroId);
+  return idx >= 0 && idx < 6 ? idx : null;
 }
 
 export function getLanePairIndex(slotIndex: number): 0 | 1 | 2 {
@@ -1474,6 +1535,7 @@ export function createLockedMatchRoster(
   now = Date.now()
 ): LockedMatchRoster {
   const enemySlots: (number | null)[] = Array(6).fill(null);
+  const allySlots: (number | null)[] = Array(6).fill(null);
   const slotConfidences: number[] = Array(6).fill(0);
   const slotFromDead: boolean[] = Array(6).fill(false);
   for (const m of scan.enemyMatches) {
@@ -1483,8 +1545,19 @@ export function createLockedMatchRoster(
       slotFromDead[m.slotIndex] = Boolean(m.isDead);
     }
   }
+  if (scan.allyMatches) {
+    for (const m of scan.allyMatches) {
+      if (m.slotIndex >= 0 && m.slotIndex < 6) {
+        allySlots[m.slotIndex] = m.heroId;
+      }
+    }
+  }
+  if (scan.selfSlotIndex !== null && scan.selfSlotIndex >= 0 && scan.selfSlotIndex < 6 && scan.selfHeroId !== null) {
+    allySlots[scan.selfSlotIndex] = scan.selfHeroId;
+  }
   return {
     enemySlots,
+    allySlots,
     slotConfidences,
     slotFromDead,
     selfHeroId: scan.selfHeroId,
@@ -1552,12 +1625,25 @@ export function mergeScanIntoLockedRoster(
   scan: HudScanResult
 ): { roster: LockedMatchRoster; healedCount: number; selfUpdated: boolean } {
   const nextSlots: (number | null)[] = [...roster.enemySlots];
+  const nextAllySlots: (number | null)[] = roster.allySlots
+    ? [...roster.allySlots]
+    : Array(6).fill(null);
   const nextConfs: number[] = roster.slotConfidences
     ? [...roster.slotConfidences]
     : Array(6).fill(0.75);
   const nextFromDead: boolean[] = roster.slotFromDead
     ? [...roster.slotFromDead]
     : Array(6).fill(false);
+
+  let allyUpdated = false;
+  if (scan.allyMatches) {
+    for (const m of scan.allyMatches) {
+      if (m.slotIndex >= 0 && m.slotIndex < 6 && m.heroId !== null && nextAllySlots[m.slotIndex] === null) {
+        nextAllySlots[m.slotIndex] = m.heroId;
+        allyUpdated = true;
+      }
+    }
+  }
 
   let nextSelfHeroId = roster.selfHeroId;
   let nextSelfSlotIndex = roster.selfSlotIndex;
@@ -1566,6 +1652,20 @@ export function mergeScanIntoLockedRoster(
     nextSelfHeroId = scan.selfHeroId;
     nextSelfSlotIndex = scan.selfSlotIndex ?? nextSelfSlotIndex;
     selfUpdated = true;
+  } else if (nextSelfSlotIndex === null && scan.selfSlotIndex !== null && (nextSelfHeroId === null || nextSelfHeroId === scan.selfHeroId)) {
+    nextSelfSlotIndex = scan.selfSlotIndex;
+    selfUpdated = true;
+  }
+  if (nextSelfSlotIndex === null && nextSelfHeroId !== null) {
+    const inferredIdx = nextAllySlots.findIndex((id) => id === nextSelfHeroId);
+    if (inferredIdx >= 0) {
+      nextSelfSlotIndex = inferredIdx;
+      selfUpdated = true;
+    }
+  }
+  if (nextSelfSlotIndex !== null && nextSelfSlotIndex >= 0 && nextSelfSlotIndex < 6 && nextSelfHeroId !== null && nextAllySlots[nextSelfSlotIndex] === null) {
+    nextAllySlots[nextSelfSlotIndex] = nextSelfHeroId;
+    allyUpdated = true;
   }
 
   // Confirmed alive heroes must never be duplicated into another slot
@@ -1616,7 +1716,7 @@ export function mergeScanIntoLockedRoster(
     }
   }
 
-  if (healedCount === 0 && !selfUpdated) {
+  if (healedCount === 0 && !selfUpdated && !allyUpdated) {
     return { roster, healedCount: 0, selfUpdated: false };
   }
 
@@ -1624,6 +1724,7 @@ export function mergeScanIntoLockedRoster(
     roster: {
       ...roster,
       enemySlots: nextSlots,
+      allySlots: nextAllySlots,
       slotConfidences: nextConfs,
       slotFromDead: nextFromDead,
       selfHeroId: nextSelfHeroId,

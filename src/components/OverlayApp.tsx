@@ -70,6 +70,7 @@ import {
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
+  findAllySlotIndexInRoster,
   getAllEnemiesFromRoster,
   getLaneColorForPair,
   getLaneEnemiesFromRoster,
@@ -580,16 +581,20 @@ export default function OverlayApp() {
     [focusedEnemyIds, selectedEnemyIds]
   );
 
-  const activeLanePair: 0 | 1 | 2 = useMemo(() => {
+  const activeLanePair: 0 | 1 | 2 | null = useMemo(() => {
     if (lanePairOverride !== null) return lanePairOverride;
     if (lockedRoster?.selfSlotIndex !== null && lockedRoster?.selfSlotIndex !== undefined) {
       return getLanePairIndex(lockedRoster.selfSlotIndex);
     }
-    return 0;
-  }, [lanePairOverride, lockedRoster?.selfSlotIndex]);
+    const inferredSlot = findAllySlotIndexInRoster(lockedRoster, selfHeroId);
+    if (inferredSlot !== null) {
+      return getLanePairIndex(inferredSlot);
+    }
+    return null;
+  }, [lanePairOverride, lockedRoster, selfHeroId]);
 
   const laneEnemyIdSet = useMemo(() => {
-    if (!lockedRoster) return new Set<number>();
+    if (!lockedRoster || activeLanePair === null) return new Set<number>();
     return new Set(getLaneEnemiesFromRoster(lockedRoster, activeLanePair));
   }, [lockedRoster, activeLanePair]);
 
@@ -840,16 +845,32 @@ export default function OverlayApp() {
 
       const isNewMatchSwitch = Boolean(lockedRoster);
       const nextRoster = createLockedMatchRoster(result);
+      let resolvedSelfId = result.selfHeroId;
+
+      if (resolvedSelfId !== null) {
+        setSelfHeroTouched(true);
+        setSelfHeroId(resolvedSelfId);
+      } else {
+        const inferredSlot = findAllySlotIndexInRoster(nextRoster, selfHeroId);
+        const allyDetectedCount = (nextRoster.allySlots ?? []).filter(
+          (id): id is number => id !== null && id > 0
+        ).length;
+        if (selfHeroId !== null && inferredSlot !== null) {
+          resolvedSelfId = selfHeroId;
+          nextRoster.selfHeroId = selfHeroId;
+          nextRoster.selfSlotIndex = inferredSlot;
+        } else if (
+          isNewMatchSwitch ||
+          allyDetectedCount >= 3 ||
+          (selfHeroId !== null && result.enemyHeroIds.includes(selfHeroId))
+        ) {
+          // Clear stale previous-match self hero so we never carry over e.g. last game's Wraith
+          setSelfHeroId(null);
+        }
+      }
+
       setLockedRoster(nextRoster);
       setLanePairOverride(null);
-
-      if (result.selfHeroId !== null) {
-        setSelfHeroTouched(true);
-        setSelfHeroId(result.selfHeroId);
-      } else if (result.enemyHeroIds.length > 0) {
-        // Never keep a stale self hero if that hero is now on the enemy team
-        setSelfHeroId((prev) => (prev !== null && result.enemyHeroIds.includes(prev) ? null : prev));
-      }
 
       const useLane = enemyMode === 'lane' && nextRoster.selfSlotIndex !== null;
       const nextEnemies = useLane
@@ -901,7 +922,7 @@ export default function OverlayApp() {
         setScanStatus({
           kind: 'ok',
           text:
-            result.selfHeroId !== null
+            resolvedSelfId !== null
               ? tx(
                   `${prefixJa}開始前HUDから敵${enemyCount}人＋自キャラを構成固定！`,
                   `${prefixEn}Pre-match roster locked (${enemyCount} enemies + your hero)`
@@ -911,7 +932,7 @@ export default function OverlayApp() {
                   `${prefixEn}Pre-match roster locked (${enemyCount} enemies)`
                 ),
         });
-      } else if (result.selfHeroId !== null) {
+      } else if (resolvedSelfId !== null) {
         setScanStatus({
           kind: 'ok',
           text: tx(
@@ -929,7 +950,7 @@ export default function OverlayApp() {
         });
       }
     },
-    [enemyMode, ensureTemplatesLoaded, lanePairOverride, lockedRoster, tx]
+    [enemyMode, ensureTemplatesLoaded, lanePairOverride, lockedRoster, selfHeroId, tx]
   );
 
   const analyzeImageBlob = useCallback(
@@ -1134,7 +1155,7 @@ export default function OverlayApp() {
       setFocusedEnemyIds([]);
       if (lockedRoster) {
         if (mode === 'lane') {
-          setSelectedEnemyIds(getLaneEnemiesFromRoster(lockedRoster, lanePairOverride));
+          setSelectedEnemyIds(getLaneEnemiesFromRoster(lockedRoster, activeLanePair));
         } else {
           setSelectedEnemyIds(getAllEnemiesFromRoster(lockedRoster));
         }
@@ -1142,7 +1163,7 @@ export default function OverlayApp() {
         setSelectedEnemyIds((prev) => prev.slice(0, 2));
       }
     },
-    [lanePairOverride, lockedRoster]
+    [activeLanePair, lockedRoster]
   );
 
   const handleSelectLanePair = useCallback(
@@ -1925,7 +1946,24 @@ export default function OverlayApp() {
                   setSelfHeroTouched(true);
                   setSelfHeroId(nextId);
                   if (lockedRoster) {
-                    setLockedRoster({ ...lockedRoster, selfHeroId: nextId });
+                    const inferredSlot = findAllySlotIndexInRoster(lockedRoster, nextId);
+                    const updatedRoster: LockedMatchRoster = {
+                      ...lockedRoster,
+                      selfHeroId: nextId,
+                      selfSlotIndex:
+                        nextId === null
+                          ? null
+                          : inferredSlot !== null
+                            ? inferredSlot
+                            : lockedRoster.selfSlotIndex,
+                    };
+                    setLockedRoster(updatedRoster);
+                    if (inferredSlot !== null) {
+                      setLanePairOverride(null);
+                      if (enemyMode === 'lane') {
+                        setSelectedEnemyIds(getLaneEnemiesFromRoster(updatedRoster));
+                      }
+                    }
                   }
                 }}
                 className="flex-1 min-w-0 bg-dl-card border border-dl-border rounded px-1.5 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-dl-amber"
