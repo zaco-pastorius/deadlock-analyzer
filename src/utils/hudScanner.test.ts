@@ -454,3 +454,92 @@ test('locked match roster maps lane pairs/colors, resists mid-game mis-IDs, dete
   };
   assert.equal(isSameMatchAsRoster(roster, newMatch), false);
 });
+
+test('detects black/dark translucent self-hero card with +10px vertical shift and ignores one-sided warm glow', () => {
+  const heroIds = [1, 2, 85, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const portraits = new Map<number, Uint8Array>();
+  const templates: HeroPortraitTemplate[] = [];
+  for (const id of heroIds) {
+    const rgba = makeSyntheticPortrait(id);
+    portraits.set(id, rgba);
+    templates.push(buildHeroTemplateFromRgba(id, rgba, 56, 74));
+  }
+
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  // Bright warm Hideout background
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 155, 105, 65);
+  // Pre-match center team bars (Amber left, Sapphire right)
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 278, 22, 314, 35, 212, 138, 16);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 326, 22, 362, 35, 78, 118, 196);
+
+  const allies = [1, 2, 85, 4, 5, 6];
+  const enemies = [7, 8, 9, 10, 11, 12];
+
+  allies.forEach((heroId, idx) => {
+    const cx = HUD_LEFT_CENTERS[idx];
+    if (idx === 2) {
+      // Dark translucent rectangular banner behind Solomon (L2)
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 17, 0, cx + 17, 48, 80, 52, 30);
+      // Dropped portrait shifted down by +10px (y=14 instead of y=4)
+      compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 14, 28, 37);
+    } else {
+      if (idx === 4) {
+        // One-sided warm orange glow/flame on L4 (simulating Infernus flame/wall)
+        fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 2, 2, cx + 16, 8, 225, 145, 40);
+      }
+      compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+    }
+  });
+
+  enemies.forEach((heroId, idx) => {
+    const cx = HUD_RIGHT_CENTERS[idx];
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+  });
+
+  const selfDetect = detectSelfHeroSlotIndex(strip, HUD_CANON_W, HUD_CANON_H, 'amber');
+  assert.equal(selfDetect.slotIndex, 2);
+  assert.equal(selfDetect.highlightStyle, 'dark');
+
+  const res = matchHudPortraits({ stripRgba: strip, templates });
+  assert.equal(res.hudDetected, true);
+  assert.equal(res.isPreMatch, true);
+  assert.equal(res.leftTeam, 'amber');
+  assert.equal(res.selfSlotIndex, 2);
+  assert.equal(res.selfHeroId, 85);
+  assert.deepEqual(res.enemyHeroIds, enemies);
+});
+
+test('detects dark self-card over pitch-black background using unique bright green soul counter', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 12, 12, 12);
+  const cx = HUD_LEFT_CENTERS[2];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 4, 83, cx + 4, 91, 38, 255, 176);
+
+  const selfDetect = detectSelfHeroSlotIndex(strip, HUD_CANON_W, HUD_CANON_H, 'amber');
+  assert.equal(selfDetect.slotIndex, 2);
+  assert.equal(selfDetect.highlightStyle, 'dark');
+
+  // Legacy 60px-tall strip should not trigger Pass 2b out of bounds
+  const shortStrip = new Uint8Array(HUD_CANON_W * 60 * 4);
+  fillRect(shortStrip, HUD_CANON_W, 60, 0, 0, HUD_CANON_W, 60, 12, 12, 12);
+  const shortDetect = detectSelfHeroSlotIndex(shortStrip, HUD_CANON_W, 60, 'amber');
+  assert.equal(shortDetect.slotIndex, null);
+  assert.equal(shortDetect.highlightStyle, 'none');
+});
+
+test('rejects one-sided dark wall and one-sided warm glow as self-hero highlight', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 150, 110, 75);
+
+  // One-sided dark wall covering only left corners of L1
+  const l1 = HUD_LEFT_CENTERS[1];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, l1 - 16, 0, l1 - 6, 44, 30, 25, 22);
+
+  // One-sided warm orange glow on only right half of L4
+  const l4 = HUD_LEFT_CENTERS[4];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, l4 + 1, 2, l4 + 16, 8, 230, 140, 30);
+
+  const selfDetect = detectSelfHeroSlotIndex(strip, HUD_CANON_W, HUD_CANON_H, 'amber');
+  assert.equal(selfDetect.slotIndex, null);
+  assert.equal(selfDetect.highlightStyle, 'none');
+});

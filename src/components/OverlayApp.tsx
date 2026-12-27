@@ -720,6 +720,9 @@ export default function OverlayApp() {
       if (result.selfHeroId !== null) {
         setSelfHeroTouched(true);
         setSelfHeroId(result.selfHeroId);
+      } else if (result.enemyHeroIds.length > 0) {
+        // Never keep a stale self hero if that hero is now on the enemy team
+        setSelfHeroId((prev) => (prev !== null && result.enemyHeroIds.includes(prev) ? null : prev));
       }
 
       const useLane = enemyMode === 'lane' && nextRoster.selfSlotIndex !== null;

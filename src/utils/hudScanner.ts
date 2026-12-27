@@ -46,6 +46,7 @@ export interface SelfHeroSlotResult {
   slotIndex: number | null;
   score: number;
   secondScore: number;
+  highlightStyle: 'colored' | 'dark' | 'none';
 }
 
 export interface HeroPortraitTemplate {
@@ -315,12 +316,15 @@ export function detectSelfHeroSlotIndex(
   let bestScore = 0;
   let secondScore = 0;
 
+  // Pass 1: Colored banner (Amber / Sapphire / Killstreak Mint / Killstreak Gold)
   HUD_LEFT_CENTERS.forEach((c, idx) => {
     const cx = Math.round(c * scaleX);
     const x0 = Math.max(0, cx - halfW);
     const x1 = Math.min(w, cx + halfW);
-    let hit = 0;
-    let total = 0;
+    let leftHit = 0;
+    let leftTotal = 0;
+    let rightHit = 0;
+    let rightTotal = 0;
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         const p = (y * w + x) * 4;
@@ -333,11 +337,22 @@ export function detectSelfHeroSlotIndex(
             : b > 170 && g > 95 && g < 240 && r < 150 && b - r > 55;
         const isHighlight =
           isTeamHighlight || isKillstreakMintPixel(r, g, b) || isKillstreakGoldPixel(r, g, b);
-        if (isHighlight) hit += 1;
-        total += 1;
+        if (x < cx) {
+          if (isHighlight) leftHit += 1;
+          leftTotal += 1;
+        } else {
+          if (isHighlight) rightHit += 1;
+          rightTotal += 1;
+        }
       }
     }
-    const ratio = total > 0 ? hit / total : 0;
+    const leftRatio = leftTotal > 0 ? leftHit / leftTotal : 0;
+    const rightRatio = rightTotal > 0 ? rightHit / rightTotal : 0;
+    const total = leftTotal + rightTotal;
+    const ratio =
+      total > 0 && Math.min(leftRatio, rightRatio) >= 0.15
+        ? (leftHit + rightHit) / total
+        : 0;
     if (ratio > bestScore) {
       secondScore = bestScore;
       bestScore = ratio;
@@ -348,9 +363,121 @@ export function detectSelfHeroSlotIndex(
   });
 
   if (bestIdx >= 0 && bestScore >= 0.2 && bestScore >= secondScore * 2.0 + 0.08) {
-    return { slotIndex: bestIdx, score: bestScore, secondScore };
+    return { slotIndex: bestIdx, score: bestScore, secondScore, highlightStyle: 'colored' };
   }
-  return { slotIndex: null, score: bestScore, secondScore };
+
+  // Pass 2a: Dark / Black translucent rectangular self-card (4-corner symmetric darkening)
+  const avgLum = (rx0: number, rx1: number, ry0: number, ry1: number): number => {
+    const ix0 = Math.max(0, Math.round(rx0));
+    const ix1 = Math.min(w, Math.round(rx1));
+    const iy0 = Math.max(0, Math.round(ry0));
+    const iy1 = Math.min(h, Math.round(ry1));
+    let sum = 0;
+    let count = 0;
+    for (let y = iy0; y < iy1; y++) {
+      for (let x = ix0; x < ix1; x++) {
+        const p = (y * w + x) * 4;
+        sum += 0.299 * stripRgba[p] + 0.587 * stripRgba[p + 1] + 0.114 * stripRgba[p + 2];
+        count += 1;
+      }
+    }
+    return count > 0 ? sum / count : 0;
+  };
+
+  const topMeans: number[] = [];
+  let bestDarkIdx = -1;
+  let bestDarkScore = 0;
+  let secondDarkScore = 0;
+
+  HUD_LEFT_CENTERS.forEach((c, idx) => {
+    const cx = Math.round(c * scaleX);
+    const tlIn = avgLum(cx - 16 * scaleX, cx - 12 * scaleX, 1 * scaleY, 7 * scaleY);
+    const tlOut = avgLum(cx - 21 * scaleX, cx - 18 * scaleX, 1 * scaleY, 7 * scaleY);
+    const trIn = avgLum(cx + 13 * scaleX, cx + 17 * scaleX, 1 * scaleY, 7 * scaleY);
+    const trOut = avgLum(cx + 19 * scaleX, cx + 22 * scaleX, 1 * scaleY, 7 * scaleY);
+    const blIn = avgLum(cx - 16 * scaleX, cx - 12 * scaleX, 37 * scaleY, 42 * scaleY);
+    const blOut = avgLum(cx - 21 * scaleX, cx - 18 * scaleX, 37 * scaleY, 42 * scaleY);
+    const brIn = avgLum(cx + 13 * scaleX, cx + 17 * scaleX, 37 * scaleY, 42 * scaleY);
+    const brOut = avgLum(cx + 19 * scaleX, cx + 22 * scaleX, 37 * scaleY, 42 * scaleY);
+
+    const dTL = (tlOut - tlIn) / Math.max(30, tlOut);
+    const dTR = (trOut - trIn) / Math.max(30, trOut);
+    const dBL = (blOut - blIn) / Math.max(30, blOut);
+    const dBR = (brOut - brIn) / Math.max(30, brOut);
+    const minDrop = Math.min(dTL, dTR, dBL, dBR);
+    const avgDrop = (dTL + dTR + dBL + dBR) / 4;
+    const topMean = avgLum(cx - 15 * scaleX, cx + 16 * scaleX, 1 * scaleY, 7 * scaleY);
+    topMeans.push(topMean);
+
+    const darkScore = minDrop >= 0.12 && avgDrop >= 0.2 && topMean < 105 ? avgDrop : 0;
+    if (darkScore > bestDarkScore) {
+      secondDarkScore = bestDarkScore;
+      bestDarkScore = darkScore;
+      bestDarkIdx = idx;
+    } else if (darkScore > secondDarkScore) {
+      secondDarkScore = darkScore;
+    }
+  });
+
+  if (bestDarkIdx >= 0 && bestDarkScore >= 0.2 && bestDarkScore >= secondDarkScore * 1.8 + 0.08) {
+    return {
+      slotIndex: bestDarkIdx,
+      score: bestDarkScore,
+      secondScore: secondDarkScore,
+      highlightStyle: 'dark',
+    };
+  }
+
+  // Pass 2b: Pitch-black background fallback (unique bright soul-green counter below dropped card)
+  if (h >= 120) {
+    const gy0 = Math.max(0, Math.round(80 * scaleY));
+    const gy1 = Math.min(h, Math.round(94 * scaleY));
+    let bestGreenIdx = -1;
+    let bestGreenScore = 0;
+    let secondGreenScore = 0;
+
+    HUD_LEFT_CENTERS.forEach((c, idx) => {
+      if (topMeans[idx] >= 110) return;
+      const cx = Math.round(c * scaleX);
+      const gx0 = Math.max(0, Math.round(cx - 8 * scaleX));
+      const gx1 = Math.min(w, Math.round(cx + 9 * scaleX));
+      let greenHits = 0;
+      let total = 0;
+      for (let y = gy0; y < gy1; y++) {
+        for (let x = gx0; x < gx1; x++) {
+          const p = (y * w + x) * 4;
+          const r = stripRgba[p];
+          const g = stripRgba[p + 1];
+          const b = stripRgba[p + 2];
+          if (g > 165 && g - r > 60 && g - b > 15) greenHits += 1;
+          total += 1;
+        }
+      }
+      const greenRatio = total > 0 ? greenHits / total : 0;
+      if (greenRatio > bestGreenScore) {
+        secondGreenScore = bestGreenScore;
+        bestGreenScore = greenRatio;
+        bestGreenIdx = idx;
+      } else if (greenRatio > secondGreenScore) {
+        secondGreenScore = greenRatio;
+      }
+    });
+
+    if (
+      bestGreenIdx >= 0 &&
+      bestGreenScore >= 0.05 &&
+      bestGreenScore >= secondGreenScore * 2.5 + 0.03
+    ) {
+      return {
+        slotIndex: bestGreenIdx,
+        score: bestGreenScore,
+        secondScore: secondGreenScore,
+        highlightStyle: 'dark',
+      };
+    }
+  }
+
+  return { slotIndex: null, score: bestScore, secondScore, highlightStyle: 'none' };
 }
 
 function computeNormalizedFeatures(
@@ -870,7 +997,7 @@ export function matchHudPortraits(params: {
 
   const scaleX = width / HUD_CANON_W;
   const scaleY = resolveTopBarScaleY(height);
-  const shifts = [-2, 0, 2];
+  const shiftsX = [-2, 0, 2];
 
   // Collect slots to assign uniquely: 0..5 = enemy slots, 6 = optional self slot
   interface SlotTarget {
@@ -902,13 +1029,17 @@ export function matchHudPortraits(params: {
     const baseCropH = 37 * scaleY;
     const baseCropX = target.centerX * scaleX - baseCropW / 2;
     const baseCropY = 4 * scaleY;
+    const shiftsY =
+      target.isSelf && selfDetect.highlightStyle === 'dark'
+        ? [-2, 0, 2, 6, 8, 10, 12]
+        : [-2, 0, 2];
 
     const bestByHero = new Map<number, number>();
 
     for (const tpl of templates) {
       let bestScore = -1;
-      for (const dy of shifts) {
-        for (const dx of shifts) {
+      for (const dy of shiftsY) {
+        for (const dx of shiftsX) {
           const patch = resampleRgbaRegion(
             stripRgba,
             width,
