@@ -1235,8 +1235,11 @@ const TAB_ITEM_PITCH = 16.2;
 const TAB_ITEM_ROWS = 6;
 /** Right edges of the two item tiles relative to the column center. */
 const TAB_ITEM_RIGHT_EDGES = [-1.4, 14.8];
-/** Average bar fill (sum of the three bars) from which most enemies can afford 6,400-soul items. */
-const LATE_STAGE_INVESTMENT = 1.1;
+/**
+ * Average bar fill (sum of the three bars) that counts as late game. Real scoreboards read 0.60 at
+ * 11:05 (about 9k souls each, mid game) and 0.84 at 14:32 (about 12.5k each, late game).
+ */
+const LATE_STAGE_INVESTMENT = 0.72;
 
 /** Category of the colored corner that every item tile has at its top right. */
 function classifyItemCorner(r: number, g: number, b: number): ItemCategory | null {
