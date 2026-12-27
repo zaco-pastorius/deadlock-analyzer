@@ -44,15 +44,43 @@ interface MockDownloadRow {
   vid: string;
 }
 
+interface MockAnnouncementRow {
+  id: number;
+  slug: string;
+  category: string;
+  title_ja: string;
+  title_en: string;
+  body_ja: string;
+  body_en: string;
+  link_url: string;
+  link_label_ja: string;
+  link_label_en: string;
+  pinned: number;
+  published: number;
+  target: string;
+  expires_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
 function fakeEnv(
   withDb = true,
   htmlAsset = false,
   fetchGithub?: typeof fetch
-): { env: Env; rows: unknown[][]; awardRows: MockRequestRow[]; downloadRows: MockDownloadRow[] } {
+): {
+  env: Env;
+  rows: unknown[][];
+  awardRows: MockRequestRow[];
+  downloadRows: MockDownloadRow[];
+  announcementRows: MockAnnouncementRow[];
+} {
   const rows: unknown[][] = [];
   const awardRows: MockRequestRow[] = [];
   const downloadRows: MockDownloadRow[] = [];
+  const announcementRows: MockAnnouncementRow[] = [];
+  const appMeta = new Map<string, string>();
   let nextReqId = 1;
+  let nextAnnId = 1;
 
   const stmt = (sql: string) => ({
     args: [] as unknown[],
@@ -97,10 +125,112 @@ function fakeEnv(
         const [id] = this.args;
         const idx = awardRows.findIndex((r) => r.id === Number(id));
         if (idx >= 0) awardRows.splice(idx, 1);
+      } else if (sql.startsWith('INSERT OR IGNORE INTO app_meta')) {
+        const [k, v] = this.args;
+        if (!appMeta.has(String(k))) appMeta.set(String(k), String(v));
+      } else if (
+        sql.startsWith('INSERT OR IGNORE INTO announcements') ||
+        sql.startsWith('INSERT INTO announcements')
+      ) {
+        const [
+          slug,
+          category,
+          title_ja,
+          title_en,
+          body_ja,
+          body_en,
+          link_url,
+          link_label_ja,
+          link_label_en,
+          pinned,
+          published,
+          target,
+          expires_at,
+          created_at,
+          updated_at,
+        ] = this.args;
+        const slugStr = String(slug ?? '');
+        if (slugStr && announcementRows.some((r) => r.slug === slugStr)) {
+          return {};
+        }
+        announcementRows.push({
+          id: nextAnnId++,
+          slug: slugStr,
+          category: String(category),
+          title_ja: String(title_ja),
+          title_en: String(title_en),
+          body_ja: String(body_ja),
+          body_en: String(body_en),
+          link_url: String(link_url),
+          link_label_ja: String(link_label_ja),
+          link_label_en: String(link_label_en),
+          pinned: Number(pinned),
+          published: Number(published),
+          target: String(target),
+          expires_at: expires_at === null || expires_at === undefined ? null : Number(expires_at),
+          created_at: Number(created_at),
+          updated_at: Number(updated_at),
+        });
+      } else if (sql.startsWith('UPDATE announcements SET')) {
+        const [
+          category,
+          title_ja,
+          title_en,
+          body_ja,
+          body_en,
+          link_url,
+          link_label_ja,
+          link_label_en,
+          pinned,
+          published,
+          target,
+          expires_at,
+          updated_at,
+          id,
+        ] = this.args;
+        const row = announcementRows.find((r) => r.id === Number(id));
+        if (row) {
+          row.category = String(category);
+          row.title_ja = String(title_ja);
+          row.title_en = String(title_en);
+          row.body_ja = String(body_ja);
+          row.body_en = String(body_en);
+          row.link_url = String(link_url);
+          row.link_label_ja = String(link_label_ja);
+          row.link_label_en = String(link_label_en);
+          row.pinned = Number(pinned);
+          row.published = Number(published);
+          row.target = String(target);
+          row.expires_at = expires_at === null || expires_at === undefined ? null : Number(expires_at);
+          row.updated_at = Number(updated_at);
+        }
+      } else if (sql.startsWith('DELETE FROM announcements WHERE id = ?')) {
+        const [id] = this.args;
+        const idx = announcementRows.findIndex((r) => r.id === Number(id));
+        if (idx >= 0) announcementRows.splice(idx, 1);
       }
       return {};
     },
     async all() {
+      if (sql.startsWith('SELECT value FROM app_meta WHERE key = ?')) {
+        const val = appMeta.get(String(this.args[0]));
+        return { results: val !== undefined ? [{ value: val }] : [] };
+      }
+      if (sql.includes('FROM announcements')) {
+        if (sql.includes('WHERE slug = ?')) {
+          const found = announcementRows.filter((r) => r.slug === String(this.args[0]));
+          return { results: found.slice(0, 1) };
+        }
+        if (sql.includes('WHERE id = ?')) {
+          const found = announcementRows.filter((r) => r.id === Number(this.args[0]));
+          return { results: found.slice(0, 1) };
+        }
+        const onlyPub = sql.includes('WHERE published = 1');
+        const list = (onlyPub ? announcementRows.filter((r) => r.published === 1) : announcementRows)
+          .slice()
+          .sort((a, b) => b.pinned - a.pinned || b.created_at - a.created_at || b.id - a.id);
+        return { results: list };
+      }
       if (sql.startsWith('SELECT COUNT(*) AS n FROM award_requests WHERE vid = ? AND ts >= ?')) {
         const [vid, since] = this.args;
         const n = awardRows.filter((r) => r.vid === String(vid) && r.ts >= Number(since)).length;
@@ -215,7 +345,7 @@ function fakeEnv(
     FETCH_GITHUB: fetchGithub,
     DB: withDb ? { prepare: (q: string) => stmt(q), exec: async () => ({}) } : undefined,
   } as unknown as Env;
-  return { env, rows, awardRows, downloadRows };
+  return { env, rows, awardRows, downloadRows, announcementRows };
 }
 const post = (body: unknown, h: Record<string, string> = {}) =>
   new Request('https://x.test/api/collect', { method: 'POST', body: JSON.stringify(body), headers: h });
@@ -727,4 +857,150 @@ test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and coun
   assert.equal(githubCalls, 2);
   assert.equal(data3.github.cached, false);
 });
+
+test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for desktop, and supports admin CRUD', async () => {
+  const { env } = fakeEnv();
+  const auth = { authorization: 'Bearer secret-token', 'content-type': 'application/json' };
+
+  // CORS preflight for desktop WebView
+  const optRes = await worker.fetch(
+    new Request('https://dlaz.win/api/announcements', { method: 'OPTIONS' }),
+    env
+  );
+  assert.equal(optRes.status, 204);
+  assert.equal(optRes.headers.get('access-control-allow-origin'), '*');
+
+  // Initial public fetch seeds Instagram + Playmaker medal
+  const pubRes = await worker.fetch(
+    new Request('https://dlaz.win/api/announcements?platform=desktop'),
+    env
+  );
+  assert.equal(pubRes.status, 200);
+  assert.equal(pubRes.headers.get('access-control-allow-origin'), '*');
+  const pubData = (await pubRes.json()) as { announcements: { id: number; slug: string; pinned: boolean }[] };
+  assert.equal(pubData.announcements.length, 2);
+  assert.equal(pubData.announcements[0].slug, 'instagram-launch-2026');
+  assert.equal(pubData.announcements[0].pinned, true);
+  assert.equal(pubData.announcements[1].slug, 'award-gamemaker-2026');
+
+  // Admin auth required
+  assert.equal(
+    (await worker.fetch(new Request('https://dlaz.win/api/admin/announcements'), env)).status,
+    401
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://dlaz.win/api/admin/announcements', {
+          method: 'POST',
+          body: JSON.stringify({ titleJa: '無認証' }),
+        }),
+        env
+      )
+    ).status,
+    401
+  );
+
+  // Validation rejects unsafe URLs and empty title
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://dlaz.win/api/admin/announcements', {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ titleJa: 'XSS', linkUrl: 'javascript:alert(1)' }),
+        }),
+        env
+      )
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://dlaz.win/api/admin/announcements', {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ titleJa: '   ' }),
+        }),
+        env
+      )
+    ).status,
+    400
+  );
+
+  // Create desktop-only announcement
+  const createRes = await worker.fetch(
+    new Request('https://dlaz.win/api/admin/announcements', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        category: 'update',
+        target: 'desktop',
+        titleJa: 'オーバーレイ新機能テスト開始',
+        titleEn: 'Overlay preview testing is open',
+        linkUrl: 'https://www.instagram.com/dlaz_zacopastorius/',
+        linkLabelJa: '詳細を見る',
+        pinned: true,
+        published: true,
+      }),
+    }),
+    env
+  );
+  assert.equal(createRes.status, 201);
+  const createdData = (await createRes.json()) as { announcement: { id: number; target: string } };
+  const createdId = createdData.announcement.id;
+  assert.ok(createdId > 0);
+  assert.equal(createdData.announcement.target, 'desktop');
+
+  // Desktop sees 3 notices, Web sees 2 notices
+  const deskList = (await (
+    await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=desktop'), env)
+  ).json()) as { announcements: { id: number }[] };
+  const webList = (await (
+    await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env)
+  ).json()) as { announcements: { id: number }[] };
+  assert.equal(deskList.announcements.length, 3);
+  assert.equal(webList.announcements.length, 2);
+
+  // PATCH hide announcement -> disappears from public desktop endpoint
+  const patchRes = await worker.fetch(
+    new Request(`https://dlaz.win/api/admin/announcements/${createdId}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ published: false }),
+    }),
+    env
+  );
+  assert.equal(patchRes.status, 200);
+  const afterHide = (await (
+    await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=desktop'), env)
+  ).json()) as { announcements: { id: number }[] };
+  assert.equal(afterHide.announcements.length, 2);
+
+  // DELETE all announcements -> seeded announcements must NOT respawn!
+  const adminAll = (await (
+    await worker.fetch(new Request('https://dlaz.win/api/admin/announcements', { headers: auth }), env)
+  ).json()) as { announcements: { id: number }[]; counts: { total: number; active: number; draft: number } };
+  assert.equal(adminAll.counts.total, 3);
+  assert.equal(adminAll.counts.active, 2);
+  assert.equal(adminAll.counts.draft, 1);
+
+  for (const item of adminAll.announcements) {
+    const delRes = await worker.fetch(
+      new Request(`https://dlaz.win/api/admin/announcements/${item.id}`, {
+        method: 'DELETE',
+        headers: auth,
+      }),
+      env
+    );
+    assert.equal(delRes.status, 200);
+  }
+
+  const afterDeleteAll = (await (
+    await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env)
+  ).json()) as { announcements: unknown[] };
+  assert.equal(afterDeleteAll.announcements.length, 0);
+});
+
 

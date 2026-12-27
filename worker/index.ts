@@ -9,6 +9,17 @@ import {
   resolvePageFromPath,
   type SeoLang,
 } from '../src/seo/routes.ts';
+import {
+  ALLOWED_ANNOUNCEMENT_CATEGORIES,
+  ALLOWED_ANNOUNCEMENT_TARGETS,
+  DEFAULT_SEED_ANNOUNCEMENTS,
+  normalizeAnnouncementRow,
+  sanitizeAnnouncementLinkUrl,
+  sortAnnouncements,
+  isAnnouncementActive,
+  type AnnouncementCategory,
+  type AnnouncementTarget,
+} from '../src/utils/announcements.ts';
 
 interface D1Result<T> { results: T[] }
 interface D1Stmt {
@@ -111,7 +122,31 @@ const DESKTOP_DOWNLOADS_SCHEMA = `CREATE TABLE IF NOT EXISTS desktop_downloads (
 )`;
 const DESKTOP_DOWNLOADS_DAY_INDEX = `CREATE INDEX IF NOT EXISTS idx_desktop_downloads_day ON desktop_downloads(day)`;
 const DESKTOP_DOWNLOADS_COUNTRY_INDEX = `CREATE INDEX IF NOT EXISTS idx_desktop_downloads_country ON desktop_downloads(country)`;
+const APP_META_SCHEMA = `CREATE TABLE IF NOT EXISTS app_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+)`;
+const ANNOUNCEMENTS_SCHEMA = `CREATE TABLE IF NOT EXISTS announcements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT UNIQUE,
+  category TEXT NOT NULL DEFAULT 'info',
+  title_ja TEXT NOT NULL,
+  title_en TEXT NOT NULL DEFAULT '',
+  body_ja TEXT NOT NULL DEFAULT '',
+  body_en TEXT NOT NULL DEFAULT '',
+  link_url TEXT NOT NULL DEFAULT '',
+  link_label_ja TEXT NOT NULL DEFAULT '',
+  link_label_en TEXT NOT NULL DEFAULT '',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  published INTEGER NOT NULL DEFAULT 1,
+  target TEXT NOT NULL DEFAULT 'all',
+  expires_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+)`;
+const ANNOUNCEMENTS_INDEX = `CREATE INDEX IF NOT EXISTS idx_announcements_order ON announcements(published, pinned DESC, created_at DESC)`;
 const initializedDbs = new WeakSet<D1DB>();
+const seededAnnouncementDbs = new WeakSet<D1DB>();
 
 const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000;
 let githubReleasesCache: { fetchedAt: number; summary: GitHubReleaseSummary } | null = null;
@@ -120,11 +155,22 @@ export function resetGitHubReleasesCacheForTest(): void {
   githubReleasesCache = null;
 }
 
-const json = (data: unknown, status = 200) =>
+const json = (data: unknown, status = 200, extraHeaders?: Record<string, string>) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' },
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex',
+      ...extraHeaders,
+    },
   });
+
+const PUBLIC_CORS_HEADERS: Record<string, string> = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-headers': 'content-type, accept',
+};
 
 export function cleanToken(v: unknown, max = 32): string | null {
   if (typeof v !== 'string') return null;
@@ -270,7 +316,50 @@ async function ensure(db: D1DB) {
   await db.exec(DESKTOP_DOWNLOADS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(DESKTOP_DOWNLOADS_DAY_INDEX);
   await db.exec(DESKTOP_DOWNLOADS_COUNTRY_INDEX);
+  await db.exec(APP_META_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(ANNOUNCEMENTS_INDEX);
   initializedDbs.add(db);
+}
+
+async function ensureAnnouncementsSeeded(db: D1DB) {
+  await ensure(db);
+  if (seededAnnouncementDbs.has(db)) return;
+  const meta = await db
+    .prepare('SELECT value FROM app_meta WHERE key = ?')
+    .bind('announcements_seeded_v1')
+    .all<{ value: string }>();
+  if ((meta.results?.length ?? 0) === 0) {
+    for (const seed of DEFAULT_SEED_ANNOUNCEMENTS) {
+      await db
+        .prepare(
+          'INSERT OR IGNORE INTO announcements (slug, category, title_ja, title_en, body_ja, body_en, link_url, link_label_ja, link_label_en, pinned, published, target, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+        )
+        .bind(
+          seed.slug,
+          seed.category,
+          seed.titleJa,
+          seed.titleEn,
+          seed.bodyJa,
+          seed.bodyEn,
+          seed.linkUrl,
+          seed.linkLabelJa,
+          seed.linkLabelEn,
+          seed.pinned ? 1 : 0,
+          seed.published ? 1 : 0,
+          seed.target,
+          seed.expiresAt,
+          seed.createdAt,
+          seed.updatedAt
+        )
+        .run();
+    }
+    await db
+      .prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)')
+      .bind('announcements_seeded_v1', '1')
+      .run();
+  }
+  seededAnnouncementDbs.add(db);
 }
 
 function requireAdmin(req: Request, env: Env): Response | null {
@@ -945,10 +1034,325 @@ async function desktopDownloadStats(req: Request, env: Env): Promise<Response> {
   });
 }
 
+const ANNOUNCEMENT_SELECT_COLS =
+  'id, slug, category, title_ja, title_en, body_ja, body_en, link_url, link_label_ja, link_label_en, pinned, published, target, expires_at, created_at, updated_at';
+
+function parseOptionalExpiresAt(raw: unknown): { ok: true; value: number | null } | { ok: false } {
+  if (raw === null || raw === undefined || raw === '') return { ok: true, value: null };
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return { ok: true, value: Math.floor(raw) };
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: true, value: null };
+    const asNum = Number(trimmed);
+    if (Number.isFinite(asNum) && asNum > 0) return { ok: true, value: Math.floor(asNum) };
+    const parsed = Date.parse(trimmed);
+    if (Number.isFinite(parsed) && parsed > 0) return { ok: true, value: parsed };
+  }
+  return { ok: false };
+}
+
+async function listPublicAnnouncements(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const rawPlatform = (url.searchParams.get('platform') ?? '').trim().toLowerCase();
+  const platform: 'web' | 'desktop' | null =
+    rawPlatform === 'web' || rawPlatform === 'desktop' ? rawPlatform : null;
+  const nowMs = Date.now();
+
+  if (!env.DB) {
+    const fallback = sortAnnouncements(
+      DEFAULT_SEED_ANNOUNCEMENTS.filter((item) =>
+        platform ? isAnnouncementActive(item, platform, nowMs) : item.published && (item.expiresAt === null || item.expiresAt > nowMs)
+      )
+    );
+    return json({ announcements: fallback }, 200, PUBLIC_CORS_HEADERS);
+  }
+
+  await ensureAnnouncementsSeeded(env.DB);
+  const res = await env.DB
+    .prepare(
+      `SELECT ${ANNOUNCEMENT_SELECT_COLS} FROM announcements WHERE published = 1 ORDER BY pinned DESC, created_at DESC, id DESC LIMIT 50`
+    )
+    .all<Record<string, unknown>>();
+
+  const items = sortAnnouncements(
+    res.results
+      .map((row) => normalizeAnnouncementRow(row))
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .filter((item) =>
+        platform
+          ? isAnnouncementActive(item, platform, nowMs)
+          : item.published && (item.expiresAt === null || item.expiresAt > nowMs)
+      )
+  );
+
+  return json({ announcements: items }, 200, PUBLIC_CORS_HEADERS);
+}
+
+async function listAdminAnnouncements(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  await ensureAnnouncementsSeeded(env.DB!);
+
+  const res = await env.DB!
+    .prepare(
+      `SELECT ${ANNOUNCEMENT_SELECT_COLS} FROM announcements ORDER BY pinned DESC, created_at DESC, id DESC LIMIT 200`
+    )
+    .all<Record<string, unknown>>();
+
+  const nowMs = Date.now();
+  const announcements = sortAnnouncements(
+    res.results
+      .map((row) => normalizeAnnouncementRow(row))
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+  );
+
+  const counts = { total: announcements.length, active: 0, draft: 0, expired: 0 };
+  for (const item of announcements) {
+    if (!item.published) counts.draft += 1;
+    else if (item.expiresAt !== null && item.expiresAt <= nowMs) counts.expired += 1;
+    else counts.active += 1;
+  }
+
+  return json({ announcements, counts });
+}
+
+async function createAdminAnnouncement(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  if (!body || typeof body !== 'object') return json({ error: 'invalid_json' }, 400);
+
+  const rawCategory = typeof body.category === 'string' ? body.category.trim() : 'info';
+  if (!ALLOWED_ANNOUNCEMENT_CATEGORIES.has(rawCategory as AnnouncementCategory)) {
+    return json({ error: 'invalid_category' }, 400);
+  }
+  const category = rawCategory as AnnouncementCategory;
+
+  const rawTarget = typeof body.target === 'string' ? body.target.trim() : 'all';
+  if (!ALLOWED_ANNOUNCEMENT_TARGETS.has(rawTarget as AnnouncementTarget)) {
+    return json({ error: 'invalid_target' }, 400);
+  }
+  const target = rawTarget as AnnouncementTarget;
+
+  const titleJa = cleanText(body.titleJa ?? body.title_ja, 120);
+  if (!titleJa) return json({ error: 'title_required' }, 400);
+  const titleEn = cleanText(body.titleEn ?? body.title_en, 140);
+  const bodyJa = cleanText(body.bodyJa ?? body.body_ja, 400);
+  const bodyEn = cleanText(body.bodyEn ?? body.body_en, 400);
+
+  const linkCheck = sanitizeAnnouncementLinkUrl(body.linkUrl ?? body.link_url ?? '');
+  if (!linkCheck.ok) return json({ error: 'invalid_link_url' }, 400);
+  const linkLabelJa = cleanText(body.linkLabelJa ?? body.link_label_ja, 40);
+  const linkLabelEn = cleanText(body.linkLabelEn ?? body.link_label_en, 40);
+
+  const expiresCheck = parseOptionalExpiresAt(body.expiresAt ?? body.expires_at);
+  if (!expiresCheck.ok) return json({ error: 'invalid_expires_at' }, 400);
+
+  const pinned = body.pinned === true || body.pinned === 1 ? 1 : 0;
+  const published = body.published === false || body.published === 0 ? 0 : 1;
+  const nowMs = Date.now();
+  const slug = `ann-${nowMs}-${Math.random().toString(36).slice(2, 8)}`;
+
+  await ensureAnnouncementsSeeded(env.DB!);
+  await env.DB!
+    .prepare(
+      'INSERT INTO announcements (slug, category, title_ja, title_en, body_ja, body_en, link_url, link_label_ja, link_label_en, pinned, published, target, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+    )
+    .bind(
+      slug,
+      category,
+      titleJa,
+      titleEn,
+      bodyJa,
+      bodyEn,
+      linkCheck.value,
+      linkLabelJa,
+      linkLabelEn,
+      pinned,
+      published,
+      target,
+      expiresCheck.value,
+      nowMs,
+      nowMs
+    )
+    .run();
+
+  const createdRes = await env.DB!
+    .prepare(`SELECT ${ANNOUNCEMENT_SELECT_COLS} FROM announcements WHERE slug = ? LIMIT 1`)
+    .bind(slug)
+    .all<Record<string, unknown>>();
+  const announcement = createdRes.results[0]
+    ? normalizeAnnouncementRow(createdRes.results[0])
+    : null;
+
+  return json({ ok: true, announcement }, 201);
+}
+
+async function updateAdminAnnouncement(req: Request, env: Env, id: number): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id) || id <= 0) return json({ error: 'invalid_id' }, 400);
+
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  if (!body || typeof body !== 'object') return json({ error: 'invalid_json' }, 400);
+
+  await ensureAnnouncementsSeeded(env.DB!);
+  const existingRes = await env.DB!
+    .prepare(`SELECT ${ANNOUNCEMENT_SELECT_COLS} FROM announcements WHERE id = ? LIMIT 1`)
+    .bind(id)
+    .all<Record<string, unknown>>();
+  const existing = existingRes.results[0] ? normalizeAnnouncementRow(existingRes.results[0]) : null;
+  if (!existing) return json({ error: 'not_found' }, 404);
+
+  let category = existing.category;
+  if (body.category !== undefined) {
+    const rawCat = typeof body.category === 'string' ? body.category.trim() : '';
+    if (!ALLOWED_ANNOUNCEMENT_CATEGORIES.has(rawCat as AnnouncementCategory)) {
+      return json({ error: 'invalid_category' }, 400);
+    }
+    category = rawCat as AnnouncementCategory;
+  }
+
+  let target = existing.target;
+  if (body.target !== undefined) {
+    const rawTarget = typeof body.target === 'string' ? body.target.trim() : '';
+    if (!ALLOWED_ANNOUNCEMENT_TARGETS.has(rawTarget as AnnouncementTarget)) {
+      return json({ error: 'invalid_target' }, 400);
+    }
+    target = rawTarget as AnnouncementTarget;
+  }
+
+  const titleJa =
+    body.titleJa !== undefined || body.title_ja !== undefined
+      ? cleanText(body.titleJa ?? body.title_ja, 120)
+      : existing.titleJa;
+  if (!titleJa) return json({ error: 'title_required' }, 400);
+
+  const titleEn =
+    body.titleEn !== undefined || body.title_en !== undefined
+      ? cleanText(body.titleEn ?? body.title_en, 140)
+      : existing.titleEn;
+  const bodyJa =
+    body.bodyJa !== undefined || body.body_ja !== undefined
+      ? cleanText(body.bodyJa ?? body.body_ja, 400)
+      : existing.bodyJa;
+  const bodyEn =
+    body.bodyEn !== undefined || body.body_en !== undefined
+      ? cleanText(body.bodyEn ?? body.body_en, 400)
+      : existing.bodyEn;
+
+  let linkUrl = existing.linkUrl;
+  if (body.linkUrl !== undefined || body.link_url !== undefined) {
+    const linkCheck = sanitizeAnnouncementLinkUrl(body.linkUrl ?? body.link_url);
+    if (!linkCheck.ok) return json({ error: 'invalid_link_url' }, 400);
+    linkUrl = linkCheck.value;
+  }
+
+  const linkLabelJa =
+    body.linkLabelJa !== undefined || body.link_label_ja !== undefined
+      ? cleanText(body.linkLabelJa ?? body.link_label_ja, 40)
+      : existing.linkLabelJa;
+  const linkLabelEn =
+    body.linkLabelEn !== undefined || body.link_label_en !== undefined
+      ? cleanText(body.linkLabelEn ?? body.link_label_en, 40)
+      : existing.linkLabelEn;
+
+  let expiresAt = existing.expiresAt;
+  if (body.expiresAt !== undefined || body.expires_at !== undefined) {
+    const expiresCheck = parseOptionalExpiresAt(body.expiresAt ?? body.expires_at);
+    if (!expiresCheck.ok) return json({ error: 'invalid_expires_at' }, 400);
+    expiresAt = expiresCheck.value;
+  }
+
+  const pinned =
+    body.pinned !== undefined ? (body.pinned === true || body.pinned === 1 ? 1 : 0) : existing.pinned ? 1 : 0;
+  const published =
+    body.published !== undefined
+      ? body.published === false || body.published === 0
+        ? 0
+        : 1
+      : existing.published
+        ? 1
+        : 0;
+  const updatedAt = Date.now();
+
+  await env.DB!
+    .prepare(
+      'UPDATE announcements SET category = ?, title_ja = ?, title_en = ?, body_ja = ?, body_en = ?, link_url = ?, link_label_ja = ?, link_label_en = ?, pinned = ?, published = ?, target = ?, expires_at = ?, updated_at = ? WHERE id = ?'
+    )
+    .bind(
+      category,
+      titleJa,
+      titleEn,
+      bodyJa,
+      bodyEn,
+      linkUrl,
+      linkLabelJa,
+      linkLabelEn,
+      pinned,
+      published,
+      target,
+      expiresAt,
+      updatedAt,
+      id
+    )
+    .run();
+
+  const updated = normalizeAnnouncementRow({
+    id,
+    slug: existing.slug,
+    category,
+    title_ja: titleJa,
+    title_en: titleEn,
+    body_ja: bodyJa,
+    body_en: bodyEn,
+    link_url: linkUrl,
+    link_label_ja: linkLabelJa,
+    link_label_en: linkLabelEn,
+    pinned,
+    published,
+    target,
+    expires_at: expiresAt,
+    created_at: existing.createdAt,
+    updated_at: updatedAt,
+  });
+
+  return json({ ok: true, announcement: updated });
+}
+
+async function deleteAdminAnnouncement(req: Request, env: Env, id: number): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id) || id <= 0) return json({ error: 'invalid_id' }, 400);
+
+  await ensureAnnouncementsSeeded(env.DB!);
+  await env.DB!.prepare('DELETE FROM announcements WHERE id = ?').bind(id).run();
+  return json({ ok: true, id });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
+    if (pathname === '/api/announcements' && req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: PUBLIC_CORS_HEADERS });
+    }
+    if (pathname === '/api/announcements' && req.method === 'GET') {
+      return listPublicAnnouncements(req, env);
+    }
     if (pathname === '/api/collect' && req.method === 'POST') return collect(req, env);
     if (pathname === '/api/desktop-download' && req.method === 'POST') return handleDesktopDownloadBeacon(req, env);
     if (pathname === '/api/download/desktop' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -957,6 +1361,14 @@ export default {
     if (pathname === '/api/award-requests' && req.method === 'POST') return submitAwardRequest(req, env);
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
+    if (pathname === '/api/admin/announcements' && req.method === 'GET') return listAdminAnnouncements(req, env);
+    if (pathname === '/api/admin/announcements' && req.method === 'POST') return createAdminAnnouncement(req, env);
+    const annMatch = /^\/api\/admin\/announcements\/(\d+)$/.exec(pathname);
+    if (annMatch) {
+      const id = Number(annMatch[1]);
+      if (req.method === 'PATCH') return updateAdminAnnouncement(req, env, id);
+      if (req.method === 'DELETE') return deleteAdminAnnouncement(req, env, id);
+    }
     if (pathname === '/api/admin/award-requests' && req.method === 'GET') return listAwardRequests(req, env);
     const reqMatch = /^\/api\/admin\/award-requests\/(\d+)$/.exec(pathname);
     if (reqMatch) {

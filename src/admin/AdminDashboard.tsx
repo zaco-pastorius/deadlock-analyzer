@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
+import {
+  ANNOUNCEMENT_CATEGORY_META,
+  ANNOUNCEMENT_TARGET_META,
+  sortAnnouncements,
+  type AnnouncementCategory,
+  type AnnouncementItem,
+  type AnnouncementTarget,
+} from '../utils/announcements';
+import { HomeAnnouncementsBar } from '../components/HomeAnnouncementsBar';
 
 interface Stats {
   days: number;
@@ -95,6 +104,66 @@ interface AwardRequestCounts {
   adopted: number;
   archived: number;
 }
+
+interface AnnouncementCounts {
+  total: number;
+  active: number;
+  draft: number;
+  expired: number;
+}
+
+interface AnnouncementFormState {
+  category: AnnouncementCategory;
+  target: AnnouncementTarget;
+  titleJa: string;
+  titleEn: string;
+  bodyJa: string;
+  bodyEn: string;
+  linkUrl: string;
+  linkLabelJa: string;
+  linkLabelEn: string;
+  pinned: boolean;
+  published: boolean;
+  expiresLocal: string;
+}
+
+const EMPTY_ANNOUNCEMENT_FORM: AnnouncementFormState = {
+  category: 'info',
+  target: 'all',
+  titleJa: '',
+  titleEn: '',
+  bodyJa: '',
+  bodyEn: '',
+  linkUrl: '',
+  linkLabelJa: '',
+  linkLabelEn: '',
+  pinned: false,
+  published: true,
+  expiresLocal: '',
+};
+
+function toDatetimeLocalValue(ts: number | null): string {
+  if (!ts || !Number.isFinite(ts)) return '';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromDatetimeLocalValue(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+const ANNOUNCEMENT_CAT_BADGE_CLS: Record<AnnouncementCategory, string> = {
+  sns: 'bg-pink-500/20 border-pink-400/50 text-pink-200',
+  award: 'bg-dl-amber/15 border-dl-amber/45 text-dl-amberLight',
+  update: 'bg-sky-500/15 border-sky-400/45 text-sky-200',
+  info: 'bg-dl-spirit/15 border-dl-spirit/45 text-dl-spirit',
+  maintenance: 'bg-rose-500/15 border-rose-400/45 text-rose-200',
+};
 
 const TOKEN_KEY = 'dl-admin-token';
 const EVENT_LABELS: Record<string, [string, string]> = {
@@ -249,7 +318,7 @@ export default function AdminDashboard() {
   const [input, setInput] = useState('');
   const [days, setDays] = useState(14);
   const [desktopDays, setDesktopDays] = useState<DesktopDaysOption>(30);
-  const [adminTab, setAdminTab] = useState<'analytics' | 'desktop' | 'requests'>('analytics');
+  const [adminTab, setAdminTab] = useState<'analytics' | 'desktop' | 'announcements' | 'requests'>('analytics');
   const [stats, setStats] = useState<Stats | null>(null);
   const [desktopStats, setDesktopStats] = useState<DesktopDownloadStats | null>(null);
   const [requests, setRequests] = useState<AwardRequestItem[]>([]);
@@ -259,6 +328,17 @@ export default function AdminDashboard() {
     adopted: 0,
     archived: 0,
   });
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [announcementCounts, setAnnouncementCounts] = useState<AnnouncementCounts>({
+    total: 0,
+    active: 0,
+    draft: 0,
+    expired: 0,
+  });
+  const [annForm, setAnnForm] = useState<AnnouncementFormState>(EMPTY_ANNOUNCEMENT_FORM);
+  const [editingAnnouncementId, setEditingAnnouncementId] = useState<number | null>(null);
+  const [annSaving, setAnnSaving] = useState(false);
+  const [busyAnnId, setBusyAnnId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | RequestStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | RequestCategory>('all');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -283,17 +363,34 @@ export default function AdminDashboard() {
     return c;
   };
 
+  const recomputeAnnouncementCounts = (list: AnnouncementItem[]): AnnouncementCounts => {
+    const now = Date.now();
+    const c = { total: list.length, active: 0, draft: 0, expired: 0 };
+    for (const item of list) {
+      if (!item.published) c.draft += 1;
+      else if (item.expiresAt !== null && item.expiresAt <= now) c.expired += 1;
+      else c.active += 1;
+    }
+    return c;
+  };
+
   const load = useCallback(async (t: string, d: number, dd: DesktopDaysOption, refreshGithub = false) => {
     setLoading(true); setError('');
     try {
       const headers = { authorization: `Bearer ${t}` };
       const desktopUrl = `/api/admin/desktop-downloads?days=${dd}${refreshGithub ? '&refresh=1' : ''}`;
-      const [statsRes, reqRes, desktopRes] = await Promise.all([
+      const [statsRes, reqRes, desktopRes, annRes] = await Promise.all([
         fetch(`/api/admin/stats?days=${d}`, { headers }),
         fetch('/api/admin/award-requests?status=all', { headers }),
         fetch(desktopUrl, { headers }),
+        fetch('/api/admin/announcements', { headers }),
       ]);
-      if (statsRes.status === 401 || reqRes.status === 401 || desktopRes.status === 401) {
+      if (
+        statsRes.status === 401 ||
+        reqRes.status === 401 ||
+        desktopRes.status === 401 ||
+        annRes.status === 401
+      ) {
         throw new Error(tx('トークンが正しくありません', 'Invalid token'));
       }
       if (!statsRes.ok) {
@@ -312,17 +409,270 @@ export default function AdminDashboard() {
         const ds = await desktopRes.json();
         setDesktopStats(ds);
       }
+      if (annRes.ok) {
+        const an = await annRes.json();
+        const list: AnnouncementItem[] = Array.isArray(an.announcements)
+          ? sortAnnouncements(an.announcements)
+          : [];
+        setAnnouncements(list);
+        setAnnouncementCounts(an.counts ?? recomputeAnnouncementCounts(list));
+      }
       sessionStorage.setItem(TOKEN_KEY, t);
     } catch (e) {
       setStats(null);
       setDesktopStats(null);
       setRequests([]);
+      setAnnouncements([]);
+      setAnnouncementCounts({ total: 0, active: 0, draft: 0, expired: 0 });
       setError(e instanceof Error ? e.message : String(e));
       if (e instanceof Error && e.message === tx('トークンが正しくありません', 'Invalid token')) { sessionStorage.removeItem(TOKEN_KEY); setToken(''); }
     } finally { setLoading(false); }
   }, [tx]);
 
   useEffect(() => { if (token) void load(token, days, desktopDays); }, [token, days, desktopDays, load]);
+
+  const handleSaveAnnouncement = async () => {
+    if (!token || !annForm.titleJa.trim()) return;
+    setAnnSaving(true);
+    setError('');
+    try {
+      const payload = {
+        category: annForm.category,
+        target: annForm.target,
+        titleJa: annForm.titleJa.trim(),
+        titleEn: annForm.titleEn.trim(),
+        bodyJa: annForm.bodyJa.trim(),
+        bodyEn: annForm.bodyEn.trim(),
+        linkUrl: annForm.linkUrl.trim(),
+        linkLabelJa: annForm.linkLabelJa.trim(),
+        linkLabelEn: annForm.linkLabelEn.trim(),
+        pinned: annForm.pinned,
+        published: annForm.published,
+        expiresAt: fromDatetimeLocalValue(annForm.expiresLocal),
+      };
+      const isEdit = editingAnnouncementId !== null;
+      const res = await fetch(
+        isEdit ? `/api/admin/announcements/${editingAnnouncementId}` : '/api/admin/announcements',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const saved: AnnouncementItem | null = data?.announcement ?? null;
+      if (saved) {
+        setAnnouncements((prev) => {
+          const next = sortAnnouncements(
+            isEdit
+              ? prev.map((it) => (it.id === saved.id ? saved : it))
+              : [saved, ...prev.filter((it) => it.id !== saved.id)]
+          );
+          setAnnouncementCounts(recomputeAnnouncementCounts(next));
+          return next;
+        });
+      } else {
+        await load(token, days, desktopDays);
+      }
+      setEditingAnnouncementId(null);
+      setAnnForm(EMPTY_ANNOUNCEMENT_FORM);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAnnSaving(false);
+    }
+  };
+
+  const handleEditAnnouncement = (item: AnnouncementItem) => {
+    setEditingAnnouncementId(item.id);
+    setAnnForm({
+      category: item.category,
+      target: item.target,
+      titleJa: item.titleJa,
+      titleEn: item.titleEn,
+      bodyJa: item.bodyJa,
+      bodyEn: item.bodyEn,
+      linkUrl: item.linkUrl,
+      linkLabelJa: item.linkLabelJa,
+      linkLabelEn: item.linkLabelEn,
+      pinned: item.pinned,
+      published: item.published,
+      expiresLocal: toDatetimeLocalValue(item.expiresAt),
+    });
+    const el = document.getElementById('admin-announcement-form');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleToggleAnnouncementField = async (
+    id: number,
+    patch: { pinned?: boolean; published?: boolean }
+  ) => {
+    if (!token) return;
+    setBusyAnnId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/announcements/${id}`, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const updated: AnnouncementItem | null = data?.announcement ?? null;
+      if (updated) {
+        setAnnouncements((prev) => {
+          const next = sortAnnouncements(prev.map((it) => (it.id === id ? updated : it)));
+          setAnnouncementCounts(recomputeAnnouncementCounts(next));
+          return next;
+        });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAnnId(null);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (id: number) => {
+    if (!token) return;
+    const ok = window.confirm(tx('このお知らせを削除しますか？', 'Delete this announcement?'));
+    if (!ok) return;
+    setBusyAnnId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/announcements/${id}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setAnnouncements((prev) => {
+        const next = prev.filter((it) => it.id !== id);
+        setAnnouncementCounts(recomputeAnnouncementCounts(next));
+        return next;
+      });
+      if (editingAnnouncementId === id) {
+        setEditingAnnouncementId(null);
+        setAnnForm(EMPTY_ANNOUNCEMENT_FORM);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAnnId(null);
+    }
+  };
+
+  const handleApplyAnnouncementTemplate = (kind: 'sns' | 'award' | 'update' | 'maintenance') => {
+    setEditingAnnouncementId(null);
+    if (kind === 'sns') {
+      setAnnForm({
+        ...EMPTY_ANNOUNCEMENT_FORM,
+        category: 'sns',
+        titleJa: '公式Instagram（@dlaz_zacopastorius）で最新情報を発信中！',
+        titleEn: 'Follow @dlaz_zacopastorius on Instagram for updates!',
+        bodyJa: '新機能プレビューやアップデート情報を随時投稿しています。',
+        bodyEn: 'Catch upcoming feature previews and release highlights.',
+        linkUrl: 'https://www.instagram.com/dlaz_zacopastorius/',
+        linkLabelJa: 'Instagramをフォロー →',
+        linkLabelEn: 'Follow on Instagram →',
+        pinned: true,
+        published: true,
+      });
+    } else if (kind === 'award') {
+      setAnnForm({
+        ...EMPTY_ANNOUNCEMENT_FORM,
+        category: 'award',
+        titleJa: 'ユーザー応募から新勲章「〇〇」を採用しました！',
+        titleEn: 'New community-requested medal "..." is now live!',
+        bodyJa: '条件: ',
+        bodyEn: 'Condition: ',
+        linkUrl: '/guide#guide-awards-catalog',
+        linkLabelJa: '勲章一覧を見る →',
+        linkLabelEn: 'View Medals →',
+      });
+    } else if (kind === 'update') {
+      setAnnForm({
+        ...EMPTY_ANNOUNCEMENT_FORM,
+        category: 'update',
+        titleJa: 'アップデートのお知らせ',
+        titleEn: 'New Update Available',
+        bodyJa: '機能改善と不具合修正を行いました。',
+        bodyEn: 'Includes new improvements and bug fixes.',
+      });
+    } else {
+      setAnnForm({
+        ...EMPTY_ANNOUNCEMENT_FORM,
+        category: 'maintenance',
+        titleJa: '【重要】APIメンテナンス・障害のお知らせ',
+        titleEn: '[Notice] API Maintenance / Outage',
+        bodyJa: '現在一部機能が不安定になっています。復旧までしばらくお待ちください。',
+        bodyEn: 'Some features may be temporarily unstable. Thank you for your patience.',
+        pinned: true,
+      });
+    }
+  };
+
+  const handleDraftAnnouncementFromRequest = (item: AwardRequestItem) => {
+    const catJa = item.category === 'medal' ? '新勲章' : '新称号';
+    const catEn = item.category === 'medal' ? 'medal' : 'title';
+    setEditingAnnouncementId(null);
+    setAnnForm({
+      ...EMPTY_ANNOUNCEMENT_FORM,
+      category: 'award',
+      titleJa: `ユーザー応募から${catJa}「${item.title}」を採用しました！`,
+      titleEn: `New community-requested ${catEn} "${item.title}" is now live!`,
+      bodyJa: `${item.condition_idea}${item.submitter ? `（応募: ${item.submitter}）` : ''}`,
+      bodyEn: item.condition_idea,
+      linkUrl: '/guide#guide-awards-catalog',
+      linkLabelJa: '称号・勲章一覧を見る →',
+      linkLabelEn: 'View Badges →',
+      pinned: false,
+      published: true,
+    });
+    setAdminTab('announcements');
+    window.setTimeout(() => {
+      const el = document.getElementById('admin-announcement-form');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const previewAnnouncement = useMemo<AnnouncementItem | null>(() => {
+    if (!annForm.titleJa.trim()) return null;
+    const now = Date.now();
+    return {
+      id: editingAnnouncementId ?? 0,
+      slug: 'preview',
+      category: annForm.category,
+      titleJa: annForm.titleJa.trim(),
+      titleEn: annForm.titleEn.trim(),
+      bodyJa: annForm.bodyJa.trim(),
+      bodyEn: annForm.bodyEn.trim(),
+      linkUrl: annForm.linkUrl.trim(),
+      linkLabelJa: annForm.linkLabelJa.trim(),
+      linkLabelEn: annForm.linkLabelEn.trim(),
+      pinned: annForm.pinned,
+      published: true,
+      target: annForm.target,
+      expiresAt: fromDatetimeLocalValue(annForm.expiresLocal),
+      createdAt: now,
+      updatedAt: now,
+    };
+  }, [annForm, editingAnnouncementId]);
 
   const handleUpdateStatus = async (id: number, status: RequestStatus) => {
     if (!token) return;
@@ -493,6 +843,29 @@ export default function AdminDashboard() {
                   )}
                 </button>
                 <button
+                  id="admin-tab-announcements"
+                  type="button"
+                  onClick={() => setAdminTab('announcements')}
+                  className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition inline-flex items-center gap-1.5 ${
+                    adminTab === 'announcements'
+                      ? 'bg-dl-amber text-black'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span>{tx('お知らせ管理', 'Announcements')}</span>
+                  {announcementCounts.active > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ${
+                        adminTab === 'announcements'
+                          ? 'bg-black/20 text-black'
+                          : 'bg-dl-vitality/25 text-dl-vitality'
+                      }`}
+                    >
+                      {announcementCounts.active}
+                    </span>
+                  )}
+                </button>
+                <button
                   id="admin-tab-requests"
                   type="button"
                   onClick={() => setAdminTab('requests')}
@@ -543,7 +916,7 @@ export default function AdminDashboard() {
                 </>
               )}
               <button type="button" onClick={() => void load(token, days, desktopDays)} className="px-3 py-1.5 rounded border border-dl-border cursor-pointer">{loading ? '…' : tx('更新', 'Refresh')}</button>
-              <button type="button" onClick={() => { sessionStorage.removeItem(TOKEN_KEY); setToken(''); setStats(null); setDesktopStats(null); setRequests([]); }} className="px-3 py-1.5 rounded border border-dl-border cursor-pointer ml-auto">{tx('ログアウト', 'Sign out')}</button>
+              <button type="button" onClick={() => { sessionStorage.removeItem(TOKEN_KEY); setToken(''); setStats(null); setDesktopStats(null); setRequests([]); setAnnouncements([]); setAnnouncementCounts({ total: 0, active: 0, draft: 0, expired: 0 }); }} className="px-3 py-1.5 rounded border border-dl-border cursor-pointer ml-auto">{tx('ログアウト', 'Sign out')}</button>
             </div>
 
             {error && <p id="admin-error" className="text-sm text-dl-danger">{error}</p>}
@@ -965,6 +1338,427 @@ export default function AdminDashboard() {
                   </section>
                 </div>
               )
+            ) : adminTab === 'announcements' ? (
+              <div id="admin-announcements" className="space-y-5">
+                {/* Summary KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: tx('全件', 'Total'), value: announcementCounts.total, color: 'text-white' },
+                    { label: tx('公開中', 'Active'), value: announcementCounts.active, color: 'text-dl-vitality' },
+                    { label: tx('非公開 / 下書き', 'Draft / Hidden'), value: announcementCounts.draft, color: 'text-slate-400' },
+                    { label: tx('期限切れ', 'Expired'), value: announcementCounts.expired, color: 'text-dl-amberLight' },
+                  ].map((s) => (
+                    <div key={s.label} className="bg-dl-panel border border-dl-border rounded-xl p-3.5">
+                      <div className="text-[11px] text-slate-400">{s.label}</div>
+                      <div className={`text-2xl font-bold tabular-nums ${s.color}`}>{s.value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Live sync info banner */}
+                <div className="rounded-xl bg-dl-panel/80 border border-dl-border p-3 text-[11.5px] text-slate-300 leading-relaxed">
+                  {tx(
+                    'ここで追加・編集・削除したお知らせは Web版（dlaz.win）とデスクトップアプリ版の両方へ自動反映されます（デスクトップ版のアップデート不要）。',
+                    'Announcements created, edited, or deleted here automatically sync to both the Web app and Desktop app (no desktop app update required).'
+                  )}
+                </div>
+
+                {/* Create / Edit Form */}
+                <form
+                  id="admin-announcement-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleSaveAnnouncement();
+                  }}
+                  className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-5 space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-white">
+                      {editingAnnouncementId !== null
+                        ? tx(`お知らせを編集 (#${editingAnnouncementId})`, `Edit Announcement (#${editingAnnouncementId})`)
+                        : tx('新しいお知らせを追加', 'Create New Announcement')}
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="text-slate-400 mr-0.5">{tx('テンプレート:', 'Templates:')}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyAnnouncementTemplate('sns')}
+                        className="px-2 py-1 rounded border border-pink-400/40 bg-pink-500/10 text-pink-200 hover:bg-pink-500/20 cursor-pointer"
+                      >
+                        {tx('Instagram / SNS', 'Instagram / SNS')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyAnnouncementTemplate('award')}
+                        className="px-2 py-1 rounded border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber/20 cursor-pointer"
+                      >
+                        {tx('新勲章・称号', 'New Medal/Title')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyAnnouncementTemplate('update')}
+                        className="px-2 py-1 rounded border border-sky-400/40 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20 cursor-pointer"
+                      >
+                        {tx('アップデート', 'Update')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyAnnouncementTemplate('maintenance')}
+                        className="px-2 py-1 rounded border border-rose-400/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 cursor-pointer"
+                      >
+                        {tx('重要・メンテ', 'Maintenance')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">{tx('カテゴリ', 'Category')}</span>
+                      <select
+                        value={annForm.category}
+                        onChange={(e) =>
+                          setAnnForm((prev) => ({ ...prev, category: e.target.value as AnnouncementCategory }))
+                        }
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-2.5 py-2 text-slate-100"
+                      >
+                        {(['sns', 'award', 'update', 'info', 'maintenance'] as const).map((cat) => (
+                          <option key={cat} value={cat}>
+                            {isEn ? ANNOUNCEMENT_CATEGORY_META[cat].en : ANNOUNCEMENT_CATEGORY_META[cat].ja}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">{tx('配信対象', 'Target Platform')}</span>
+                      <select
+                        value={annForm.target}
+                        onChange={(e) =>
+                          setAnnForm((prev) => ({ ...prev, target: e.target.value as AnnouncementTarget }))
+                        }
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-2.5 py-2 text-slate-100"
+                      >
+                        {(['all', 'web', 'desktop'] as const).map((tgt) => (
+                          <option key={tgt} value={tgt}>
+                            {isEn ? ANNOUNCEMENT_TARGET_META[tgt].en : ANNOUNCEMENT_TARGET_META[tgt].ja}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('公開終了日時（任意・空欄で無期限）', 'Expires At (Optional)')}
+                      </span>
+                      <input
+                        type="datetime-local"
+                        value={annForm.expiresLocal}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, expiresLocal: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-2.5 py-2 text-slate-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('タイトル（日本語・必須）', 'Title (Japanese, required)')}
+                      </span>
+                      <input
+                        id="ann-title-ja"
+                        type="text"
+                        required
+                        maxLength={120}
+                        placeholder={tx('例: 公式Instagramアカウントを開設しました！', 'e.g. Official Instagram is live!')}
+                        value={annForm.titleJa}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, titleJa: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100"
+                      />
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('タイトル（英語・任意）', 'Title (English, optional)')}
+                      </span>
+                      <input
+                        id="ann-title-en"
+                        type="text"
+                        maxLength={140}
+                        placeholder="Optional English headline (falls back to JP if blank)"
+                        value={annForm.titleEn}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, titleEn: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100"
+                      />
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('補足本文（日本語・任意）', 'Details (Japanese, optional)')}
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={400}
+                        placeholder={tx('例: 新機能やオーバーレイ開発情報を発信中です。', 'Optional details...')}
+                        value={annForm.bodyJa}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, bodyJa: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100"
+                      />
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('補足本文（英語・任意）', 'Details (English, optional)')}
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={400}
+                        placeholder="Optional English details..."
+                        value={annForm.bodyEn}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, bodyEn: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('リンクURL（任意・https:// または /guide 等）', 'Link URL (https:// or /path)')}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={300}
+                        placeholder="https://... or /guide#guide-awards-catalog"
+                        value={annForm.linkUrl}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, linkUrl: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100 font-mono text-[11.5px]"
+                      />
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('ボタン名（日本語・任意）', 'Button Label (JP, optional)')}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        placeholder={tx('例: Instagramをフォロー →', 'e.g. Follow →')}
+                        value={annForm.linkLabelJa}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, linkLabelJa: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100"
+                      />
+                    </label>
+
+                    <label className="space-y-1 block">
+                      <span className="text-slate-300 font-medium">
+                        {tx('ボタン名（英語・任意）', 'Button Label (EN, optional)')}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        placeholder="e.g. Follow on Instagram →"
+                        value={annForm.linkLabelEn}
+                        onChange={(e) => setAnnForm((prev) => ({ ...prev, linkLabelEn: e.target.value }))}
+                        className="w-full bg-dl-card border border-dl-border rounded-lg px-3 py-2 text-slate-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={annForm.pinned}
+                          onChange={(e) => setAnnForm((prev) => ({ ...prev, pinned: e.target.checked }))}
+                          className="accent-amber-500"
+                        />
+                        <span className="text-slate-200">{tx('最上部にピン留め', 'Pin to top')}</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={annForm.published}
+                          onChange={(e) => setAnnForm((prev) => ({ ...prev, published: e.target.checked }))}
+                          className="accent-amber-500"
+                        />
+                        <span className="text-slate-200">{tx('今すぐ公開する', 'Published')}</span>
+                      </label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {editingAnnouncementId !== null && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAnnouncementId(null);
+                            setAnnForm(EMPTY_ANNOUNCEMENT_FORM);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-dl-border bg-dl-card text-xs text-slate-300 hover:text-white cursor-pointer"
+                        >
+                          {tx('編集キャンセル', 'Cancel edit')}
+                        </button>
+                      )}
+                      <button
+                        id="btn-save-announcement"
+                        type="submit"
+                        disabled={annSaving || !annForm.titleJa.trim()}
+                        className="px-4 py-1.5 rounded-lg bg-dl-amber text-black text-xs font-bold hover:bg-dl-amberLight transition cursor-pointer disabled:opacity-50"
+                      >
+                        {annSaving
+                          ? tx('保存中...', 'Saving...')
+                          : editingAnnouncementId !== null
+                            ? tx('変更を保存', 'Save Changes')
+                            : tx('お知らせを追加', 'Publish Announcement')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Preview */}
+                  {previewAnnouncement && (
+                    <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        {tx('バナープレビュー', 'Live Banner Preview')}
+                      </div>
+                      <HomeAnnouncementsBar
+                        announcements={[previewAnnouncement]}
+                        dismissedMap={{}}
+                        onDismiss={() => {}}
+                        onNavigateInternal={() => {}}
+                      />
+                    </div>
+                  )}
+                </form>
+
+                {/* Registered Announcements List */}
+                <div className="space-y-3">
+                  <h2 className="text-sm font-bold text-white">
+                    {tx(`登録済みのお知らせ（${announcements.length}件）`, `Announcements (${announcements.length})`)}
+                  </h2>
+                  {announcements.length === 0 ? (
+                    <div className="bg-dl-panel border border-dl-border rounded-xl p-8 text-center text-xs text-slate-400">
+                      {tx('登録されているお知らせはまだありません。上のフォームから追加してください。', 'No announcements yet. Create one using the form above.')}
+                    </div>
+                  ) : (
+                    announcements.map((item) => {
+                      const isExpired = item.expiresAt !== null && item.expiresAt <= Date.now();
+                      const isBusy = busyAnnId === item.id;
+                      const catCls = ANNOUNCEMENT_CAT_BADGE_CLS[item.category] ?? ANNOUNCEMENT_CAT_BADGE_CLS.info;
+                      return (
+                        <article
+                          key={item.id}
+                          data-admin-announcement-id={item.id}
+                          className={`bg-dl-panel border rounded-xl p-4 space-y-2.5 ${
+                            !item.published || isExpired ? 'border-dl-border/70 opacity-75' : 'border-dl-border'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-1 min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                <span className={`px-2 py-0.5 rounded border font-bold ${catCls}`}>
+                                  {isEn
+                                    ? ANNOUNCEMENT_CATEGORY_META[item.category].en
+                                    : ANNOUNCEMENT_CATEGORY_META[item.category].ja}
+                                </span>
+                                {item.published && !isExpired ? (
+                                  <span className="px-2 py-0.5 rounded border border-dl-vitality/50 bg-dl-vitality/15 text-dl-vitality font-bold">
+                                    {tx('公開中', 'Live')}
+                                  </span>
+                                ) : isExpired ? (
+                                  <span className="px-2 py-0.5 rounded border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight font-bold">
+                                    {tx('期限切れ', 'Expired')}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded border border-dl-border bg-dl-card text-slate-400 font-bold">
+                                    {tx('非公開', 'Hidden')}
+                                  </span>
+                                )}
+                                {item.pinned && (
+                                  <span className="px-1.5 py-0.5 rounded border border-dl-amber/50 bg-dl-amber/15 text-dl-amberLight font-bold">
+                                    {tx('固定', 'Pinned')}
+                                  </span>
+                                )}
+                                <span className="px-1.5 py-0.5 rounded bg-dl-card border border-dl-border text-slate-300">
+                                  {isEn
+                                    ? ANNOUNCEMENT_TARGET_META[item.target].en
+                                    : ANNOUNCEMENT_TARGET_META[item.target].ja}
+                                </span>
+                                <span className="font-mono text-slate-500">
+                                  #{item.id} · {formatRequestTime(item.createdAt)}
+                                </span>
+                                {item.expiresAt && (
+                                  <span className="font-mono text-slate-400">
+                                    → {tx('期限:', 'Expires:')} {formatRequestTime(item.expiresAt)}
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="text-sm font-bold text-white">{item.titleJa}</h3>
+                              {item.titleEn && (
+                                <p className="text-xs text-slate-400">{item.titleEn}</p>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] shrink-0">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleToggleAnnouncementField(item.id, { pinned: !item.pinned })
+                                }
+                                className="px-2.5 py-1 rounded border border-dl-border bg-dl-card text-slate-200 hover:border-dl-amber cursor-pointer disabled:opacity-50"
+                              >
+                                {item.pinned ? tx('固定解除', 'Unpin') : tx('ピン留め', 'Pin')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleToggleAnnouncementField(item.id, { published: !item.published })
+                                }
+                                className="px-2.5 py-1 rounded border border-dl-border bg-dl-card text-slate-200 hover:border-dl-vitality cursor-pointer disabled:opacity-50"
+                              >
+                                {item.published ? tx('非公開', 'Hide') : tx('公開する', 'Publish')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleEditAnnouncement(item)}
+                                className="px-2.5 py-1 rounded border border-dl-spirit/50 bg-dl-spirit/15 text-dl-spirit hover:bg-dl-spirit hover:text-black font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {tx('編集', 'Edit')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleDeleteAnnouncement(item.id)}
+                                className="px-2.5 py-1 rounded border border-dl-danger/40 bg-dl-danger/10 text-rose-200 hover:bg-dl-danger hover:text-white cursor-pointer disabled:opacity-50"
+                              >
+                                {tx('削除', 'Delete')}
+                              </button>
+                            </div>
+                          </div>
+
+                          {(item.bodyJa || item.bodyEn) && (
+                            <div className="rounded-lg bg-dl-bg/70 border border-dl-border/70 px-3 py-2 text-xs text-slate-300 space-y-1">
+                              {item.bodyJa && <p className="whitespace-pre-line">{item.bodyJa}</p>}
+                              {item.bodyEn && (
+                                <p className="text-slate-400 text-[11px] whitespace-pre-line">{item.bodyEn}</p>
+                              )}
+                            </div>
+                          )}
+
+                          {item.linkUrl && (
+                            <div className="text-[11px] text-slate-400 font-mono truncate">
+                              URL: <span className="text-dl-amberLight">{item.linkUrl}</span>
+                              {item.linkLabelJa ? ` (${item.linkLabelJa})` : ''}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
             ) : (
               <div id="admin-requests" className="space-y-4">
                 {/* Summary KPI Strip */}
@@ -1075,6 +1869,13 @@ export default function AdminDashboard() {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px] shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleDraftAnnouncementFromRequest(item)}
+                                className="px-2.5 py-1 rounded border border-dl-amber/50 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black font-semibold cursor-pointer"
+                              >
+                                {tx('お知らせ作成', 'Announce')}
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => void handleCopyRequest(item)}

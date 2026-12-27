@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
   BarChart3,
+  Bell,
   BookOpen,
   Compass,
   Download,
@@ -89,6 +89,15 @@ import {
   type DesktopUpdateInfo,
 } from './utils/desktopUpdate';
 import {
+  fetchLiveAnnouncements,
+  getAnnouncementDismissKey,
+  isAnnouncementDismissed,
+  loadCachedAnnouncements,
+  loadDismissedAnnouncementMap,
+  saveDismissedAnnouncementMap,
+  type AnnouncementItem,
+} from './utils/announcements';
+import {
   clearSavedAccountId,
   clearSavedMatchesStorage,
   exportMatchesBackupJson,
@@ -107,6 +116,11 @@ import {
   saveItemCache,
 } from './utils/storage';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
+import {
+  AnnouncementsModal,
+  HomeAnnouncementsBar,
+  type InternalAnnouncementNavTarget,
+} from './components/HomeAnnouncementsBar';
 import { MatchInputSection } from './components/MatchInputSection';
 import { MatchScoreboardSection } from './components/MatchScoreboardSection';
 import { KpiCards } from './components/KpiCards';
@@ -244,14 +258,103 @@ export default function App() {
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
-  const [showAwardNotice, setShowAwardNotice] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(() =>
+    loadCachedAnnouncements(isDesktop ? 'desktop' : 'web')
+  );
+  const [dismissedAnnouncements, setDismissedAnnouncements] = useState<Record<string, number>>(() =>
+    loadDismissedAnnouncementMap()
+  );
+  const [isAnnouncementsModalOpen, setIsAnnouncementsModalOpen] = useState<boolean>(false);
+  const [isRefreshingAnnouncements, setIsRefreshingAnnouncements] = useState<boolean>(false);
+  const lastAnnouncementsFetchRef = useRef<number>(0);
+
+  const handleRefreshAnnouncements = useCallback(async () => {
+    setIsRefreshingAnnouncements(true);
     try {
-      return window.localStorage.getItem('deadlock_notice_gamemaker_v1') !== 'dismissed';
-    } catch {
-      return true;
+      const res = await fetchLiveAnnouncements({ isDesktop });
+      setAnnouncements(res.announcements);
+      lastAnnouncementsFetchRef.current = Date.now();
+    } finally {
+      setIsRefreshingAnnouncements(false);
     }
-  });
+  }, [isDesktop]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      const res = await fetchLiveAnnouncements({ isDesktop, signal: controller.signal });
+      if (!controller.signal.aborted) {
+        setAnnouncements(res.announcements);
+        lastAnnouncementsFetchRef.current = Date.now();
+      }
+    })();
+
+    const handleFocus = () => {
+      if (Date.now() - lastAnnouncementsFetchRef.current > 10 * 60 * 1000) {
+        void handleRefreshAnnouncements();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [isDesktop, handleRefreshAnnouncements]);
+
+  const unreadAnnouncementCount = useMemo(
+    () =>
+      announcements.filter((item) => !isAnnouncementDismissed(item, dismissedAnnouncements)).length,
+    [announcements, dismissedAnnouncements]
+  );
+
+  const handleDismissAnnouncement = useCallback((item: AnnouncementItem) => {
+    const key = getAnnouncementDismissKey(item);
+    setDismissedAnnouncements((prev) => {
+      const next = { ...prev, [key]: Math.max(Date.now(), item.updatedAt) };
+      saveDismissedAnnouncementMap(next);
+      return next;
+    });
+  }, []);
+
+  const handleMarkAllAnnouncementsRead = useCallback(() => {
+    setDismissedAnnouncements((prev) => {
+      const next = { ...prev };
+      const now = Date.now();
+      for (const item of announcements) {
+        next[getAnnouncementDismissKey(item)] = Math.max(now, item.updatedAt);
+      }
+      saveDismissedAnnouncementMap(next);
+      return next;
+    });
+  }, [announcements]);
+
+  const handleRestoreAllAnnouncements = useCallback(() => {
+    setDismissedAnnouncements({});
+    saveDismissedAnnouncementMap({});
+  }, []);
+
+  const handleNavigateAnnouncementInternal = useCallback(
+    (target: InternalAnnouncementNavTarget) => {
+      setActivePage(target.page);
+      if (typeof window !== 'undefined') {
+        const base = buildRelativePageUrl(target.page, lang);
+        const queryPart = target.sub
+          ? `${base.includes('?') ? '&' : '?'}sub=${encodeURIComponent(target.sub)}`
+          : '';
+        const hashPart = target.hash ? `#${target.hash}` : '';
+        window.history.replaceState(null, '', `${base}${queryPart}${hashPart}`);
+        if (target.hash) {
+          window.setTimeout(() => {
+            const el = document.getElementById(target.hash);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    },
+    [lang]
+  );
   const [isCheckingLatest, setIsCheckingLatest] = useState<boolean>(false);
   const [lastWatchCheckLabel, setLastWatchCheckLabel] = useState<string | null>(null);
   const lastSeenMatchIdRef = useRef<string | null>(null);
@@ -2093,6 +2196,22 @@ export default function App() {
               ))}
             </div>
 
+            <button
+              id="btn-header-announcements"
+              type="button"
+              onClick={() => setIsAnnouncementsModalOpen(true)}
+              title={tx('お知らせ一覧を開く', 'View announcements')}
+              aria-label={tx('お知らせ一覧を開く', 'View announcements')}
+              className="relative p-1.5 rounded-lg bg-dl-card text-slate-300 hover:text-dl-amberLight border border-dl-border hover:border-dl-amber/50 transition flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {unreadAnnouncementCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-dl-amber text-black text-[9.5px] font-mono font-bold flex items-center justify-center leading-none">
+                  {unreadAnnouncementCount}
+                </span>
+              )}
+            </button>
+
             <InstagramFollowButton
               id="btn-header-instagram"
               variant="compact"
@@ -2247,6 +2366,24 @@ export default function App() {
               </button>
             )}
 
+            <button
+              id="btn-mobile-announcements"
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setIsAnnouncementsModalOpen(true);
+              }}
+              className="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-dl-card text-slate-200 border border-dl-border hover:border-dl-amber/50 hover:text-white transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Bell className="w-3.5 h-3.5 text-dl-amber" />
+              <span>{tx('お知らせ一覧', 'Announcements')}</span>
+              {unreadAnnouncementCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-dl-amber text-black text-[10px] font-mono font-bold leading-none">
+                  {unreadAnnouncementCount}
+                </span>
+              )}
+            </button>
+
             <InstagramFollowButton
               id="btn-mobile-instagram"
               variant="full"
@@ -2308,61 +2445,13 @@ export default function App() {
           />
         ) : (
           <>
-            {showAwardNotice && (
-              <div
-                id="home-award-announcement"
-                role="status"
-                className="rounded-xl border border-dl-amber/40 bg-gradient-to-r from-dl-amber/12 via-dl-panel to-dl-card/80 px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dl-amber/20 border border-dl-amber/45 text-[10.5px] font-bold text-dl-amberLight whitespace-nowrap shrink-0">
-                    <Award className="w-3 h-3 shrink-0" />
-                    <span>{tx('採用のお知らせ', 'Community Pick')}</span>
-                  </span>
-                  <span className="text-slate-200 leading-snug">
-                    {tx(
-                      'ユーザー応募から新勲章「ゲームメーカー」を採用しました！（通算20戦以上・チーム内スコア1〜2位率60%以上）',
-                      'New community-requested medal "Playmaker" is now live! (20+ career games · Top-2 team score rate >= 60%)'
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    id="btn-notice-view-awards"
-                    type="button"
-                    onClick={() => {
-                      setActivePage('guide');
-                      if (typeof window !== 'undefined') {
-                        const targetUrl = `${buildRelativePageUrl('guide', lang)}#guide-awards-catalog`;
-                        window.history.replaceState(null, '', targetUrl);
-                        window.setTimeout(() => {
-                          const el = document.getElementById('guide-awards-catalog');
-                          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 60);
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded-md bg-dl-amber/20 border border-dl-amber/50 text-dl-amberLight hover:bg-dl-amber hover:text-black font-semibold transition cursor-pointer whitespace-nowrap text-[11px]"
-                  >
-                    {tx('勲章一覧を見る →', 'View Medals →')}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={tx('お知らせを閉じる', 'Dismiss announcement')}
-                    onClick={() => {
-                      setShowAwardNotice(false);
-                      try {
-                        window.localStorage.setItem('deadlock_notice_gamemaker_v1', 'dismissed');
-                      } catch {
-                        // ignore storage errors
-                      }
-                    }}
-                    className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <HomeAnnouncementsBar
+              announcements={announcements}
+              dismissedMap={dismissedAnnouncements}
+              onDismiss={handleDismissAnnouncement}
+              onNavigateInternal={handleNavigateAnnouncementInternal}
+              onOpenAllModal={() => setIsAnnouncementsModalOpen(true)}
+            />
 
             {isDesktop && (
               <DesktopControlBar
@@ -2564,6 +2653,19 @@ export default function App() {
       </main>
 
       <SiteFooter onOpenDesktopApp={handleOpenDesktopAppGuide} />
+
+      <AnnouncementsModal
+        open={isAnnouncementsModalOpen}
+        announcements={announcements}
+        dismissedMap={dismissedAnnouncements}
+        isRefreshing={isRefreshingAnnouncements}
+        isDesktop={isDesktop}
+        onClose={() => setIsAnnouncementsModalOpen(false)}
+        onRefresh={() => void handleRefreshAnnouncements()}
+        onMarkAllRead={handleMarkAllAnnouncementsRead}
+        onRestoreAll={handleRestoreAllAnnouncements}
+        onNavigateInternal={handleNavigateAnnouncementInternal}
+      />
     </div>
   );
 }
