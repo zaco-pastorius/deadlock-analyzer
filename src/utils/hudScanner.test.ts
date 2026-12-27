@@ -25,6 +25,7 @@ import {
   matchHudPortraits,
   mergeScanIntoLockedRoster,
   remapTabSignalsToRoster,
+  resampleRgbaRegion,
   type HeroPortraitTemplate,
   type HudScanResult,
   type HudSlotMatch,
@@ -109,22 +110,29 @@ function compositePortrait(
   targetW: number,
   targetH: number
 ) {
-  const x0 = Math.round(cx - targetW / 2);
-  const y0 = Math.round(yTop);
-  for (let ty = 0; ty < targetH; ty++) {
-    const dy = y0 + ty;
-    if (dy < 0 || dy >= dstH) continue;
-    const sy = Math.min(srcH - 1, Math.floor((ty / targetH) * (srcH * 0.88)));
-    for (let tx = 0; tx < targetW; tx++) {
-      const dx = x0 + tx;
-      if (dx < 0 || dx >= dstW) continue;
-      const sx = Math.min(srcW - 1, Math.floor((tx / targetW) * srcW));
-      const si = (sy * srcW + sx) * 4;
-      if (src[si + 3] <= 96) continue;
+  // Area-average like the game's own scaling; nearest-neighbor would alias the fine stripes
+  const x0 = Math.floor(cx - targetW / 2);
+  const y0 = Math.floor(yTop);
+  const w = Math.ceil(targetW) + 1;
+  const h = Math.ceil(targetH) + 1;
+  const pxW = srcW / targetW;
+  const pxH = (srcH * 0.88) / targetH;
+  const art = resampleRgbaRegion(
+    src, srcW, srcH,
+    (x0 - (cx - targetW / 2)) * pxW, (y0 - yTop) * pxH,
+    w * pxW, h * pxH, w, h
+  );
+  for (let y = 0; y < h; y++) {
+    const dy = y0 + y;
+    if (dy < 0 || dy >= dstH || y0 + y + 1 > yTop + targetH) continue;
+    for (let x = 0; x < w; x++) {
+      const dx = x0 + x;
+      const si = (y * w + x) * 4;
+      if (dx < 0 || dx >= dstW || art[si + 3] <= 96) continue;
       const di = (dy * dstW + dx) * 4;
-      dst[di] = src[si];
-      dst[di + 1] = src[si + 1];
-      dst[di + 2] = src[si + 2];
+      dst[di] = art[si];
+      dst[di + 1] = art[si + 1];
+      dst[di + 2] = art[si + 2];
       dst[di + 3] = 255;
     }
   }
@@ -202,7 +210,7 @@ test('matchHudPortraits accurately matches all 6 enemies + self hero with jitter
       fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 18, 2, cx + 18, 42, 200, 128, 32);
     }
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 1.5, 32.5, 36.5);
   });
 
   // Draw sapphire soul badges + enemies with +-2px jitter and red diagonal corner accents
@@ -211,7 +219,7 @@ test('matchHudPortraits accurately matches all 6 enemies + self hero with jitter
     const jitterX = idx % 2 === 0 ? 1.5 : -1.5;
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 12, 10, cx + 16, 26, 240, 80, 80);
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx + jitterX, 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx + jitterX, 1.5, 32.5, 36.5);
   });
 
   const result = matchHudPortraits({ stripRgba: strip, templates });
@@ -257,13 +265,13 @@ test('detects self hero and HUD presence when self is on a killstreak (mint-gree
     } else {
       fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 78, 118, 196);
     }
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 1.5, 32.5, 36.5);
   });
 
   enemies.forEach((heroId, idx) => {
     const cx = HUD_RIGHT_CENTERS[idx];
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 9, 44, cx + 9, 53, 212, 138, 16);
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 1.5, 32.5, 36.5);
   });
 
   const pres = detectHudPresence(strip);
@@ -488,19 +496,19 @@ test('detects black/dark translucent self-hero card with +10px vertical shift an
       // Dark translucent rectangular banner behind Solomon (L2)
       fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 17, 0, cx + 17, 48, 80, 52, 30);
       // Dropped portrait shifted down by +10px (y=14 instead of y=4)
-      compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 14, 28, 37);
+      compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 11.5, 32.5, 36.5);
     } else {
       if (idx === 4) {
         // One-sided warm orange glow/flame on L4 (simulating Infernus flame/wall)
         fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 2, 2, cx + 16, 8, 225, 145, 40);
       }
-      compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+      compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 1.5, 32.5, 36.5);
     }
   });
 
   enemies.forEach((heroId, idx) => {
     const cx = HUD_RIGHT_CENTERS[idx];
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(heroId)!, 56, 74, cx, 1.5, 32.5, 36.5);
   });
 
   const selfDetect = detectSelfHeroSlotIndex(strip, HUD_CANON_W, HUD_CANON_H, 'amber');
@@ -595,9 +603,9 @@ test('matches dead grayscale enemies with red respawn timers via shape features 
     56,
     74,
     HUD_LEFT_CENTERS[2],
-    4,
-    28,
-    37
+    1.5,
+    32.5,
+    36.5
   );
 
   // Dead grayscale enemies on right with vivid #FE430F respawn numbers stamped across center-lower face
@@ -614,7 +622,7 @@ test('matches dead grayscale enemies with red respawn timers via shape features 
       gray[i + 2] = lum;
       gray[i + 3] = src[i + 3];
     }
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, gray, 56, 74, cx, 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, gray, 56, 74, cx, 1.5, 32.5, 36.5);
     // Draw vivid orange-red respawn countdown strokes (#FE430F = 254, 67, 15) across y=21..31
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 6, 21, cx - 2, 30, 254, 67, 15);
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx + 2, 21, cx + 6, 30, 254, 67, 15);
@@ -784,10 +792,10 @@ test('matchHudPortraits populates allyMatches and findAllySlotIndexInRoster reso
   const allyIds = [1, 2, 3, 4, 5, 6];
   const enemyIds = [7, 8, 9, 10, 11, 12];
   allyIds.forEach((id, idx) => {
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(id)!, 56, 74, HUD_LEFT_CENTERS[idx], 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(id)!, 56, 74, HUD_LEFT_CENTERS[idx], 1.5, 32.5, 36.5);
   });
   enemyIds.forEach((id, idx) => {
-    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(id)!, 56, 74, HUD_RIGHT_CENTERS[idx], 4, 28, 37);
+    compositePortrait(strip, HUD_CANON_W, HUD_CANON_H, portraits.get(id)!, 56, 74, HUD_RIGHT_CENTERS[idx], 1.5, 32.5, 36.5);
   });
 
   const scan = matchHudPortraits({ stripRgba: strip, templates });
@@ -825,7 +833,7 @@ function makeShiftedHudStrip(
   [...HUD_LEFT_CENTERS, ...HUD_RIGHT_CENTERS].forEach((cx, idx) => {
     compositePortrait(
       strip, HUD_CANON_W, HUD_CANON_H, portraitFor(heroIds[idx]), 56, 74,
-      mapX(cx), mapY(4), Math.round(28 * scale), Math.round(37 * scale)
+      mapX(cx), mapY(1.5), 32.5 * scale, 36.5 * scale
     );
   });
   return strip;
@@ -862,7 +870,7 @@ test('matchHudPortraits accepts any portrait variant of a hero and leaves unknow
   // A portrait that resembles no known hero must stay empty instead of taking the closest hero
   const flat = makeShiftedHudStrip((id) => normal.get(id)!, heroIds, 1, 0, 0);
   const cx = HUD_RIGHT_CENTERS[0];
-  fillRect(flat, HUD_CANON_W, HUD_CANON_H, cx - 14, 4, cx + 14, 41, 90, 90, 90);
+  fillRect(flat, HUD_CANON_W, HUD_CANON_H, cx - 17, 1, cx + 17, 41, 90, 90, 90);
   const blankScan = matchHudPortraits({ stripRgba: flat, templates });
   assert.equal(blankScan.enemyMatches[0].heroId, null);
   assert.deepEqual(blankScan.enemyMatches.slice(1).map((m) => m.heroId), heroIds.slice(7));
@@ -922,4 +930,35 @@ test('mergeScanIntoLockedRoster corrects a weak wrong lock but keeps strong and 
   const merged = mergeScanIntoLockedRoster(roster, later);
   assert.deepEqual(merged.roster.enemySlots, [1, 2, 3, 4, 5, 6]);
   assert.equal(merged.healedCount, 1);
+});
+
+test('detectSelfHeroSlotIndex ignores a red damage flash and still sees a dark green killstreak card', () => {
+  const flash = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(flash, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 110, 38, 52);
+  // Red-orange flash spreading across slot 3 and both of its neighbors' edges
+  fillRect(
+    flash, HUD_CANON_W, HUD_CANON_H,
+    HUD_LEFT_CENTERS[3] - 24, 0, HUD_LEFT_CENTERS[3] + 24, 45, 245, 90, 105
+  );
+  assert.equal(detectSelfHeroSlotIndex(flash, HUD_CANON_W, HUD_CANON_H, 'amber').slotIndex, null);
+
+  const streak = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  fillRect(streak, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 40, 32, 30);
+  const cx = HUD_LEFT_CENTERS[2];
+  fillRect(streak, HUD_CANON_W, HUD_CANON_H, cx - 17, 0, cx + 17, 50, 27, 141, 96);
+  assert.equal(detectSelfHeroSlotIndex(streak, HUD_CANON_W, HUD_CANON_H, 'amber').slotIndex, 2);
+});
+
+test('detectSlotOverlayState does not call a burning LOW HP hero dead', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  const cx = HUD_RIGHT_CENTERS[1];
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 16, 1, cx + 16, 41, 235, 160, 40);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 5, 17, cx + 5, 24, 254, 67, 15);
+  const burning = detectSlotOverlayState(strip, HUD_CANON_W, HUD_CANON_H, cx);
+  assert.equal(burning.hasRedOverlay, true);
+  assert.equal(burning.isDead, false);
+
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 16, 1, cx + 16, 41, 70, 70, 74);
+  fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 5, 17, cx + 5, 24, 254, 67, 15);
+  assert.equal(detectSlotOverlayState(strip, HUD_CANON_W, HUD_CANON_H, cx).isDead, true);
 });

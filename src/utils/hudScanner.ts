@@ -7,6 +7,11 @@ export const HUD_CANON_H = HUD_TAB_CANON_H;
 export const HUD_LEFT_CENTERS = [48.7, 89.5, 130.2, 171.0, 211.7, 252.4] as const;
 export const HUD_RIGHT_CENTERS = [387.6, 428.4, 469.1, 509.9, 550.6, 591.3] as const;
 
+// Portrait art box inside the strip, measured on real 1920x1080 match screenshots
+const PORTRAIT_W = 32.5;
+const PORTRAIT_H = 36.5;
+const PORTRAIT_Y = 1.5;
+
 export const TEMPLATE_W = 24;
 export const TEMPLATE_H = 30;
 
@@ -220,6 +225,11 @@ function isKillstreakGoldPixel(r: number, g: number, b: number): boolean {
   return r > 205 && g > 165 && b < 135 && r - b > 80;
 }
 
+/** The self card's killstreak background is a darker green than the killstreak badge. */
+function isKillstreakCardGreenPixel(r: number, g: number, b: number): boolean {
+  return g > 120 && b > 70 && g - r > 80 && g - b > 25;
+}
+
 export function detectHudPresence(
   stripRgba: Uint8Array,
   w = HUD_CANON_W,
@@ -370,7 +380,9 @@ export function detectSelfHeroSlotIndex(
               ? leftTeam === 'amber'
                 ? r > 175 && g > 75 && g < 225 && b < 130 && r - b > 65
                 : b > 170 && g > 95 && g < 240 && r < 150 && b - r > 55
-              : isKillstreakMintPixel(r, g, b) || isKillstreakGoldPixel(r, g, b);
+              : isKillstreakMintPixel(r, g, b) ||
+                isKillstreakCardGreenPixel(r, g, b) ||
+                isKillstreakGoldPixel(r, g, b);
           if (matched) hit += 1;
           total += 1;
         }
@@ -391,8 +403,16 @@ export function detectSelfHeroSlotIndex(
       const cornerRight = ratioBox(cx + innerOffset, cx + outerOffset, cornerY0, cornerY1);
       const leftScore = Math.max(topLeft, cornerLeft);
       const rightScore = Math.max(topRight, cornerRight);
-      const ratio =
-        Math.min(leftScore, rightScore) >= 0.15 ? (leftScore + rightScore) / 2 : 0;
+      // A red damage flash or bright scenery tints both sides of the card edge; a real card does not
+      const outsideLeft = ratioBox(cx - Math.round(23 * scaleX), cx - Math.round(19 * scaleX), y0, y1);
+      const outsideRight = ratioBox(cx + Math.round(19 * scaleX), cx + Math.round(23 * scaleX), y0, y1);
+      const leftEdge = Math.max(0, leftScore - outsideLeft);
+      const rightEdge = Math.max(0, rightScore - outsideRight);
+      // The card is a rectangle, so it also fills the top corners that rounded portrait art leaves open
+      const tipLeft = ratioBox(cx - Math.round(17 * scaleX), cx - Math.round(13 * scaleX), y0, y1);
+      const tipRight = ratioBox(cx + Math.round(13 * scaleX), cx + Math.round(17 * scaleX), y0, y1);
+      const isCard = Math.min(leftEdge, rightEdge) >= 0.15 && Math.min(tipLeft, tipRight) >= 0.12;
+      const ratio = isCard ? (leftEdge + rightEdge) / 2 : 0;
 
       if (ratio > bestScore) {
         secondScore = bestScore;
@@ -593,7 +613,6 @@ export function detectSlotOverlayState(
   const fy1 = Math.min(h, Math.round(34 * scaleY));
   let chromaSum = 0;
   let chromaCnt = 0;
-  let redUpperHalf = 0;
 
   for (let y = fy0; y < fy1; y++) {
     for (let x = fx0; x < fx1; x++) {
@@ -602,7 +621,6 @@ export function detectSlotOverlayState(
       const g = stripRgba[p + 1];
       const b = stripRgba[p + 2];
       if (isRespawnOverlayRedPixel(r, g, b)) {
-        if (y < Math.round(25 * scaleY)) redUpperHalf += 1;
         continue;
       }
       const mx = Math.max(r, g, b);
@@ -613,9 +631,9 @@ export function detectSlotOverlayState(
   }
 
   const avgChroma = chromaCnt > 0 ? chromaSum / chromaCnt : 0;
-  // Dead enemy respawn digits sit high in the middle of the portrait (y=16..25) on a desaturated face;
-  // pause banner sits lower (y=26..36) on a live colored portrait.
-  const isDead = avgChroma < 42 || redUpperHalf >= 10;
+  // Dead portraits turn grayscale (chroma 5-28 on real screenshots). Red alone is not enough:
+  // LOW HP and pause banners, or a burning hero, also put red on a live colored portrait.
+  const isDead = avgChroma < 42;
 
   return { hasRedOverlay, isDead, redPixelCount: normRedCount };
 }
@@ -1100,10 +1118,10 @@ export function estimateHudAlignment(
         stripRgba,
         width,
         height,
-        (cx - 14 * a.scale) * scaleX,
-        (4 * a.scale + a.dy) * scaleY,
-        28 * a.scale * scaleX,
-        37 * a.scale * scaleY,
+        (cx - (PORTRAIT_W / 2) * a.scale) * scaleX,
+        (PORTRAIT_Y * a.scale + a.dy) * scaleY,
+        PORTRAIT_W * a.scale * scaleX,
+        PORTRAIT_H * a.scale * scaleY,
         COARSE_W,
         COARSE_H
       );
@@ -1560,12 +1578,12 @@ export function matchHudPortraits(params: {
   const allyCandidates: { targetKey: number; heroId: number; score: number }[] = [];
 
   for (const target of targets) {
-    const baseCropW = 28 * scaleX;
-    const baseCropH = 37 * scaleY;
+    const baseCropW = PORTRAIT_W * scaleX;
+    const baseCropH = PORTRAIT_H * scaleY;
     const baseCropX = target.centerX * scaleX - baseCropW / 2;
-    const baseCropY = 4 * scaleY;
+    const baseCropY = PORTRAIT_Y * scaleY;
     const shiftsY =
-      target.isSelf && selfDetect.highlightStyle === 'dark'
+      target.isSelf
         ? [-2, 0, 2, 6, 8, 10, 12]
         : [-2, 0, 2];
 
