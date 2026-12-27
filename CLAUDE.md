@@ -1,7 +1,7 @@
 # CLAUDE.md — Deadlock Match Analyzer (`dlaz.win`)
 
 Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作業**するための共通ルール・引き継ぎファイルです。
-作業開始時は必ずこのファイルと `git pull --rebase origin main` を確認してください。
+作業開始時は必ず `git pull --rebase origin main` を実行し、このファイルと `PROGRESS.md`（いま誰が何をしているか）を確認してください。
 
 ---
 
@@ -61,10 +61,17 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 
 ## 3. Antigravity との並行作業ルール（Git Sync Protocol）
 
-1. **作業開始前**: 必ず `git pull --rebase origin main` を実行して最新状態にする。
-2. **コミット・push 前**: 必ずセクション 4 の検証コマンド 3点をすべて通す。
-3. **共通メモリの更新**: 大きな機能追加・仕様変更・制約変更（MS Store 審査通過など）を行った場合は、このファイルの **「6. 現在の状態・申し送り」** も更新して一緒に push する。
-4. **シークレット厳禁**: トークン・API キー・認証情報をコードや `CLAUDE.md` に絶対に書かない。
+1. **作業開始前**: 必ず `git pull --rebase origin main` を実行して最新状態にし、`PROGRESS.md`（進行状況ボード）を読む。
+2. **着手の登録**: コードを変更する前に、`PROGRESS.md` の「進行中」へ担当・状態・触るファイルを書いて `origin main` へ push する。ほかの担当の「触るファイル」と重なる場合は、着手せずユーザーに確認する。
+3. **途中の更新**: 状態、触るファイル、ブランチ、次の一手が変わったとき、または作業を中断するときに、自分の項目を更新して push する。ほかの担当の項目は書き換えない。
+4. **完了時**: 自分の項目を「進行中」から消し、「最近の完了」の先頭に 1 行追加する（10 件を超えた古い行は消す）。
+5. **ボードだけの更新**: 変更が `PROGRESS.md` だけなら、セクション 4 の検証は不要。`main` への push は本番の再デプロイも起動するため、こまめすぎる更新は避け、未完成のコードを一緒に push しない。
+   - ブランチで作業中の場合は、`git fetch origin main` → `git worktree add --detach ../dlaz-board origin/main` で別フォルダに `main` を開き、そこで `PROGRESS.md` だけを編集・コミットして `git push origin HEAD:main` する。終わったら `git worktree remove ../dlaz-board` で片付ける。
+   - push が拒否されたら `git pull --rebase origin main` で取り込み直す（別フォルダの場合は `git fetch origin main` → `git rebase origin/main`）。競合したら両方の項目を残す。force push はしない。
+6. **コードのコミット・push 前**: 必ずセクション 4 の検証コマンド 3点をすべて通す。
+7. **共通メモリの更新**: 大きな機能追加・仕様変更・制約変更（MS Store 審査通過など）を行った場合は、このファイルの **「6. 現在の状態・申し送り」** も更新して一緒に push する。日々の進行状況は `PROGRESS.md` に書き、ここには書かない。
+8. **ルールの正本**: ルールはこの `CLAUDE.md` だけに書く。`AGENTS.md` は Antigravity が自動で読む入口で、このファイルを取り込んでいる。取り込み後の上限は 24,000 バイトなので、このファイルは 20,000 バイト以内に保つ。
+9. **シークレット厳禁**: トークン・API キー・認証情報をコードや `CLAUDE.md`、`PROGRESS.md` に絶対に書かない。
 
 ---
 
