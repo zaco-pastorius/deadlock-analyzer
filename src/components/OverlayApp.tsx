@@ -2310,6 +2310,29 @@ export default function OverlayApp() {
                           </span>
                         </div>
 
+                        {entry.keyEffects.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {entry.keyEffects.map((eff, idx) => {
+                              const effCls =
+                                eff.category === 'cc'
+                                  ? 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                                  : eff.category === 'debuff'
+                                    ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                                    : eff.category === 'defense'
+                                      ? 'bg-sky-500/15 border-sky-400/40 text-sky-200'
+                                      : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200';
+                              return (
+                                <span
+                                  key={`${eff.label}-${idx}`}
+                                  className={`px-1 py-0.2 rounded border text-[8.5px] font-semibold leading-tight ${effCls}`}
+                                >
+                                  {eff.label}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         <p className="text-[10px] text-slate-300 leading-snug">{entry.reason}</p>
 
                         <div className="flex items-center justify-between gap-2 pt-0.5">

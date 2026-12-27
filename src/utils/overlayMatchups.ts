@@ -1,10 +1,26 @@
 import { BUILTIN_HEROES } from '../data/heroes';
+import {
+  HERO_ABILITY_PROFILES,
+  HERO_EFFECT_LABELS,
+  getHeroKeyMechanicBadges,
+  type EffectCategory,
+  type EffectDelivery,
+  type HeroAbilityProfile,
+  type HeroEffectType,
+  type HeroSkillEffect,
+} from '../data/heroAbilityProfiles';
 import { getHeroRoleProfile } from '../data/heroProfiles';
 import type { HeroRoleKey } from '../types/deadlock';
 import type { TabBuildLean, TabEnemyBuildSignal } from './hudScanner';
 import { computeOverlayCounterRecommendations } from './overlayCounter';
 
 export type MatchupVerdict = 'favored' | 'even' | 'hard';
+
+export interface MatchupKeyEffectBadge {
+  label: string;
+  category: EffectCategory;
+  delivery: EffectDelivery;
+}
 
 export interface HeroMatchupEntry {
   enemyId: number;
@@ -15,6 +31,8 @@ export interface HeroMatchupEntry {
   reason: string;
   keyCounterName: string | null;
   keyCounterCost: number | null;
+  keyEffects: MatchupKeyEffectBadge[];
+  interactionTags: string[];
   tabBuildLean?: TabBuildLean;
   isFed?: boolean;
 }
@@ -29,19 +47,6 @@ export interface OverlayMatchupSummary {
   entries: HeroMatchupEntry[];
 }
 
-interface HeroKitTraits {
-  range: 'melee' | 'short' | 'mid' | 'long';
-  flight?: boolean;
-  meleeHeavy?: boolean;
-  tanky?: boolean;
-  hardCC?: boolean;
-  burstSpirit?: boolean;
-  sustainedGun?: boolean;
-  highMobility?: boolean;
-  antiDive?: boolean;
-  sustain?: boolean;
-}
-
 const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
   gun_carry: 'Gun Carry',
   objective_pusher: 'Pusher',
@@ -52,164 +57,497 @@ const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
 };
 
 /**
- * Curated kit traits for all 44 builtin Deadlock heroes.
+ * Backward-compatible alias pointing at the verified 44-hero skill database.
  */
-export const HERO_KIT_TRAITS_BY_ID: Record<number, HeroKitTraits> = {
-  1: { range: 'mid', sustainedGun: true, sustain: true, burstSpirit: true }, // Infernus
-  2: { range: 'mid', burstSpirit: true, hardCC: true, tanky: false }, // Seven
-  3: { range: 'long', flight: true, sustainedGun: true, highMobility: true }, // Vindicta
-  4: { range: 'mid', burstSpirit: true, sustain: true, antiDive: true }, // Lady Geist
-  6: { range: 'melee', meleeHeavy: true, tanky: true, hardCC: true, sustain: true }, // Abrams
-  7: { range: 'mid', sustainedGun: true, hardCC: true, highMobility: true }, // Wraith
-  8: { range: 'mid', sustainedGun: true, tanky: true, sustain: true, antiDive: true }, // McGinnis
-  10: { range: 'long', hardCC: true, burstSpirit: true, sustainedGun: true }, // Paradox
-  11: { range: 'short', hardCC: true, sustain: true, tanky: true, antiDive: true }, // Dynamo
-  12: { range: 'mid', hardCC: true, sustain: true, tanky: true, antiDive: true }, // Kelvin
-  13: { range: 'mid', sustainedGun: true, highMobility: true, hardCC: true }, // Haze
-  14: { range: 'mid', hardCC: true, sustainedGun: true, highMobility: true }, // Holliday
-  15: { range: 'mid', hardCC: true, burstSpirit: true, antiDive: true }, // Bebop
-  16: { range: 'melee', meleeHeavy: true, burstSpirit: true, highMobility: true, sustain: true }, // Calico
-  17: { range: 'long', flight: true, burstSpirit: true, sustainedGun: true }, // Grey Talon
-  18: { range: 'melee', meleeHeavy: true, tanky: true, hardCC: true, sustain: true, antiDive: true }, // Mo & Krill
-  19: { range: 'melee', meleeHeavy: true, tanky: true, sustain: true, highMobility: true }, // Shiv
-  20: { range: 'mid', flight: true, hardCC: true, sustain: true, highMobility: true }, // Ivy
-  25: { range: 'short', sustainedGun: true, hardCC: true, tanky: true, antiDive: true }, // Warden
-  27: { range: 'melee', meleeHeavy: true, burstSpirit: true, sustain: true, highMobility: true }, // Yamato
-  31: { range: 'short', flight: true, hardCC: true, burstSpirit: true, highMobility: true }, // Lash
-  35: { range: 'short', meleeHeavy: true, tanky: true, hardCC: true, sustain: true }, // Viscous
-  50: { range: 'short', burstSpirit: true, highMobility: true }, // Pocket
-  52: { range: 'long', sustainedGun: true, hardCC: true }, // Mirage
-  58: { range: 'short', sustainedGun: true, highMobility: true }, // Vyper
-  60: { range: 'mid', burstSpirit: true, hardCC: true }, // Sinclair
-  63: { range: 'short', burstSpirit: true, highMobility: true }, // Mina
-  64: { range: 'short', sustainedGun: true, sustain: true, highMobility: true }, // Drifter
-  65: { range: 'long', sustainedGun: true, highMobility: true }, // Venator
-  66: { range: 'short', tanky: true, sustain: true, burstSpirit: true }, // Victor
-  67: { range: 'mid', sustain: true, hardCC: true, burstSpirit: true }, // Paige
-  69: { range: 'mid', hardCC: true, burstSpirit: true, antiDive: true }, // The Doorman
-  72: { range: 'melee', meleeHeavy: true, tanky: true, highMobility: true }, // Billy
-  76: { range: 'mid', burstSpirit: true, sustainedGun: true }, // Graves
-  77: { range: 'mid', sustainedGun: true, highMobility: true }, // Apollo
-  78: { range: 'mid', burstSpirit: true, sustainedGun: true }, // Deadman Danny
-  79: { range: 'mid', sustain: true, hardCC: true, burstSpirit: true }, // Rem
-  80: { range: 'mid', sustainedGun: true, sustain: true, highMobility: true }, // Silver
-  81: { range: 'mid', burstSpirit: true, sustain: true }, // Celeste
-  84: { range: 'mid', sustainedGun: true, burstSpirit: true }, // Rat King
-  85: { range: 'mid', burstSpirit: true, hardCC: true }, // Solomon
-  86: { range: 'short', burstSpirit: true, highMobility: true }, // Violet
-  87: { range: 'mid', sustain: true, burstSpirit: true }, // Nurse Harrow
-  88: { range: 'mid', burstSpirit: true, sustain: true }, // Baba
-};
+export const HERO_KIT_TRAITS_BY_ID: Record<number, HeroAbilityProfile> = HERO_ABILITY_PROFILES;
 
-function getKitTraits(heroId: number): HeroKitTraits {
-  if (HERO_KIT_TRAITS_BY_ID[heroId]) return HERO_KIT_TRAITS_BY_ID[heroId];
+function getProfile(heroId: number): HeroAbilityProfile {
+  if (HERO_ABILITY_PROFILES[heroId]) return HERO_ABILITY_PROFILES[heroId];
   const role = getHeroRoleProfile(heroId).role;
-  switch (role) {
-    case 'gun_carry':
-      return { range: 'mid', sustainedGun: true };
-    case 'objective_pusher':
-      return { range: 'mid', sustainedGun: true, burstSpirit: true };
-    case 'spirit_burst':
-      return { range: 'mid', burstSpirit: true };
-    case 'frontline_bruiser':
-      return { range: 'short', tanky: true, sustain: true, hardCC: true };
-    case 'assassin_pick':
-      return { range: 'short', highMobility: true, burstSpirit: true };
-    case 'support_initiator':
-      return { range: 'mid', sustain: true, hardCC: true };
-  }
+  const fallbackAbility = (slot: 1 | 2 | 3 | 4) => ({
+    slot,
+    nameEn: `Ability ${slot}`,
+    nameJa: `アビリティ${slot}`,
+    summaryJa: '',
+    summaryEn: '',
+  });
+  return {
+    heroId,
+    range: role === 'frontline_bruiser' ? 'short' : 'mid',
+    mobility: role === 'assassin_pick' ? 'high' : 'mid',
+    durability: role === 'frontline_bruiser' ? 'tanky' : role === 'assassin_pick' ? 'squishy' : 'mid',
+    primaryDamage: role === 'gun_carry' ? 'weapon' : role === 'spirit_burst' ? 'spirit' : 'hybrid',
+    sustainedGun: role === 'gun_carry' || role === 'objective_pusher',
+    burstSpirit: role === 'spirit_burst' || role === 'assassin_pick',
+    sustain: role === 'frontline_bruiser' || role === 'support_initiator',
+    abilities: [fallbackAbility(1), fallbackAbility(2), fallbackAbility(3), fallbackAbility(4)],
+    effects: [],
+  };
+}
+
+function findEffect(
+  p: HeroAbilityProfile,
+  predicate: (e: HeroSkillEffect) => boolean
+): HeroSkillEffect | undefined {
+  // Prefer base (non-upgradeOnly) effects first
+  return p.effects.find((e) => !e.upgradeOnly && predicate(e)) || p.effects.find(predicate);
+}
+
+function skillLabel(e: HeroSkillEffect, lang: 'ja' | 'en'): string {
+  return lang === 'en' ? e.skillEn : e.skillJa;
+}
+
+function hasEffect(
+  p: HeroAbilityProfile,
+  effect: HeroEffectType | HeroEffectType[],
+  opts?: { baseOnly?: boolean; deliveries?: EffectDelivery[]; interruptsOnly?: boolean }
+): HeroSkillEffect | undefined {
+  const list = Array.isArray(effect) ? effect : [effect];
+  return findEffect(p, (e) => {
+    if (!list.includes(e.effect)) return false;
+    if (opts?.baseOnly && e.upgradeOnly) return false;
+    if (opts?.deliveries && !opts.deliveries.includes(e.delivery)) return false;
+    if (opts?.interruptsOnly && !e.interruptsChannel) return false;
+    return true;
+  });
+}
+
+function hasEvadeOrCleanse(p: HeroAbilityProfile): HeroSkillEffect | undefined {
+  return hasEffect(p, ['unstoppable', 'invulnerable', 'debuff_cleanse']);
+}
+
+function hasAerialPullOrGrasp(p: HeroAbilityProfile): boolean {
+  return Boolean(
+    hasEffect(p, ['stun', 'knockup', 'immobilize'], {
+      deliveries: ['targeted', 'skillshot'],
+    }) && p.range !== 'melee'
+  );
+}
+
+function hasHeavyDelayedCC(p: HeroAbilityProfile): HeroSkillEffect | undefined {
+  return hasEffect(p, ['stun', 'immobilize', 'curse', 'silence', 'sleep', 'freeze'], {
+    deliveries: ['aoe_delayed', 'targeted_delayed'],
+  });
+}
+
+function hasDirectSlowOrZoneCC(p: HeroAbilityProfile): HeroSkillEffect | undefined {
+  return hasEffect(p, ['slow'], { deliveries: ['aoe_delayed', 'aoe_instant', 'channel_cone'] });
+}
+
+function hasBarrierOrBuffKit(p: HeroAbilityProfile): HeroSkillEffect | undefined {
+  return hasEffect(p, ['barrier', 'unstoppable', 'slow_resist', 'bullet_evasion'], {
+    baseOnly: true,
+  });
 }
 
 interface PairEval {
   delta: number;
-  reasonJa?: string;
-  reasonEn?: string;
+  reasonJa: string;
+  reasonEn: string;
+  interactionTags: string[];
 }
 
-function evaluatePair(self: HeroKitTraits, enemy: HeroKitTraits): PairEval {
+function evaluatePair(self: HeroAbilityProfile, enemy: HeroAbilityProfile): PairEval {
   let score = 0;
   let bestPos = { w: 0, ja: '', en: '' };
   let bestNeg = { w: 0, ja: '', en: '' };
+  const tagSet = new Set<string>();
 
-  const addPos = (w: number, ja: string, en: string) => {
+  const addPos = (w: number, ja: string, en: string, tag?: string) => {
     score += w;
+    if (tag) tagSet.add(tag);
     if (w > bestPos.w) bestPos = { w, ja, en };
   };
-  const addNeg = (w: number, ja: string, en: string) => {
+  const addNeg = (w: number, ja: string, en: string, tag?: string) => {
     score -= w;
+    if (tag) tagSet.add(tag);
     if (w > bestNeg.w) bestNeg = { w, ja, en };
   };
 
-  // Aerial / flight vs short-range or melee
+  // Rule 1: Guaranteed targeted hard CC vs fragile / high-mobility non-tank
+  const selfTargetedCC = hasEffect(
+    self,
+    ['stun', 'freeze', 'sleep', 'petrify', 'curse', 'knockup'],
+    { deliveries: ['targeted'] }
+  );
+  const enemyTargetedCC = hasEffect(
+    enemy,
+    ['stun', 'freeze', 'sleep', 'petrify', 'curse', 'knockup'],
+    { deliveries: ['targeted'] }
+  );
+  if (selfTargetedCC && enemy.durability !== 'tanky' && (enemy.mobility === 'high' || enemy.range === 'short' || enemy.range === 'melee')) {
+    const enemyEscape = hasEvadeOrCleanse(enemy);
+    const w = enemyEscape ? 1.5 : 2.5;
+    addPos(
+      w,
+      `対象指定CC「${skillLabel(selfTargetedCC, 'ja')}」で機動力を確実に封じられる`,
+      `Targeted CC (${skillLabel(selfTargetedCC, 'en')}) reliably locks down mobility`,
+      'targeted_cc'
+    );
+  }
+  if (enemyTargetedCC && self.durability !== 'tanky' && (self.mobility === 'high' || self.range === 'short' || self.range === 'melee')) {
+    const selfEscape = hasEvadeOrCleanse(self);
+    const w = selfEscape ? 1.5 : 2.5;
+    addNeg(
+      w,
+      `対象指定CC「${skillLabel(enemyTargetedCC, 'ja')}」で動きを止められると落とし切られやすい`,
+      `Targeted CC (${skillLabel(enemyTargetedCC, 'en')}) reliably locks down your escape`,
+      'targeted_cc'
+    );
+  }
+
+  // Rule 2: Reliable channel interrupt (excludes delayed traps, Sleep Dagger/Rabbit Hex) vs channeled ult
+  // Non-ult, non-petrify interrupts are much more reliable (+2) than ult/petrify interrupts (+1).
+  const pickInterrupt = (p: HeroAbilityProfile) =>
+    p.effects.find(
+      (e) =>
+        e.category === 'cc' &&
+        Boolean(e.interruptsChannel) &&
+        e.delivery !== 'aoe_delayed' &&
+        !e.upgradeOnly &&
+        e.slot !== 4 &&
+        e.effect !== 'petrify'
+    ) ||
+    p.effects.find(
+      (e) =>
+        e.category === 'cc' &&
+        Boolean(e.interruptsChannel) &&
+        e.delivery !== 'aoe_delayed' &&
+        !e.upgradeOnly
+    );
+  const selfInterrupt = pickInterrupt(self);
+  const enemyInterrupt = pickInterrupt(enemy);
+  if (selfInterrupt && enemy.channeledUlt) {
+    const effNameJa = HERO_EFFECT_LABELS[selfInterrupt.effect].ja;
+    const effNameEn = HERO_EFFECT_LABELS[selfInterrupt.effect].en;
+    const w = selfInterrupt.slot !== 4 && selfInterrupt.effect !== 'petrify' ? 2 : 1;
+    addPos(
+      w,
+      `「${skillLabel(selfInterrupt, 'ja')}」（${effNameJa}）で相手の詠唱ウルトを中断できる`,
+      `${skillLabel(selfInterrupt, 'en')} (${effNameEn}) interrupts their channeled ult`,
+      'interrupt'
+    );
+  }
+  if (enemyInterrupt && self.channeledUlt) {
+    const effNameJa = HERO_EFFECT_LABELS[enemyInterrupt.effect].ja;
+    const effNameEn = HERO_EFFECT_LABELS[enemyInterrupt.effect].en;
+    const w = enemyInterrupt.slot !== 4 && enemyInterrupt.effect !== 'petrify' ? 2 : 1;
+    addNeg(
+      w,
+      `詠唱ウルトを「${skillLabel(enemyInterrupt, 'ja')}」（${effNameJa}）で止められやすい`,
+      `Your channeled ult can be interrupted by ${skillLabel(enemyInterrupt, 'en')} (${effNameEn})`,
+      'interrupt'
+    );
+  }
+
+  // Rule 3: Disarm / Reflect / Bullet Evasion / Fire-rate slow vs sustainedGun
+  const selfAntiGun = hasEffect(self, ['disarm', 'reflect', 'bullet_evasion'], { baseOnly: true });
+  const enemyAntiGun = hasEffect(enemy, ['disarm', 'reflect', 'bullet_evasion'], { baseOnly: true });
+  if (selfAntiGun && enemy.sustainedGun) {
+    addPos(
+      2,
+      `「${skillLabel(selfAntiGun, 'ja')}」（${HERO_EFFECT_LABELS[selfAntiGun.effect].ja}）で連射火力を大きく抑えられる`,
+      `${skillLabel(selfAntiGun, 'en')} (${HERO_EFFECT_LABELS[selfAntiGun.effect].en}) shuts down sustained gun DPS`,
+      'anti_gun'
+    );
+  } else {
+    const selfRoFSlow = hasEffect(self, 'fire_rate_slow', { baseOnly: true });
+    if (selfRoFSlow && enemy.sustainedGun) {
+      addPos(
+        1.5,
+        `「${skillLabel(selfRoFSlow, 'ja')}」の発射速度低下で撃ち合いを有利に運べる`,
+        `${skillLabel(selfRoFSlow, 'en')} fire-rate slow curbs their weapon DPS`,
+        'anti_gun'
+      );
+    }
+  }
+  if (enemyAntiGun && self.sustainedGun) {
+    addNeg(
+      2,
+      `「${skillLabel(enemyAntiGun, 'ja')}」（${HERO_EFFECT_LABELS[enemyAntiGun.effect].ja}）で銃火力を無効化されやすい`,
+      `${skillLabel(enemyAntiGun, 'en')} (${HERO_EFFECT_LABELS[enemyAntiGun.effect].en}) blunts your sustained gun DPS`,
+      'anti_gun'
+    );
+  } else {
+    const enemyRoFSlow = hasEffect(enemy, 'fire_rate_slow', { baseOnly: true });
+    if (enemyRoFSlow && self.sustainedGun) {
+      addNeg(
+        1.5,
+        `「${skillLabel(enemyRoFSlow, 'ja')}」の発射速度低下でDPSが出しにくい`,
+        `${skillLabel(enemyRoFSlow, 'en')} fire-rate slow reduces your sustained DPS`,
+        'anti_gun'
+      );
+    }
+  }
+
+  // Rule 4: Silence / Curse vs ability-escape / invulnerable / mobile spirit heroes
+  const selfSilence = hasEffect(self, ['silence', 'curse']);
+  const enemySilence = hasEffect(enemy, ['silence', 'curse']);
+  const isAbilityReliant = (p: HeroAbilityProfile) =>
+    Boolean(
+      hasEffect(p, ['invulnerable', 'invisible']) ||
+        (p.mobility === 'high' && p.primaryDamage === 'spirit') ||
+        (p.primaryDamage === 'spirit' && p.burstSpirit && p.durability === 'squishy')
+    );
+  if (selfSilence && isAbilityReliant(enemy)) {
+    const w = selfSilence.upgradeOnly === '5AP' ? 1.5 : 2;
+    addPos(
+      w,
+      `「${skillLabel(selfSilence, 'ja')}」（${HERO_EFFECT_LABELS[selfSilence.effect].ja}）で回避スキルや連携を封じられる`,
+      `${skillLabel(selfSilence, 'en')} (${HERO_EFFECT_LABELS[selfSilence.effect].en}) stops their escape and combo`,
+      'silence'
+    );
+  }
+  if (enemySilence && isAbilityReliant(self)) {
+    const w = enemySilence.upgradeOnly === '5AP' ? 1.5 : 2;
+    addNeg(
+      w,
+      `「${skillLabel(enemySilence, 'ja')}」（${HERO_EFFECT_LABELS[enemySilence.effect].ja}）で回避・主力スキルを封じられやすい`,
+      `${skillLabel(enemySilence, 'en')} (${HERO_EFFECT_LABELS[enemySilence.effect].en}) locks out your defensive abilities`,
+      'silence'
+    );
+  }
+
+  // Rule 5: Innate Anti-Heal vs sustain healers/drainers
+  const selfAntiHeal = hasEffect(self, 'anti_heal');
+  const enemyAntiHeal = hasEffect(enemy, 'anti_heal');
+  if (selfAntiHeal && enemy.sustain) {
+    const w = !selfAntiHeal.upgradeOnly ? 2 : selfAntiHeal.upgradeOnly === '5AP' ? 1 : 1.5;
+    addPos(
+      w,
+      `「${skillLabel(selfAntiHeal, 'ja')}」の回復阻害で相手の耐久・吸収を大きく削れる`,
+      `Innate anti-heal from ${skillLabel(selfAntiHeal, 'en')} cuts through their sustain`,
+      'anti_heal'
+    );
+  }
+  if (enemyAntiHeal && self.sustain) {
+    const w = !enemyAntiHeal.upgradeOnly ? 2 : enemyAntiHeal.upgradeOnly === '5AP' ? 1 : 1.5;
+    addNeg(
+      w,
+      `「${skillLabel(enemyAntiHeal, 'ja')}」の回復阻害で回復・吸収が抑え込まれやすい`,
+      `Innate anti-heal from ${skillLabel(enemyAntiHeal, 'en')} heavily weakens your sustain`,
+      'anti_heal'
+    );
+  }
+
+  // Rule 6: Invulnerable / Unstoppable / Debuff Cleanse vs delayed/dodgeable CC or DoTs
+  const selfDelayedCC = hasHeavyDelayedCC(self);
+  const enemyDelayedCC = hasHeavyDelayedCC(enemy);
+  const selfEvadeCleanse = hasEvadeOrCleanse(self);
+  const enemyEvadeCleanse = hasEvadeOrCleanse(enemy);
+  if (selfDelayedCC && enemyEvadeCleanse) {
+    addNeg(
+      1.5,
+      `遅延・回避可能な「${skillLabel(selfDelayedCC, 'ja')}」は「${skillLabel(enemyEvadeCleanse, 'ja')}」で対処されやすい`,
+      `Delayed ${skillLabel(selfDelayedCC, 'en')} is easily dodged or cleansed by ${skillLabel(enemyEvadeCleanse, 'en')}`,
+      'cleanse_dodge'
+    );
+  }
+  if (enemyDelayedCC && selfEvadeCleanse) {
+    addPos(
+      1.5,
+      `「${skillLabel(selfEvadeCleanse, 'ja')}」で遅延系「${skillLabel(enemyDelayedCC, 'ja')}」を回避・解除しやすい`,
+      `${skillLabel(selfEvadeCleanse, 'en')} dodges or cleanses delayed ${skillLabel(enemyDelayedCC, 'en')}`,
+      'cleanse_dodge'
+    );
+  }
+
+  const selfDot = hasEffect(self, ['burn', 'bleed'], { baseOnly: true });
+  const enemyDot = hasEffect(enemy, ['burn', 'bleed'], { baseOnly: true });
+  const selfDotMit = hasEffect(self, ['debuff_cleanse', 'debuff_resist']);
+  const enemyDotMit = hasEffect(enemy, ['debuff_cleanse', 'debuff_resist']);
+  if (enemyDot && selfDotMit) {
+    addPos(
+      1,
+      `「${skillLabel(selfDotMit, 'ja')}」で「${skillLabel(enemyDot, 'ja')}」の継続ダメージを軽減できる`,
+      `${skillLabel(selfDotMit, 'en')} mitigates ${skillLabel(enemyDot, 'en')} DoT pressure`,
+      'dot_resist'
+    );
+  }
+  if (selfDot && enemyDotMit) {
+    addNeg(
+      1,
+      `「${skillLabel(enemyDotMit, 'ja')}」で「${skillLabel(selfDot, 'ja')}」の継続ダメージを軽減されやすい`,
+      `${skillLabel(enemyDotMit, 'en')} reduces your ${skillLabel(selfDot, 'en')} DoT pressure`,
+      'dot_resist'
+    );
+  }
+
+  // Rule 7: Non-targeted Immobilize vs high mobility / flight, and Slow Resist vs slow zoners
+  const selfImmob = hasEffect(self, 'immobilize', {
+    deliveries: ['skillshot', 'aoe_delayed', 'channel_cone'],
+  });
+  const enemyImmob = hasEffect(enemy, 'immobilize', {
+    deliveries: ['skillshot', 'aoe_delayed', 'channel_cone'],
+  });
+  if (selfImmob && (enemy.mobility === 'high' || enemy.flight)) {
+    const w = hasEvadeOrCleanse(enemy) ? 1.0 : 1.5;
+    addPos(
+      w,
+      `「${skillLabel(selfImmob, 'ja')}」（移動不能）を当てれば機動力を制限できる`,
+      `Landing ${skillLabel(selfImmob, 'en')} (Immobilize) restricts their mobility`,
+      'immobilize'
+    );
+  }
+  if (enemyImmob && (self.mobility === 'high' || self.flight)) {
+    const w = hasEvadeOrCleanse(self) ? 1.0 : 1.5;
+    addNeg(
+      w,
+      `「${skillLabel(enemyImmob, 'ja')}」（移動不能）に捕まると移動スキルを封じられる`,
+      `Getting hit by ${skillLabel(enemyImmob, 'en')} (Immobilize) locks your movement`,
+      'immobilize'
+    );
+  }
+
+  const selfSlowResist = hasEffect(self, 'slow_resist', { baseOnly: true });
+  const enemySlowResist = hasEffect(enemy, 'slow_resist', { baseOnly: true });
+  if (selfSlowResist && hasDirectSlowOrZoneCC(enemy)) {
+    addPos(
+      1,
+      `「${skillLabel(selfSlowResist, 'ja')}」のスロウ耐性で減速ゾーンを抜けやすい`,
+      `${skillLabel(selfSlowResist, 'en')} slow resist helps ignore their slowing zones`,
+      'slow_resist'
+    );
+  }
+  if (enemySlowResist && hasDirectSlowOrZoneCC(self)) {
+    addNeg(
+      1,
+      `「${skillLabel(enemySlowResist, 'ja')}」のスロウ耐性で減速ゾーニングが効きにくい`,
+      `${skillLabel(enemySlowResist, 'en')} slow resist shrugs off your slows`,
+      'slow_resist'
+    );
+  }
+
+  // Rule 8: Flight / Verticality vs grounded melee / short range
   if (enemy.flight && (self.range === 'melee' || self.range === 'short')) {
-    addNeg(3, '空中戦に届きにくく一方的に削られやすい', 'Hard to reach airborne threats; vulnerable to kite');
+    const w = self.mobility === 'high' || hasAerialPullOrGrasp(self) ? 1.5 : 3;
+    addNeg(
+      w,
+      '空中戦に届きにくく一方的に削られやすい',
+      'Hard to reach airborne threats; vulnerable to kiting',
+      'flight'
+    );
   }
   if (self.flight && (enemy.range === 'melee' || enemy.range === 'short')) {
-    addPos(3, '高度差で相手の近接圧力を無効化しやすい', 'Verticality safely kites short-range pressure');
+    const w = enemy.mobility === 'high' || hasAerialPullOrGrasp(enemy) ? 1.5 : 3;
+    addPos(
+      w,
+      '高度差で相手の近接・短射程圧力を無効化しやすい',
+      'Verticality safely kites short-range and melee pressure',
+      'flight'
+    );
   }
 
-  // Range gap
+  // Rule 9: Range gap (long vs melee)
   if (self.range === 'melee' && enemy.range === 'long') {
-    addNeg(2, '射程差で接近前にハラスを受けやすい', 'Long-range poke punishes approach before melee range');
+    const w = hasEffect(self, ['reflect', 'invulnerable'], { baseOnly: true }) || self.mobility === 'high' ? 1 : 2;
+    addNeg(
+      w,
+      '射程差で接近前にハラスを受けやすい',
+      'Long-range poke punishes approach before melee range',
+      'range'
+    );
   } else if (self.range === 'long' && enemy.range === 'melee') {
-    addPos(2, '射程外から一方的に削って有利を取れる', 'Range advantage pokes down melee approach cleanly');
+    const w = hasEffect(enemy, ['reflect', 'invulnerable'], { baseOnly: true }) || enemy.mobility === 'high' ? 1 : 2;
+    addPos(
+      w,
+      '射程外から一方的に削って有利を取れる',
+      'Range advantage pokes down melee approach cleanly',
+      'range'
+    );
   }
 
-  // Lockdown CC vs fragile hyper-carries / mobile divers
-  if (enemy.hardCC && !self.tanky && (self.highMobility || self.range === 'short')) {
-    addNeg(2, 'ハードCCで動きを止められると一気に落ちやすい', 'Hard CC shuts down your mobility and bursts you fast');
+  // Rule 10: Heavy melee diver vs squishy low-mobility backliner
+  if (enemy.meleeHeavy && enemy.mobility !== 'low' && self.durability === 'squishy' && self.mobility === 'low') {
+    addNeg(
+      1.5,
+      '機動力のある強近接バーストが危険（パリィ意識＆プロテスト推奨）',
+      'High-mobility melee burst is dangerous; watch parry timing or buy Rebuttal',
+      'melee_dive'
+    );
   }
-  if (self.hardCC && !enemy.tanky && (enemy.highMobility || enemy.range === 'short')) {
-    addPos(2, '確定CCで機動力を封じて有利に倒し切れる', 'Lockdown CC reliably shuts down their mobility');
-  }
-
-  // Anti-dive vs diver
-  if (enemy.antiDive && self.range === 'melee') {
-    addNeg(1, '接近しても拒否・反撃スキルで返されやすい', 'Strong anti-dive tools punish all-in engagements');
-  }
-  if (self.antiDive && enemy.range === 'melee') {
-    addPos(1, '相手の突進を拒否・迎撃しやすい構成', 'Anti-dive tools cleanly interrupt their engages');
-  }
-
-  // Sustained gun / anti-tank vs sustain bruiser
-  if (self.sustainedGun && !self.meleeHeavy && enemy.tanky && enemy.sustain) {
-    addPos(1, '継続銃火力で回復阻害を乗せて削りやすい', 'Sustained DPS applies anti-heal to melt sustain tanks');
-  }
-  if (enemy.sustainedGun && !enemy.meleeHeavy && self.tanky && self.sustain && !self.hardCC) {
-    addNeg(1, '回復阻害＋連射で前線維持が崩れやすい', 'Sustained DPS with anti-heal threatens your frontline');
+  if (self.meleeHeavy && self.mobility !== 'low' && enemy.durability === 'squishy' && enemy.mobility === 'low') {
+    addPos(
+      1.5,
+      '機動力の低い後衛へ近接バーストで詰め寄りやすい',
+      'Easy to close in and burst low-mobility backliners with melee',
+      'melee_dive'
+    );
   }
 
-  // Melee parry vulnerability vs non-tanky backliners
-  if (enemy.meleeHeavy && !self.tanky && !self.flight) {
-    addNeg(1, '強近接バーストが危険（パリィ意識＆プロテスト推奨）', 'Heavy melee threat; watch parry timing or buy Rebuttal');
+  // Rule 11: Stealth / high-mobility dive assassin vs squishy low-mobility caster
+  const selfDivePressure = Boolean(
+    (hasEffect(self, 'invisible', { baseOnly: true }) || self.mobility === 'high') &&
+      (self.sustainedGun || self.burstSpirit)
+  );
+  const enemyDivePressure = Boolean(
+    (hasEffect(enemy, 'invisible', { baseOnly: true }) || enemy.mobility === 'high') &&
+      (enemy.sustainedGun || enemy.burstSpirit)
+  );
+  if (enemyDivePressure && self.durability === 'squishy' && self.mobility === 'low') {
+    const invSkill = hasEffect(enemy, 'invisible', { baseOnly: true });
+    addNeg(
+      1.5,
+      invSkill
+        ? `「${skillLabel(invSkill, 'ja')}」からの奇襲・高機動ダイブで狙われやすい`
+        : '高機動ダイブで逃げ場が少なく、先に詰められやすい',
+      invSkill
+        ? `Stealth ambushes from ${skillLabel(invSkill, 'en')} strongly threaten your low mobility`
+        : 'High-mobility divers punish your low escape options',
+      'dive_pressure'
+    );
+  }
+  if (selfDivePressure && enemy.durability === 'squishy' && enemy.mobility === 'low') {
+    const invSkill = hasEffect(self, 'invisible', { baseOnly: true });
+    addPos(
+      1.5,
+      invSkill
+        ? `「${skillLabel(invSkill, 'ja')}」からの奇襲で低機動な後衛を落としやすい`
+        : '機動力差を活かして低機動な相手へ仕掛けやすい',
+      invSkill
+        ? `Stealth ambushes with ${skillLabel(invSkill, 'en')} punish low-mobility targets`
+        : 'Mobility advantage lets you pressure low-escape targets',
+      'dive_pressure'
+    );
   }
 
-  // Burst spirit vs fragile short-range without sustain
-  if (enemy.burstSpirit && !self.tanky && !self.sustain && self.range !== 'long') {
-    addNeg(1, '瞬間スピリット火力で押し切られやすい', 'Heavy spirit burst threatens your low sustain pool');
+  // Rule 12: Buff drain (Nurse Harrow) vs barrier/buff-heavy heroes
+  if (self.buffDrain && hasBarrierOrBuffKit(enemy)) {
+    addPos(
+      1.5,
+      'ヒルによるバフ時間削減でバリア・強化スキルを崩せる',
+      'Buff-duration drain strips value from their barriers and buffs',
+      'buff_drain'
+    );
   }
-  if (self.burstSpirit && !enemy.tanky && !enemy.sustain) {
-    addPos(1, '瞬間火力で相手を落とし切りやすい', 'Burst combo reliably chunks their squishy health pool');
+  if (enemy.buffDrain && hasBarrierOrBuffKit(self)) {
+    addNeg(
+      1.5,
+      'バフ時間削減でバリア・強化スキルの維持が崩されやすい',
+      'Buff-duration drain cuts down your barrier and buff uptime',
+      'buff_drain'
+    );
   }
 
   return {
-    delta: score,
+    delta: Math.round(score * 10) / 10,
     reasonJa:
       score >= 2
-        ? bestPos.ja || '射程・スキルの噛み合いで主導権を握りやすい'
+        ? bestPos.ja || 'スキル構成と射程の噛み合いで主導権を握りやすい'
         : score <= -2
           ? bestNeg.ja || '強みを消されやすい不利対面（対策優先）'
           : bestNeg.w > bestPos.w
-            ? bestNeg.ja || '序盤の被弾に注意すれば五分に戦える'
-            : bestPos.ja || '立ち回りとアイテム次第で十分有利を取れる',
+            ? bestNeg.ja || '序盤の被弾に注意すれば互角に戦える'
+            : bestPos.ja || '立ち回りとアイテム次第で十分五分に戦える',
     reasonEn:
       score >= 2
-        ? bestPos.en || 'Kit and range favor your lane and skirmishes'
+        ? bestPos.en || 'Skill kit and range favor your lane and skirmishes'
         : score <= -2
           ? bestNeg.en || 'Tough kit matchup; prioritize counter items early'
           : bestNeg.w > bestPos.w
-            ? bestNeg.en || 'Even overall; watch their key punish tools'
+            ? bestNeg.en || 'Even overall; watch their key punish abilities'
             : bestPos.en || 'Skill-dependent matchup with solid counterplay',
+    interactionTags: Array.from(tagSet),
   };
 }
 
@@ -221,7 +559,7 @@ export function computeHeroMatchups(params: {
   lang: 'ja' | 'en';
 }): OverlayMatchupSummary {
   const { selfHeroId, enemyHeroIds, enemyBuildSignals, heroMap, lang } = params;
-  const selfTraits = getKitTraits(selfHeroId);
+  const selfProfile = getProfile(selfHeroId);
   const selfBuiltin = BUILTIN_HEROES.find((h) => h.id === selfHeroId);
   const selfRole = getHeroRoleProfile(selfHeroId);
 
@@ -242,9 +580,9 @@ export function computeHeroMatchups(params: {
   );
 
   const entries: HeroMatchupEntry[] = uniqueEnemies.map((enemyId) => {
-    const enemyTraits = getKitTraits(enemyId);
+    const enemyProfile = getProfile(enemyId);
     const enemyRole = getHeroRoleProfile(enemyId);
-    const evalRes = evaluatePair(selfTraits, enemyTraits);
+    const evalRes = evaluatePair(selfProfile, enemyProfile);
     const sig = enemyBuildSignals?.[enemyId];
 
     // If enemy is visibly fed in TAB, downgrade close/even matchups by 1 step of caution
@@ -272,7 +610,7 @@ export function computeHeroMatchups(params: {
         }).recommendations[0];
     const keyCounter = bestEarly || bestMid || null;
 
-    const baseReason = lang === 'en' ? evalRes.reasonEn || '' : evalRes.reasonJa || '';
+    const baseReason = lang === 'en' ? evalRes.reasonEn : evalRes.reasonJa;
     const fedSuffix = sig?.isFed
       ? lang === 'en'
         ? ' (Fed in TAB)'
@@ -285,10 +623,12 @@ export function computeHeroMatchups(params: {
       enemyRoleLabel:
         lang === 'en' ? ROLE_SHORT_EN[enemyRole.role] : enemyRole.roleShortLabel,
       verdict,
-      score: effectiveScore,
+      score: Math.round(effectiveScore * 10) / 10,
       reason: `${baseReason}${fedSuffix}`,
       keyCounterName: keyCounter ? keyCounter.name : null,
       keyCounterCost: keyCounter ? keyCounter.cost : null,
+      keyEffects: getHeroKeyMechanicBadges(enemyId, lang, 3),
+      interactionTags: evalRes.interactionTags,
       tabBuildLean: sig?.buildLean !== 'none' ? sig?.buildLean : undefined,
       isFed: Boolean(sig?.isFed),
     };

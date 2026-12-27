@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronUp, Flame, Loader2, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Flame, Loader2, Search, SlidersHorizontal, Sparkles, Swords } from 'lucide-react';
 import {
   getHeroAllRoles,
   getHeroRoleProfile,
@@ -17,6 +17,7 @@ import { fetchHeroPopularItemsFromApi, syncHeroStatsFromApi } from '../utils/dea
 import { formatSecondsMMSS, resolveHeroName } from '../utils/deadlockLogic';
 import { useI18n } from '../i18n';
 import { HeroIcon, ItemIcon } from './DeadlockIcons';
+import { HeroMatchupEncyclopediaView } from './HeroMatchupEncyclopediaView';
 
 interface HeroMetaTierViewProps {
   heroMap: Record<number, string>;
@@ -92,6 +93,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
   initialAllRankStats,
 }) => {
   const { tx, isEn, formatHeroName, formatItemName, formatRoleShort } = useI18n();
+  const [metaSubView, setMetaSubView] = useState<'tier' | 'matchup'>('tier');
   const [rankFilter, setRankFilter] = useState<RankTierFilterKey>('all');
   const [roleFilter, setRoleFilter] = useState<HeroRoleKey | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -271,6 +273,44 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
 
   return (
     <section id="hero-meta-tier-view" className="space-y-6">
+      {/* Top Sub-View Switcher: Tier Stats vs Matchup / Counter / Skill Matrix */}
+      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-dl-panel border border-dl-border w-fit">
+        <button
+          type="button"
+          id="meta-subview-tier"
+          onClick={() => setMetaSubView('tier')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            metaSubView === 'tier'
+              ? 'bg-dl-amber text-black'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <Flame className="w-3.5 h-3.5 shrink-0" />
+          <span>{tx('Tier表・勝率統計', 'Tier List & Stats')}</span>
+        </button>
+        <button
+          type="button"
+          id="meta-subview-matchup"
+          onClick={() => setMetaSubView('matchup')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            metaSubView === 'matchup'
+              ? 'bg-dl-amber text-black'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <Swords className="w-3.5 h-3.5 shrink-0" />
+          <span>{tx('相性・カウンター・スキル効果表', 'Matchups, Counters & Skills')}</span>
+        </button>
+      </div>
+
+      {metaSubView === 'matchup' ? (
+        <HeroMatchupEncyclopediaView
+          heroMap={heroMap}
+          heroImageMap={heroImageMap}
+          itemMap={itemMap}
+        />
+      ) : (
+        <>
       {/* Meta Overview & Rank Selector */}
       <div className="bg-dl-panel border border-dl-border rounded-xl p-3.5 sm:p-6 space-y-3 sm:space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-dl-border/80">
@@ -699,6 +739,8 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
           </table>
         </div>
       </div>
+        </>
+      )}
     </section>
   );
 };
