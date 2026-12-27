@@ -1933,7 +1933,7 @@ export default function App() {
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0 shrink-0">
                 <img
-                  src="/icons/icon-192.png?v=2"
+                  src="/icons/icon-192.png?v=3"
                   alt="DLAZ"
                   width={30}
                   height={30}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dl-analyzer-v2';
+const CACHE_NAME = 'dl-analyzer-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
