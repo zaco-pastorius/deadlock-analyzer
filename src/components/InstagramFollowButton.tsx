@@ -9,12 +9,15 @@ interface InstagramFollowButtonProps {
   id?: string;
   variant?: 'compact' | 'default' | 'full';
   className?: string;
+  /** Extra classes for the text label (compact variant only) */
+  labelClassName?: string;
 }
 
 export const InstagramFollowButton: React.FC<InstagramFollowButtonProps> = ({
   id,
   variant = 'default',
   className = '',
+  labelClassName = '',
 }) => {
   const { tx } = useI18n();
 
@@ -36,7 +39,7 @@ export const InstagramFollowButton: React.FC<InstagramFollowButtonProps> = ({
         className={`px-2.5 py-1 rounded-lg border border-pink-400/45 bg-gradient-to-r from-fuchsia-500/20 via-pink-500/20 to-amber-500/20 hover:from-fuchsia-500/35 hover:via-pink-500/35 hover:to-amber-500/35 text-pink-100 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${className}`}
       >
         <Instagram className="w-3.5 h-3.5 text-pink-300 shrink-0" />
-        <span>{tx('フォロー', 'Follow')}</span>
+        <span className={labelClassName}>{tx('フォロー', 'Follow')}</span>
       </a>
     );
   }
