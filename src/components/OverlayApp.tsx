@@ -1428,25 +1428,45 @@ export default function OverlayApp() {
   const buildLeanBadge = (lean?: string) => {
     if (lean === 'weapon') {
       return {
-        label: tx('銃', 'G'),
+        label: tx('武器', 'Gun'),
+        longLabel: tx('武器ビルド', 'Gun Build'),
+        title: tx(
+          'TABスキャン判定: 武器（銃）アイテム多めの構成',
+          'TAB scan: Weapon-heavy build'
+        ),
         cls: 'bg-dl-weapon/25 text-dl-weapon border-dl-weapon/50',
       };
     }
     if (lean === 'spirit') {
       return {
-        label: tx('ス', 'S'),
+        label: tx('スピリット', 'Spirit'),
+        longLabel: tx('スピリット', 'Spirit'),
+        title: tx(
+          'TABスキャン判定: スピリット（紫）アイテム多めの構成',
+          'TAB scan: Spirit-heavy build'
+        ),
         cls: 'bg-dl-spirit/25 text-dl-spirit border-dl-spirit/50',
       };
     }
     if (lean === 'vitality') {
       return {
-        label: tx('耐', 'V'),
+        label: tx('耐久', 'Vital'),
+        longLabel: tx('耐久ビルド', 'Vitality'),
+        title: tx(
+          'TABスキャン判定: 耐久・体力（緑）アイテム多めの構成',
+          'TAB scan: Vitality-heavy build'
+        ),
         cls: 'bg-dl-vitality/25 text-dl-vitality border-dl-vitality/50',
       };
     }
     if (lean === 'hybrid') {
       return {
-        label: tx('混', 'H'),
+        label: tx('バランス', 'Hybrid'),
+        longLabel: tx('バランス型', 'Hybrid'),
+        title: tx(
+          'TABスキャン判定: 複数カテゴリを均等に積んだ構成',
+          'TAB scan: Balanced / hybrid build'
+        ),
         cls: 'bg-slate-600/40 text-slate-200 border-slate-500/50',
       };
     }
@@ -2193,6 +2213,7 @@ export default function OverlayApp() {
                           )}
                           {leanBadge && (
                             <span
+                              title={leanBadge.title}
                               className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
                             >
                               {leanBadge.label}
@@ -2728,9 +2749,10 @@ export default function OverlayApp() {
                                 )}
                                 {leanBadge && (
                                   <span
-                                    className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
+                                    title={leanBadge.title}
+                                    className={`px-1.5 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
                                   >
-                                    {leanBadge.label}
+                                    {leanBadge.longLabel}
                                   </span>
                                 )}
                                 {entry.isFed && (

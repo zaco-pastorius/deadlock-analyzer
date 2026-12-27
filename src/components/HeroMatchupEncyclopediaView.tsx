@@ -230,11 +230,11 @@ export const HeroMatchupEncyclopediaView: React.FC<HeroMatchupEncyclopediaViewPr
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border shrink-0">
+        <div className="flex flex-col sm:flex-row sm:inline-flex items-stretch sm:items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border w-full sm:w-auto sm:shrink-0">
           <button
             type="button"
             onClick={() => setSubTab('hero')}
-            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer text-center sm:whitespace-nowrap ${
               subTab === 'hero'
                 ? 'bg-dl-amber text-black'
                 : 'text-slate-300 hover:text-white'
@@ -245,7 +245,7 @@ export const HeroMatchupEncyclopediaView: React.FC<HeroMatchupEncyclopediaViewPr
           <button
             type="button"
             onClick={() => setSubTab('effects')}
-            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer text-center sm:whitespace-nowrap ${
               subTab === 'effects'
                 ? 'bg-dl-amber text-black'
                 : 'text-slate-300 hover:text-white'
