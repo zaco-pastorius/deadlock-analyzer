@@ -16,10 +16,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 上部ヘッダーの表示崩れを直す
 - 担当: Claude（スレッド「上部ヘッダーの表示崩れを直す」）
-- 状態: 実装中（ナビと言語切替ボタンが重なる不具合の修正）
+- 状態: 確認待ち（PR #2）
 - 触るファイル: `src/App.tsx`（ヘッダー部分のみ）、`src/components/InstagramFollowButton.tsx`
 - ブランチ: `claude/project-thread-250uly`
-- 次の一手: 各画面幅で確認して PR を出す
+- 次の一手: ZACO さんの確認後にマージする
 - 更新: 2026-12-28 08:04 JST
 
 ## 待ち
