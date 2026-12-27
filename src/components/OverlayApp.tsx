@@ -4,11 +4,14 @@ import {
   ChevronUp,
   Crosshair,
   ExternalLink,
+  Keyboard,
   Lock,
   Pencil,
   Pin,
+  RotateCcw,
   ScanLine,
   Search,
+  Settings,
   Shield,
   SlidersHorizontal,
   Sparkles,
@@ -23,15 +26,22 @@ import {
   syncItemDictionaryFromApi,
 } from '../utils/deadlockApi';
 import {
+  DEFAULT_OVERLAY_LOCK_SHORTCUT,
+  DEFAULT_OVERLAY_SCAN_SHORTCUT,
   DEFAULT_OVERLAY_STATE,
+  DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
   DESKTOP_APP_VERSION,
   DESKTOP_OVERLAY_CUSTOM_NOTE_KEY,
+  DESKTOP_OVERLAY_LOCK_KEY,
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
+  DESKTOP_OVERLAY_SCAN_KEY,
+  DESKTOP_OVERLAY_TOGGLE_KEY,
   OVERLAY_SIZE_PRESETS,
   captureHudTopStrip,
   clampOverlaySize,
   fetchDeadlockAssetDataUrl,
+  formatKeyboardEventToShortcut,
   getDesktopAppVersion,
   getOverlaySnapshot,
   getOverlayState,
@@ -40,8 +50,10 @@ import {
   listenOverlaySnapshotUpdated,
   listenOverlayStateChanged,
   loadOverlaySizePreference,
+  resetOverlayPosition,
   saveOverlaySizePreference,
   setOverlayClickThrough,
+  setOverlayShortcuts,
   setOverlayVisible,
   setOverlayWindowSize,
   showMainWindow,
@@ -254,11 +266,26 @@ function parseSnapshotJson(raw: string | null): OverlayMatchSnapshot | null {
   }
 }
 
+function loadInitialOverlayState(): OverlayState {
+  const base: OverlayState = { ...DEFAULT_OVERLAY_STATE };
+  try {
+    const savedToggle = window.localStorage.getItem(DESKTOP_OVERLAY_TOGGLE_KEY);
+    const savedLock = window.localStorage.getItem(DESKTOP_OVERLAY_LOCK_KEY);
+    const savedScan = window.localStorage.getItem(DESKTOP_OVERLAY_SCAN_KEY);
+    if (savedToggle !== null) base.toggleShortcut = savedToggle;
+    if (savedLock !== null) base.lockShortcut = savedLock;
+    if (savedScan !== null) base.scanShortcut = savedScan;
+  } catch {
+    // ignore storage errors
+  }
+  return base;
+}
+
 export default function OverlayApp() {
   const { tx, lang, isEn } = useI18n();
   const isDesktop = isTauriDesktop();
 
-  const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
+  const [overlayState, setOverlayState] = useState<OverlayState>(() => loadInitialOverlayState());
   const [appVersion, setAppVersion] = useState<string>(DESKTOP_APP_VERSION);
   const [activeTab, setActiveTab] = useState<'counter' | 'matchup' | 'stats'>('counter');
 
@@ -283,6 +310,21 @@ export default function OverlayApp() {
     return 0.94;
   });
   const [showOpacitySlider, setShowOpacitySlider] = useState(false);
+  const [showHotkeySettings, setShowHotkeySettings] = useState(false);
+  const [toggleDraft, setToggleDraft] = useState<string>(overlayState.toggleShortcut);
+  const [lockDraft, setLockDraft] = useState<string>(overlayState.lockShortcut);
+  const [scanDraft, setScanDraft] = useState<string>(overlayState.scanShortcut);
+  const [recordingField, setRecordingField] = useState<'toggle' | 'lock' | 'scan' | null>(null);
+  const [isSavingHotkeys, setIsSavingHotkeys] = useState(false);
+  const [hotkeyMessage, setHotkeyMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    setToggleDraft(overlayState.toggleShortcut);
+    setLockDraft(overlayState.lockShortcut);
+    setScanDraft(overlayState.scanShortcut);
+  }, [overlayState.toggleShortcut, overlayState.lockShortcut, overlayState.scanShortcut]);
 
   const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
   const [heroImageMap, setHeroImageMap] = useState<Record<number, string>>(() => loadHeroImageCache());
@@ -451,6 +493,12 @@ export default function OverlayApp() {
       } else if (e.key === DESKTOP_OVERLAY_OPACITY_KEY && e.newValue) {
         const num = Number(e.newValue);
         if (Number.isFinite(num) && num >= 0.4 && num <= 1) setOpacity(num);
+      } else if (e.key === DESKTOP_OVERLAY_TOGGLE_KEY && e.newValue !== null) {
+        setOverlayState((prev) => ({ ...prev, toggleShortcut: e.newValue ?? '' }));
+      } else if (e.key === DESKTOP_OVERLAY_LOCK_KEY && e.newValue !== null) {
+        setOverlayState((prev) => ({ ...prev, lockShortcut: e.newValue ?? '' }));
+      } else if (e.key === DESKTOP_OVERLAY_SCAN_KEY && e.newValue !== null) {
+        setOverlayState((prev) => ({ ...prev, scanShortcut: e.newValue ?? '' }));
       }
     };
     window.addEventListener('storage', onStorage);
@@ -1201,6 +1249,123 @@ export default function OverlayApp() {
     void setOverlayVisible(false);
   }, []);
 
+  const handleShortcutKeyDown = useCallback(
+    (
+      e: React.KeyboardEvent<HTMLInputElement>,
+      _field: 'toggle' | 'lock' | 'scan',
+      setter: (val: string) => void
+    ) => {
+      if (e.key === 'Tab') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        setRecordingField(null);
+        e.currentTarget.blur();
+        return;
+      }
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        setter('');
+        setHotkeyMessage(null);
+        return;
+      }
+      const combo = formatKeyboardEventToShortcut({
+        key: e.key,
+        code: e.code,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        metaKey: e.metaKey,
+      });
+      if (combo) {
+        setter(combo);
+        setHotkeyMessage(null);
+        setRecordingField(null);
+        e.currentTarget.blur();
+      }
+    },
+    []
+  );
+
+  const handleSaveHotkeys = useCallback(
+    async (override?: { toggle: string; lock: string; scan: string }) => {
+      const t = (override?.toggle ?? toggleDraft).trim();
+      const l = (override?.lock ?? lockDraft).trim();
+      const s = (override?.scan ?? scanDraft).trim();
+
+      const nonEmptyPairs: [string, string][] = [
+        [t, 'toggle'],
+        [l, 'lock'],
+        [s, 'scan'],
+      ].filter(([v]) => v.length > 0) as [string, string][];
+      const seen = new Set<string>();
+      for (const [val] of nonEmptyPairs) {
+        const key = val.toLowerCase();
+        if (seen.has(key)) {
+          setHotkeyMessage({
+            kind: 'err',
+            text: tx(
+              '同じホットキーを複数の操作に割り当てることはできません',
+              'Each action must use a different shortcut'
+            ),
+          });
+          return;
+        }
+        seen.add(key);
+      }
+
+      setIsSavingHotkeys(true);
+      setHotkeyMessage(null);
+      try {
+        const nextState = await setOverlayShortcuts(t, l, s);
+        setOverlayState(nextState);
+        try {
+          window.localStorage.setItem(DESKTOP_OVERLAY_TOGGLE_KEY, nextState.toggleShortcut);
+          window.localStorage.setItem(DESKTOP_OVERLAY_LOCK_KEY, nextState.lockShortcut);
+          window.localStorage.setItem(DESKTOP_OVERLAY_SCAN_KEY, nextState.scanShortcut);
+        } catch {
+          // ignore storage errors
+        }
+        if (nextState.shortcutsError) {
+          setHotkeyMessage({ kind: 'err', text: nextState.shortcutsError });
+        } else {
+          setHotkeyMessage({
+            kind: 'ok',
+            text: tx('ホットキーを保存しました', 'Hotkeys saved'),
+          });
+        }
+      } catch (err) {
+        setHotkeyMessage({
+          kind: 'err',
+          text: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        setIsSavingHotkeys(false);
+      }
+    },
+    [lockDraft, scanDraft, toggleDraft, tx]
+  );
+
+  const handleResetDefaultHotkeys = useCallback(() => {
+    setToggleDraft(DEFAULT_OVERLAY_TOGGLE_SHORTCUT);
+    setLockDraft(DEFAULT_OVERLAY_LOCK_SHORTCUT);
+    setScanDraft(DEFAULT_OVERLAY_SCAN_SHORTCUT);
+    void handleSaveHotkeys({
+      toggle: DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
+      lock: DEFAULT_OVERLAY_LOCK_SHORTCUT,
+      scan: DEFAULT_OVERLAY_SCAN_SHORTCUT,
+    });
+  }, [handleSaveHotkeys]);
+
+  const handleResetPosition = useCallback(() => {
+    void resetOverlayPosition().then((st) => {
+      setOverlayState(st);
+      setHotkeyMessage({
+        kind: 'ok',
+        text: tx('ウィンドウ位置をリセットしました', 'Overlay position reset'),
+      });
+    });
+  }, [tx]);
+
   const handleTogglePinned = useCallback(() => {
     setLessonPinned((prev) => {
       const next = !prev;
@@ -1403,12 +1568,39 @@ export default function OverlayApp() {
             <button
               type="button"
               title={tx('サイズ・透明度', 'Size & Opacity')}
-              onClick={() => setShowOpacitySlider((v) => !v)}
+              onClick={() => {
+                setShowOpacitySlider((v) => !v);
+                setShowHotkeySettings(false);
+              }}
               className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
                 showOpacitySlider ? 'text-dl-amberLight' : 'text-slate-400 hover:text-slate-100'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
+            <button
+              id="btn-overlay-hotkey-settings"
+              type="button"
+              aria-expanded={showHotkeySettings}
+              aria-controls="overlay-hotkey-settings-panel"
+              title={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
+              onClick={() => {
+                setShowHotkeySettings((v) => !v);
+                setShowOpacitySlider(false);
+                setHotkeyMessage(null);
+              }}
+              className={`relative p-1 rounded hover:bg-dl-card transition cursor-pointer ${
+                showHotkeySettings
+                  ? 'text-dl-amberLight bg-dl-card'
+                  : overlayState.shortcutsError
+                    ? 'text-dl-danger'
+                    : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5" />
+              {overlayState.shortcutsError && (
+                <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-dl-danger" />
+              )}
             </button>
             <button
               type="button"
@@ -1481,6 +1673,163 @@ export default function OverlayApp() {
                 {tx('枠ドラッグでも調整可', 'or drag border')}
               </span>
             </div>
+          </div>
+        )}
+
+        {/* Collapsible Hotkey Settings Panel */}
+        {showHotkeySettings && (
+          <div
+            id="overlay-hotkey-settings-panel"
+            className="px-3 py-2.5 bg-dl-card border-b border-dl-border text-[11px] space-y-2 shrink-0"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold text-slate-100">
+                <Keyboard className="w-3.5 h-3.5 text-dl-amberLight shrink-0" />
+                <span>{tx('ホットキー設定', 'Hotkey Settings')}</span>
+              </div>
+              <button
+                type="button"
+                aria-label={tx('閉じる', 'Close')}
+                onClick={() => {
+                  setShowHotkeySettings(false);
+                  setRecordingField(null);
+                }}
+                className="p-0.5 rounded text-slate-400 hover:text-white hover:bg-dl-panel cursor-pointer transition"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              {(
+                [
+                  {
+                    field: 'toggle' as const,
+                    label: tx('表示 / 非表示', 'Show / Hide'),
+                    value: toggleDraft,
+                    setter: setToggleDraft,
+                    focusCls: 'focus:border-dl-amber',
+                    activeBorder: 'border-dl-amber text-dl-amberLight',
+                  },
+                  {
+                    field: 'lock' as const,
+                    label: tx('クリック透過', 'Click-Through'),
+                    value: lockDraft,
+                    setter: setLockDraft,
+                    focusCls: 'focus:border-dl-spirit',
+                    activeBorder: 'border-dl-spirit text-dl-spirit',
+                  },
+                  {
+                    field: 'scan' as const,
+                    label: tx('HUDスキャン', 'Scan HUD'),
+                    value: scanDraft,
+                    setter: setScanDraft,
+                    focusCls: 'focus:border-dl-vitality',
+                    activeBorder: 'border-dl-vitality text-dl-vitality',
+                  },
+                ]
+              ).map((row) => {
+                const isRec = recordingField === row.field;
+                return (
+                  <div key={row.field} className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`overlay-hotkey-input-${row.field}`}
+                      className="text-[10.5px] text-slate-300 whitespace-nowrap shrink-0 w-24"
+                    >
+                      {row.label}
+                    </label>
+                    <div className="flex items-center gap-1 flex-1 min-w-0">
+                      <input
+                        id={`overlay-hotkey-input-${row.field}`}
+                        type="text"
+                        readOnly
+                        value={isRec ? '' : row.value}
+                        placeholder={
+                          isRec ? tx('キーを押す...', 'Press key...') : tx('無効', 'Disabled')
+                        }
+                        onFocus={() => setRecordingField(row.field)}
+                        onBlur={() =>
+                          setRecordingField((prev) => (prev === row.field ? null : prev))
+                        }
+                        onKeyDown={(e) => handleShortcutKeyDown(e, row.field, row.setter)}
+                        className={`w-full min-w-0 px-2 py-1 rounded bg-dl-panel border font-mono text-[10.5px] placeholder-slate-500 focus:outline-none cursor-pointer transition ${
+                          isRec
+                            ? row.activeBorder
+                            : `border-dl-border text-slate-100 ${row.focusCls}`
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        disabled={!row.value}
+                        title={tx('このホットキーを無効化', 'Disable this shortcut')}
+                        aria-label={tx('このホットキーを無効化', 'Disable this shortcut')}
+                        onClick={() => {
+                          row.setter('');
+                          setHotkeyMessage(null);
+                        }}
+                        className="p-1 rounded border border-dl-border bg-dl-panel text-slate-400 hover:text-white hover:border-slate-500 disabled:opacity-30 cursor-pointer shrink-0 transition"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-1.5 pt-0.5">
+              <div className="flex items-center gap-1">
+                <button
+                  id="btn-overlay-hotkey-defaults"
+                  type="button"
+                  disabled={isSavingHotkeys}
+                  onClick={handleResetDefaultHotkeys}
+                  className="px-2 py-1 rounded border border-dl-border bg-dl-panel text-[10.5px] text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
+                >
+                  {tx('初期値', 'Defaults')}
+                </button>
+                {isDesktop && (
+                  <button
+                    id="btn-overlay-reset-pos"
+                    type="button"
+                    onClick={handleResetPosition}
+                    className="px-2 py-1 rounded border border-dl-border bg-dl-panel text-[10.5px] text-slate-300 hover:text-white hover:border-dl-amber/60 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>{tx('位置リセット', 'Reset Pos')}</span>
+                  </button>
+                )}
+              </div>
+              <button
+                id="btn-overlay-hotkey-save"
+                type="button"
+                disabled={isSavingHotkeys}
+                onClick={() => void handleSaveHotkeys()}
+                className="px-3 py-1 rounded bg-dl-amber hover:bg-dl-amberLight text-black font-bold text-[10.5px] cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
+              >
+                {isSavingHotkeys ? tx('保存中...', 'Saving...') : tx('保存', 'Save')}
+              </button>
+            </div>
+
+            <p className="text-[9.5px] text-slate-400 leading-snug">
+              {tx(
+                '枠をクリックしてキーを押すだけ（Escでキャンセル・×またはBSで無効）',
+                'Click a box & press keys (Esc cancels · × or Backspace disables)'
+              )}
+            </p>
+
+            {(hotkeyMessage || overlayState.shortcutsError) && (
+              <p
+                role="status"
+                className={`text-[10.5px] font-semibold leading-snug ${
+                  hotkeyMessage?.kind === 'ok' && !overlayState.shortcutsError
+                    ? 'text-emerald-400'
+                    : 'text-dl-danger'
+                }`}
+              >
+                {hotkeyMessage?.text || overlayState.shortcutsError}
+              </p>
+            )}
           </div>
         )}
 
@@ -2663,11 +3012,25 @@ export default function OverlayApp() {
             overlayState.clickThrough ? 'pr-3' : 'pr-6'
           }`}
         >
-          <span className="truncate">
+          <button
+            type="button"
+            disabled={overlayState.clickThrough}
+            onClick={() => {
+              setShowHotkeySettings((v) => !v);
+              setShowOpacitySlider(false);
+              setHotkeyMessage(null);
+            }}
+            title={tx('クリックしてホットキーを変更', 'Click to customize hotkeys')}
+            className={`truncate text-left transition ${
+              overlayState.clickThrough
+                ? 'cursor-default'
+                : 'hover:text-dl-amberLight cursor-pointer'
+            }`}
+          >
             {overlayState.toggleShortcut || '—'} {tx('表示', 'Show')} ·{' '}
             {overlayState.lockShortcut || '—'} {tx('透過', 'Lock')} ·{' '}
             {overlayState.scanShortcut || '—'} {tx('認識', 'Scan')}
-          </span>
+          </button>
           <span className="text-emerald-400 shrink-0">VAC Safe</span>
         </footer>
 
