@@ -353,24 +353,37 @@ test('matchHudPortraits detects open TAB scoreboard, build lean, and fed enemies
     fillRect(strip, HUD_CANON_W, HUD_CANON_H, cx - 4, 143, cx + 2, 149, 175, 175, 175);
   }
 
-  // Enemy 0: 1 spirit item tile
-  fillRect(strip, HUD_CANON_W, HUD_CANON_H, HUD_RIGHT_CENTERS[0] - 15, 155, HUD_RIGHT_CENTERS[0] - 2, 168, 120, 82, 190);
-  // Enemy 1..4: 1 weapon item tile each
-  for (let i = 1; i <= 4; i++) {
-    fillRect(strip, HUD_CANON_W, HUD_CANON_H, HUD_RIGHT_CENTERS[i] - 15, 155, HUD_RIGHT_CENTERS[i] - 2, 168, 195, 115, 35);
-  }
-  // Enemy 5: fed weapon carry with 4 orange item tiles (rows 0 and 1)
-  const fedCx = HUD_RIGHT_CENTERS[5];
-  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx - 15, 155, fedCx - 2, 168, 200, 120, 35);
-  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx + 1, 155, fedCx + 14, 168, 200, 120, 35);
-  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx - 15, 171, fedCx - 2, 184, 200, 120, 35);
-  fillRect(strip, HUD_CANON_W, HUD_CANON_H, fedCx + 1, 171, fedCx + 14, 184, 200, 120, 35);
+  const colors = { w: [200, 125, 25], s: [165, 110, 235], v: [90, 170, 30] } as const;
+  /** Item tiles (beige with a colored top-right corner) plus investment bars, like the real scoreboard. */
+  const drawColumn = (slot: number, items: string, fills: [number, number, number], offset = 0) => {
+    const cx = HUD_RIGHT_CENTERS[slot];
+    [...items].forEach((kind, i) => {
+      const right = cx + (i % 2 ? 14.8 : -1.4);
+      const top = 156.5 + offset + Math.floor(i / 2) * 16.2;
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, right - 12.5, top, right, top + 12.5, 205, 190, 180);
+      const [r, g, b] = colors[kind as keyof typeof colors];
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, right - 5, top, right, top + 5, r, g, b);
+    });
+    fills.forEach((fill, i) => {
+      const x = cx + [-5.6, -0.5, 4.6][i];
+      const bottom = 106 + offset;
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, x - 1.5, bottom - 11, x + 1.5, bottom, 28, 24, 30);
+      fillRect(strip, HUD_CANON_W, HUD_CANON_H, x - 1.5, bottom - 11 * fill, x + 1.5, bottom, 230, 200, 240);
+    });
+  };
+  drawColumn(0, 's', [0, 0.2, 0]);
+  for (let i = 1; i <= 3; i++) drawColumn(i, 'w', [0.2, 0, 0]);
+  // A long player name pushes this column down by 2px
+  drawColumn(4, 'vwvsss', [0.1, 0.1, 0.1], 2);
+  // Fed weapon carry whose 9th item sits on the fifth row
+  drawColumn(5, 'wwwwvwwsw', [0.7, 0.1, 0.1]);
 
   const res = matchHudPortraits({ stripRgba: strip, templates: [] });
   assert.equal(res.hudDetected, true);
   assert.equal(res.tabAnalysis?.tabOpen, true);
   assert.equal(res.tabAnalysis?.enemySignals[0].buildLean, 'spirit');
-  assert.equal(res.tabAnalysis?.enemySignals[5].itemCount, 4);
+  assert.deepEqual(res.tabAnalysis?.enemySignals.map((e) => e.itemCount), [1, 1, 1, 1, 6, 9]);
+  assert.equal(res.tabAnalysis?.enemySignals[4].buildLean, 'hybrid');
   assert.equal(res.tabAnalysis?.enemySignals[5].buildLean, 'weapon');
   assert.equal(res.tabAnalysis?.enemySignals[5].isFed, true);
   assert.equal(res.tabAnalysis?.enemySignals[0].isFed, false);

@@ -1,6 +1,6 @@
 export const HUD_CANON_W = 640;
 export const HUD_TOP_BAR_H = 60;
-export const HUD_TAB_CANON_H = 230;
+export const HUD_TAB_CANON_H = 260;
 export const HUD_CANON_H = HUD_TAB_CANON_H;
 
 // Slot centers inside the canonical 640px-wide strip (500 px per hudScale, centered at x=320)
@@ -203,7 +203,7 @@ export function cropCanonicalStripFromFullRgba(
 ): Uint8Array {
   const hudScale = Math.min(height, (width * 9) / 16);
   const cropW = Math.min(width, Math.max(64, Math.round(1.28 * hudScale)));
-  const cropH = Math.min(height, Math.max(60, Math.round(0.46 * hudScale)));
+  const cropH = Math.min(height, Math.max(60, Math.round(0.52 * hudScale)));
   const cropX = Math.floor((width - cropW) / 2);
   const cropY = 0;
   return resampleRgbaRegion(rgba, width, height, cropX, cropY, cropW, cropH, HUD_CANON_W, HUD_CANON_H);
@@ -1220,9 +1220,106 @@ function shortlistTemplates(
 const CLEAR_MATCH_SCORE = 0.6;
 const MIN_RUNNER_UP_MARGIN = 0.09;
 
+type ItemCategory = 'weapon' | 'spirit' | 'vitality';
+
+// TAB column layout in canonical pixels, measured on real 1920x1080 scoreboards
+const TAB_BAR_TOP = 95;
+const TAB_BAR_H = 11;
+const TAB_BARS: [ItemCategory, number][] = [
+  ['weapon', -5.6],
+  ['spirit', -0.5],
+  ['vitality', 4.6],
+];
+const TAB_ITEM_TOP = 156.5;
+const TAB_ITEM_PITCH = 16.2;
+const TAB_ITEM_ROWS = 6;
+/** Right edges of the two item tiles relative to the column center. */
+const TAB_ITEM_RIGHT_EDGES = [-1.4, 14.8];
+/** Average bar fill (sum of the three bars) from which most enemies can afford 6,400-soul items. */
+const LATE_STAGE_INVESTMENT = 1.1;
+
+/** Category of the colored corner that every item tile has at its top right. */
+function classifyItemCorner(r: number, g: number, b: number): ItemCategory | null {
+  if (b - g > 40 && r > g) return 'spirit';
+  if (g - r > 25 && g - b > 45) return 'vitality';
+  if (r - g > 25 && g - b > 35) return 'weapon';
+  return null;
+}
+
+/**
+ * Reads one scoreboard column: the three investment bars and the item tiles.
+ * A long player name pushes its own column down slightly, so the vertical offset is searched.
+ */
+function readTabColumn(
+  stripRgba: Uint8Array,
+  width: number,
+  height: number,
+  center: number
+): Record<ItemCategory, number> & { itemCount: number; invested: number } {
+  const scaleX = width / HUD_CANON_W;
+  const scaleY = height / HUD_TAB_CANON_H;
+  const sample = (x: number, y: number, w: number, h: number, outW: number, outH: number) =>
+    resampleRgbaRegion(
+      stripRgba, width, height,
+      x * scaleX, y * scaleY, w * scaleX, h * scaleY, outW, outH
+    );
+
+  const readItems = (offset: number) => {
+    const found: ItemCategory[] = [];
+    let strength = 0;
+    for (let i = 0; i < TAB_ITEM_ROWS * 2; i++) {
+      const right = center + TAB_ITEM_RIGHT_EDGES[i % 2];
+      const top = TAB_ITEM_TOP + offset + Math.floor(i / 2) * TAB_ITEM_PITCH;
+      // 3x3 grid over the top-right 5x5 of the tile; keep the cells inside the triangle
+      const grid = sample(right - 5, top + 0.3, 4.8, 4.8, 3, 3);
+      const cells = [0, 1, 5].map((c) => [grid[c * 4], grid[c * 4 + 1], grid[c * 4 + 2]]);
+      const kinds = cells.map(([r, g, b]) => classifyItemCorner(r, g, b));
+      const kind = kinds.find((k) => k !== null && kinds.filter((o) => o === k).length >= 2);
+      if (!kind) break;
+      // Panel right above a tile is never the tile's own color; scenery behind the panel is
+      const above = sample(right - 5, top - 1.6, 4.8, 1, 1, 1);
+      if (classifyItemCorner(above[0], above[1], above[2]) === kind) break;
+      found.push(kind);
+      strength += cells.reduce((sum, c) => sum + Math.max(...c) - Math.min(...c), 0);
+    }
+    return { found, strength };
+  };
+
+  const reads = Array.from({ length: 15 }, (_, i) => {
+    const offset = -2 + i * 0.5;
+    return { offset, ...readItems(offset) };
+  });
+  const maxStrength = Math.max(...reads.map((read) => read.strength));
+  // Several neighboring offsets read equally well; the middle one is the true position
+  const good = reads.filter((read) => read.strength >= maxStrength * 0.97);
+  const best = maxStrength > 0 ? good[Math.floor(good.length / 2)] : reads[4];
+  const bestOffset = best.offset;
+
+  const totals: Record<ItemCategory, number> = { weapon: 0, spirit: 0, vitality: 0 };
+  for (const [kind, dx] of TAB_BARS) {
+    const steps = 22;
+    const bar = sample(center + dx - 0.9, TAB_BAR_TOP + bestOffset, 1.8, TAB_BAR_H, 1, steps);
+    let lit = 0;
+    // The bar fills from the bottom, so stop at the first unlit step
+    for (let y = steps - 1; y >= 0; y--) {
+      const peak = Math.max(bar[y * 4], bar[y * 4 + 1], bar[y * 4 + 2]);
+      const level = Math.max(0, Math.min(1, (peak - 70) / 110));
+      if (level === 0 && y < steps - 3) break;
+      lit += level;
+    }
+    totals[kind] = lit / steps;
+  }
+
+  const invested = totals.weapon + totals.spirit + totals.vitality;
+  if (invested === 0) {
+    for (const kind of best.found) totals[kind] += 1;
+  }
+  return { ...totals, itemCount: best.found.length, invested };
+}
+
 /**
  * Detects whether the TAB scoreboard overlay is open and extracts per-enemy live build lean,
- * item slot count, and fed threat multiplier from the 640x230 canonical strip.
+ * item slot count, and fed threat multiplier from the 640x260 canonical strip.
  */
 export function analyzeTabScoreboard(
   stripRgba: Uint8Array,
@@ -1282,190 +1379,55 @@ export function analyzeTabScoreboard(
     return { tabOpen: false, inferredStage: 'early', enemySignals: [] };
   }
 
-  const rawCols: {
-    slotIndex: number;
-    heroId: number | null;
-    itemCount: number;
-    weaponScore: number;
-    vitalityScore: number;
-    spiritScore: number;
-    power: number;
-  }[] = [];
+  const cols = HUD_RIGHT_CENTERS.map((center) =>
+    readTabColumn(stripRgba, width, height, center)
+  );
 
-  HUD_RIGHT_CENTERS.forEach((c, slotIndex) => {
-    const cx = Math.round(c * scaleX);
-    let weaponScore = 0;
-    let vitalityScore = 0;
-    let spiritScore = 0;
-
-    // 1. Sample 3 vertical category investment bars (y = 95..106)
-    const by0 = Math.max(0, Math.round(95 * scaleY));
-    const by1 = Math.min(height, Math.round(106 * scaleY));
-    const sampleBar = (dx0: number, dx1: number, mode: 'w' | 's' | 'v') => {
-      let hits = 0;
-      const x0 = Math.max(0, Math.round(cx + dx0 * scaleX));
-      const x1 = Math.min(width, Math.round(cx + dx1 * scaleX));
-      for (let y = by0; y < by1; y++) {
-        for (let x = x0; x < x1; x++) {
-          const idx = (y * width + x) * 4;
-          const r = stripRgba[idx];
-          const g = stripRgba[idx + 1];
-          const b = stripRgba[idx + 2];
-          if (mode === 'w' && r > 145 && g > 75 && b < 85 && r - b > 45) hits += 1;
-          else if (mode === 's' && b > 120 && r > 80 && b - g > 16) hits += 1;
-          else if (mode === 'v' && g > 115 && g - r > 18 && g - b > 12) hits += 1;
-        }
-      }
-      return hits;
-    };
-    weaponScore += sampleBar(-10, -4, 'w') * 2;
-    spiritScore += sampleBar(-3, 3, 's') * 2;
-    vitalityScore += sampleBar(4, 10, 'v') * 2;
-
-    // Reference empty dark panel luminance (y = 132..138)
-    let refSum = 0;
-    let refCnt = 0;
-    const ry0 = Math.max(0, Math.round(132 * scaleY));
-    const ry1 = Math.min(height, Math.round(138 * scaleY));
-    const rx0 = Math.max(0, Math.round(cx - 14 * scaleX));
-    const rx1 = Math.min(width, Math.round(cx + 14 * scaleX));
-    for (let y = ry0; y < ry1; y++) {
-      for (let x = rx0; x < rx1; x++) {
-        const idx = (y * width + x) * 4;
-        refSum += (stripRgba[idx] + stripRgba[idx + 1] + stripRgba[idx + 2]) / 3;
-        refCnt += 1;
-      }
-    }
-    const refLum = refCnt > 0 ? refSum / refCnt : 45;
-
-    // 2. Bounded item tile grid (4 rows x 2 cols, strictly stopping before scene bleed)
-    let itemCount = 0;
-    let prevRowTiles = 2;
-    const tileW = Math.max(6, Math.round(14 * scaleX));
-    const tileH = Math.max(6, Math.round(14 * scaleY));
-
-    for (let row = 0; row < 4; row++) {
-      const y0 = Math.round((155 + row * 16) * scaleY);
-      const y1 = Math.min(height, y0 + tileH);
-      if (y0 >= height - 2) break;
-
-      if (row > 0) {
-        if (prevRowTiles < 2) break;
-        const leftGx = Math.max(0, Math.round(cx - 17 * scaleX));
-        const rightGx = Math.min(width - 1, Math.round(cx + 17 * scaleX));
-        let gSum = 0;
-        let gCnt = 0;
-        for (let y = y0; y < y1; y++) {
-          const li = (y * width + leftGx) * 4;
-          const ri = (y * width + rightGx) * 4;
-          gSum += (stripRgba[li] + stripRgba[li + 1] + stripRgba[li + 2]) / 3;
-          gSum += (stripRgba[ri] + stripRgba[ri + 1] + stripRgba[ri + 2]) / 3;
-          gCnt += 2;
-        }
-        const gAvg = gCnt > 0 ? gSum / gCnt : 255;
-        if (gAvg > 98 || Math.abs(gAvg - refLum) > 20) break;
-      }
-
-      let rowTiles = 0;
-      for (const offsetDx of [-15, 1]) {
-        const x0 = Math.max(0, Math.round(cx + offsetDx * scaleX));
-        const x1 = Math.min(width, x0 + tileW);
-        let tOrg = 0;
-        let tGrn = 0;
-        let tPrp = 0;
-        let tHi = 0;
-        let headerSignal = 0;
-        const headerY1 = Math.min(y1, y0 + Math.max(2, Math.round(4 * scaleY)));
-
-        for (let y = y0; y < y1; y++) {
-          for (let x = x0; x < x1; x++) {
-            const idx = (y * width + x) * 4;
-            const r = stripRgba[idx];
-            const g = stripRgba[idx + 1];
-            const b = stripRgba[idx + 2];
-            const lum = (r + g + b) / 3;
-            if (lum > 110) tHi += 1;
-            const isOrg = r > 125 && g > 65 && b < 85 && r - b > 38;
-            const isGrn = !isOrg && g > 105 && g - r > 14 && g - b > 8;
-            const isPrp = !isOrg && !isGrn && b > 110 && r > 75 && b - g > 14;
-            if (isOrg) tOrg += 1;
-            else if (isGrn) tGrn += 1;
-            else if (isPrp) tPrp += 1;
-            if (y < headerY1 && (lum > 95 || isOrg || isGrn || isPrp)) {
-              headerSignal += 1;
-            }
-          }
-        }
-
-        const hasFrameContent = row === 0 || headerSignal >= 2;
-        if (hasFrameContent && (tHi >= 18 || tOrg + tGrn + tPrp >= 12)) {
-          rowTiles += 1;
-          itemCount += 1;
-          weaponScore += tOrg;
-          vitalityScore += tGrn;
-          spiritScore += tPrp;
-        }
-      }
-
-      prevRowTiles = rowTiles;
-      if (rowTiles === 0) break;
-    }
-
-    const totalScore = weaponScore + vitalityScore + spiritScore;
-    const power = itemCount * 10 + Math.round(totalScore / 12);
-    rawCols.push({
-      slotIndex,
-      heroId: enemyHeroIdsBySlot?.[slotIndex] ?? null,
-      itemCount,
-      weaponScore,
-      vitalityScore,
-      spiritScore,
-      power,
-    });
-  });
-
-  const avgPower =
-    rawCols.reduce((sum, col) => sum + col.power, 0) / Math.max(1, rawCols.length);
-  const maxPower = Math.max(0, ...rawCols.map((col) => col.power));
-  const avgItems =
-    rawCols.reduce((sum, col) => sum + col.itemCount, 0) / Math.max(1, rawCols.length);
+  // Spent souls decide who is ahead; fall back to item counts if no investment bar was readable
+  const hasBars = cols.some((col) => col.invested > 0);
+  const powers = cols.map((col) => (hasBars ? col.invested : col.itemCount));
+  const avgPower = powers.reduce((sum, p) => sum + p, 0) / powers.length;
+  const maxPower = Math.max(0, ...powers);
+  const avgItems = cols.reduce((sum, col) => sum + col.itemCount, 0) / cols.length;
 
   const inferredStage: 'early' | 'mid' | 'late' =
-    avgItems <= 3.2 ? 'early' : avgItems <= 7.0 ? 'mid' : 'late';
+    avgItems <= 3.2
+      ? 'early'
+      : hasBars
+        ? avgPower < LATE_STAGE_INVESTMENT
+          ? 'mid'
+          : 'late'
+        : avgItems <= 9
+          ? 'mid'
+          : 'late';
 
-  const enemySignals: TabEnemyBuildSignal[] = rawCols.map((col) => {
-    const sum = col.weaponScore + col.vitalityScore + col.spiritScore;
+  const enemySignals: TabEnemyBuildSignal[] = cols.map((col, slotIndex) => {
+    const scores = { weapon: col.weapon, spirit: col.spirit, vitality: col.vitality };
+    const sum = scores.weapon + scores.spirit + scores.vitality;
     let buildLean: TabBuildLean = 'none';
-    if (sum >= 10) {
-      const wShare = col.weaponScore / sum;
-      const sShare = col.spiritScore / sum;
-      const vShare = col.vitalityScore / sum;
-      const maxShare = Math.max(wShare, sShare, vShare);
-      if (maxShare >= 0.52) {
-        buildLean =
-          wShare === maxShare ? 'weapon' : sShare === maxShare ? 'spirit' : 'vitality';
-      } else {
-        buildLean = 'hybrid';
-      }
+    if (sum > 0) {
+      const [top] = (Object.keys(scores) as (keyof typeof scores)[]).sort(
+        (a, b) => scores[b] - scores[a]
+      );
+      buildLean = scores[top] / sum >= 0.52 ? top : 'hybrid';
     }
 
+    const power = powers[slotIndex];
     const isFed =
-      col.itemCount >= 2 &&
-      col.power >= avgPower * 1.25 &&
-      col.power >= maxPower * 0.85;
+      col.itemCount >= 2 && power >= avgPower * 1.25 && power >= maxPower * 0.85;
     const threatMultiplier = isFed
       ? 1.55
-      : col.itemCount >= 2 && col.power > avgPower * 1.1
+      : col.itemCount >= 2 && power > avgPower * 1.1
         ? 1.25
         : 1.0;
 
     return {
-      slotIndex: col.slotIndex,
-      heroId: col.heroId,
+      slotIndex,
+      heroId: enemyHeroIdsBySlot?.[slotIndex] ?? null,
       itemCount: col.itemCount,
-      weaponScore: col.weaponScore,
-      vitalityScore: col.vitalityScore,
-      spiritScore: col.spiritScore,
+      weaponScore: Math.round(scores.weapon * 100),
+      vitalityScore: Math.round(scores.vitality * 100),
+      spiritScore: Math.round(scores.spirit * 100),
       buildLean,
       isFed,
       threatMultiplier,
@@ -1477,7 +1439,7 @@ export function analyzeTabScoreboard(
 
 /**
  * Matches the 6 right-hand enemy portraits and the highlighted self portrait on either a
- * canonical 640x230 strip (with optional TAB scoreboard) or legacy 640x60 top strip.
+ * canonical 640x260 strip (with optional TAB scoreboard) or legacy 640x60 top strip.
  */
 export function matchHudPortraits(params: {
   stripRgba: Uint8Array;
