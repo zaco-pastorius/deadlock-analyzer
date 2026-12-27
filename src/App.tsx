@@ -114,6 +114,7 @@ import { MatchListPanel } from './components/MatchListPanel';
 import { DiagnosisPanel } from './components/DiagnosisPanel';
 import { TrendChartAndHeroTable } from './components/TrendChartAndHeroTable';
 import { GuideArticleSection } from './components/GuideArticleSection';
+import { InstagramFollowButton } from './components/InstagramFollowButton';
 import { SiteFooter } from './components/SiteFooter';
 import { trackEvent } from './utils/analytics';
 import {
@@ -2092,6 +2093,12 @@ export default function App() {
               ))}
             </div>
 
+            <InstagramFollowButton
+              id="btn-header-instagram"
+              variant="compact"
+              className="py-1.5 text-xs"
+            />
+
             {hasAccountId && (
               <button
                 id="btn-header-refresh"
@@ -2239,6 +2246,12 @@ export default function App() {
                 <span>{tx('Windowsアプリ (.exe) 無料DL', 'Windows App (.exe)')}</span>
               </button>
             )}
+
+            <InstagramFollowButton
+              id="btn-mobile-instagram"
+              variant="full"
+              className="text-xs"
+            />
           </div>
         )}
       </header>

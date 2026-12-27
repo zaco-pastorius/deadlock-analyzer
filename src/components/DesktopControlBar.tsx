@@ -23,6 +23,7 @@ import {
 } from '../utils/desktopBridge';
 import type { DesktopUpdateInfo } from '../utils/desktopUpdate';
 import { useI18n } from '../i18n';
+import { InstagramFollowButton } from './InstagramFollowButton';
 
 export type DesktopUpdateStatus =
   | 'idle'
@@ -250,6 +251,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             <Bell className="w-3 h-3" />
             <span>{tx('通知テスト', 'Test Alert')}</span>
           </button>
+          <InstagramFollowButton id="btn-desktop-instagram" variant="compact" />
         </div>
       </div>
 

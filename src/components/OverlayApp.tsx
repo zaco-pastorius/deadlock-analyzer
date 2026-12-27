@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { InstagramFollowButton } from './InstagramFollowButton';
 import type { HeroItemStatsSnapshot, ItemDictionaryEntry } from '../types/deadlock';
 import {
   syncHeroDictionaryFromApi,
@@ -3003,6 +3004,8 @@ export default function OverlayApp() {
                 <span>{tx('メイン画面を開く', 'Open Main Window')}</span>
               </button>
             )}
+
+            <InstagramFollowButton id="btn-overlay-instagram" variant="full" />
           </div>
         )}
 

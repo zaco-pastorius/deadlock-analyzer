@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, FileText, Mail, Monitor, ShieldCheck, X } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { InstagramFollowButton } from './InstagramFollowButton';
 
 type LegalModalKey = 'privacy' | 'contact' | 'disclaimer' | null;
 
@@ -108,6 +109,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                   <span>{tx('Windowsアプリ (.exe) 無料DL', 'Windows App (.exe)')}</span>
                 </a>
               )}
+              <InstagramFollowButton id="footer-link-instagram" />
               <a
                 id="footer-link-privacy"
                 href={legalMeta.privacy.href}
