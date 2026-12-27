@@ -1236,6 +1236,7 @@ const TAB_BARS: [ItemCategory, number][] = [
 const TAB_ITEM_TOP = 156.5;
 const TAB_ITEM_PITCH = 16.2;
 const TAB_ITEM_ROWS = 6;
+const TAB_COLUMN_HALF_W = 19;
 /** Right edges of the two item tiles relative to the column center. */
 const TAB_ITEM_RIGHT_EDGES = [-1.4, 14.8];
 /**
@@ -1323,19 +1324,14 @@ function readTabColumn(
   return { ...totals, itemCount: best.found.length, invested };
 }
 
-/**
- * Detects whether the TAB scoreboard overlay is open and extracts per-enemy live build lean,
- * item slot count, and fed threat multiplier from the 640x260 canonical strip.
- */
-export function analyzeTabScoreboard(
+/** Whether the scoreboard's rows are visible in an aligned strip. Only samples a few small areas. */
+function hasTabScoreboardRows(
   stripRgba: Uint8Array,
-  width = HUD_CANON_W,
-  height = HUD_CANON_H,
-  enemyHeroIdsBySlot?: (number | null)[]
-): TabScoreboardAnalysis {
-  if (height < 180 || width < 320 || stripRgba.length < width * height * 4) {
-    return { tabOpen: false, inferredStage: 'early', enemySignals: [] };
-  }
+  width: number,
+  height: number,
+  offsetY = 0
+): boolean {
+  if (height < 180 || width < 320 || stripRgba.length < width * height * 4) return false;
 
   const scaleX = width / HUD_CANON_W;
   const scaleY = height / HUD_TAB_CANON_H;
@@ -1347,8 +1343,8 @@ export function analyzeTabScoreboard(
   for (const c of allCenters) {
     const cx = Math.round(c * scaleX);
     let prp = 0;
-    const py0 = Math.max(0, Math.round(123 * scaleY));
-    const py1 = Math.min(height, Math.round(129 * scaleY));
+    const py0 = Math.max(0, Math.round((123 + offsetY) * scaleY));
+    const py1 = Math.min(height, Math.round((129 + offsetY) * scaleY));
     const px0 = Math.max(0, cx);
     const px1 = Math.min(width, Math.round(cx + 14 * scaleX));
     for (let y = py0; y < py1; y++) {
@@ -1366,8 +1362,8 @@ export function analyzeTabScoreboard(
 
     let brt = 0;
     let drk = 0;
-    const ay0 = Math.max(0, Math.round(141 * scaleY));
-    const ay1 = Math.min(height, Math.round(151 * scaleY));
+    const ay0 = Math.max(0, Math.round((141 + offsetY) * scaleY));
+    const ay1 = Math.min(height, Math.round((151 + offsetY) * scaleY));
     const ax0 = Math.max(0, Math.round(cx - 17 * scaleX));
     const ax1 = Math.min(width, Math.round(cx + 17 * scaleX));
     for (let y = ay0; y < ay1; y++) {
@@ -1381,13 +1377,49 @@ export function analyzeTabScoreboard(
     if (brt >= 25 && drk >= 80) abilityCols += 1;
   }
 
-  if (purpleCols < 7 || abilityCols < 7) {
+  return purpleCols >= 7 && abilityCols >= 7;
+}
+
+/**
+ * Cheap check for "is TAB held right now", meant to run about once a second during a match.
+ * The game nudges the whole bar down slightly while the player is dead, hence the offsets.
+ */
+export function isTabScoreboardOpen(
+  rawStripRgba: Uint8Array,
+  width: number,
+  height: number,
+  alignment: HudAlignment
+): boolean {
+  const strip = applyHudAlignment(rawStripRgba, width, height, alignment);
+  return [0, 3, -3].some((offsetY) => hasTabScoreboardRows(strip, width, height, offsetY));
+}
+
+/**
+ * Detects whether the TAB scoreboard overlay is open and extracts per-enemy live build lean,
+ * item slot count, and fed threat multiplier from the 640x260 canonical strip.
+ * Enemy columns inside `coveredX` (canonical pixels) are left out.
+ */
+export function analyzeTabScoreboard(
+  stripRgba: Uint8Array,
+  width = HUD_CANON_W,
+  height = HUD_CANON_H,
+  enemyHeroIdsBySlot?: (number | null)[],
+  coveredX?: [number, number] | null
+): TabScoreboardAnalysis {
+  const slots = HUD_RIGHT_CENTERS.map((center, slotIndex) => ({ center, slotIndex })).filter(
+    ({ center }) =>
+      !coveredX ||
+      center + TAB_COLUMN_HALF_W <= coveredX[0] ||
+      center - TAB_COLUMN_HALF_W >= coveredX[1]
+  );
+  if (slots.length === 0 || !hasTabScoreboardRows(stripRgba, width, height)) {
     return { tabOpen: false, inferredStage: 'early', enemySignals: [] };
   }
 
-  const cols = HUD_RIGHT_CENTERS.map((center) =>
-    readTabColumn(stripRgba, width, height, center)
-  );
+  const cols = slots.map(({ center, slotIndex }) => ({
+    slotIndex,
+    ...readTabColumn(stripRgba, width, height, center),
+  }));
 
   // Spent souls decide who is ahead; fall back to item counts if no investment bar was readable
   const hasBars = cols.some((col) => col.invested > 0);
@@ -1407,7 +1439,8 @@ export function analyzeTabScoreboard(
           ? 'mid'
           : 'late';
 
-  const enemySignals: TabEnemyBuildSignal[] = cols.map((col, slotIndex) => {
+  const enemySignals: TabEnemyBuildSignal[] = cols.map((col, colIndex) => {
+    const { slotIndex } = col;
     const scores = { weapon: col.weapon, spirit: col.spirit, vitality: col.vitality };
     const sum = scores.weapon + scores.spirit + scores.vitality;
     let buildLean: TabBuildLean = 'none';
@@ -1418,7 +1451,7 @@ export function analyzeTabScoreboard(
       buildLean = scores[top] / sum >= 0.52 ? top : 'hybrid';
     }
 
-    const power = powers[slotIndex];
+    const power = powers[colIndex];
     const isFed =
       col.itemCount >= 2 && power >= avgPower * 1.25 && power >= maxPower * 0.85;
     const threatMultiplier = isFed
@@ -1455,6 +1488,8 @@ export function matchHudPortraits(params: {
   minConfidence?: number;
   /** Reuse the alignment found on an earlier frame of the same scan. */
   alignment?: HudAlignment;
+  /** Horizontal range hidden behind our own overlay, in canonical pixels. */
+  coveredX?: [number, number] | null;
 }): HudScanResult {
   const {
     stripRgba: rawStripRgba,
@@ -1495,7 +1530,7 @@ export function matchHudPortraits(params: {
       heroId: null,
       confidence: 0,
     }));
-    const tab = analyzeTabScoreboard(stripRgba, width, height);
+    const tab = analyzeTabScoreboard(stripRgba, width, height, undefined, params.coveredX);
     return {
       hudDetected: true,
       isPreMatch: presence.isPreMatch,
@@ -1698,7 +1733,8 @@ export function matchHudPortraits(params: {
     stripRgba,
     width,
     height,
-    enemyMatches.map((m) => m.heroId)
+    enemyMatches.map((m) => m.heroId),
+    params.coveredX
   );
 
   return {

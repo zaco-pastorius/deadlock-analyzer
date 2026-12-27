@@ -8,11 +8,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
-- 状態: 実装中（TABを開いたら F8 なしでビルド解析する機能。画面の画像だけで判定）
+- 状態: 確認待ち（TABを開いたら F8 なしでビルド解析する機能を追加して push 済み。試合開始時の自動表示は ZACO さんが動作確認済み）
 - 触るファイル: `src/utils/hudScanner.ts`、`src/utils/hudScanner.test.ts`、`src/components/OverlayApp.tsx`、`src/main.tsx`、`src/components/DesktopControlBar.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src-tauri/src/capture.rs`、`src-tauri/src/lib.rs`、`CLAUDE.md`
 - ブランチ: `main`
-- 次の一手: 実画面サンプルで確認して push し、テスト版をビルドする
-- 更新: 2026-12-28 08:35 JST
+- 次の一手: 新しいテスト版で ZACO さんが試合中にTABを開いて確認する
+- 更新: 2026-12-28 08:38 JST
 
 ## 待ち
 

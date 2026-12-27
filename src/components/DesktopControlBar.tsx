@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import {
   formatKeyboardEventToShortcut,
-  loadOverlayAutoShow,
-  saveOverlayAutoShow,
+  DESKTOP_OVERLAY_AUTO_SHOW_KEY,
+  DESKTOP_OVERLAY_AUTO_TAB_KEY,
+  loadOverlayAutoSetting,
+  saveOverlayAutoSetting,
   type DetectedSteamAccount,
   type OverlayState,
   type UpdateDownloadProgress,
@@ -113,7 +115,12 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   const [toggleDraft, setToggleDraft] = useState(overlayState.toggleShortcut);
   const [lockDraft, setLockDraft] = useState(overlayState.lockShortcut);
   const [scanDraft, setScanDraft] = useState(overlayState.scanShortcut);
-  const [overlayAutoShow, setOverlayAutoShow] = useState(() => loadOverlayAutoShow());
+  const [overlayAutoShow, setOverlayAutoShow] = useState(() =>
+    loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY)
+  );
+  const [overlayAutoTab, setOverlayAutoTab] = useState(() =>
+    loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY)
+  );
   const [isSavingHotkeys, setIsSavingHotkeys] = useState(false);
   const [hotkeyFormError, setHotkeyFormError] = useState<string | null>(null);
 
@@ -123,9 +130,11 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
     setScanDraft(overlayState.scanShortcut);
   }, [overlayState.toggleShortcut, overlayState.lockShortcut, overlayState.scanShortcut]);
 
-  // The overlay window can change this setting too, so read it again each time the panel opens
+  // The overlay window can change these settings too, so read them again each time the panel opens
   useEffect(() => {
-    if (showHotkeySettings) setOverlayAutoShow(loadOverlayAutoShow());
+    if (!showHotkeySettings) return;
+    setOverlayAutoShow(loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY));
+    setOverlayAutoTab(loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY));
   }, [showHotkeySettings]);
 
   const handleShortcutKeyDown = (
@@ -344,23 +353,42 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={overlayAutoShow}
-              onChange={(e) => {
-                setOverlayAutoShow(e.target.checked);
-                saveOverlayAutoShow(e.target.checked);
-              }}
-              className="accent-dl-amber cursor-pointer"
-            />
-            <span>
-              {tx(
-                '試合が始まったらオーバーレイを自動で表示',
-                'Show the overlay automatically when a match starts'
-              )}
-            </span>
-          </label>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={overlayAutoShow}
+                onChange={(e) => {
+                  setOverlayAutoShow(e.target.checked);
+                  saveOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY, e.target.checked);
+                }}
+                className="accent-dl-amber cursor-pointer"
+              />
+              <span>
+                {tx(
+                  '試合が始まったらオーバーレイを自動で表示',
+                  'Show the overlay automatically when a match starts'
+                )}
+              </span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={overlayAutoTab}
+                onChange={(e) => {
+                  setOverlayAutoTab(e.target.checked);
+                  saveOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY, e.target.checked);
+                }}
+                className="accent-dl-amber cursor-pointer"
+              />
+              <span>
+                {tx(
+                  'TABを開いたら敵のビルドを自動で解析',
+                  'Scan enemy builds automatically when TAB is open'
+                )}
+              </span>
+            </label>
+          </div>
 
           <p className="text-[10.5px] text-slate-400">
             {tx(

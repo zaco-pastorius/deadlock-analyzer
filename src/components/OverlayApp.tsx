@@ -38,6 +38,7 @@ import {
   DESKTOP_OVERLAY_PINNED_KEY,
   DESKTOP_OVERLAY_SCAN_KEY,
   DESKTOP_OVERLAY_AUTO_SHOW_KEY,
+  DESKTOP_OVERLAY_AUTO_TAB_KEY,
   DESKTOP_OVERLAY_TOGGLE_KEY,
   OVERLAY_SIZE_PRESETS,
   captureHudIfInGame,
@@ -58,8 +59,8 @@ import {
   saveOverlaySizePreference,
   setOverlayClickThrough,
   setOverlayShortcuts,
-  loadOverlayAutoShow,
-  saveOverlayAutoShow,
+  loadOverlayAutoSetting,
+  saveOverlayAutoSetting,
   setOverlayVisible,
   showOverlayWithoutFocus,
   setOverlayWindowSize,
@@ -85,6 +86,7 @@ import {
   getLanePairIndex,
   isConfidentMatchScan,
   isSameMatchAsRoster,
+  isTabScoreboardOpen,
   getHeroPortraitVariantUrls,
   isClearHudScan,
   matchHudPortraits,
@@ -92,6 +94,7 @@ import {
   remapTabSignalsToRoster,
   type HeroPortraitTemplate,
   type LaneColorKey,
+  type HudAlignment,
   type HudScanResult,
   type LockedMatchRoster,
   type TabEnemyBuildSignal,
@@ -126,8 +129,13 @@ import {
 
 const OVERLAY_LOCKED_ROSTER_KEY = 'dl_overlay_locked_roster_v1';
 const OVERLAY_LOCKED_ROSTER_TTL_MS = 90 * 60 * 1000;
-/** Ticks arrive every 3 seconds, so a match that is already known is rechecked every 15 seconds. */
-const OVERLAY_AUTO_TICKS_SKIPPED_IN_MATCH = 4;
+// Ticks arrive every 0.75 seconds. Each one can check for TAB, while the heavier hero matching runs
+// every 3 seconds, 6 seconds in menus, and 15 seconds once the match is known.
+const OVERLAY_MATCH_CHECK_TICKS = 4;
+const OVERLAY_MATCH_CHECK_TICKS_IN_MENU = 8;
+const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
+/** The first frame can still be fading in, so TAB is read a few times each time it opens. */
+const OVERLAY_TAB_READS_PER_OPEN = 3;
 
 function loadPersistedLockedRoster(): LockedMatchRoster | null {
   try {
@@ -366,8 +374,16 @@ export default function OverlayApp() {
   /** The match the overlay was last shown or scanned for, kept even after the user unlocks it. */
   const knownMatchRef = useRef<LockedMatchRoster | null>(null);
   const isAutoCheckingRef = useRef(false);
-  const autoTicksToSkipRef = useRef(0);
-  const [autoShow, setAutoShow] = useState<boolean>(() => loadOverlayAutoShow());
+  const ticksToMatchCheckRef = useRef(0);
+  /** Where the top bar sits on screen; null while no match is visible. */
+  const hudAlignmentRef = useRef<HudAlignment | null>(null);
+  const tabReadsRef = useRef(0);
+  const [autoShow, setAutoShow] = useState<boolean>(() =>
+    loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY)
+  );
+  const [autoTab, setAutoTab] = useState<boolean>(() =>
+    loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY)
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [snapshot, setSnapshot] = useState<OverlayMatchSnapshot | null>(() =>
@@ -516,6 +532,8 @@ export default function OverlayApp() {
         if (Number.isFinite(num) && num >= 0.4 && num <= 1) setOpacity(num);
       } else if (e.key === DESKTOP_OVERLAY_AUTO_SHOW_KEY) {
         setAutoShow(e.newValue !== '0');
+      } else if (e.key === DESKTOP_OVERLAY_AUTO_TAB_KEY) {
+        setAutoTab(e.newValue !== '0');
       } else if (e.key === DESKTOP_OVERLAY_TOGGLE_KEY && e.newValue !== null) {
         setOverlayState((prev) => ({ ...prev, toggleShortcut: e.newValue ?? '' }));
       } else if (e.key === DESKTOP_OVERLAY_LOCK_KEY && e.newValue !== null) {
@@ -776,6 +794,10 @@ export default function OverlayApp() {
     return built;
   }, [heroCardImageMap, heroImageMap, heroMap, playableHeroIds, loadImageRgba]);
 
+  const tabScanHint = isDesktop && autoTab ? 'TAB' : `TAB+${overlayState.scanShortcut || 'F8'}`;
+  const tabScanKeyJa = isDesktop && autoTab ? 'TAB' : 'TAB+F8';
+  const tabScanKeyEn = isDesktop && autoTab ? 'open TAB' : 'use TAB+F8';
+
   const applyHudScanResult = useCallback(
     (result: HudScanResult) => {
       if (!result.hudDetected) {
@@ -823,7 +845,8 @@ export default function OverlayApp() {
 
         if (result.tabAnalysis?.tabOpen) {
           const remapped = remapTabSignalsToRoster(activeRoster, result.tabAnalysis);
-          setEnemyBuildSignals(remapped);
+          // Columns hidden behind the overlay were not read, so keep what was known about them
+          setEnemyBuildSignals((prev) => ({ ...prev, ...remapped }));
           setTabScanMeta({
             tabOpen: true,
             inferredStage: result.tabAnalysis.inferredStage,
@@ -850,8 +873,8 @@ export default function OverlayApp() {
           setScanStatus({
             kind: 'info',
             text: tx(
-              '試合構成を固定維持中（ビルド更新はTAB+F8、再認識は「構成解除」→F8）',
-              'Roster locked (use TAB+F8 for builds, or Unlock to rescan heroes)'
+              `試合構成を固定維持中（ビルド更新は${tabScanKeyJa}、再認識は「構成解除」→F8）`,
+              `Roster locked (${tabScanKeyEn} for builds, or Unlock to rescan heroes)`
             ),
           });
         }
@@ -963,8 +986,8 @@ export default function OverlayApp() {
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `${prefixJa}敵${enemyCount}人＋自キャラを構成固定（以降はTAB+F8でビルドのみ更新${deadNoteJa}）`,
-            `${prefixEn}Locked ${enemyCount} enemies + your hero (use TAB+F8 to refresh builds${deadNoteEn})`
+            `${prefixJa}敵${enemyCount}人＋自キャラを構成固定（以降は${tabScanKeyJa}でビルドのみ更新${deadNoteJa}）`,
+            `${prefixEn}Locked ${enemyCount} enemies + your hero (${tabScanKeyEn} to refresh builds${deadNoteEn})`
           ),
         });
       } else {
@@ -977,7 +1000,7 @@ export default function OverlayApp() {
         });
       }
     },
-    [enemyMode, lanePairOverride, lockedRoster, selfHeroId, tx]
+    [enemyMode, lanePairOverride, lockedRoster, selfHeroId, tabScanKeyEn, tabScanKeyJa, tx]
   );
 
   const applyHudScanFromStrip = useCallback(
@@ -1182,43 +1205,69 @@ export default function OverlayApp() {
     };
   }, [isDesktop]);
 
-  // Watches for a new match while Deadlock is in front, then locks its roster and shows the overlay
-  // once. Hiding the overlay or unlocking the roster during that match is respected.
+  // Runs while Deadlock is in front. Locks the roster and shows the overlay once per new match
+  // (hiding the overlay or unlocking the roster during that match is respected), and reads the
+  // enemy builds whenever the TAB scoreboard is on screen.
   const handleAutoTick = useCallback(async () => {
-    if (!autoShow || isScanningRef.current || isAutoCheckingRef.current) return;
-    if (autoTicksToSkipRef.current > 0) {
-      autoTicksToSkipRef.current -= 1;
-      return;
-    }
+    if ((!autoShow && !autoTab) || isScanningRef.current || isAutoCheckingRef.current) return;
+    ticksToMatchCheckRef.current -= 1;
+    const isMatchCheckDue = ticksToMatchCheckRef.current <= 0;
+    const alignment = hudAlignmentRef.current;
+    const tabRoster = autoTab && alignment ? lockedRoster : null;
+    if (!isMatchCheckDue && !tabRoster) return;
+
     isAutoCheckingRef.current = true;
     try {
       const strip = await captureHudIfInGame();
       if (!strip) return;
+      const stripRgba = decodeBase64ToBytes(strip.rgbaBase64);
+      const { width, height, coveredX } = strip;
+
+      let wantsTabRead = false;
+      if (tabRoster && alignment) {
+        if (!isTabScoreboardOpen(stripRgba, width, height, alignment)) tabReadsRef.current = 0;
+        else wantsTabRead = tabReadsRef.current < OVERLAY_TAB_READS_PER_OPEN;
+      }
+      if (!isMatchCheckDue && !wantsTabRead) return;
+      if (wantsTabRead) tabReadsRef.current += 1;
+
       const templates = await ensureTemplatesLoaded();
       if (templates.length === 0) return;
-      const scan = matchHudPortraits({
-        stripRgba: decodeBase64ToBytes(strip.rgbaBase64),
-        width: strip.width,
-        height: strip.height,
-        templates,
-      });
+      const scan = matchHudPortraits({ stripRgba, width, height, templates, coveredX });
+      hudAlignmentRef.current = scan.hudDetected ? (scan.alignment ?? null) : null;
       if (!scan.hudDetected) {
-        // Menus and loading screens: every other tick is enough
-        autoTicksToSkipRef.current = 1;
-        return;
-      }
-      const known = knownMatchRef.current;
-      if (known && isSameMatchAsRoster(known, scan)) {
-        if (lockedRoster && !isScanningRef.current && isConfidentMatchScan(scan)) {
-          const { healedCount, selfUpdated } = mergeScanIntoLockedRoster(lockedRoster, scan);
-          if (healedCount > 0 || selfUpdated) applyHudScanResultRef.current(scan);
-        }
-        // Nothing else to do until the next match, so look less often to stay light on the CPU
-        autoTicksToSkipRef.current = OVERLAY_AUTO_TICKS_SKIPPED_IN_MATCH;
+        ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_MENU;
         return;
       }
       // A manual scan that started meanwhile takes priority
-      if (!isConfidentMatchScan(scan) || isScanningRef.current) return;
+      if (isScanningRef.current) return;
+
+      if (
+        wantsTabRead &&
+        tabRoster &&
+        scan.tabAnalysis?.tabOpen &&
+        isSameMatchAsRoster(tabRoster, scan)
+      ) {
+        applyHudScanResultRef.current(scan);
+        return;
+      }
+      if (!isMatchCheckDue) return;
+
+      const known = knownMatchRef.current;
+      if (!autoShow || (known && isSameMatchAsRoster(known, scan))) {
+        ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH;
+        if (
+          lockedRoster &&
+          isConfidentMatchScan(scan) &&
+          isSameMatchAsRoster(lockedRoster, scan)
+        ) {
+          const { healedCount, selfUpdated } = mergeScanIntoLockedRoster(lockedRoster, scan);
+          if (healedCount > 0 || selfUpdated) applyHudScanResultRef.current(scan);
+        }
+        return;
+      }
+      ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS;
+      if (!isConfidentMatchScan(scan)) return;
       applyHudScanResultRef.current(scan);
       await showOverlayWithoutFocus();
     } catch {
@@ -1226,7 +1275,7 @@ export default function OverlayApp() {
     } finally {
       isAutoCheckingRef.current = false;
     }
-  }, [autoShow, ensureTemplatesLoaded, lockedRoster]);
+  }, [autoShow, autoTab, ensureTemplatesLoaded, lockedRoster]);
 
   const applyHudScanResultRef = useRef(applyHudScanResult);
   const handleAutoTickRef = useRef(handleAutoTick);
@@ -1253,7 +1302,12 @@ export default function OverlayApp() {
 
   const handleAutoShowChange = useCallback((enabled: boolean) => {
     setAutoShow(enabled);
-    saveOverlayAutoShow(enabled);
+    saveOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY, enabled);
+  }, []);
+
+  const handleAutoTabChange = useCallback((enabled: boolean) => {
+    setAutoTab(enabled);
+    saveOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY, enabled);
   }, []);
 
   const handleToggleEnemy = useCallback(
@@ -1979,6 +2033,18 @@ export default function OverlayApp() {
                 <span>{tx('試合が始まったら自動で表示', 'Show automatically when a match starts')}</span>
               </label>
             )}
+            {isDesktop && (
+              <label className="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+                <input
+                  id="overlay-auto-tab"
+                  type="checkbox"
+                  checked={autoTab}
+                  onChange={(e) => handleAutoTabChange(e.target.checked)}
+                  className="accent-dl-amber cursor-pointer"
+                />
+                <span>{tx('TABを開いたら自動でビルド解析', 'Scan builds automatically when TAB is open')}</span>
+              </label>
+            )}
 
             <div className="flex items-center justify-between gap-1.5 pt-0.5">
               <div className="flex items-center gap-1">
@@ -2260,8 +2326,8 @@ export default function OverlayApp() {
               <span className="truncate">
                 {isDesktop
                   ? tx(
-                      `${overlayState.scanShortcut || 'F8'}: 開始前/中 · TAB+${overlayState.scanShortcut || 'F8'}: ビルド解析（安全・自動入力なし）`,
-                      `${overlayState.scanShortcut || 'F8'}: Pre/In-match · Hold TAB+${overlayState.scanShortcut || 'F8'}: Build scan`
+                      `${overlayState.scanShortcut || 'F8'}: 開始前/中 · ${tabScanHint}: ビルド解析（安全・自動入力なし）`,
+                      `${overlayState.scanShortcut || 'F8'}: Pre/In-match · Hold ${tabScanHint}: Build scan`
                     )
                   : tx(
                       'Ctrl+V で開始前 / 試合中 / TAB スクショを自動解析',

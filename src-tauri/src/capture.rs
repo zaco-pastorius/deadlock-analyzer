@@ -21,6 +21,26 @@ pub struct CapturedHudStrip {
     pub monitor_width: u32,
     pub monitor_height: u32,
     pub rgba_base64: String,
+    /// Canonical x range hidden behind the visible overlay, when it overlaps the strip.
+    pub covered_x: Option<(i32, i32)>,
+    #[cfg_attr(not(test_standalone), serde(skip))]
+    pub crop: CropRect,
+}
+
+/// Which canonical columns of the strip a window placed over it hides, if any.
+pub fn covered_canonical_x(crop: &CropRect, x: i32, y: i32, width: u32, height: u32) -> Option<(i32, i32)> {
+    let left = x.max(crop.x);
+    let right = (x + width as i32).min(crop.x + crop.width as i32);
+    let top = y.max(crop.y);
+    let bottom = (y + height as i32).min(crop.y + crop.height as i32);
+    if left >= right || top >= bottom {
+        return None;
+    }
+    let scale = HUD_CANON_W as f64 / crop.width as f64;
+    Some((
+        ((left - crop.x) as f64 * scale).floor() as i32,
+        ((right - crop.x) as f64 * scale).ceil() as i32,
+    ))
 }
 
 /// Computes the top-center Deadlock HUD strip covering all 6 ally and 6 enemy portraits
@@ -168,6 +188,7 @@ mod win_impl {
     use std::ffi::c_void;
     use std::io::Read;
     use std::ptr;
+    use std::sync::Mutex;
     use std::time::Duration;
 
     type HWND = *mut c_void;
@@ -308,6 +329,8 @@ mod win_impl {
     /// Whether Deadlock owns the foreground window. Only the system's process name list is read;
     /// no handle to the game process is ever opened.
     pub fn is_deadlock_foreground() -> bool {
+        // The process list is only read again when another process comes to the front
+        static LAST_CHECK: Mutex<(u32, bool)> = Mutex::new((0, false));
         unsafe {
             let hwnd = GetForegroundWindow();
             if hwnd.is_null() {
@@ -317,6 +340,10 @@ mod win_impl {
             GetWindowThreadProcessId(hwnd, &mut pid);
             if pid == 0 {
                 return false;
+            }
+            let mut last_check = LAST_CHECK.lock().unwrap_or_else(|e| e.into_inner());
+            if last_check.0 == pid {
+                return last_check.1;
             }
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
             if snapshot as isize == INVALID_HANDLE_VALUE {
@@ -339,6 +366,7 @@ mod win_impl {
                 has_entry = Process32NextW(snapshot, &mut entry) != 0;
             }
             CloseHandle(snapshot);
+            *last_check = (pid, found);
             found
         }
     }
@@ -480,6 +508,8 @@ mod win_impl {
             monitor_width: mon_w,
             monitor_height: mon_h,
             rgba_base64: encode_base64(&rgba),
+            covered_x: None,
+            crop,
         })
     }
 
@@ -598,6 +628,18 @@ mod tests {
 
         let down = resample_bgra_to_canonical_rgba(&bgra, 2, 2, 1, 1);
         assert_eq!(down, vec![128, 128, 128, 255]);
+    }
+
+    #[test]
+    fn maps_overlay_position_to_covered_columns() {
+        let crop = compute_hud_crop_rect(0, 0, 1920, 1080);
+        // Default spot: only reaches the first ally column
+        assert_eq!(covered_canonical_x(&crop, 24, 48, 392, 640), Some((0, 69)));
+        // Right edge of the screen: hides the last enemy columns
+        assert_eq!(covered_canonical_x(&crop, 1500, 48, 392, 640), Some((570, 640)));
+        // Below the strip or beside it
+        assert_eq!(covered_canonical_x(&crop, 24, 600, 392, 400), None);
+        assert_eq!(covered_canonical_x(&crop, 1660, 0, 200, 640), None);
     }
 
     #[test]

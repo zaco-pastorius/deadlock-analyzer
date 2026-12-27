@@ -15,7 +15,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
-const OVERLAY_AUTO_TICK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3);
+const OVERLAY_AUTO_TICK_INTERVAL: std::time::Duration = std::time::Duration::from_millis(750);
 
 pub struct TraySettings {
     minimize_to_tray: AtomicBool,
@@ -273,15 +273,28 @@ async fn capture_hud_top_strip(app: AppHandle) -> Result<capture::CapturedHudStr
 
 /// Same capture for the automatic match check. The overlay is not hidden for it, so nothing flickers.
 #[tauri::command]
-async fn capture_hud_if_in_game() -> Result<Option<capture::CapturedHudStrip>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+async fn capture_hud_if_in_game(app: AppHandle) -> Result<Option<capture::CapturedHudStrip>, String> {
+    let strip = tauri::async_runtime::spawn_blocking(|| {
         if !capture::is_deadlock_foreground() {
             return Ok(None);
         }
         capture::capture_hud_top_strip().map(Some)
     })
     .await
-    .map_err(|e| format!("Capture task failed: {e}"))?
+    .map_err(|e| format!("Capture task failed: {e}"))??;
+
+    Ok(strip.map(|mut strip| {
+        if read_overlay_state(&app).visible {
+            if let Some(win) = app.get_webview_window("overlay") {
+                if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
+                    strip.covered_x = capture::covered_canonical_x(
+                        &strip.crop, pos.x, pos.y, size.width, size.height,
+                    );
+                }
+            }
+        }
+        strip
+    }))
 }
 
 /// Shows the overlay and hands focus straight back if Windows gave it to the overlay,

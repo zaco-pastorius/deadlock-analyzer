@@ -23,6 +23,7 @@ import {
   isClearHudScan,
   isConfidentMatchScan,
   isSameMatchAsRoster,
+  isTabScoreboardOpen,
   matchHudPortraits,
   mergeScanIntoLockedRoster,
   remapTabSignalsToRoster,
@@ -388,6 +389,18 @@ test('matchHudPortraits detects open TAB scoreboard, build lean, and fed enemies
   assert.equal(res.tabAnalysis?.enemySignals[5].buildLean, 'weapon');
   assert.equal(res.tabAnalysis?.enemySignals[5].isFed, true);
   assert.equal(res.tabAnalysis?.enemySignals[0].isFed, false);
+
+  // The quick check used while playing sees the same scoreboard, also when the bar is nudged down
+  const none = { scale: 1, dx: 0, dy: 0 };
+  assert.equal(isTabScoreboardOpen(strip, HUD_CANON_W, HUD_CANON_H, none), true);
+  assert.equal(isTabScoreboardOpen(strip, HUD_CANON_W, HUD_CANON_H, { ...none, dy: 3 }), true);
+  const closed = strip.slice();
+  fillRect(closed, HUD_CANON_W, HUD_CANON_H, 0, 60, HUD_CANON_W, HUD_CANON_H, 44, 48, 56);
+  assert.equal(isTabScoreboardOpen(closed, HUD_CANON_W, HUD_CANON_H, none), false);
+
+  // Columns behind our own overlay are left out instead of being misread
+  const covered = matchHudPortraits({ stripRgba: strip, templates: [], coveredX: [540, 640] });
+  assert.deepEqual(covered.tabAnalysis?.enemySignals.map((e) => e.slotIndex), [0, 1, 2, 3]);
 });
 
 test('locked match roster maps lane pairs/colors, resists mid-game mis-IDs, detects new matches, and remaps TAB signals', () => {

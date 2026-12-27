@@ -21,6 +21,7 @@ export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
 export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
 export const DESKTOP_OVERLAY_SCAN_KEY = 'deadlock_overlay_scan_hotkey_v1';
 export const DESKTOP_OVERLAY_AUTO_SHOW_KEY = 'deadlock_overlay_auto_show_v1';
+export const DESKTOP_OVERLAY_AUTO_TAB_KEY = 'deadlock_overlay_auto_tab_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 
@@ -60,6 +61,8 @@ export interface CapturedHudStrip {
   monitorWidth: number;
   monitorHeight: number;
   rgbaBase64: string;
+  /** Canonical x range hidden behind the visible overlay, when it overlaps the strip. */
+  coveredX?: [number, number] | null;
 }
 
 export interface UpdateDownloadProgress {
@@ -318,7 +321,7 @@ export async function showOverlayWithoutFocus(): Promise<void> {
   await invoke('show_overlay_without_focus');
 }
 
-/** Fires every few seconds while Deadlock is the foreground window. */
+/** Fires more than once a second while Deadlock is the foreground window. */
 export async function listenOverlayAutoTick(handler: () => void): Promise<() => void> {
   if (!isTauriDesktop()) return () => {};
   try {
@@ -330,17 +333,22 @@ export async function listenOverlayAutoTick(handler: () => void): Promise<() => 
   }
 }
 
-export function loadOverlayAutoShow(): boolean {
+type OverlayAutoSettingKey =
+  | typeof DESKTOP_OVERLAY_AUTO_SHOW_KEY
+  | typeof DESKTOP_OVERLAY_AUTO_TAB_KEY;
+
+/** Automatic overlay features are on unless the user turned them off. */
+export function loadOverlayAutoSetting(key: OverlayAutoSettingKey): boolean {
   try {
-    return window.localStorage.getItem(DESKTOP_OVERLAY_AUTO_SHOW_KEY) !== '0';
+    return window.localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
 }
 
-export function saveOverlayAutoShow(enabled: boolean): void {
+export function saveOverlayAutoSetting(key: OverlayAutoSettingKey, enabled: boolean): void {
   try {
-    window.localStorage.setItem(DESKTOP_OVERLAY_AUTO_SHOW_KEY, enabled ? '1' : '0');
+    window.localStorage.setItem(key, enabled ? '1' : '0');
   } catch {
     // ignore
   }
