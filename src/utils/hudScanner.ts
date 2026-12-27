@@ -979,3 +979,154 @@ export function matchHudPortraits(params: {
     tabAnalysis: tab.tabOpen ? tab : null,
   };
 }
+
+export type LaneColorKey = 'yellow' | 'blue' | 'green';
+
+export interface LockedMatchRoster {
+  /** Enemy hero IDs indexed by top-HUD right slot (0..5). */
+  enemySlots: (number | null)[];
+  selfHeroId: number | null;
+  selfSlotIndex: number | null;
+  leftTeam: 'amber' | 'sapphire';
+  lockedAt: number;
+}
+
+export function getLanePairIndex(slotIndex: number): 0 | 1 | 2 {
+  if (slotIndex <= 1) return 0;
+  if (slotIndex <= 3) return 1;
+  return 2;
+}
+
+export function getLaneEnemySlotIndices(selfSlotIndex: number): [number, number] {
+  const pair = getLanePairIndex(selfSlotIndex);
+  return [pair * 2, pair * 2 + 1];
+}
+
+/**
+ * Returns the visual lane color for a left-to-right pair index (0, 1, 2).
+ * Amber left-to-right is Yellow / Blue / Green; Sapphire (rotated 180°) is Green / Blue / Yellow.
+ */
+export function getLaneColorForPair(
+  pairIndex: 0 | 1 | 2,
+  leftTeam: 'amber' | 'sapphire'
+): LaneColorKey {
+  if (leftTeam === 'amber') {
+    return pairIndex === 0 ? 'yellow' : pairIndex === 1 ? 'blue' : 'green';
+  }
+  return pairIndex === 0 ? 'green' : pairIndex === 1 ? 'blue' : 'yellow';
+}
+
+export function getAllEnemiesFromRoster(roster: LockedMatchRoster): number[] {
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const id of roster.enemySlots) {
+    if (id !== null && Number.isFinite(id) && id > 0 && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function getLaneEnemiesFromRoster(
+  roster: LockedMatchRoster,
+  pairOverride?: 0 | 1 | 2 | null
+): number[] {
+  const pair = pairOverride ?? getLanePairIndex(roster.selfSlotIndex ?? 0);
+  const slotA = pair * 2;
+  const slotB = pair * 2 + 1;
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const id of [roster.enemySlots[slotA], roster.enemySlots[slotB]]) {
+    if (id !== null && Number.isFinite(id) && id > 0 && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function createLockedMatchRoster(
+  scan: HudScanResult,
+  now = Date.now()
+): LockedMatchRoster {
+  const enemySlots: (number | null)[] = Array(6).fill(null);
+  for (const m of scan.enemyMatches) {
+    if (m.slotIndex >= 0 && m.slotIndex < 6) {
+      enemySlots[m.slotIndex] = m.heroId;
+    }
+  }
+  return {
+    enemySlots,
+    selfHeroId: scan.selfHeroId,
+    selfSlotIndex: scan.selfSlotIndex,
+    leftTeam: scan.leftTeam,
+    lockedAt: now,
+  };
+}
+
+/**
+ * Determines whether a fresh scan belongs to the same match as the locked roster.
+ * Keeps the locked roster during noisy mid-game scans (dead/killstreak/obscured portraits),
+ * and only switches when 4+ high-confidence portraits clearly show a different match.
+ */
+export function isSameMatchAsRoster(
+  roster: LockedMatchRoster,
+  scan: HudScanResult
+): boolean {
+  const lockedSet = new Set<number>();
+  for (const id of roster.enemySlots) {
+    if (id !== null && id > 0) lockedSet.add(id);
+  }
+  if (lockedSet.size === 0) return false;
+
+  let exactSlotMatches = 0;
+  let setOverlap = 0;
+  let highConfFresh = 0;
+
+  for (const m of scan.enemyMatches) {
+    if (m.heroId === null) continue;
+    if (m.confidence >= 0.46) highConfFresh += 1;
+    if (m.slotIndex >= 0 && m.slotIndex < 6 && m.heroId === roster.enemySlots[m.slotIndex]) {
+      exactSlotMatches += 1;
+    }
+    if (lockedSet.has(m.heroId)) {
+      setOverlap += 1;
+    }
+  }
+
+  if (exactSlotMatches >= 2) return true;
+  if (setOverlap >= 3) return true;
+  if (
+    scan.selfHeroId !== null &&
+    roster.selfHeroId !== null &&
+    scan.selfHeroId === roster.selfHeroId &&
+    setOverlap >= 1
+  ) {
+    return true;
+  }
+  if (highConfFresh < 4) return true;
+
+  return false;
+}
+
+/**
+ * Maps live TAB scoreboard signals onto the locked roster's hero IDs by fixed slot index (0..5)
+ * so dead or killstreak enemies still receive accurate live build & fed indicators.
+ */
+export function remapTabSignalsToRoster(
+  roster: LockedMatchRoster,
+  tab: TabScoreboardAnalysis
+): Record<number, TabEnemyBuildSignal> {
+  const mapped: Record<number, TabEnemyBuildSignal> = {};
+  for (const sig of tab.enemySignals) {
+    if (sig.slotIndex < 0 || sig.slotIndex >= 6) continue;
+    const lockedHeroId = roster.enemySlots[sig.slotIndex];
+    if (lockedHeroId === null || lockedHeroId <= 0) continue;
+    mapped[lockedHeroId] = {
+      ...sig,
+      heroId: lockedHeroId,
+    };
+  }
+  return mapped;
+}

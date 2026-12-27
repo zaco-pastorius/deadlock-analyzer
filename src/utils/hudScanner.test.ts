@@ -6,12 +6,21 @@ import {
   HUD_LEFT_CENTERS,
   HUD_RIGHT_CENTERS,
   buildHeroTemplateFromRgba,
+  createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
   detectHudPresence,
   detectSelfHeroSlotIndex,
+  getAllEnemiesFromRoster,
+  getLaneColorForPair,
+  getLaneEnemiesFromRoster,
+  getLaneEnemySlotIndices,
+  getLanePairIndex,
+  isSameMatchAsRoster,
   matchHudPortraits,
+  remapTabSignalsToRoster,
   type HeroPortraitTemplate,
+  type HudScanResult,
 } from './hudScanner';
 
 function fillRect(
@@ -350,4 +359,98 @@ test('matchHudPortraits detects open TAB scoreboard, build lean, and fed enemies
   assert.equal(res.tabAnalysis?.enemySignals[5].buildLean, 'weapon');
   assert.equal(res.tabAnalysis?.enemySignals[5].isFed, true);
   assert.equal(res.tabAnalysis?.enemySignals[0].isFed, false);
+});
+
+test('locked match roster maps lane pairs/colors, resists mid-game mis-IDs, detects new matches, and remaps TAB signals', () => {
+  // Lane pair indices and colors
+  assert.equal(getLanePairIndex(0), 0);
+  assert.equal(getLanePairIndex(1), 0);
+  assert.equal(getLanePairIndex(2), 1);
+  assert.equal(getLanePairIndex(3), 1);
+  assert.equal(getLanePairIndex(4), 2);
+  assert.equal(getLanePairIndex(5), 2);
+
+  assert.deepEqual(getLaneEnemySlotIndices(0), [0, 1]);
+  assert.deepEqual(getLaneEnemySlotIndices(3), [2, 3]);
+  assert.deepEqual(getLaneEnemySlotIndices(5), [4, 5]);
+
+  assert.equal(getLaneColorForPair(0, 'amber'), 'yellow');
+  assert.equal(getLaneColorForPair(1, 'amber'), 'blue');
+  assert.equal(getLaneColorForPair(2, 'amber'), 'green');
+
+  assert.equal(getLaneColorForPair(0, 'sapphire'), 'green');
+  assert.equal(getLaneColorForPair(1, 'sapphire'), 'blue');
+  assert.equal(getLaneColorForPair(2, 'sapphire'), 'yellow');
+
+  const initialScan: HudScanResult = {
+    hudDetected: true,
+    isPreMatch: true,
+    leftTeam: 'sapphire',
+    selfSlotIndex: 0,
+    selfHeroId: 25, // Warden
+    selfConfidence: 0.85,
+    enemyHeroIds: [85, 79, 77, 17, 20, 6],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 85, confidence: 0.72 },
+      { slotIndex: 1, heroId: 79, confidence: 0.7 },
+      { slotIndex: 2, heroId: 77, confidence: 0.68 },
+      { slotIndex: 3, heroId: 17, confidence: 0.75 },
+      { slotIndex: 4, heroId: 20, confidence: 0.69 },
+      { slotIndex: 5, heroId: 6, confidence: 0.74 },
+    ],
+    tabAnalysis: null,
+  };
+
+  const roster = createLockedMatchRoster(initialScan, 1000);
+  assert.deepEqual(getAllEnemiesFromRoster(roster), [85, 79, 77, 17, 20, 6]);
+  assert.deepEqual(getLaneEnemiesFromRoster(roster), [85, 79]);
+  assert.deepEqual(getLaneEnemiesFromRoster(roster, 1), [77, 17]);
+  assert.deepEqual(getLaneEnemiesFromRoster(roster, 2), [20, 6]);
+
+  // Noisy mid-game scan (3 enemies dead/killstreak mis-IDed with low confidence) -> MUST keep locked roster
+  const noisyMidMatch: HudScanResult = {
+    ...initialScan,
+    isPreMatch: false,
+    selfHeroId: null,
+    enemyHeroIds: [85, 99, 100, 101, 20, 102],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 85, confidence: 0.61 },
+      { slotIndex: 1, heroId: 99, confidence: 0.31 },
+      { slotIndex: 2, heroId: 100, confidence: 0.29 },
+      { slotIndex: 3, heroId: 101, confidence: 0.33 },
+      { slotIndex: 4, heroId: 20, confidence: 0.63 },
+      { slotIndex: 5, heroId: 102, confidence: 0.28 },
+    ],
+  };
+  assert.equal(isSameMatchAsRoster(roster, noisyMidMatch), true);
+
+  // Remap TAB signals by fixed slot index even when scan mis-IDed slots 1 and 5
+  const remapped = remapTabSignalsToRoster(roster, {
+    tabOpen: true,
+    inferredStage: 'mid',
+    enemySignals: [
+      { slotIndex: 0, heroId: 999, itemCount: 2, weaponScore: 5, vitalityScore: 0, spiritScore: 25, buildLean: 'spirit', isFed: false, threatMultiplier: 1.0 },
+      { slotIndex: 5, heroId: null, itemCount: 5, weaponScore: 95, vitalityScore: 10, spiritScore: 0, buildLean: 'weapon', isFed: true, threatMultiplier: 1.55 },
+    ],
+  });
+  assert.equal(remapped[85]?.buildLean, 'spirit');
+  assert.equal(remapped[6]?.buildLean, 'weapon');
+  assert.equal(remapped[6]?.isFed, true);
+  assert.equal(remapped[999], undefined);
+
+  // Clearly different brand-new match (all 6 high-confidence heroes replaced) -> MUST unlock & switch
+  const newMatch: HudScanResult = {
+    ...initialScan,
+    selfHeroId: 58,
+    enemyHeroIds: [1, 2, 3, 4, 7, 8],
+    enemyMatches: [
+      { slotIndex: 0, heroId: 1, confidence: 0.78 },
+      { slotIndex: 1, heroId: 2, confidence: 0.76 },
+      { slotIndex: 2, heroId: 3, confidence: 0.79 },
+      { slotIndex: 3, heroId: 4, confidence: 0.74 },
+      { slotIndex: 4, heroId: 7, confidence: 0.71 },
+      { slotIndex: 5, heroId: 8, confidence: 0.8 },
+    ],
+  };
+  assert.equal(isSameMatchAsRoster(roster, newMatch), false);
 });

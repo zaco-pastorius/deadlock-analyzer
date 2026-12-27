@@ -54,10 +54,19 @@ import {
   HUD_CANON_H,
   HUD_CANON_W,
   buildHeroTemplateFromRgba,
+  createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
+  getAllEnemiesFromRoster,
+  getLaneColorForPair,
+  getLaneEnemiesFromRoster,
+  getLanePairIndex,
+  isSameMatchAsRoster,
   matchHudPortraits,
+  remapTabSignalsToRoster,
   type HeroPortraitTemplate,
+  type LaneColorKey,
+  type LockedMatchRoster,
   type TabEnemyBuildSignal,
 } from '../utils/hudScanner';
 import {
@@ -275,6 +284,8 @@ export default function OverlayApp() {
     inferredStage: 'early' | 'mid' | 'late';
     isPreMatch: boolean;
   } | null>(null);
+  const [lockedRoster, setLockedRoster] = useState<LockedMatchRoster | null>(null);
+  const [lanePairOverride, setLanePairOverride] = useState<0 | 1 | 2 | null>(null);
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
     return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
   });
@@ -464,6 +475,19 @@ export default function OverlayApp() {
     [focusedEnemyIds, selectedEnemyIds]
   );
 
+  const activeLanePair: 0 | 1 | 2 = useMemo(() => {
+    if (lanePairOverride !== null) return lanePairOverride;
+    if (lockedRoster?.selfSlotIndex !== null && lockedRoster?.selfSlotIndex !== undefined) {
+      return getLanePairIndex(lockedRoster.selfSlotIndex);
+    }
+    return 0;
+  }, [lanePairOverride, lockedRoster?.selfSlotIndex]);
+
+  const laneEnemyIdSet = useMemo(() => {
+    if (!lockedRoster) return new Set<number>();
+    return new Set(getLaneEnemiesFromRoster(lockedRoster, activeLanePair));
+  }, [lockedRoster, activeLanePair]);
+
   const counterResult = useMemo(
     () =>
       computeOverlayCounterRecommendations({
@@ -641,20 +665,74 @@ export default function OverlayApp() {
         return;
       }
 
-      setEnemyMode('team');
-      setSelectedEnemyIds(result.enemyHeroIds);
-      setFocusedEnemyIds([]);
+      const shouldKeepLocked = Boolean(lockedRoster && isSameMatchAsRoster(lockedRoster, result));
+      const stageLabelJa = (st: 'early' | 'mid' | 'late') =>
+        st === 'early' ? '序盤' : st === 'mid' ? '中盤' : '終盤';
+      const stageLabelEn = (st: 'early' | 'mid' | 'late') =>
+        st === 'early' ? 'Early' : st === 'mid' ? 'Mid' : 'Late';
+
+      if (shouldKeepLocked && lockedRoster) {
+        let activeRoster = lockedRoster;
+        if (lockedRoster.selfHeroId === null && result.selfHeroId !== null) {
+          activeRoster = {
+            ...lockedRoster,
+            selfHeroId: result.selfHeroId,
+            selfSlotIndex: result.selfSlotIndex ?? lockedRoster.selfSlotIndex,
+          };
+          setLockedRoster(activeRoster);
+          setSelfHeroTouched(true);
+          setSelfHeroId(result.selfHeroId);
+        }
+
+        if (result.tabAnalysis?.tabOpen) {
+          const remapped = remapTabSignalsToRoster(activeRoster, result.tabAnalysis);
+          setEnemyBuildSignals(remapped);
+          setTabScanMeta({
+            tabOpen: true,
+            inferredStage: result.tabAnalysis.inferredStage,
+            isPreMatch: result.isPreMatch,
+          });
+          const fedCount = Object.values(remapped).filter((s) => s.isFed).length;
+          setScanStatus({
+            kind: 'ok',
+            text: tx(
+              `固定構成でTABビルド更新完了（${stageLabelJa(result.tabAnalysis.inferredStage)}推定${fedCount > 0 ? `・優勢${fedCount}人` : ''}・誤認識防止中）`,
+              `Updated TAB builds on locked roster (est. ${stageLabelEn(result.tabAnalysis.inferredStage)}${fedCount > 0 ? `, ${fedCount} fed` : ''})`
+            ),
+          });
+        } else {
+          setScanStatus({
+            kind: 'info',
+            text: tx(
+              '試合構成を固定維持中（ビルド更新はTAB+F8、再認識は「構成解除」→F8）',
+              'Roster locked (use TAB+F8 for builds, or Unlock to rescan heroes)'
+            ),
+          });
+        }
+        return;
+      }
+
+      const isNewMatchSwitch = Boolean(lockedRoster);
+      const nextRoster = createLockedMatchRoster(result);
+      setLockedRoster(nextRoster);
+      setLanePairOverride(null);
+
       if (result.selfHeroId !== null) {
         setSelfHeroTouched(true);
         setSelfHeroId(result.selfHeroId);
       }
 
+      const useLane = enemyMode === 'lane' && nextRoster.selfSlotIndex !== null;
+      const nextEnemies = useLane
+        ? getLaneEnemiesFromRoster(nextRoster)
+        : getAllEnemiesFromRoster(nextRoster);
+      setEnemyMode(useLane ? 'lane' : 'team');
+      setSelectedEnemyIds(nextEnemies);
+      setFocusedEnemyIds([]);
+
       if (result.tabAnalysis?.tabOpen) {
-        const map: Record<number, TabEnemyBuildSignal> = {};
-        for (const sig of result.tabAnalysis.enemySignals) {
-          if (sig.heroId !== null) map[sig.heroId] = sig;
-        }
-        setEnemyBuildSignals(map);
+        const remapped = remapTabSignalsToRoster(nextRoster, result.tabAnalysis);
+        setEnemyBuildSignals(remapped);
         setTabScanMeta({
           tabOpen: true,
           inferredStage: result.tabAnalysis.inferredStage,
@@ -672,26 +750,17 @@ export default function OverlayApp() {
       setGridCollapsed(true);
       setActiveTab('counter');
 
-      const enemyCount = result.enemyHeroIds.length;
+      const enemyCount = nextEnemies.length;
+      const prefixJa = isNewMatchSwitch ? '新試合を検出・' : '';
+      const prefixEn = isNewMatchSwitch ? 'New match detected · ' : '';
+
       if (result.tabAnalysis?.tabOpen) {
         const fedCount = result.tabAnalysis.enemySignals.filter((s) => s.isFed).length;
-        const stageJa =
-          result.tabAnalysis.inferredStage === 'early'
-            ? '序盤'
-            : result.tabAnalysis.inferredStage === 'mid'
-              ? '中盤'
-              : '終盤';
-        const stageEn =
-          result.tabAnalysis.inferredStage === 'early'
-            ? 'Early'
-            : result.tabAnalysis.inferredStage === 'mid'
-              ? 'Mid'
-              : 'Late';
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `TABビルド解析完了（敵${enemyCount}人・${stageJa}推定${fedCount > 0 ? `・優勢${fedCount}人反映` : ''}）`,
-            `TAB build scan done (${enemyCount} enemies, est. ${stageEn}${fedCount > 0 ? `, ${fedCount} fed` : ''})`
+            `${prefixJa}構成固定＆TABビルド解析完了（敵${enemyCount}人・${stageLabelJa(result.tabAnalysis.inferredStage)}推定${fedCount > 0 ? `・優勢${fedCount}人` : ''}）`,
+            `${prefixEn}Locked roster + TAB scan (${enemyCount} enemies, est. ${stageLabelEn(result.tabAnalysis.inferredStage)}${fedCount > 0 ? `, ${fedCount} fed` : ''})`
           ),
         });
       } else if (result.isPreMatch) {
@@ -700,33 +769,33 @@ export default function OverlayApp() {
           text:
             result.selfHeroId !== null
               ? tx(
-                  `開始前HUDから敵${enemyCount}人＋自キャラを検出（微調整はアイコンから）`,
-                  `Pre-match HUD detected ${enemyCount} enemies + your hero`
+                  `${prefixJa}開始前HUDから敵${enemyCount}人＋自キャラを構成固定！`,
+                  `${prefixEn}Pre-match roster locked (${enemyCount} enemies + your hero)`
                 )
               : tx(
-                  `開始前HUDから敵${enemyCount}人を検出（自キャラは上から選択）`,
-                  `Pre-match HUD detected ${enemyCount} enemies (select your hero above)`
+                  `${prefixJa}開始前HUDから敵${enemyCount}人を構成固定（自キャラは上から選択）`,
+                  `${prefixEn}Pre-match roster locked (${enemyCount} enemies)`
                 ),
         });
       } else if (result.selfHeroId !== null) {
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `敵${enemyCount}人＋自キャラを自動検出（微調整はアイコンから可能）`,
-            `Detected ${enemyCount} enemies + your hero (tap icons to adjust)`
+            `${prefixJa}敵${enemyCount}人＋自キャラを構成固定（以降はTAB+F8でビルドのみ更新）`,
+            `${prefixEn}Locked ${enemyCount} enemies + your hero (use TAB+F8 to refresh builds)`
           ),
         });
       } else {
         setScanStatus({
           kind: 'ok',
           text: tx(
-            `敵${enemyCount}人を自動検出（自キャラは上から選択できます）`,
-            `Detected ${enemyCount} enemies (select your hero above)`
+            `${prefixJa}敵${enemyCount}人を構成固定（自キャラは上から選択できます）`,
+            `${prefixEn}Locked ${enemyCount} enemies (select your hero above)`
           ),
         });
       }
     },
-    [ensureTemplatesLoaded, tx]
+    [enemyMode, ensureTemplatesLoaded, lockedRoster, tx]
   );
 
   const analyzeImageBlob = useCallback(
@@ -886,25 +955,73 @@ export default function OverlayApp() {
 
   const handleToggleEnemy = useCallback(
     (heroId: number) => {
-      setSelectedEnemyIds((prev) => {
-        if (prev.includes(heroId)) {
-          return prev.filter((id) => id !== heroId);
+      const exists = selectedEnemyIds.includes(heroId);
+      const next = exists
+        ? selectedEnemyIds.filter((id) => id !== heroId)
+        : selectedEnemyIds.length >= maxSelect
+          ? [...selectedEnemyIds.slice(1), heroId]
+          : [...selectedEnemyIds, heroId];
+      setSelectedEnemyIds(next);
+
+      if (lockedRoster && enemyMode === 'team') {
+        const nextSlots: (number | null)[] = [...lockedRoster.enemySlots];
+        const existingIdx = nextSlots.indexOf(heroId);
+        if (exists && existingIdx >= 0) {
+          nextSlots[existingIdx] = null;
+        } else if (!exists && existingIdx < 0) {
+          const emptyIdx = nextSlots.indexOf(null);
+          if (emptyIdx >= 0) {
+            nextSlots[emptyIdx] = heroId;
+          } else {
+            nextSlots[nextSlots.length - 1] = heroId;
+          }
         }
-        if (prev.length >= maxSelect) {
-          return [...prev.slice(1), heroId];
-        }
-        return [...prev, heroId];
-      });
+        setLockedRoster({ ...lockedRoster, enemySlots: nextSlots });
+      }
     },
-    [maxSelect]
+    [enemyMode, lockedRoster, maxSelect, selectedEnemyIds]
   );
 
-  const handleSwitchMode = useCallback((mode: 'team' | 'lane') => {
-    setEnemyMode(mode);
-    if (mode === 'lane') {
-      setSelectedEnemyIds((prev) => prev.slice(0, 2));
-    }
-  }, []);
+  const handleSwitchMode = useCallback(
+    (mode: 'team' | 'lane') => {
+      setEnemyMode(mode);
+      setFocusedEnemyIds([]);
+      if (lockedRoster) {
+        if (mode === 'lane') {
+          setSelectedEnemyIds(getLaneEnemiesFromRoster(lockedRoster, lanePairOverride));
+        } else {
+          setSelectedEnemyIds(getAllEnemiesFromRoster(lockedRoster));
+        }
+      } else if (mode === 'lane') {
+        setSelectedEnemyIds((prev) => prev.slice(0, 2));
+      }
+    },
+    [lanePairOverride, lockedRoster]
+  );
+
+  const handleSelectLanePair = useCallback(
+    (pair: 0 | 1 | 2) => {
+      setLanePairOverride(pair);
+      setEnemyMode('lane');
+      setFocusedEnemyIds([]);
+      if (lockedRoster) {
+        setSelectedEnemyIds(getLaneEnemiesFromRoster(lockedRoster, pair));
+      }
+    },
+    [lockedRoster]
+  );
+
+  const handleUnlockRoster = useCallback(() => {
+    setLockedRoster(null);
+    setLanePairOverride(null);
+    setScanStatus({
+      kind: 'info',
+      text: tx(
+        '構成固定を解除しました（次のスキャンでキャラを再認識します）',
+        'Roster unlocked (next scan will re-detect heroes)'
+      ),
+    });
+  }, [tx]);
 
   const handleToggleFocusEnemy = useCallback((heroId: number) => {
     setFocusedEnemyIds((prev) =>
@@ -1071,6 +1188,28 @@ export default function OverlayApp() {
       };
     }
     return null;
+  };
+
+  const laneColorMeta = (color: LaneColorKey) => {
+    if (color === 'yellow') {
+      return {
+        label: tx('黄', 'Y'),
+        dot: 'bg-amber-400',
+        activeCls: 'border-amber-400/80 bg-amber-400/20 text-amber-200',
+      };
+    }
+    if (color === 'blue') {
+      return {
+        label: tx('青', 'B'),
+        dot: 'bg-sky-400',
+        activeCls: 'border-sky-400/80 bg-sky-400/20 text-sky-200',
+      };
+    }
+    return {
+      label: tx('緑', 'G'),
+      dot: 'bg-emerald-400',
+      activeCls: 'border-emerald-400/80 bg-emerald-400/20 text-emerald-200',
+    };
   };
 
   const stageTabs: { key: OverlayGameStage; label: string; sub?: string }[] = [
@@ -1315,8 +1454,12 @@ export default function OverlayApp() {
                 value={selfHeroId ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
+                  const nextId = val ? Number(val) : null;
                   setSelfHeroTouched(true);
-                  setSelfHeroId(val ? Number(val) : null);
+                  setSelfHeroId(nextId);
+                  if (lockedRoster) {
+                    setLockedRoster({ ...lockedRoster, selfHeroId: nextId });
+                  }
                 }}
                 className="flex-1 min-w-0 bg-dl-card border border-dl-border rounded px-1.5 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-dl-amber"
               >
@@ -1435,6 +1578,8 @@ export default function OverlayApp() {
                       setFocusedEnemyIds([]);
                       setEnemyBuildSignals({});
                       setTabScanMeta(null);
+                      setLockedRoster(null);
+                      setLanePairOverride(null);
                     }}
                     className="text-slate-400 hover:text-white cursor-pointer"
                   >
@@ -1495,6 +1640,51 @@ export default function OverlayApp() {
               </div>
             )}
 
+            {/* Locked Roster & Lane-Color Swap Strip */}
+            {lockedRoster && (
+              <div className="flex items-center justify-between gap-1.5 rounded-md border border-dl-amber/35 bg-dl-panel/90 px-2 py-1 text-[10px] shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Lock className="w-3 h-3 text-dl-amberLight shrink-0" />
+                  <span className="font-semibold text-slate-200 whitespace-nowrap">
+                    {tx('構成固定中', 'Locked')}
+                  </span>
+                  <div className="inline-flex items-center gap-0.5 ml-0.5">
+                    {([0, 1, 2] as const).map((pair) => {
+                      const laneColor = getLaneColorForPair(pair, lockedRoster.leftTeam);
+                      const meta = laneColorMeta(laneColor);
+                      const isActive = activeLanePair === pair;
+                      return (
+                        <button
+                          key={pair}
+                          type="button"
+                          onClick={() => handleSelectLanePair(pair)}
+                          title={tx(
+                            `${meta.label}レーン対面2体を表示（スワップ対応）`,
+                            `Show ${meta.label} lane 2 enemies`
+                          )}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded border text-[9.5px] font-bold cursor-pointer transition ${
+                            isActive
+                              ? meta.activeCls
+                              : 'border-dl-border/70 bg-dl-card/60 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
+                          <span>{meta.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleUnlockRoster}
+                  className="text-[9.5px] text-slate-400 hover:text-dl-amberLight underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {tx('構成解除', 'Unlock')}
+                </button>
+              </div>
+            )}
+
             {/* Selected Enemy Chips (Click to Focus Target / X to Remove) */}
             {selectedEnemyIds.length > 0 && (
               <div className="space-y-1 shrink-0">
@@ -1507,6 +1697,8 @@ export default function OverlayApp() {
                     const label = isEn ? h.en : h.ja;
                     const sig = enemyBuildSignals[eid];
                     const leanBadge = buildLeanBadge(sig?.buildLean);
+                    const isLaneOpponent =
+                      enemyMode === 'team' && Boolean(lockedRoster) && laneEnemyIdSet.has(eid);
                     return (
                       <div
                         key={eid}
@@ -1547,6 +1739,11 @@ export default function OverlayApp() {
                             <Crosshair className="w-2.5 h-2.5 text-dl-amber shrink-0" />
                           )}
                           <span className="max-w-[68px] truncate">{label}</span>
+                          {isLaneOpponent && (
+                            <span className="px-1 rounded bg-sky-500/20 border border-sky-400/45 text-[8px] font-bold text-sky-300 leading-tight shrink-0">
+                              {tx('対面', 'Lane')}
+                            </span>
+                          )}
                           {leanBadge && (
                             <span
                               className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
@@ -2077,6 +2274,11 @@ export default function OverlayApp() {
                                 <span className="font-bold text-[11.5px] text-slate-100 truncate">
                                   {entry.enemyName}
                                 </span>
+                                {lockedRoster && laneEnemyIdSet.has(entry.enemyId) && (
+                                  <span className="px-1 rounded bg-sky-500/20 border border-sky-400/45 text-[8px] font-bold text-sky-300 leading-tight shrink-0">
+                                    {tx('対面', 'Lane')}
+                                  </span>
+                                )}
                                 {leanBadge && (
                                   <span
                                     className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
