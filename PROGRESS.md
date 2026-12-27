@@ -8,19 +8,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
-- 状態: 確認待ち（新しい試合で前の試合の敵が残る不具合を修正し、試合開始時のオーバーレイ自動表示を追加して push 済み）
+- 状態: 実装中（TABを開いたら F8 なしでビルド解析する機能。画面の画像だけで判定）
 - 触るファイル: `src/utils/hudScanner.ts`、`src/utils/hudScanner.test.ts`、`src/components/OverlayApp.tsx`、`src/main.tsx`、`src/components/DesktopControlBar.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src-tauri/src/capture.rs`、`src-tauri/src/lib.rs`、`CLAUDE.md`
 - ブランチ: `main`
-- 次の一手: 新しいテスト版で ZACO さんが試合開始時の自動表示と構成の入れ替えを確認する
-- 更新: 2026-12-28 08:08 JST
-
-### 上部ヘッダーの表示崩れを直す
-- 担当: Claude（スレッド「上部ヘッダーの表示崩れを直す」）
-- 状態: 確認待ち（PR #2）
-- 触るファイル: `src/App.tsx`（ヘッダー部分のみ）、`src/components/InstagramFollowButton.tsx`
-- ブランチ: `claude/project-thread-250uly`
-- 次の一手: ZACO さんの確認後にマージする
-- 更新: 2026-12-28 08:04 JST
+- 次の一手: 実画面サンプルで確認して push し、テスト版をビルドする
+- 更新: 2026-12-28 08:35 JST
 
 ## 待ち
 
