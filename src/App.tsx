@@ -124,6 +124,7 @@ import {
 import { MatchInputSection } from './components/MatchInputSection';
 import { MatchScoreboardSection } from './components/MatchScoreboardSection';
 import { KpiCards } from './components/KpiCards';
+import { MatchGoalsCard } from './components/MatchGoalsCard';
 import { MatchListPanel } from './components/MatchListPanel';
 import { DiagnosisPanel } from './components/DiagnosisPanel';
 import { TrendChartAndHeroTable } from './components/TrendChartAndHeroTable';
@@ -131,6 +132,16 @@ import { GuideArticleSection } from './components/GuideArticleSection';
 import { InstagramFollowButton } from './components/InstagramFollowButton';
 import { SiteFooter } from './components/SiteFooter';
 import { trackEvent } from './utils/analytics';
+import {
+  clearMatchGoals,
+  judgeMatch,
+  loadMatchGoals,
+  recordGoalResults,
+  saveMatchGoals,
+  setAccountGoals,
+  type MatchGoal,
+  type MatchGoalsStore,
+} from './utils/matchGoals';
 import {
   ROUTE_SEO_MAP,
   buildPageUrl,
@@ -204,6 +215,7 @@ export default function App() {
   const [isLoadingCareerStats, setIsLoadingCareerStats] = useState<boolean>(false);
   const [careerPlayerLabel, setCareerPlayerLabel] = useState<string | null>(null);
   const [matchRosters, setMatchRosters] = useState<Record<string, MatchRecord[]>>({});
+  const [matchGoals, setMatchGoals] = useState<MatchGoalsStore>(() => loadMatchGoals());
   const [playerCandidates, setPlayerCandidates] = useState<SteamPlayerSearchCandidate[]>([]);
   const [isSearchingPlayers, setIsSearchingPlayers] = useState<boolean>(false);
   const [playerSearchNote, setPlayerSearchNote] = useState<string | null>(null);
@@ -645,6 +657,8 @@ export default function App() {
     setApiStatus({ type: 'idle', message: '' });
     clearSavedMatchesStorage();
     clearSavedAccountId();
+    clearMatchGoals();
+    setMatchGoals({});
     if (window.location.search) {
       window.history.replaceState(null, '', window.location.pathname || '/');
     }
@@ -1327,6 +1341,35 @@ export default function App() {
   }, [selectedMatch?.matchId, matchRosters]);
 
   const kpi = useMemo(() => computeKpiSummary(matches), [matches]);
+
+  // Goals belong to one player, so they are only offered while that player's own matches are loaded
+  const goalAccountId = useMemo(() => {
+    const parsed = normalizeSteamAccountId(accountId);
+    return parsed.valid &&
+      matches.some((m) => m.accountId === parsed.accountId && m.source !== 'sample')
+      ? parsed.accountId
+      : null;
+  }, [accountId, matches]);
+  const goalMatches = useMemo(
+    () => (goalAccountId ? matches.filter((m) => m.accountId === goalAccountId) : []),
+    [matches, goalAccountId]
+  );
+
+  // Re-read storage before every write so another open tab's goals are not overwritten
+  useEffect(() => {
+    if (matches.length === 0) return;
+    const stored = loadMatchGoals();
+    const next = recordGoalResults(stored, matches);
+    if (next === stored) return;
+    saveMatchGoals(next);
+    setMatchGoals(next);
+  }, [matches]);
+
+  const handleSaveGoals = (accId: string, goals: MatchGoal[]) => {
+    const next = setAccountGoals(loadMatchGoals(), accId, goals, Date.now());
+    saveMatchGoals(next);
+    setMatchGoals(next);
+  };
   const loadedHeroRows = useMemo(() => buildCareerRowsFromMatches(matches), [matches]);
   const recentAvgRadar = useMemo(
     () => computeRecentAverageRadar(matches, (m) => evaluateMatch(m, heroStatsMap), 10),
@@ -1655,7 +1698,15 @@ export default function App() {
             `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · Title: "${topTitle}"`
           )
         : `K/D/A ${newest.kills}/${newest.deaths}/${newest.assists} · Match ID ${newestId}`;
-      void sendDesktopNotification(notifTitle, notifBody, {
+      const goalResult = judgeMatch(loadMatchGoals()[newest.accountId || ''], newest);
+      const goalsMet = goalResult?.outcomes.filter((o) => o.achieved).length ?? 0;
+      const goalNote = goalResult
+        ? tx(
+            ` · 目標 ${goalsMet}/${goalResult.outcomes.length} 達成`,
+            ` · Goals ${goalsMet}/${goalResult.outcomes.length} met`
+          )
+        : '';
+      void sendDesktopNotification(notifTitle, notifBody + goalNote, {
         matchId: newestId,
         actionLabel: tx('診断を開く', 'Open Match'),
         onClick: () => handleOpenMatchFromNotification(newestId),
@@ -2560,6 +2611,20 @@ export default function App() {
                   </button>
                 ))}
               </div>
+            )}
+
+            {goalAccountId && (
+              <MatchGoalsCard
+                key={goalAccountId}
+                account={matchGoals[goalAccountId]}
+                matches={goalMatches}
+                playerLabel={goalMatches[0]?.personaName || careerPlayerLabel}
+                onSave={(goals) => handleSaveGoals(goalAccountId, goals)}
+                onSelectMatch={(mid) => {
+                  const target = goalMatches.find((m) => m.matchId === mid);
+                  if (target) setSelectedMatchId(target.id);
+                }}
+              />
             )}
 
             <div id="scoreboard-panel-anchor" className="scroll-mt-24">
