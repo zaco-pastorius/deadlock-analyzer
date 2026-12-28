@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
   Compass,
+  Crosshair,
   Map as MapIcon,
   Search,
   Shield,
@@ -17,6 +18,8 @@ import {
 import type { MatchRecord } from '../types/deadlock';
 import { formatDurationMMSS, getDurationSeconds } from '../utils/deadlockLogic';
 import { ObjectiveIcon } from './DeadlockIcons';
+import { MapObjectivesGuide } from './MapObjectivesGuide';
+import { MicroGuideSection } from './MicroGuideSection';
 import { useI18n } from '../i18n';
 
 interface MacroTimelineGuideViewProps {
@@ -44,17 +47,55 @@ const SITUATION_OPTIONS: {
   { key: 'respawn', label: 'デス後・復帰時', enLabel: 'Post-Death / Respawn', sub: '動線とロス最小化', enSub: 'Routing & Recovery' },
 ];
 
+type GuideView = 'timeline' | 'objectives' | 'micro';
+
+const GUIDE_VIEWS: {
+  key: GuideView;
+  icon: typeof Clock;
+  label: string;
+  enLabel: string;
+  sub: string;
+  enSub: string;
+}[] = [
+  { key: 'timeline', icon: Clock, label: '時間帯と判断', enLabel: 'Timeline', sub: 'いつ何をするか', enSub: 'What to do and when' },
+  { key: 'objectives', icon: MapIcon, label: 'バフ・ボス', enLabel: 'Buffs & Bosses', sub: '橋バフ・ミッドボス・壺', enSub: 'Bridge buffs, Mid Boss, Urn' },
+  { key: 'micro', icon: Crosshair, label: 'ミクロ', enLabel: 'Micro', sub: '対面と操作の技術', enSub: 'Mechanics and duels' },
+];
+
+function readViewFromHash(): GuideView {
+  if (typeof window === 'undefined') return 'timeline';
+  const hash = window.location.hash.replace('#', '');
+  return hash === 'objectives' || hash === 'micro' ? hash : 'timeline';
+}
+
 export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
   selectedMatch,
   onJumpToAnalyzer,
 }) => {
   const { lang, tx, isEn, formatHeroName } = useI18n();
+  const [view, setView] = useState<GuideView>(readViewFromHash);
   const [selectedMinute, setSelectedMinute] = useState<number>(8);
   const [walkerCount, setWalkerCount] = useState<number>(1);
   const [lanePlayersCount, setLanePlayersCount] = useState<number>(2);
   const [objCategory, setObjCategory] = useState<ObjectiveCategoryFilter>('all');
   const [objSearch, setObjSearch] = useState<string>('');
   const [situation, setSituation] = useState<DecisionSituationKey>('ahead');
+
+  useEffect(() => {
+    const onHashChange = () => setView(readViewFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const selectView = (next: GuideView) => {
+    setView(next);
+    const { pathname, search } = window.location;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${pathname}${search}${next === 'timeline' ? '' : `#${next}`}`
+    );
+  };
 
   const {
     phases,
@@ -95,7 +136,7 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
     return objectives.filter((item) => {
       if (objCategory !== 'all' && item.category !== objCategory) return false;
       if (q) {
-        const hay = `${item.name} ${item.enName} ${item.rewardSummary} ${item.howToTake} ${item.proTip}`.toLowerCase();
+        const hay = `${item.name} ${item.enName} ${item.rewardSummary} ${item.meaning} ${item.howToTake} ${item.proTip}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -130,6 +171,44 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
 
   return (
     <section id="macro-timeline-guide-view" className="space-y-6">
+      <div
+        className="grid grid-cols-3 gap-2"
+        role="tablist"
+        aria-label={tx('ガイドの種類', 'Guide sections')}
+      >
+        {GUIDE_VIEWS.map((item) => {
+          const active = view === item.key;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.key}
+              id={`guide-view-${item.key}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectView(item.key)}
+              className={`px-2 sm:px-4 py-2.5 rounded-lg border text-left transition cursor-pointer min-w-0 ${
+                active
+                  ? 'bg-dl-amber text-black border-dl-amber'
+                  : 'bg-dl-panel border-dl-border text-slate-300 hover:border-slate-500 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold">
+                <Icon className="hidden sm:block w-4 h-4 shrink-0" />
+                <span>{isEn ? item.enLabel : item.label}</span>
+              </div>
+              <div className={`hidden sm:block mt-0.5 text-[11px] ${active ? 'text-black/80' : 'text-slate-400'}`}>
+                {isEn ? item.enSub : item.sub}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {view === 'micro' && <MicroGuideSection />}
+
+      {view === 'timeline' && (
+        <>
       {/* 1. Interactive Match Time Scrubber & Phase Navigator */}
       <div className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-dl-border/80">
@@ -357,8 +436,8 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                 <Users className="w-4 h-4 text-dl-spirit shrink-0" />
                 <h3 className="text-sm sm:text-base font-bold text-white">
                   {tx(
-                    'レーン人数別のソウル分配効率（バディ制の理由）',
-                    'Soul Sharing Efficiency by Lane Headcount (Why 2-Player Buddy Works)'
+                    'レーンの人数とソウルの分け方',
+                    'How Souls Split by Lane Headcount'
                   )}
                 </h3>
               </div>
@@ -369,8 +448,8 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
 
             <p className="text-xs text-slate-300 leading-relaxed">
               {tx(
-                'Deadlockは同じレーンに集まる人数によってソウル取得効率が大きく変わります。人数を切り替えて「なぜ2人行動が強く、3人以上の同レーン滞在がNGか」を確認できます。',
-                'In Deadlock, total souls generated from a wave depend heavily on how many allies share the lane. Toggle player counts below to see why 2-player pairs peak at 130% while 3+ grouped players bleed economy.'
+                '近くにいる人数で、1人が受け取るソウルが変わります。合計は2〜3人で少し増えますが、1人あたりは減り、空いた他のレーンのウェーブも失います。',
+                'Your share depends on how many allies are nearby. The total rises slightly with 2–3 players, but each share shrinks and the waves in empty lanes are lost.'
               )}
             </p>
 
@@ -408,9 +487,9 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                 <span className="text-sm font-bold text-white">{selectedSoulTier.label}</span>
                 <span
                   className={`text-xs font-bold ${
-                    selectedSoulTier.teamTotalPct >= 120
+                    selectedSoulTier.teamTotalPct > 100
                       ? 'text-dl-vitality'
-                      : selectedSoulTier.teamTotalPct >= 95
+                      : selectedSoulTier.teamTotalPct >= 100
                         ? 'text-dl-spirit'
                         : 'text-dl-danger'
                   }`}
@@ -435,9 +514,9 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                   <span
                     id="soul-share-team-total"
                     className={`text-xl font-bold ${
-                      selectedSoulTier.teamTotalPct >= 120
+                      selectedSoulTier.teamTotalPct > 100
                         ? 'text-dl-vitality'
-                        : selectedSoulTier.teamTotalPct >= 95
+                        : selectedSoulTier.teamTotalPct >= 100
                           ? 'text-dl-amber'
                           : 'text-dl-danger'
                     }`}
@@ -451,11 +530,11 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
               <div className="space-y-1.5 pt-1">
                 {soulSharingTiers.map((tier) => {
                   const isSel = tier.players === lanePlayersCount;
-                  const barWidth = Math.min(100, Math.round((tier.teamTotalPct / 130) * 100));
+                  const barWidth = Math.min(100, Math.round(tier.perPlayerPct));
                   const barColor =
-                    tier.teamTotalPct >= 120
+                    tier.teamTotalPct > 100
                       ? 'bg-dl-vitality'
-                      : tier.teamTotalPct >= 95
+                      : tier.teamTotalPct >= 100
                         ? 'bg-dl-spirit'
                         : 'bg-dl-danger/80';
                   return (
@@ -607,6 +686,13 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
         </div>
       </div>
 
+        </>
+      )}
+
+      {view === 'objectives' && (
+        <>
+      <MapObjectivesGuide />
+
       {/* 3. Map Objectives & Spawn Schedule Table */}
       <div className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-dl-border/80">
@@ -724,7 +810,11 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                       {obj.respawnLabel}
                     </td>
                     <td className="py-3 px-3 text-slate-300 leading-relaxed">
-                      {obj.rewardSummary}
+                      <div>{obj.rewardSummary}</div>
+                      <div className="mt-1.5 text-white">
+                        <span className="font-bold text-dl-amber">{tx('つまり: ', 'In short: ')}</span>
+                        {obj.meaning}
+                      </div>
                     </td>
                     <td className="py-3 px-3 text-slate-300 leading-relaxed space-y-1">
                       <div>{obj.howToTake}</div>
@@ -783,6 +873,10 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
 
               <div className="text-xs space-y-1.5 leading-relaxed">
                 <p className="text-dl-spirit font-medium">{st.flexUnlock}</p>
+                <p className="text-white">
+                  <span className="font-bold text-dl-amber">{tx('つまり: ', 'In short: ')}</span>
+                  {st.meaning}
+                </p>
                 <p className="text-slate-300">
                   <span className="font-semibold text-slate-200">
                     {tx('耐性・ギミック: ', 'Mechanics & Resist: ')}
@@ -799,7 +893,11 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
         </div>
       </div>
 
+        </>
+      )}
+
       {/* 5. Situational Macro Decision Playbook */}
+      {view === 'timeline' && (
       <div className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-dl-border/80">
           <div className="space-y-1">
@@ -881,6 +979,7 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
           ))}
         </div>
       </div>
+      )}
     </section>
   );
 };

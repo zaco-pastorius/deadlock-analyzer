@@ -186,6 +186,7 @@ export type ObjectiveIconId =
   | 'medium-large-camp'
   | 'sinners-sacrifice'
   | 'soul-urn'
+  | 'unstable-rift'
   | 'mid-boss'
   | 'guardian'
   | 'walker'
@@ -210,6 +211,7 @@ function getObjectiveToneClasses(id: ObjectiveIconId): string {
       return 'border-amber-400/50 bg-amber-400/10 text-amber-300';
     case 'bridge-buff':
     case 'soul-urn':
+    case 'unstable-rift':
       return 'border-dl-spirit/50 bg-dl-spirit/12 text-dl-spirit';
     case 'sinners-sacrifice':
     case 'mid-boss':
@@ -292,6 +294,14 @@ function renderObjectiveSvg(id: ObjectiveIconId): React.ReactNode {
           <path d="M9 4.5h6l-1 2.5c2.2 1.2 3.5 3.3 3.5 5.8 0 3.7-2.2 6.7-5.5 6.7s-5.5-3-5.5-6.7c0-2.5 1.3-4.6 3.5-5.8L9 4.5Z" fill="currentColor" fillOpacity="0.18" />
           <path d="M6.5 9.5c-1.5 0-2 1.1-2 2.2s.8 2 2 2.2M17.5 9.5c1.5 0 2 1.1 2 2.2s-.8 2-2 2.2" />
           <path d="M12 10.5c1 1.2 1.4 2.2 1 3.3-.4.9-1.6.9-2 0-.4-1.1 0-2.1 1-3.3Z" fill="currentColor" />
+        </svg>
+      );
+    case 'unstable-rift':
+      // Unstable Rift capture circle
+      return (
+        <svg viewBox="0 0 24 24" className="w-[72%] h-[72%]" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.12" />
+          <path d="M13 6.5 9.5 12h5L11 17.5" />
         </svg>
       );
     case 'mid-boss':
@@ -378,6 +388,9 @@ const OBJECTIVE_OFFICIAL_ICONS: Record<ObjectiveIconId, ObjectiveAssetSpec> = {
   'soul-urn': {
     url: 'https://assets-bucket.deadlock-api.com/assets-api-res/icons/minimap/soul_jar_marker_psd.png',
     altUrl: 'https://assets-bucket.deadlock-api.com/assets-api-res/icons/minimap/soul_jar_marker_return_psd.png',
+  },
+  'unstable-rift': {
+    url: 'https://assets-bucket.deadlock-api.com/assets-api-res/icons/minimap/minimap_icon_koth.png',
   },
   'mid-boss': {
     url: 'https://assets-bucket.deadlock-api.com/assets-api-res/icons/minimap/super_neutral_marker_psd.png',
