@@ -14,6 +14,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: 新しいテスト版で ZACO さんが試合中にTABを開いて確認する
 - 更新: 2026-12-28 08:38 JST
 
+### おすすめカウンターの妥当性を見直す
+- 担当: Claude（スレッド「おすすめカウンターの妥当性を見直す」）
+- 状態: 調査中（全44ヒーローの組み合わせを公式アイテム情報と実戦データに照らして確認）
+- 触るファイル: `src/utils/overlayCounter.ts`、`src/utils/overlayCounter.test.ts`、`src/utils/overlayMatchups.ts`、`src/utils/overlayMatchups.test.ts`、`src/data/`の新規データファイル
+- ブランチ: `claude/project-thread-ysz99n`（完了後 `main`）
+- 次の一手: 提案の穴を洗い出して修正する
+- 更新: 2026-12-28 09:37 JST
+
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
