@@ -61,3 +61,27 @@ test('stamina hero lists use registered hero names', () => {
   const names = new Set(BUILTIN_HEROES.map((h) => h.en));
   for (const name of [...micro.STAMINA_TWO_HEROES, ...micro.STAMINA_FOUR_HEROES]) assert.ok(names.has(name), name);
 });
+
+test('objective worth compares per-player souls with a solo wave', () => {
+  assert.equal(detail.getWaveSouls(10), 480);
+  const worth = Object.fromEntries(detail.OBJECTIVE_WORTH.map((o) => [o.id, o]));
+  assert.equal(worth['soul-urn'].soulsPerReceiver(10), 950);
+  assert.equal(worth['soul-urn'].soulsPerReceiver(5), null);
+  // 実戦データの gold_treasure でも、最初の裂け目は 1人 247 だった
+  assert.equal(worth['unstable-rift'].soulsPerReceiver(11), 247);
+  assert.equal(worth['mid-boss'].teamSouls(20), 4040);
+});
+
+test('text claims about giving up waves hold at every selectable time', () => {
+  for (const minute of detail.BUFF_TIME_OPTIONS) {
+    const urn = detail.getUrnSouls(minute);
+    if (urn === null) continue;
+    const wave = detail.getWaveSouls(minute);
+    assert.ok(urn > wave * 1.9, `solo runner profits at ${minute}`);
+    if (minute <= 20) assert.ok(urn < wave * 3, `three escorts lose at ${minute}`);
+  }
+});
+
+test('permanent buff tier follows the 10:00 and 30:00 steps', () => {
+  assert.deepEqual([0, 9, 10, 29, 30].map(detail.getPermanentBuffTier), [0, 0, 1, 1, 2]);
+});

@@ -136,7 +136,7 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
     return objectives.filter((item) => {
       if (objCategory !== 'all' && item.category !== objCategory) return false;
       if (q) {
-        const hay = `${item.name} ${item.enName} ${item.rewardSummary} ${item.howToTake} ${item.proTip}`.toLowerCase();
+        const hay = `${item.name} ${item.enName} ${item.rewardSummary} ${item.meaning} ${item.howToTake} ${item.proTip}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -810,7 +810,11 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                       {obj.respawnLabel}
                     </td>
                     <td className="py-3 px-3 text-slate-300 leading-relaxed">
-                      {obj.rewardSummary}
+                      <div>{obj.rewardSummary}</div>
+                      <div className="mt-1.5 text-white">
+                        <span className="font-bold text-dl-amber">{tx('つまり: ', 'In short: ')}</span>
+                        {obj.meaning}
+                      </div>
                     </td>
                     <td className="py-3 px-3 text-slate-300 leading-relaxed space-y-1">
                       <div>{obj.howToTake}</div>
@@ -869,6 +873,10 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
 
               <div className="text-xs space-y-1.5 leading-relaxed">
                 <p className="text-dl-spirit font-medium">{st.flexUnlock}</p>
+                <p className="text-white">
+                  <span className="font-bold text-dl-amber">{tx('つまり: ', 'In short: ')}</span>
+                  {st.meaning}
+                </p>
                 <p className="text-slate-300">
                   <span className="font-semibold text-slate-200">
                     {tx('耐性・ギミック: ', 'Mechanics & Resist: ')}

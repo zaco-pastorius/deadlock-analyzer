@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 151 / 151 pass）
+# 2. 単体テスト全件（現在 154 / 154 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -135,7 +135,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/components/HeroMetaTierView.tsx`
   - `src/components/ItemEncyclopediaView.tsx`
   - `src/components/BrokerHolidayItemsSection.tsx`
-  - `src/components/MacroTimelineGuideView.tsx`: `/macro`。「時間帯と判断」「バフ・ボス」（`MapObjectivesGuide.tsx`、`#objectives`）「ミクロ」（`MicroGuideSection.tsx`、`#micro`）の3タブ。文言と数値は `src/data/{macroGuideData,objectiveDetailData,microGuideData}.ts`。大型パッチ後は `https://api.deadlock-api.com/v1/assets/{generic-data,misc-entities,npc-units}` の値と照合する
+  - `src/components/MacroTimelineGuideView.tsx`: `/macro`。「時間帯と判断」「バフ・ボス」（`MapObjectivesGuide.tsx`、`#objectives`）「ミクロ」（`MicroGuideSection.tsx`、`#micro`）の3タブ。文言と数値は `src/data/{macroGuideData,objectiveDetailData,microGuideData}.ts`。大型パッチ後は `https://api.deadlock-api.com/v1/assets/{generic-data,misc-entities,npc-units}` の値と照合する。各オブジェクトは「やること → もらえるもの → つまり」で説明し、数値を並べるだけにしない。取った側の勝率（`OBJECTIVE_WORTH`）は実戦データの手動集計なので、大型パッチ後に集計し直す
   - `src/components/GuideArticleSection.tsx`
   - `src/components/SiteFooter.tsx`
 

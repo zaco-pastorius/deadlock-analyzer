@@ -1,7 +1,7 @@
 /**
- * 橋バフ・ミッドボス・リフト・壺の詳細データ。
+ * 橋バフ・ミッドボス・裂け目・壺の詳細データ。
  *
- * 数値は 2026-12-28 に確認。橋バフ、恒久バフ、ミッドボスの耐性、キャンプの報酬は
+ * 数値は 2026-12-28 に確認。橋バフ、永続バフ、ミッドボスの耐性、キャンプの報酬は
  * ゲームデータ（クライアント 6965, 2026-12-25）と照合済み。
  * ミッドボスの体力・咆哮・クリスタルの落下時間は 2026-11-26 / 29 / 30 の更新内容による。
  * 大型パッチの後は、ここの数値を見直す。
@@ -9,6 +9,13 @@
 export interface LocalizedText {
   ja: string;
   en: string;
+}
+
+/** 「やること → もらえるもの → つまり」の3段で、取る意味を説明する */
+export interface ObjectiveValueChain {
+  action: LocalizedText;
+  rewards: LocalizedText[];
+  meaning: LocalizedText;
 }
 
 export type BridgeBuffKey = 'gun' | 'casting' | 'movement' | 'survival';
@@ -30,6 +37,8 @@ export interface BridgeBuffSpec {
   effects: BridgeBuffEffect[];
   bonus?: LocalizedText;
   bestFor: LocalizedText;
+  /** 5:00 時点の強さを、800ソウルのアイテムと比べた説明 */
+  comparison: LocalizedText;
   useIt: LocalizedText;
 }
 
@@ -50,6 +59,10 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
     ],
     bonus: { ja: '取った瞬間に弾が満タンになる', en: 'Reloads your gun on pickup' },
     bestFor: { ja: '銃で戦うキャリー', en: 'Gun carries' },
+    comparison: {
+      ja: '5:00の時点で、連射速度が Rapid Rounds（800ソウル、+9%）より高い。',
+      en: 'At 5:00 it already beats Rapid Rounds (800 souls, +9% Fire Rate).',
+    },
     useIt: {
       ja: 'タワーやミッドボスを削る前に取ると、時間を短くできる。',
       en: 'Grab it right before hitting a tower or the Mid Boss to finish faster.',
@@ -64,6 +77,10 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
       { label: { ja: 'クールダウン短縮', en: 'Cooldown Reduction' }, min: 12, max: 20, unit: '%' },
     ],
     bestFor: { ja: 'スキルで戦うヒーロー', en: 'Spirit damage heroes' },
+    comparison: {
+      ja: '5:00の時点で、Extra Spirit（800ソウル、+10）の1.5個分。',
+      en: 'At 5:00 it is worth 1.5 Extra Spirits (800 souls, +10 each).',
+    },
     useIt: {
       ja: '効果中にスキルを多く回せるよう、集団戦が始まる直前に取る。',
       en: 'Take it just before a teamfight so you can cycle more abilities while it lasts.',
@@ -80,6 +97,10 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
       { label: { ja: 'ジップライン速度', en: 'Zipline Speed' }, min: 40, max: 80, unit: '%' },
     ],
     bestFor: { ja: 'ガンク役・壺の運び役', en: 'Gankers and Urn runners' },
+    comparison: {
+      ja: '5:00の時点で、スタミナが Extra Stamina（800ソウル、+1）の2個分。',
+      en: 'At 5:00 its Stamina matches two Extra Staminas (800 souls, +1 each).',
+    },
     useIt: {
       ja: '別レーンへの奇襲、サイドのウェーブ回収、壺運びに使う。',
       en: 'Use it to gank another lane, catch a side wave, or run the Urn.',
@@ -94,12 +115,30 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
       { label: { ja: 'HP回復', en: 'Health Regen' }, min: 4, max: 40, unit: '/s' },
     ],
     bestFor: { ja: '前に出る役', en: 'Frontliners' },
+    comparison: {
+      ja: '5:00の時点で、Extra Health（800ソウル、HP +210）とほぼ同じ。',
+      en: 'At 5:00 it roughly equals an Extra Health (800 souls, +210 Health).',
+    },
     useIt: {
       ja: '削り合いに強い。帰らずにレーンへ残りたいときにも役立つ。',
       en: 'Strong in drawn-out trades, and lets you stay on the map instead of recalling.',
     },
   },
 ];
+
+export const BRIDGE_BUFF_VALUE: ObjectiveValueChain = {
+  action: {
+    ja: '出た瞬間に橋へ行き、ヘビーメレーを1発当てる。',
+    en: 'Be at the bridge when it spawns and land one heavy melee.',
+  },
+  rewards: [
+    { ja: '取った人だけが2分40秒強くなる。ソウルは入らない', en: 'Only the player who takes it gets stronger, for 2:40. It pays no souls' },
+  ],
+  meaning: {
+    ja: '800ソウルのアイテム1〜2個分を、タダで2分40秒借りられる。その間に戦う、タワーを削る、ガンクするのどれかをしないと、取った意味がない。',
+    en: 'You borrow one or two 800-soul items for free for 2:40. It only pays off if you fight, hit a tower or gank during that window.',
+  },
+};
 
 /** 橋バフの効果は 5:00 から 40:00 まで時間に比例して伸びる */
 export function getBridgeBuffValue(effect: BridgeBuffEffect, minute: number): number {
@@ -216,24 +255,33 @@ export const MID_BOSS_STEPS: { title: LocalizedText; body: LocalizedText }[] = [
   },
 ];
 
-export const MID_BOSS_REWARDS: LocalizedText[] = [
-  {
-    ja: '討伐: チームで 1,500 ＋ 毎分25ソウル。全員に恒久バフ2つ',
-    en: 'Kill: 1,500 + 25/min souls split across the team, plus 2 permanent buffs each',
+/** 討伐とクリスタル3つをすべて取ったときの、チーム合計のソウル */
+export function getMidBossSouls(minute: number): number {
+  return 1500 + 25 * minute + 3 * (500 + 9 * minute);
+}
+
+export const MID_BOSS_VALUE: ObjectiveValueChain = {
+  action: {
+    ja: '地下のボスを倒し、落ちてくるクリスタル3つをヘビーメレーで取る。',
+    en: 'Kill the boss underground, then heavy melee the three crystals it drops.',
   },
-  {
-    ja: 'クリスタル1つ: 復活1回分 ＋ チームで 500 ＋ 毎分9ソウル',
-    en: 'Each crystal: 1 revive + 500 + 9/min souls split across the team',
+  rewards: [
+    {
+      ja: '復活3回分: 3分間、倒された味方がその場で3秒後にHP満タンで起き上がる（1人1回まで）',
+      en: 'Three revives: for 3 minutes, fallen allies get back up on the spot after 3 seconds at full health (one per player)',
+    },
+    { ja: '全員に永続バフ2つずつ', en: '2 permanent buffs for every player' },
+    {
+      ja: 'チームにソウル: 討伐で 1,500＋毎分25、クリスタル1つごとに 500＋毎分9',
+      en: 'Team souls: 1,500 + 25/min for the kill, and 500 + 9/min for each crystal',
+    },
+    { ja: 'クリスタルを殴った人はHPが全回復する', en: 'Whoever punches a crystal is fully healed' },
+  ],
+  meaning: {
+    ja: '次の集団戦を、敵6人に対して、こちらは最大9人分の命で戦えるのと同じ。1回倒されても終わらないので、普段は危ないWalkerや本陣へ思い切って攻め込める。ソウルより、この3分間が本当の報酬。',
+    en: 'Your next teamfight is effectively up to nine lives against six. You can afford a death, so you can push a Walker or the base when it would normally be too risky. Those 3 minutes are the real prize, not the souls.',
   },
-  {
-    ja: '殴った本人はHPが全回復し、ウルト以外のデバフも消える',
-    en: 'Whoever punches it is fully healed and cleansed of non-ultimate debuffs',
-  },
-  {
-    ja: '復活はその場で3秒後、HP満タンで起き上がる',
-    en: 'A revived player gets up on the spot after 3 seconds at full health',
-  },
-];
+};
 
 export const MID_BOSS_DONTS: LocalizedText[] = [
   {
@@ -254,9 +302,9 @@ export interface SideObjectiveSpec {
   id: 'unstable-rift' | 'soul-urn';
   name: LocalizedText;
   timing: LocalizedText;
-  /** 指定した分のソウル報酬。まだ出ていない時間は null */
-  soulsAt: (minute: number) => number | null;
-  soulsNote: LocalizedText;
+  value: ObjectiveValueChain;
+  goWhen: LocalizedText;
+  skipWhen: LocalizedText;
   points: LocalizedText[];
 }
 
@@ -272,46 +320,168 @@ export function getUrnSouls(minute: number): number | null {
 
 export const SIDE_OBJECTIVES: SideObjectiveSpec[] = [
   {
-    id: 'unstable-rift',
-    name: { ja: '不安定なリフト（Unstable Rift）', en: 'Unstable Rift' },
-    timing: { ja: '最初は10〜12分、以降は約7分ごと', en: 'First at 10–12 min, then about every 7 min' },
-    soulsAt: getRiftSouls,
-    soulsNote: { ja: 'チームで均等に分ける', en: 'split across the team' },
+    id: 'soul-urn',
+    name: { ja: 'ソウルアーン（壺）', en: 'Soul Urn' },
+    timing: { ja: '10:00から5分ごと、左右交互', en: '10:00, then every 5:00, alternating sides' },
+    value: {
+      action: {
+        ja: '壺を拾い、マップの反対側の端まで45秒以内に運ぶ。',
+        en: 'Pick up the Urn and carry it to the opposite end of the map within 45 seconds.',
+      },
+      rewards: [
+        {
+          ja: '運んだ人にソウル（10分なら950）。玉で飛び出し、敵に撃たれた分は減る。味方が玉を撃つと、その分は運んだ人と半分ずつ',
+          en: 'Souls for the runner (950 at 10:00). They pop out as orbs: enemies can deny them, and any orb an ally secures is split 50/50 with the runner',
+        },
+        {
+          ja: '運んだ人だけに永続バフ4つ（中身は下）',
+          en: '4 permanent buffs for the runner only (listed below)',
+        },
+      ],
+      meaning: {
+        ja: '10分なら、1人でウェーブを2回取るのと同じ額が一度に入り、800ソウルのアイテムがすぐ買える。そのうえ永続バフの分だけ、運んだ人が試合の最後まで少し強くなる。',
+        en: 'At 10:00 that is two solo waves of souls at once, enough for an 800-soul item right away. On top of that, the buffs keep the runner slightly stronger for the rest of the match.',
+      },
+    },
+    goWhen: {
+      ja: '自分のレーンを押し終えていて、1人で運べるとき。45秒の間に来るウェーブは1〜2回なので、まっすぐ届けばソウルだけでも損はしにくい。',
+      en: 'Your lane is pushed and you can run it alone. Only one or two waves arrive in 45 seconds, so a direct run rarely loses souls.',
+    },
+    skipWhen: {
+      ja: '護衛に何人も必要なとき。20分までは、3人がウェーブを1回ずつ捨てた時点で、壺のソウルより損が大きい。敵が待っているなら、反対側のタワーを攻めるほうが得。',
+      en: 'You need several escorts. Up to 20:00, three players giving up one wave each already costs more souls than the Urn pays. If enemies are waiting, hit a tower on the other side instead.',
+    },
     points: [
       {
-        ja: '左右どちらかのサイドレーンに出る。半径20mの円に入って約12秒で確保できる。人数を増やしても速くはならない。',
-        en: 'Opens on one of the side lanes. Stand in the 20 m circle for about 12 seconds. More players do not speed it up.',
+        ja: '拾ってから45秒を過ぎると報酬が減り始め、さらに45秒でゼロになる。',
+        en: 'The reward starts draining 45 seconds after pickup and is gone 45 seconds later.',
       },
       {
-        ja: '敵が円の中に1人でもいると確保できない。先に敵を追い出す。60秒決着がつかないと引き分けで、ソウルが玉になって散らばる。',
-        en: 'You cannot finish while any enemy is inside, so clear them out first. After 60 seconds of contest it ends in a draw and the souls burst out as orbs.',
+        ja: '運んでいる間は銃もスキルも使えるが、パリィとジップラインは使えない。',
+        en: 'You can shoot and cast while carrying, but cannot parry or ride ziplines.',
       },
       {
-        ja: '取ると、そのレーンに強化トルーパーが5体以上出る。負けているチームは数が増え、確保も速くなるので、逆転のきっかけになる。',
-        en: 'The winner gets at least 5 empowered troopers in that lane. A trailing team gets more of them and captures faster, which makes it a real comeback tool.',
+        ja: 'メレーかスタンを受けると落とす。敵が運んでいたら、メレーを1発当てれば止まる。',
+        en: 'Any melee hit or stun makes the carrier drop it, so one melee is enough to stop an enemy runner.',
       },
     ],
   },
   {
-    id: 'soul-urn',
-    name: { ja: 'ソウルアーン（壺）', en: 'Soul Urn' },
-    timing: { ja: '10:00から5分ごと、左右交互', en: '10:00, then every 5:00, alternating sides' },
-    soulsAt: getUrnSouls,
-    soulsNote: { ja: '玉で出るので近くの味方も拾える', en: 'released as orbs nearby allies can share' },
+    id: 'unstable-rift',
+    name: { ja: '不安定な裂け目（Unstable Rift）', en: 'Unstable Rift' },
+    timing: { ja: '最初は10〜12分、以降は約7分ごと', en: 'First at 10–12 min, then about every 7 min' },
+    value: {
+      action: {
+        ja: 'サイドレーンに開く円から敵を追い出し、約12秒入り続ける。',
+        en: 'Clear enemies out of the circle on a side lane and stay in it for about 12 seconds.',
+      },
+      rewards: [
+        {
+          ja: '6人全員に同じ額のソウル（最初の裂け目は1人247）。離れた場所にいる味方にも入る',
+          en: 'The same souls for all six players (247 each for the first one), even allies on the other side of the map',
+        },
+        {
+          ja: 'そのレーンに強化トルーパーが5体以上。負けているチームほど数が増える',
+          en: 'At least 5 empowered troopers in that lane, and more of them if your team is behind',
+        },
+      ],
+      meaning: {
+        ja: 'ソウルだけなら1人あたりウェーブ半分ほどで、大きくない。本命は強化トルーパー。強い兵隊が盾になってくれるので、普段は削りにくいタワーを攻められる。取ったあとタワーを殴らずに解散すると、価値の大半を捨てることになる。',
+        en: 'The souls alone are only about half a wave each. The empowered troopers are the real prize: they tank for you, so you can hit a tower that is normally hard to approach. If you walk away without hitting it, you throw away most of the value.',
+      },
+    },
+    goWhen: {
+      ja: '近くのレーンにいるとき。人数を増やしても確保は速くならないので、敵を追い出せる人数だけ行けばよい。負けているチームは確保が速く、トルーパーも増えるので優先度が高い。',
+      en: 'You are in a nearby lane. More players do not speed up the capture, so send only enough to clear enemies out. A trailing team captures faster and gets more troopers, so it matters more.',
+    },
+    skipWhen: {
+      ja: '遠いレーンにいて、着く前に終わりそうなとき。ソウルは離れていても入るので、ウェーブやタワーを続けたほうが得。',
+      en: 'You are far away and would arrive too late. You get the souls wherever you are, so keep taking waves or a tower.',
+    },
     points: [
       {
-        ja: '反対側の端まで運ぶと、運んだ人に恒久バフ4つも入る。拾ってから45秒を過ぎると報酬が減り始め、さらに45秒でなくなる。',
-        en: 'Carry it to the opposite end; the runner also gets 4 permanent buffs. The reward starts draining 45 seconds after pickup and is gone 45 seconds later.',
+        ja: '円は半径20m。敵が1人でも中にいると確保できない。',
+        en: 'The circle has a 20 m radius. You cannot finish while any enemy is inside.',
       },
       {
-        ja: '運んでいる間は銃もスキルも使えるが、パリィとジップラインは使えない。メレーかスタンを受けると落とす。',
-        en: 'You can shoot and cast while carrying, but cannot parry or ride ziplines. Any melee hit or stun makes you drop it.',
+        ja: '60秒決着がつかないと引き分けになり、ソウルが玉になって散らばる。',
+        en: 'After 60 seconds of contest it ends in a draw and the souls burst out as orbs.',
       },
       {
-        ja: '敵が運んでいたら、メレーを1発当てれば止まる。',
-        en: 'If an enemy is running it, one melee hit stops them.',
+        ja: 'ソウルは13分以降、毎分222ずつ増える（チーム合計）。',
+        en: 'The team total grows by 222 per minute from 13:00.',
       },
     ],
+  },
+];
+
+export const TEAM_SIZE = 6;
+export const TROOPERS_PER_WAVE = 4;
+
+/** 1ウェーブ（4体）を1人で全部取ったときのソウル */
+export function getWaveSouls(minute: number): number {
+  return TROOPERS_PER_WAVE * (100 + 2 * minute);
+}
+
+export interface ObjectiveWorthSpec {
+  id: 'soul-urn' | 'unstable-rift' | 'mid-boss';
+  name: LocalizedText;
+  receiver: LocalizedText;
+  /** 受け取る1人あたりのソウル。まだ出ていない時間は null */
+  soulsPerReceiver: (minute: number) => number | null;
+  /** チーム合計のソウル */
+  teamSouls: (minute: number) => number | null;
+  evenMatchWinRate: { percent: number; matches: number };
+  verdict: LocalizedText;
+}
+
+/**
+ * 勝率は deadlock-api.com の実戦データを集計したもの。
+ * 2026-12-20 の通常戦 48,135 試合のうち、取る直前に記録された両チームの総ソウル差が 3% 未満だった試合だけを使う。
+ * 壺は最初の1回（10〜12分に届けた側）、裂け目は最初の1回（12〜15分に取った側）、
+ * ミッドボスは最初の討伐でクリスタルを取った側。
+ */
+export const WIN_RATE_SAMPLE_MATCHES = 48135;
+
+export const OBJECTIVE_WORTH: ObjectiveWorthSpec[] = [
+  {
+    id: 'soul-urn',
+    name: { ja: '壺', en: 'Soul Urn' },
+    receiver: { ja: '運んだ人', en: 'Runner' },
+    soulsPerReceiver: getUrnSouls,
+    teamSouls: getUrnSouls,
+    evenMatchWinRate: { percent: 55, matches: 5261 },
+    verdict: {
+      ja: '1人で運べるなら得。何人も付くと赤字。',
+      en: 'Worth it solo. A loss if it takes several players.',
+    },
+  },
+  {
+    id: 'unstable-rift',
+    name: { ja: '不安定な裂け目', en: 'Unstable Rift' },
+    receiver: { ja: '6人それぞれ', en: 'Each player' },
+    soulsPerReceiver: (minute) => {
+      const total = getRiftSouls(minute);
+      return total === null ? null : Math.floor(total / TEAM_SIZE);
+    },
+    teamSouls: getRiftSouls,
+    evenMatchWinRate: { percent: 57, matches: 8136 },
+    verdict: {
+      ja: '強化トルーパーとタワーを攻めて、初めて得になる。',
+      en: 'Pays off once you hit a tower with the troopers.',
+    },
+  },
+  {
+    id: 'mid-boss',
+    name: { ja: 'ミッドボス', en: 'Mid Boss' },
+    receiver: { ja: '6人それぞれ', en: 'Each player' },
+    soulsPerReceiver: (minute) => Math.floor(getMidBossSouls(minute) / TEAM_SIZE),
+    teamSouls: getMidBossSouls,
+    evenMatchWinRate: { percent: 72, matches: 7920 },
+    verdict: {
+      ja: '安全に倒せるなら、ウェーブを捨てても行く。',
+      en: 'If you can take it safely, drop your wave and go.',
+    },
   },
 ];
 
@@ -346,3 +516,19 @@ export const PERMANENT_BUFF_SOURCES: { source: LocalizedText; amount: LocalizedT
   { source: { ja: '壺を届ける', en: 'Urn delivery' }, amount: { ja: '運んだ人に4つ', en: '4 to the runner' } },
   { source: { ja: 'ミッドボス討伐', en: 'Mid Boss kill' }, amount: { ja: '全員に2つずつ', en: '2 to each player' } },
 ];
+
+export const PERMANENT_BUFF_EXPLAINER: LocalizedText = {
+  ja: '倒されても試合の最後まで消えない、小さな強化のこと。下の10種類からランダムに4つ入る（同じ種類が重なることもある）。800ソウルの Extra Spirit がスピリット+10なので、1つずつは小さいが、像や壺で何度も集めると差になる。',
+  en: 'Small upgrades that last the whole match, even after you die. You get 4 at random from the 10 kinds below (repeats possible). An 800-soul Extra Spirit gives +10 Spirit Power, so each one is small, but they add up over repeated statues and Urns.',
+};
+
+export const URN_ABILITY_POINT_NOTE: LocalizedText = {
+  ja: 'アビリティポイント（AP）は、今はもらえない。以前は運んだ人に1つ入ったが、2025年11月21日の更新でなくなり、代わりに永続バフ4つになった。',
+  en: 'The Urn no longer gives an ability point (AP). The runner used to get one, but the November 21, 2025 update replaced it with the 4 permanent buffs.',
+};
+
+/** PERMANENT_BUFFS の何列目の値を使うか */
+export function getPermanentBuffTier(minute: number): 0 | 1 | 2 {
+  if (minute >= 30) return 2;
+  return minute >= 10 ? 1 : 0;
+}
