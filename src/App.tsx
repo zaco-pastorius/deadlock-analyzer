@@ -2082,9 +2082,9 @@ export default function App() {
 
       {/* Top Navigation Bar (Compact on Mobile + Collapsible Utility Drawer) */}
       <header className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 xl:gap-3">
-          {/* Row 1 on mobile / Left group on xl */}
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between xl:justify-start gap-2 md:gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center gap-2 xl:gap-x-3">
+          {/* Row 1 on mobile / Left group on xl (never shrinks: the utility group wraps to the next row instead of overlapping) */}
+          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between xl:justify-start gap-2 md:gap-x-3 min-w-0 xl:shrink-0 xl:max-w-full">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0 shrink-0">
                 <img
@@ -2204,7 +2204,7 @@ export default function App() {
                       setActivePage(tab.page);
                       setMobileMenuOpen(false);
                     }}
-                    className={`px-1 sm:px-2.5 py-1.5 rounded-md text-[10px] sm:text-xs font-semibold transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
+                    className={`px-1 sm:px-2 lg:px-2.5 py-1.5 rounded-md text-[10px] sm:text-xs font-semibold transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                       isActive ? 'bg-dl-amber text-black' : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -2218,7 +2218,7 @@ export default function App() {
           </div>
 
           {/* Desktop/Tablet Utility Controls */}
-          <div className="hidden md:flex flex-wrap items-center md:justify-end gap-1.5 shrink-0">
+          <div className="hidden md:flex flex-wrap items-center md:justify-end gap-1.5 shrink-0 max-w-full xl:ml-auto">
             {/* Language Switcher */}
             <div
               id="lang-switcher"
@@ -2267,6 +2267,7 @@ export default function App() {
               id="btn-header-instagram"
               variant="compact"
               className="py-1.5 text-xs"
+              labelClassName="xl:hidden"
             />
 
             {hasAccountId && (
@@ -2285,6 +2286,8 @@ export default function App() {
             <button
               id="btn-load-sample"
               type="button"
+              title={tx('サンプル5試合読込', 'Load Sample (5)')}
+              aria-label={tx('サンプル5試合読込', 'Load Sample (5)')}
               onClick={() => {
                 setActivePage('analyzer');
                 handleLoadSample();
@@ -2292,7 +2295,10 @@ export default function App() {
               className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{tx('サンプル5試合読込', 'Load Sample (5)')}</span>
+              {/* With an account loaded, the xl single row has no room for this label */}
+              <span className={hasAccountId ? 'xl:hidden' : ''}>
+                {tx('サンプル5試合読込', 'Load Sample (5)')}
+              </span>
             </button>
             <button
               id="btn-clear-data"
