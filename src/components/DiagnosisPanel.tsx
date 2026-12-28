@@ -1,9 +1,8 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   BarChart2,
   Check,
   Copy,
-  Pencil,
   RefreshCw,
   Download,
   ShieldCheck,
@@ -18,12 +17,9 @@ import {
   Clock,
   ListFilter,
   ShieldAlert,
-  FileText,
-  Layers,
   Loader2,
   Scale,
   Share2,
-  Users,
   UserSearch,
   Award,
   ChevronDown,
@@ -97,12 +93,18 @@ interface DiagnosisPanelProps {
   onLoadSample: () => void;
   onCopyPrompt: (text: string) => void;
   onShareMatch?: (matchId: string, accountId?: string | null) => void;
-  onUpdateMemo: (matchId: string, newMemo: string) => void;
   onUpdateMatch?: (matchId: string, patch: Partial<MatchRecord>) => void;
   onToast?: (title: string, message: string, isError?: boolean) => void;
 }
 
-type DiagnosisTabKey = 'overview' | 'metrics' | 'build' | 'scoreboard' | 'counters' | 'notes';
+type DiagnosisTabKey = 'overview' | 'play' | 'team' | 'build' | 'counters';
+
+const VERDICT_TONE_CLASSES: Record<string, string> = {
+  vitality: 'bg-dl-vitality/15 text-dl-vitality border-dl-vitality/40',
+  spirit: 'bg-dl-spirit/15 text-dl-spirit border-dl-spirit/40',
+  danger: 'bg-dl-danger/15 text-dl-danger border-dl-danger/40',
+  amber: 'bg-dl-amber/15 text-dl-amber border-dl-amber/40',
+};
 type BuildViewMode = 'timeline' | 'status';
 
 function getSlotAccentClasses(slot: string): string {
@@ -182,29 +184,48 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   onLoadSample,
   onCopyPrompt,
   onShareMatch,
-  onUpdateMemo,
   onUpdateMatch,
   onToast,
 }) => {
   const { lang, tx, isEn, formatHeroName, formatItemName, formatRoleShort } = useI18n();
   const [activeTab, setActiveTab] = useState<DiagnosisTabKey>('overview');
+  const [activeMetricIndex, setActiveMetricIndex] = useState(0);
+  const [scrollToMetrics, setScrollToMetrics] = useState(false);
+  const metricDetailRef = useRef<HTMLDivElement>(null);
   const [buildViewMode, setBuildViewMode] = useState<BuildViewMode>('timeline');
-  const [isEditingMemo, setIsEditingMemo] = useState(false);
-  const [memoDraft, setMemoDraft] = useState('');
   const [copiedJustNow, setCopiedJustNow] = useState(false);
-  const [showRadarSection, setShowRadarSection] = useState<boolean>(() =>
-    typeof window === 'undefined' ? true : window.innerWidth >= 768
-  );
-  const [showDeepSummary, setShowDeepSummary] = useState<boolean>(() =>
-    typeof window === 'undefined' ? true : window.innerWidth >= 768
-  );
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showLobbyDetail, setShowLobbyDetail] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showAwardCatalog, setShowAwardCatalog] = useState(false);
 
   useEffect(() => {
-    setIsEditingMemo(false);
-    setMemoDraft(match?.memo || '');
-  }, [match?.id, match?.memo]);
+    if (!showMoreMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreMenuRef.current?.contains(e.target as Node)) setShowMoreMenu(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreMenu(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMoreMenu]);
+
+  // Opening a metric from the summary lands on that metric, not on the top of the tab.
+  useEffect(() => {
+    if (!scrollToMetrics || activeTab !== 'play') return;
+    metricDetailRef.current?.scrollIntoView({ block: 'start' });
+    setScrollToMetrics(false);
+  }, [scrollToMetrics, activeTab]);
+
+  useEffect(() => {
+    setShowMoreMenu(false);
+  }, [match?.id]);
 
   if (!match) {
     return (
@@ -257,6 +278,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     lang,
   });
   const categoryPrinciples = isEn ? LATE_GAME_CATEGORY_PRINCIPLES_EN : LATE_GAME_CATEGORY_PRINCIPLES;
+  // Notes are no longer shown here, but saved ones still go into the coaching prompt.
   const displayMemo = isEn && match.enMemo ? match.enMemo : match.memo;
 
   const objSum = summarizeObjectivesForPrompt(match);
@@ -308,11 +330,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     setTimeout(() => setCopiedJustNow(false), 1800);
   };
 
-  const handleSaveMemo = () => {
-    onUpdateMemo(match.id, memoDraft.trim() || tx('メモなし', 'No notes'));
-    setIsEditingMemo(false);
-  };
-
   const renderItemChip = (item: MatchItemEntry, idx: number, variant: 'active' | 'upgraded' | 'sold') => {
     const rawName = getItemName(item);
     const name = formatItemName(item);
@@ -359,389 +376,912 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     0
   );
 
+  const menuItemClass =
+    'w-full px-3 py-2.5 flex items-center gap-2 text-left hover:bg-dl-panel hover:text-white transition cursor-pointer disabled:opacity-50';
+
+  const mainStats: { id?: string; label: string; value: string; note: string | null }[] = [
+    {
+      label: 'K / D / A',
+      value: `${match.kills} / ${match.deaths} / ${match.assists}`,
+      note: tx(`デス / 10分 ${diag.dpm10.toFixed(2)}`, `${diag.dpm10.toFixed(2)} deaths / 10m`),
+    },
+    {
+      label: tx('Souls / 分', 'Souls / min'),
+      value: diag.spm.toLocaleString(),
+      note: rosterCtx
+        ? tx(
+            `チーム${rosterCtx.soulsRankTeam}位（全体${rosterCtx.soulsRankAll}位）`,
+            `Team #${rosterCtx.soulsRankTeam} (lobby #${rosterCtx.soulsRankAll})`
+          )
+        : null,
+    },
+    {
+      id: 'diag-pdmg',
+      label: tx('対ヒーローDmg', 'Hero Damage'),
+      value: match.playerDamage.toLocaleString(),
+      note: rosterCtx
+        ? tx(`チーム${rosterCtx.playerDmgRankTeam}位`, `Team #${rosterCtx.playerDmgRankTeam}`)
+        : null,
+    },
+    {
+      id: 'diag-odmg',
+      label: tx('対Obj Dmg', 'Obj Damage'),
+      value: match.objectiveDamage.toLocaleString(),
+      note: rosterCtx
+        ? tx(`チーム${rosterCtx.objDmgRankTeam}位`, `Team #${rosterCtx.objDmgRankTeam}`)
+        : null,
+    },
+  ];
+  const subStats: { id?: string; label: string; value: string }[] = [
+    { label: tx('総獲得ソウル', 'Total Souls'), value: match.souls.toLocaleString() },
+    { label: 'LH / Deny', value: `${match.lastHits} / ${match.denies}` },
+    { id: 'diag-healing', label: tx('回復量', 'Healing'), value: (match.healing || 0).toLocaleString() },
+  ];
+
+  // Short names for the six metric tabs (same order as diag.cards)
+  const isHealingObjectiveCard = /回復|Healing/.test(diag.cards[3]?.title ?? '');
+  const metricTabLabels = [
+    tx('ソウル', 'Souls'),
+    tx('生存', 'Survival'),
+    tx('火力', 'Damage'),
+    isHealingObjectiveCard ? tx('回復・Obj', 'Heal/Obj') : tx('Obj', 'Obj'),
+    tx('レーン', 'Lane'),
+    tx('集団戦', 'Fights'),
+  ];
+
   const tabs: {
     key: DiagnosisTabKey;
     id: string;
     label: string;
     badge?: string;
-    icon: React.ReactNode;
   }[] = [
     {
       key: 'overview',
       id: 'tab-diag-overview',
-      label: tx('総合診断', 'Overview'),
-      badge: tx('5軸', '5-Axis'),
-      icon: <Compass className="w-3.5 h-3.5 shrink-0" />,
+      label: tx('まとめ', 'Summary'),
     },
     {
-      key: 'metrics',
-      id: 'tab-diag-metrics',
-      label: tx('6指標詳細', '6 Metrics'),
-      badge: tx(`${diag.cards.length}項目`, `${diag.cards.length}`),
-      icon: <BarChart2 className="w-3.5 h-3.5 shrink-0" />,
+      key: 'play',
+      id: 'tab-diag-play',
+      label: tx('自分の動き', 'My Play'),
+    },
+    {
+      key: 'team',
+      id: 'tab-diag-team',
+      label: tx('チーム', 'Team'),
+      badge: rosterRecords
+        ? tx(`${rosterRecords.length}人`, `${rosterRecords.length}P`)
+        : match.matchId
+          ? tx('取得可', 'API')
+          : undefined,
     },
     {
       key: 'build',
       id: 'tab-diag-build',
-      label: tx('スロット・ビルド', 'Slots & Build'),
+      label: tx('ビルド', 'Build'),
       badge: buildEval.available ? `${buildEval.buildCorrectnessPct}%` : `${objSum.flexSlots}/3F`,
-      icon: <Layers className="w-3.5 h-3.5 shrink-0" />,
-    },
-    {
-      key: 'scoreboard',
-      id: 'tab-diag-scoreboard',
-      label: tx('12人・レーン戦', '12P & Lane'),
-      badge: rosterRecords
-        ? `${rosterRecords.length}`
-        : match.matchId
-          ? tx('取得可', 'API')
-          : undefined,
-      icon: <Users className="w-3.5 h-3.5 shrink-0" />,
     },
     {
       key: 'counters',
       id: 'tab-diag-counters',
-      label: tx('敵ビルド対策', 'Counters'),
+      label: tx('敵対策', 'Counters'),
       badge:
         rosterRecords && enemyCounters.length > 0
           ? tx(`${enemyCounters.length}件`, `${enemyCounters.length}`)
           : match.matchId && !rosterRecords
             ? tx('取得可', 'Ready')
             : undefined,
-      icon: <ShieldAlert className="w-3.5 h-3.5 shrink-0" />,
-    },
-    {
-      key: 'notes',
-      id: 'tab-diag-notes',
-      label: tx('メモ・AI', 'Notes & AI'),
-      icon: <FileText className="w-3.5 h-3.5 shrink-0" />,
     },
   ];
 
   return (
     <div id="diagnosis-content" className="lg:col-span-7 bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-3 pb-3.5 border-b border-dl-border">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span className="font-mono font-bold text-dl-amber whitespace-nowrap">
-              {matchIndex === 0 ? tx('#1 最新', '#1 Latest') : `#${matchIndex + 1}`}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span
-              className={`px-2 py-0.5 rounded text-[11px] font-bold tracking-wide uppercase whitespace-nowrap ${
-                isWin
-                  ? 'bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40'
-                  : 'bg-dl-danger/20 text-dl-danger border border-dl-danger/40'
-              }`}
-            >
-              {isWin ? 'VICTORY' : 'DEFEAT'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums whitespace-nowrap">{formatDurationMMSS(match)}</span>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <HeroIcon heroId={match.heroId} heroName={match.hero} heroImageMap={heroImageMap} size="md" />
+            <div className="min-w-0">
+              <h3 id="diag-hero" className="text-lg sm:text-xl font-bold text-white leading-snug">{heroDisp}</h3>
+              <p className="text-xs text-slate-400">
+                <strong className={isWin ? 'text-dl-vitality' : 'text-dl-danger'}>{isWin ? 'VICTORY' : 'DEFEAT'}</strong>
+                {' · '}<span className="font-mono">{formatDurationMMSS(match)}</span>
+                {' · '}{formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)}
+                {matchIndex === 0 ? tx(' · 最新の試合', ' · Latest') : ` · #${matchIndex + 1}`}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <HeroIcon
-              heroId={match.heroId}
-              heroName={match.hero}
-              heroImageMap={heroImageMap}
-              size="md"
-            />
-            <h3 id="diag-hero" className="text-lg sm:text-xl font-bold text-white leading-snug">
-              {heroDisp}
-            </h3>
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit whitespace-nowrap">
-              {formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)}
-            </span>
-          </div>
-          <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
-            {matchTitles.length > 0 && (
-              <>
-                <AwardBadgeList badges={matchTitles} size="md" />
-                <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                  {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
-                </span>
-              </>
-            )}
+          <div ref={moreMenuRef} className="relative flex items-center gap-2">
             <button
-              id="btn-open-award-catalog-diag"
+              id="btn-open-share-card"
               type="button"
-              onClick={() => setShowAwardCatalog(true)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10.5px] font-semibold transition cursor-pointer whitespace-nowrap"
+              onClick={() => { trackEvent('share_card', lang); setShowShareModal(true); }}
+              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber hover:text-white transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
-              <Award className="w-3 h-3 shrink-0" />
-              <span>
-                {tx(
-                  `称号・勲章一覧 (${ALL_AWARD_ICON_KEYS.length})`,
-                  `All Titles (${ALL_AWARD_ICON_KEYS.length})`
-                )}
-              </span>
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>{tx('診断カード画像', 'Share Card PNG')}</span>
             </button>
-          </div>
-          <p className="text-xs text-slate-400 font-mono tabular-nums break-words">
-            {tx('記録日時', 'Recorded')}: {match.date}
-            {match.matchId ? ` · Match ID: ${match.matchId}` : ''}
-            {match.accountId
-              ? ` · ${match.personaName ? `${match.personaName} (${match.accountId})` : `Account: ${match.accountId}`}`
-              : ''}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {onFetchPlayerProfile &&
-            match.accountId &&
-            /^\d{4,}$/.test(match.accountId.trim()) && (
-              <button
-                id="btn-fetch-player-profile"
-                type="button"
-                disabled={isFetchingApi}
-                onClick={() => onFetchPlayerProfile(match.accountId!.trim(), match.personaName)}
-                className="px-3 py-2 rounded-lg bg-dl-spirit/15 border border-dl-spirit/50 text-dl-spirit hover:bg-dl-spirit hover:text-black transition flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
-              >
-                {isFetchingApi ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <UserSearch className="w-3.5 h-3.5" />
-                )}
-                <span>{tx('この人の戦績を取得', 'Load Player Stats')}</span>
-              </button>
-            )}
-          <button
-            id="btn-open-share-card"
-            type="button"
-            onClick={() => { trackEvent('share_card', lang); setShowShareModal(true); }}
-            className="px-3 py-2 rounded-lg bg-dl-card border border-dl-amber/45 text-dl-amberLight hover:bg-dl-amber hover:text-black transition flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>{tx('診断カード画像', 'Share Card PNG')}</span>
-          </button>
-          {match.matchId && onShareMatch && (
             <button
-              id="btn-share-match-diag"
+              id="btn-diag-more"
               type="button"
-              onClick={() => onShareMatch(match.matchId!, match.accountId)}
-              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-spirit hover:text-dl-spirit transition flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              aria-expanded={showMoreMenu}
+              aria-controls="diag-more-menu"
+              onClick={() => setShowMoreMenu((v) => !v)}
+              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber hover:text-white transition flex items-center gap-1 text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{tx('結果URL共有', 'Share URL')}</span>
+              <span>{tx('その他', 'More')}</span>
+              {showMoreMenu ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+            {showMoreMenu && (
+              <div
+                id="diag-more-menu"
+                className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-20 w-72 rounded-lg bg-dl-card border border-dl-border shadow-2xl py-1 text-xs text-slate-200"
+              >
+                <button id="btn-copy-prompt" type="button" onClick={handleCopy} className={menuItemClass}>
+                  {copiedJustNow ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+                  <span>
+                    {copiedJustNow
+                      ? tx('コピーしました', 'Copied!')
+                      : tx('Geminiコーチング用プロンプトをコピー', 'Copy AI Coaching Prompt')}
+                  </span>
+                </button>
+                {match.matchId && onShareMatch && (
+                  <button
+                    id="btn-share-match-diag"
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      onShareMatch(match.matchId!, match.accountId);
+                    }}
+                    className={menuItemClass}
+                  >
+                    <Share2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tx('結果URL共有', 'Share URL')}</span>
+                  </button>
+                )}
+                {onFetchPlayerProfile &&
+                  match.accountId &&
+                  /^\d{4,}$/.test(match.accountId.trim()) && (
+                    <button
+                      id="btn-fetch-player-profile"
+                      type="button"
+                      disabled={isFetchingApi}
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        onFetchPlayerProfile(match.accountId!.trim(), match.personaName);
+                      }}
+                      className={menuItemClass}
+                    >
+                      {isFetchingApi ? (
+                        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                      ) : (
+                        <UserSearch className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{tx('この人の戦績を取得', 'Load Player Stats')}</span>
+                    </button>
+                  )}
+                <button
+                  id="btn-open-award-catalog-diag"
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowAwardCatalog(true);
+                  }}
+                  className={menuItemClass}
+                >
+                  <Award className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {tx(
+                      `称号・勲章一覧 (${ALL_AWARD_ICON_KEYS.length})`,
+                      `All Titles (${ALL_AWARD_ICON_KEYS.length})`
+                    )}
+                  </span>
+                </button>
+                <p className="px-3 py-2 mt-1 border-t border-dl-border text-[11px] leading-relaxed text-slate-400 font-mono tabular-nums break-words">
+                  {tx('記録日時', 'Recorded')}: {match.date}
+                  {match.matchId ? ` · Match ID: ${match.matchId}` : ''}
+                  {match.accountId
+                    ? ` · ${match.personaName ? `${match.personaName} (${match.accountId})` : `Account: ${match.accountId}`}`
+                    : ''}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+        {matchTitles.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AwardBadgeList badges={matchTitles} size="md" />
+            <span className="text-[10px] text-slate-500 whitespace-nowrap">
+              {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Match stats: 4 main + minor row, with lobby ranks (when 12-player roster is loaded) */}
+      <div className="rounded-lg bg-dl-card border border-dl-border">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-4 px-4 py-3.5">
+          {mainStats.map((st) => (
+            <div key={st.label} className="min-w-0">
+              <span className="block text-[11px] text-slate-400">{st.label}</span>
+              <span id={st.id} className="block text-base sm:text-lg font-bold font-mono tabular-nums text-white whitespace-nowrap">
+                {st.value}
+              </span>
+              {st.note && <span className="block text-[11px] text-slate-400">{st.note}</span>}
+            </div>
+          ))}
+        </div>
+        <div className="px-4 py-2 border-t border-dl-border/70 text-[11px] text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {subStats.map((st) => (
+            <span key={st.label} className="whitespace-nowrap">
+              {st.label}{' '}
+              <strong id={st.id} className="font-mono tabular-nums text-slate-200">{st.value}</strong>
+            </span>
+          ))}
+          {rosterCtx && (
+            <button
+              id="btn-toggle-lobby-rank"
+              type="button"
+              aria-expanded={showLobbyDetail}
+              aria-controls="lobby-rank-bar"
+              onClick={() => setShowLobbyDetail((v) => !v)}
+              className="ml-auto inline-flex items-center gap-0.5 py-0.5 font-semibold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              {tx('チーム比較', 'Team comparison')}
+              {showLobbyDetail ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           )}
-          <button
-            id="btn-copy-prompt"
-            type="button"
-            onClick={handleCopy}
-            className="px-3.5 py-2 rounded-lg bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+        </div>
+        {rosterCtx && showLobbyDetail && (
+          <div
+            id="lobby-rank-bar"
+            className="px-4 py-2.5 border-t border-dl-border/70 space-y-1.5 text-[11px] font-mono tabular-nums"
           >
-            {copiedJustNow ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            <span>
-              {copiedJustNow
-                ? tx('コピーしました', 'Copied!')
-                : tx('Geminiコーチング用プロンプトをコピー', 'Copy AI Coaching Prompt')}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* 8-Stat Balanced Grid (4x2) - Always Visible */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">K / D / A</span>
-          <span className="text-sm font-bold font-mono tabular-nums text-white whitespace-nowrap">
-            {match.kills} / {match.deaths} / {match.assists}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">{tx('総獲得ソウル', 'Total Souls')}</span>
-          <span className="text-sm font-bold font-mono tabular-nums text-white whitespace-nowrap">
-            {match.souls.toLocaleString()}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">{tx('Souls / 分', 'Souls / min')}</span>
-          <span className="text-sm font-bold font-mono tabular-nums text-dl-amber whitespace-nowrap">
-            {diag.spm.toLocaleString()}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">{tx('デス / 10分', 'Deaths / 10m')}</span>
-          <span className="text-sm font-bold font-mono tabular-nums text-white whitespace-nowrap">
-            {diag.dpm10.toFixed(2)}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">LH / Deny</span>
-          <span className="text-sm font-bold font-mono tabular-nums text-white whitespace-nowrap">
-            {match.lastHits} / {match.denies}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">{tx('対ヒーローDmg', 'Hero Damage')}</span>
-          <span id="diag-pdmg" className="text-sm font-bold font-mono tabular-nums text-dl-spirit whitespace-nowrap">
-            {match.playerDamage.toLocaleString()}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">{tx('対Obj Dmg', 'Obj Damage')}</span>
-          <span id="diag-odmg" className="text-sm font-bold font-mono tabular-nums text-dl-weapon whitespace-nowrap">
-            {match.objectiveDamage.toLocaleString()}
-          </span>
-        </div>
-        <div className="bg-dl-card rounded-lg p-3 border border-dl-border">
-          <span className="block text-[10px] text-slate-400">{tx('回復量', 'Healing')}</span>
-          <span id="diag-healing" className="text-sm font-bold font-mono tabular-nums text-dl-vitality whitespace-nowrap">
-            {(match.healing || 0).toLocaleString()}
-          </span>
-        </div>
-      </div>
-
-      {/* Lobby Rank & Team Differential Bar (when 12-player roster is loaded) */}
-      {rosterCtx && (
-        <div
-          id="lobby-rank-bar"
-          className="rounded-lg bg-dl-card/80 border border-dl-spirit/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums"
-        >
-          <div className="flex items-center gap-1.5 font-sans font-bold text-dl-spirit">
-            <Medal className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {tx(
-                `ロビー内順位・チーム比較 (${rosterCtx.totalPlayers}人中)`,
-                `Lobby Ranks & Team Diff (${rosterCtx.totalPlayers} Players)`
-              )}
-            </span>
+            <div className="flex items-center gap-1.5 font-sans font-bold text-dl-spirit">
+              <Medal className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {tx(
+                  `ロビー内順位・チーム比較 (${rosterCtx.totalPlayers}人中)`,
+                  `Lobby Ranks & Team Diff (${rosterCtx.totalPlayers} Players)`
+                )}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-200">
+              <span>
+                {tx('ソウル', 'Souls')}{' '}
+                <strong className="text-dl-amber">
+                  {tx(`${rosterCtx.soulsRankAll}位`, `#${rosterCtx.soulsRankAll}`)}
+                </strong>
+                /{rosterCtx.totalPlayers}
+                {tx('人', '')}
+                <span className="text-slate-400">
+                  {' '}
+                  ({tx(`チーム${rosterCtx.soulsRankTeam}位`, `Team #${rosterCtx.soulsRankTeam}`)}·{rosterCtx.soulsSharePct}%)
+                </span>
+              </span>
+              <span>
+                {tx('対人Dmg', 'Hero Dmg')}{' '}
+                <strong className="text-dl-spirit">
+                  {tx(`チーム${rosterCtx.playerDmgRankTeam}位`, `Team #${rosterCtx.playerDmgRankTeam}`)}
+                </strong>
+                <span className="text-slate-400"> ({rosterCtx.playerDmgSharePct}%)</span>
+              </span>
+              <span>
+                {tx('対Obj', 'Obj Dmg')}{' '}
+                <strong className="text-dl-weapon">
+                  {tx(`チーム${rosterCtx.objDmgRankTeam}位`, `Team #${rosterCtx.objDmgRankTeam}`)}
+                </strong>
+              </span>
+              <span className={rosterCtx.playerTeamSoulDiff >= 0 ? 'text-dl-vitality font-bold' : 'text-dl-danger font-bold'}>
+                {tx('チーム差', 'Team Diff')}{' '}
+                {rosterCtx.playerTeamSoulDiff >= 0 ? `+${rosterCtx.playerTeamSoulDiff.toLocaleString()}` : rosterCtx.playerTeamSoulDiff.toLocaleString()}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-200">
-            <span>
-              {tx('ソウル', 'Souls')}{' '}
-              <strong className="text-dl-amber">
-                {tx(`${rosterCtx.soulsRankAll}位`, `#${rosterCtx.soulsRankAll}`)}
-              </strong>
-              /{rosterCtx.totalPlayers}
-              {tx('人', '')}
-              <span className="text-slate-400">
-                {' '}
-                ({tx(`チーム${rosterCtx.soulsRankTeam}位`, `Team #${rosterCtx.soulsRankTeam}`)}·{rosterCtx.soulsSharePct}%)
+        )}
+      </div>
+
+      {/* Section Tabs (one underlined row). Badge shows on the open tab. */}
+      <div
+        id="diagnosis-tabs"
+        role="tablist"
+        aria-label={tx('詳細分析タブ', 'Detailed analysis tabs')}
+        className="flex border-b border-dl-border"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              id={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-1 py-2.5 -mb-px border-b-2 text-xs sm:text-[13px] font-semibold transition flex flex-auto items-center justify-center gap-x-1 sm:gap-x-1.5 min-w-0 cursor-pointer whitespace-nowrap ${
+                isActive
+                  ? 'border-dl-amber text-dl-amber'
+                  : 'border-transparent text-slate-300 hover:text-white'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {isActive && tab.badge && (
+                <span className="text-[10px] font-mono text-slate-400">{tab.badge}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: Summary (verdict, coaching takeaways, grades) */}
+      {activeTab === 'overview' && (
+        <div id="auto-diagnosis-section" className="space-y-3">
+          {/* Verdict in one line (details live in the Team tab) */}
+          <button
+            id="btn-open-team-tab"
+            type="button"
+            onClick={() => setActiveTab('team')}
+            className="w-full rounded-lg bg-dl-card border border-dl-border hover:border-dl-spirit/60 px-3.5 sm:px-4 py-3 space-y-1.5 text-left transition cursor-pointer"
+          >
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <span
+                className={`px-2 py-0.5 rounded text-[10px] font-bold border ${VERDICT_TONE_CLASSES[contribution.verdictBadgeTone] ?? VERDICT_TONE_CLASSES.amber}`}
+              >
+                {contribution.verdictLabel}
+              </span>
+              <span className="text-[11px] text-slate-400">{contribution.allyLuckLabel}</span>
+              <span className="ml-auto text-[11px] font-semibold text-dl-spirit whitespace-nowrap">
+                {tx('チームで詳しく →', 'Team details →')}
               </span>
             </span>
-            <span>
-              {tx('対人Dmg', 'Hero Dmg')}{' '}
-              <strong className="text-dl-spirit">
-                {tx(`チーム${rosterCtx.playerDmgRankTeam}位`, `Team #${rosterCtx.playerDmgRankTeam}`)}
-              </strong>
-              <span className="text-slate-400"> ({rosterCtx.playerDmgSharePct}%)</span>
+            <span className="block text-xs text-slate-100 leading-relaxed font-medium">
+              {contribution.summaryHeadline}
             </span>
-            <span>
-              {tx('対Obj', 'Obj Dmg')}{' '}
-              <strong className="text-dl-weapon">
-                {tx(`チーム${rosterCtx.objDmgRankTeam}位`, `Team #${rosterCtx.objDmgRankTeam}`)}
-              </strong>
-            </span>
-            <span className={rosterCtx.playerTeamSoulDiff >= 0 ? 'text-dl-vitality font-bold' : 'text-dl-danger font-bold'}>
-              {tx('チーム差', 'Team Diff')}{' '}
-              {rosterCtx.playerTeamSoulDiff >= 0 ? `+${rosterCtx.playerTeamSoulDiff.toLocaleString()}` : rosterCtx.playerTeamSoulDiff.toLocaleString()}
-            </span>
+          </button>
+
+          {/* Overall Coaching Summary & Bottleneck Plan */}
+          <div
+            id="coaching-summary-card"
+            className="rounded-lg bg-dl-card border border-dl-amber/35 p-3.5 sm:p-4 space-y-3"
+          >
+            <div className="space-y-2.5">
+              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                {diag.coachingSummary.headline}
+              </p>
+
+              {diag.coachingSummary.winningConditionFocus && (
+                <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 flex items-start gap-2 text-[11px]">
+                  <Compass className="w-3.5 h-3.5 text-dl-spirit shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-bold text-dl-spirit">
+                      {tx('勝率最大化フォーカス・総合方針', 'Win-Rate Focus & Strategy')}
+                    </span>
+                    <p className="text-slate-100 leading-relaxed mt-0.5">
+                      {diag.coachingSummary.winningConditionFocus}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-md bg-dl-danger/10 border border-dl-danger/30 px-2.5 py-2 flex items-start gap-2">
+                  <Target className="w-3.5 h-3.5 text-dl-danger shrink-0 mt-0.5" />
+                  <div>
+                    <span className="block text-[10px] font-bold text-dl-danger">
+                      {tx('最重要ボトルネック', 'Primary Bottleneck')}
+                    </span>
+                    <span className="text-slate-200">{diag.coachingSummary.primaryBottleneck}</span>
+                  </div>
+                </div>
+                <div className="rounded-md bg-dl-vitality/10 border border-dl-vitality/30 px-2.5 py-2 flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-bold text-dl-vitality">
+                      {tx('今試合の明確な強み', 'Key Strengths')}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 mt-0.5">
+                      {diag.coachingSummary.strengths.length > 0 ? (
+                        diag.coachingSummary.strengths.map((s) => (
+                          <span
+                            key={s}
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-dl-panel border border-dl-vitality/30 text-slate-200"
+                          >
+                            {s}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-slate-300">
+                          {tx(
+                            '突出した強み指標なし（基礎指標から立て直し優先）',
+                            'No standout highs — focus on core consistency first'
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {diag.coachingSummary.keyTakeaways && diag.coachingSummary.keyTakeaways.length > 0 && (
+                <div className="rounded-md bg-dl-panel/70 border border-dl-border/80 px-3 py-2 space-y-1">
+                  <span className="block text-[10px] font-bold text-dl-amber">
+                    {tx(
+                      '多角的コーチング総括（デス効率・実戦還元・試合状況の統合所見）',
+                      'Multi-Angle Coaching Takeaways'
+                    )}
+                  </span>
+                  <ul className="space-y-1 text-[11px] text-slate-200 leading-relaxed">
+                    {diag.coachingSummary.keyTakeaways.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-dl-amber font-bold shrink-0">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
+              <span className="block text-[10px] font-bold text-dl-amber">
+                {tx(
+                  `次の試合で意識すべき時間帯別コーチングプラン（${diag.heroRole.roleShortLabel}向け）`,
+                  `Phase-by-Phase Next Match Action Plan (${diag.heroRole.roleShortLabel})`
+                )}
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {diag.coachingSummary.nextMatchActions.map((step) => (
+                  <div
+                    key={step.phase}
+                    className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1"
+                  >
+                    <span className="block text-[10px] font-bold text-dl-spirit">{step.phase}</span>
+                    <p className="text-[11px] text-slate-300 leading-relaxed">{step.action}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Compact 6-Metric Grade Summary Card (links to the My Play tab) */}
+          <div id="overview-metrics-summary" className="rounded-lg bg-dl-card/80 border border-dl-border p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="h-6 w-6 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
+                  <BarChart2 className="w-3.5 h-3.5 text-dl-amber" />
+                </div>
+                <span className="text-xs font-bold text-white">
+                  {tx('6指標サマリー', '6-Metric Summary')}
+                </span>
+              </div>
+              <button
+                id="btn-open-metrics-tab"
+                type="button"
+                onClick={() => setActiveTab('play')}
+                className="shrink-0 px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/50 text-[11px] font-bold text-dl-spirit hover:bg-dl-spirit hover:text-black transition cursor-pointer whitespace-nowrap"
+              >
+                {tx('自分の動きで詳しく →', 'My Play details →')}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {diag.cards.map((c, idx) => (
+                <button
+                  key={`summary-${c.title}`}
+                  type="button"
+                  onClick={() => {
+                    setActiveMetricIndex(idx);
+                    setScrollToMetrics(true);
+                    setActiveTab('play');
+                  }}
+                  className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
+                >
+                  <span className="text-[11px] text-slate-200 font-medium truncate">
+                    {c.title}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
+                  >
+                    {c.level}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Quick Jump Strip to Build, Scoreboard & Counter Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-dl-card/70 border border-dl-border px-3.5 py-2.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-slate-300">
+              {buildEval.available ? (
+                <>
+                  <span className="font-semibold text-slate-200">{tx('ビルド適正度:', 'Build Score:')}</span>
+                  <span
+                    id="overview-build-pct"
+                    className={`font-mono font-bold px-2 py-0.5 rounded border ${
+                      buildEval.buildVerdictTone === 'vitality'
+                        ? 'bg-dl-vitality/15 text-dl-vitality border-dl-vitality/40'
+                        : buildEval.buildVerdictTone === 'spirit'
+                          ? 'bg-dl-spirit/15 text-dl-spirit border-dl-spirit/40'
+                          : buildEval.buildVerdictTone === 'danger'
+                            ? 'bg-dl-danger/15 text-dl-danger border-dl-danger/40'
+                            : 'bg-dl-amber/15 text-dl-amber border-dl-amber/40'
+                    }`}
+                  >
+                    {buildEval.buildCorrectnessPct}% {!isEn ? `· ${buildEval.buildVerdictLabel}` : ''}
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {tx(
+                    '購入順タイムライン・12人スコアボード・敵ビルド対策もタブから確認できます。',
+                    'Check item timelines, the 12-player scoreboard, and enemy counters via the tabs above.'
+                  )}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('build')}
+                className="px-2.5 py-1 rounded bg-dl-panel border border-dl-border text-dl-amber hover:border-dl-amber transition cursor-pointer font-semibold"
+              >
+                {tx('ビルドを見る →', 'View Build →')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('counters')}
+                className="px-2.5 py-1 rounded bg-dl-panel border border-dl-border text-dl-spirit hover:border-dl-spirit transition cursor-pointer font-semibold"
+              >
+                {tx('敵対策を見る →', 'View Counters →')}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Section Tabs (Prominent 6-Tab Switcher Bar: 2x3 mobile / 3x2 desktop) */}
-      <div className="rounded-xl bg-dl-bg/90 border border-dl-amber/35 p-2 space-y-1.5">
-        <div className="flex items-center justify-between px-1 text-[10.5px]">
-          <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-dl-amber" aria-hidden="true" />
-            {tx('分析メニュー切替（6ビュー）', 'Switch Analysis View (6 Tabs)')}
-          </span>
-          <span className="hidden sm:inline font-mono text-[10px] text-slate-400">
-            {tx('タブをタップして切替', 'Click any tab')}
-          </span>
-        </div>
-        <div
-          id="diagnosis-tabs"
-          role="tablist"
-          aria-label={tx('詳細分析タブ', 'Detailed analysis tabs')}
-          className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"
-        >
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                id={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-2 sm:px-2.5 py-2 rounded-lg text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 border ${
-                  isActive
-                    ? 'bg-dl-amber border-dl-amber text-black font-bold shadow-md shadow-dl-amber/20'
-                    : 'bg-dl-card border-dl-border/90 text-slate-200 hover:text-white hover:border-dl-amber/70 hover:bg-dl-panel'
+      {/* TAB 2: My Play (role benchmark, 5-axis radar, risk tradeoff, 6 metrics one at a time) */}
+      {activeTab === 'play' && (
+        <div id="detailed-metrics-section" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-slate-200">
+                {tx(
+                  `自動パフォーマンス診断（${diag.heroRole.roleShortLabel}・同ヒーロー統計比較）`,
+                  `Automated Performance Diagnosis (${diag.heroRole.roleShortLabel} · Hero Benchmark)`
+                )}
+              </h4>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {diag.mitigationPct !== null && (
+                <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300">
+                  {tx(`被ダメ軽減率 ${diag.mitigationPct}%`, `Mitigation ${diag.mitigationPct}%`)}
+                </span>
+              )}
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                  diag.heroBenchmark.isLiveApi
+                    ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
+                    : 'bg-dl-panel border-dl-border text-slate-300'
                 }`}
               >
-                {tab.icon}
-                <span className="whitespace-nowrap">{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 inline-flex items-center leading-none border ${
-                      isActive
-                        ? 'bg-black/15 border-black/10 text-black'
-                        : 'bg-dl-bg/80 border-dl-border text-dl-amber'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* TAB 1: Overview (Slot Loadout + 5-Axis Radar + Contribution Verdict & Coaching) */}
-      {activeTab === 'overview' && (
-        <div id="auto-diagnosis-section" className="space-y-3">
-          {/* Visual 9 Base + 3 Flex Slot Loadout & Walker Controls */}
-          <SlotLoadoutPanel
-            match={match}
-            itemMap={itemMap}
-            onUpdateMatch={onUpdateMatch}
-            compact
-          />
-
-          {/* 5-Axis Performance Radar & Objective Capture Speed (Collapsible on Mobile) */}
-          <div className="rounded-xl bg-dl-card/80 border border-dl-border overflow-hidden">
-            <button
-              id="btn-toggle-radar-section"
-              type="button"
-              aria-expanded={showRadarSection}
-              onClick={() => setShowRadarSection((v) => !v)}
-              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-dl-panel/60 transition cursor-pointer"
-            >
-              <span className="text-xs font-bold text-white flex items-center gap-2 min-w-0">
-                <Compass className="w-4 h-4 text-dl-spirit shrink-0" />
-                <span className="truncate">
-                  {tx('5大指標レーダー ＆ オブジェクト速度', '5-Axis Radar & Objective Speed')}
-                </span>
+                {diag.heroBenchmark.isLiveApi
+                  ? tx('Deadlock API統計比較中', 'Live Deadlock API Benchmarks')
+                  : tx('ヒーロー別基準統計で評価中', 'Role & Hero Baseline')}
               </span>
-              <span className="text-[11px] text-dl-spirit inline-flex items-center gap-0.5 font-semibold shrink-0">
-                {showRadarSection ? (
-                  <>
-                    {tx('折りたたむ', 'Hide')}
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  </>
-                ) : (
-                  <>
-                    {tx('表示する', 'Show')}
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </>
-                )}
-              </span>
-            </button>
-            {showRadarSection && (
-              <div className="p-2.5 sm:p-3 border-t border-dl-border/60">
-                <MatchRadarChart match={match} diag={diag} recentAvgRadar={recentAvgRadar} />
-              </div>
-            )}
+            </div>
           </div>
 
+          {/* Hero Role & Community Benchmark Banner */}
+          <div
+            id="hero-role-banner"
+            className="rounded-lg bg-dl-card/90 border border-dl-spirit/35 p-3 space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit">
+                  {diag.heroRole.roleLabel}
+                </span>
+                <span className="text-[11px] text-slate-200">{diag.heroRole.roleDescription}</span>
+              </div>
+              <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                {tx(
+                  `同ヒーロー統計勝率 ${diag.heroBenchmark.winRatePct}% · 平均K/D/A ${diag.heroBenchmark.avgKills}/${diag.heroBenchmark.avgDeaths}/${diag.heroBenchmark.avgAssists}`,
+                  `Hero Win Rate ${diag.heroBenchmark.winRatePct}% · Avg K/D/A ${diag.heroBenchmark.avgKills}/${diag.heroBenchmark.avgDeaths}/${diag.heroBenchmark.avgAssists}`
+                )}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] pt-1 border-t border-dl-border/60">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-slate-400 font-semibold">{tx('キャラ適性:', 'Profile:')}</span>
+                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-dl-amber">
+                  {diag.heroRole.combatStyleLabel}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-200">
+                  {diag.heroRole.siegeCapabilityLabel}
+                </span>
+                {diag.heroRole.focusMetrics.map((metric) => (
+                  <span
+                    key={metric}
+                    className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300"
+                  >
+                    {metric}
+                  </span>
+                ))}
+              </div>
+              <span className="font-mono tabular-nums text-slate-400">
+                {tx(
+                  `平均目安: ${diag.heroBenchmark.spmBenchmark.toLocaleString()}/分 · 対人 ${diag.heroBenchmark.heroDmgPerMinBenchmark.toLocaleString()}/分 · 対物 ${diag.heroBenchmark.objDmgPerMinBenchmark}/分`,
+                  `Targets: ${diag.heroBenchmark.spmBenchmark.toLocaleString()}/m · Hero ${diag.heroBenchmark.heroDmgPerMinBenchmark.toLocaleString()}/m · Obj ${diag.heroBenchmark.objDmgPerMinBenchmark}/m`
+                )}
+              </span>
+            </div>
+          </div>
+
+          <MatchRadarChart match={match} diag={diag} recentAvgRadar={recentAvgRadar} />
+
+          {/* Situational Disadvantage & Survival-vs-Aggression Trade-off Axis */}
+          {(() => {
+            const ax = diag.situationalAxis;
+            const envTone =
+              ax.environmentKey === 'heavy_disadvantage'
+                ? 'border-dl-danger/45 bg-dl-danger/10 text-dl-danger'
+                : ax.environmentKey === 'moderate_disadvantage'
+                  ? 'border-dl-amber/45 bg-dl-amber/10 text-dl-amber'
+                  : ax.environmentKey === 'advantage'
+                    ? 'border-dl-vitality/45 bg-dl-vitality/10 text-dl-vitality'
+                    : 'border-dl-spirit/40 bg-dl-spirit/10 text-dl-spirit';
+            return (
+              <div
+                id="situational-tradeoff-card"
+                className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Scale className="w-4 h-4 text-dl-spirit shrink-0" />
+                    <h5 className="text-xs font-bold text-white">
+                      {tx('状況適応・生存規律 vs 攻めリスク評価軸', 'Situational Discipline vs Risk Tradeoff')}
+                    </h5>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${envTone}`}>
+                      {ax.environmentLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getGradeBadgeClasses(ax.postureGrade)}`}
+                    >
+                      {ax.postureGrade} ({ax.postureLabel})
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                  <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-400">
+                        {tx('生存・デス損失抑止', 'Survival & Death Control')}
+                      </span>
+                      <span className="font-mono font-bold text-dl-vitality">{ax.survivalScore}/100</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-dl-card overflow-hidden">
+                      <div
+                        className="h-full bg-dl-vitality rounded-full"
+                        style={{ width: `${ax.survivalScore}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] font-mono text-slate-300">
+                      {tx(`10分デス ${diag.dpm10.toFixed(2)}`, `Deaths/10m ${diag.dpm10.toFixed(2)}`)}
+                      {ax.myDeathSharePct !== null
+                        ? tx(` · チームデス占有 ${ax.myDeathSharePct}%`, ` · Death Share ${ax.myDeathSharePct}%`)
+                        : ''}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-400">
+                        {tx('火力・対物リスク投入', 'Damage & Aggression Risk')}
+                      </span>
+                      <span className="font-mono font-bold text-dl-amber">{ax.aggressionRiskScore}/100</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-dl-card overflow-hidden">
+                      <div
+                        className="h-full bg-dl-amber rounded-full"
+                        style={{ width: `${ax.aggressionRiskScore}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] font-mono text-slate-300">
+                      {tx(
+                        `1死与ダメ ${diag.dmgPerDeath.toLocaleString()} (基準 ${ax.heroExpectedDmgPerDeath.toLocaleString()})`,
+                        `Dmg/Death ${diag.dmgPerDeath.toLocaleString()} (Target ${ax.heroExpectedDmgPerDeath.toLocaleString()})`
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-400">
+                        {tx('1デス効率・チーム関与', 'Dmg/Death Ratio & KP')}
+                      </span>
+                      <span className="font-mono font-bold text-dl-spirit">
+                        {Math.round(ax.dmgPerDeathRatio * 100)}%
+                      </span>
+                    </div>
+                    <p className="text-[10px] font-mono text-slate-200 leading-snug">
+                      {ax.hasRosterContext
+                        ? tx(
+                            `KP ${ax.myKillParticipationPct}% · 与ダメシェア ${ax.myDmgSharePct}%`,
+                            `KP ${ax.myKillParticipationPct}% · Dmg Share ${ax.myDmgSharePct}%`
+                          )
+                        : ax.postureBadge}
+                    </p>
+                    <p className="text-[10px] text-slate-400 truncate" title={ax.environmentSummary}>
+                      {ax.environmentSummary}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-200 leading-relaxed">{ax.tradeoffSummary}</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">{ax.heroCapabilityNote}</p>
+                <div className="rounded bg-dl-panel/85 border-l-2 border-dl-amber/80 px-2.5 py-1.5 text-[11px] text-slate-200 leading-relaxed">
+                  <span className="font-bold text-dl-amber">{tx('状況踏まえた次戦方針: ', 'Situational Gameplan: ')}</span>
+                  {ax.tacticalAdvice}
+                </div>
+              </div>
+            );
+          })()}
+
+          <div
+            id="metric-detail-card"
+            ref={metricDetailRef}
+            className="scroll-mt-32 rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-3"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
+                <BarChart2 className="w-4 h-4 text-dl-amber" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-xs sm:text-sm font-bold text-white leading-tight">
+                  {tx(
+                    `6指標の詳細診断（${diag.heroRole.roleShortLabel}基準）`,
+                    `Detailed 6-Metric Diagnosis (${formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)} Benchmark)`
+                  )}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                  {tx(
+                    '各指標の数値根拠・多角的評価ポイント・次戦アクションチェックリストを確認できます。',
+                    'Review metric breakdowns, key factors, and next-match action checklists.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <div
+              id="metric-tabs"
+              role="tablist"
+              aria-label={tx('6指標の切り替え', 'Switch metric')}
+              className="grid grid-cols-3 sm:grid-cols-6 gap-1.5"
+            >
+              {diag.cards.map((c, idx) => {
+                const isActive = idx === activeMetricIndex;
+                return (
+                  <button
+                    key={c.title}
+                    id={`metric-tab-${idx + 1}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls="metric-panel"
+                    title={c.title}
+                    onClick={() => setActiveMetricIndex(idx)}
+                    className={`min-w-0 rounded-md border px-1.5 py-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                      isActive
+                        ? 'bg-dl-amber/10 border-dl-amber text-dl-amber'
+                        : 'bg-dl-panel/75 border-dl-border text-slate-300 hover:text-white hover:border-slate-500'
+                    }`}
+                  >
+                    <span>{metricTabLabels[idx]}</span>
+                    <span
+                      className={`px-1 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
+                    >
+                      {c.level}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {diag.cards.slice(activeMetricIndex, activeMetricIndex + 1).map((c) => (
+              <div
+                key={c.title}
+                id="metric-panel"
+                role="tabpanel"
+                aria-labelledby={`metric-tab-${activeMetricIndex + 1}`}
+                className="pt-3 border-t border-dl-border space-y-2.5"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white">{c.title}</span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}>
+                      {c.grade}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono tabular-nums text-dl-amber">
+                    {c.metricSummary}
+                  </div>
+                  {c.benchmarkNote && (
+                    <div className="text-[10px] font-mono tabular-nums text-slate-400">
+                      {tx('比較:', 'Bench:')} {c.benchmarkNote}
+                    </div>
+                  )}
+
+                  {c.subMetrics && c.subMetrics.length > 0 && (
+                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                      {c.subMetrics.map((sm) => {
+                        const toneClass =
+                          sm.tone === 'good'
+                            ? 'text-dl-vitality'
+                            : sm.tone === 'warn'
+                              ? 'text-dl-amber'
+                              : sm.tone === 'bad'
+                                ? 'text-dl-danger'
+                                : 'text-slate-200';
+                        return (
+                          <div
+                            key={sm.label}
+                            className="rounded bg-dl-panel/85 border border-dl-border/70 px-2 py-1 flex items-center justify-between gap-1.5 text-[10px]"
+                          >
+                            <span className="text-slate-400 truncate">{sm.label}</span>
+                            <span className={`font-mono font-semibold tabular-nums shrink-0 ${toneClass}`}>
+                              {sm.value}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <p className="text-xs text-slate-300 leading-relaxed">{c.desc}</p>
+
+                  {c.diagnosisFactors && c.diagnosisFactors.length > 0 && (
+                    <div className="rounded bg-dl-panel/70 border border-dl-border/60 px-2.5 py-1.5 space-y-1">
+                      <span className="block text-[10px] font-bold text-slate-300">
+                        {tx('多角的評価ポイント', 'Key Factors')}
+                      </span>
+                      <ul className="space-y-0.5 text-[10px] text-slate-300 leading-relaxed">
+                        {c.diagnosisFactors.map((factor, fIdx) => (
+                          <li key={fIdx} className="flex items-start gap-1.5">
+                            <span className="text-dl-amber shrink-0">▪</span>
+                            <span>{factor}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded bg-dl-panel/85 border-l-2 border-dl-spirit/80 px-2.5 py-2 space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
+                  <div>
+                    <span className="font-bold text-dl-spirit">{tx('次戦アクション: ', 'Next Action: ')}</span>
+                    {c.coachingTip}
+                  </div>
+                  {c.actionChecklist && c.actionChecklist.length > 0 && (
+                    <ul className="space-y-1 pt-1 border-t border-dl-border/50 text-[10px] text-slate-300">
+                      {c.actionChecklist.map((step, sIdx) => (
+                        <li key={sIdx} className="flex items-start gap-1.5">
+                          <Check className="w-3 h-3 text-dl-spirit shrink-0 mt-0.5" />
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Team (win/loss contribution, lane matchup, 12-player scoreboard) */}
+      {activeTab === 'team' && (
+        <div className="space-y-4">
           {/* Win/Loss Contribution & Team Context Card */}
           {(() => {
             const toneBadgeClass =
@@ -1021,563 +1561,27 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             );
           })()}
 
-          {/* Hero Role, Situational Axis & Coaching Summary (Collapsible on Mobile) */}
-          <div className="rounded-lg bg-dl-card/80 border border-dl-border overflow-hidden">
-            <button
-              id="btn-toggle-deep-summary"
-              type="button"
-              aria-expanded={showDeepSummary}
-              onClick={() => setShowDeepSummary((v) => !v)}
-              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-dl-panel/60 transition cursor-pointer"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Compass className="w-4 h-4 text-dl-amber shrink-0" />
-                  <span className="text-xs font-bold text-white">
-                    {tx('総合コーチング総括・状況適応軸', 'Coaching Summary & Role Context')}
-                  </span>
-                  <span
-                    className={`hidden sm:inline text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                      diag.heroBenchmark.isLiveApi
-                        ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
-                        : 'bg-dl-panel border-dl-border text-slate-300'
-                    }`}
-                  >
-                    {diag.heroBenchmark.isLiveApi
-                      ? tx('Deadlock API統計比較中', 'Live API Benchmarks')
-                      : tx('ヒーロー別基準統計', 'Hero Baseline')}
-                  </span>
-                </div>
-                {!showDeepSummary && (
-                  <p className="text-[11px] text-slate-300 truncate mt-0.5">
-                    {diag.coachingSummary.headline}
-                  </p>
-                )}
+          <Suspense
+            fallback={
+              <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-300">
+                <Loader2 className="w-4 h-4 animate-spin text-dl-spirit" />
+                <span>{tx('12人スコアボードを読み込み中...', 'Loading 12-player scoreboard...')}</span>
               </div>
-              <span className="text-[11px] text-dl-spirit inline-flex items-center gap-0.5 font-semibold shrink-0">
-                {showDeepSummary ? (
-                  <>
-                    {tx('折りたたむ', 'Hide')}
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  </>
-                ) : (
-                  <>
-                    {tx('総括を開く', 'Show')}
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </>
-                )}
-              </span>
-            </button>
-
-            {showDeepSummary && (
-            <div className="p-3 pt-2.5 space-y-3 border-t border-dl-border/60">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-xs font-bold text-slate-200">
-                    {tx(
-                      `自動パフォーマンス診断（${diag.heroRole.roleShortLabel}・同ヒーロー統計比較）`,
-                      `Automated Performance Diagnosis (${diag.heroRole.roleShortLabel} · Hero Benchmark)`
-                    )}
-                  </h4>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {diag.mitigationPct !== null && (
-                    <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300">
-                      {tx(`被ダメ軽減率 ${diag.mitigationPct}%`, `Mitigation ${diag.mitigationPct}%`)}
-                    </span>
-                  )}
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                      diag.heroBenchmark.isLiveApi
-                        ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
-                        : 'bg-dl-panel border-dl-border text-slate-300'
-                    }`}
-                  >
-                    {diag.heroBenchmark.isLiveApi
-                      ? tx('Deadlock API統計比較中', 'Live Deadlock API Benchmarks')
-                      : tx('ヒーロー別基準統計で評価中', 'Role & Hero Baseline')}
-                  </span>
-                </div>
-              </div>
-
-          {/* Hero Role & Community Benchmark Banner */}
-          <div
-            id="hero-role-banner"
-            className="rounded-lg bg-dl-card/90 border border-dl-spirit/35 p-3 space-y-2"
+            }
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit">
-                  {diag.heroRole.roleLabel}
-                </span>
-                <span className="text-[11px] text-slate-200">{diag.heroRole.roleDescription}</span>
-              </div>
-              <span className="text-[10px] font-mono tabular-nums text-slate-400">
-                {tx(
-                  `同ヒーロー統計勝率 ${diag.heroBenchmark.winRatePct}% · 平均K/D/A ${diag.heroBenchmark.avgKills}/${diag.heroBenchmark.avgDeaths}/${diag.heroBenchmark.avgAssists}`,
-                  `Hero Win Rate ${diag.heroBenchmark.winRatePct}% · Avg K/D/A ${diag.heroBenchmark.avgKills}/${diag.heroBenchmark.avgDeaths}/${diag.heroBenchmark.avgAssists}`
-                )}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] pt-1 border-t border-dl-border/60">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-slate-400 font-semibold">{tx('キャラ適性:', 'Profile:')}</span>
-                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-dl-amber">
-                  {diag.heroRole.combatStyleLabel}
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-200">
-                  {diag.heroRole.siegeCapabilityLabel}
-                </span>
-                {diag.heroRole.focusMetrics.map((metric) => (
-                  <span
-                    key={metric}
-                    className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300"
-                  >
-                    {metric}
-                  </span>
-                ))}
-              </div>
-              <span className="font-mono tabular-nums text-slate-400">
-                {tx(
-                  `平均目安: ${diag.heroBenchmark.spmBenchmark.toLocaleString()}/分 · 対人 ${diag.heroBenchmark.heroDmgPerMinBenchmark.toLocaleString()}/分 · 対物 ${diag.heroBenchmark.objDmgPerMinBenchmark}/分`,
-                  `Targets: ${diag.heroBenchmark.spmBenchmark.toLocaleString()}/m · Hero ${diag.heroBenchmark.heroDmgPerMinBenchmark.toLocaleString()}/m · Obj ${diag.heroBenchmark.objDmgPerMinBenchmark}/m`
-                )}
-              </span>
-            </div>
-          </div>
-
-          {/* Situational Disadvantage & Survival-vs-Aggression Trade-off Axis */}
-          {(() => {
-            const ax = diag.situationalAxis;
-            const envTone =
-              ax.environmentKey === 'heavy_disadvantage'
-                ? 'border-dl-danger/45 bg-dl-danger/10 text-dl-danger'
-                : ax.environmentKey === 'moderate_disadvantage'
-                  ? 'border-dl-amber/45 bg-dl-amber/10 text-dl-amber'
-                  : ax.environmentKey === 'advantage'
-                    ? 'border-dl-vitality/45 bg-dl-vitality/10 text-dl-vitality'
-                    : 'border-dl-spirit/40 bg-dl-spirit/10 text-dl-spirit';
-            return (
-              <div
-                id="situational-tradeoff-card"
-                className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Scale className="w-4 h-4 text-dl-spirit shrink-0" />
-                    <h5 className="text-xs font-bold text-white">
-                      {tx('状況適応・生存規律 vs 攻めリスク評価軸', 'Situational Discipline vs Risk Tradeoff')}
-                    </h5>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${envTone}`}>
-                      {ax.environmentLabel}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getGradeBadgeClasses(ax.postureGrade)}`}
-                    >
-                      {ax.postureGrade} ({ax.postureLabel})
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                  <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-slate-400">
-                        {tx('生存・デス損失抑止', 'Survival & Death Control')}
-                      </span>
-                      <span className="font-mono font-bold text-dl-vitality">{ax.survivalScore}/100</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-dl-card overflow-hidden">
-                      <div
-                        className="h-full bg-dl-vitality rounded-full"
-                        style={{ width: `${ax.survivalScore}%` }}
-                      />
-                    </div>
-                    <p className="text-[10px] font-mono text-slate-300">
-                      {tx(`10分デス ${diag.dpm10.toFixed(2)}`, `Deaths/10m ${diag.dpm10.toFixed(2)}`)}
-                      {ax.myDeathSharePct !== null
-                        ? tx(` · チームデス占有 ${ax.myDeathSharePct}%`, ` · Death Share ${ax.myDeathSharePct}%`)
-                        : ''}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-slate-400">
-                        {tx('火力・対物リスク投入', 'Damage & Aggression Risk')}
-                      </span>
-                      <span className="font-mono font-bold text-dl-amber">{ax.aggressionRiskScore}/100</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-dl-card overflow-hidden">
-                      <div
-                        className="h-full bg-dl-amber rounded-full"
-                        style={{ width: `${ax.aggressionRiskScore}%` }}
-                      />
-                    </div>
-                    <p className="text-[10px] font-mono text-slate-300">
-                      {tx(
-                        `1死与ダメ ${diag.dmgPerDeath.toLocaleString()} (基準 ${ax.heroExpectedDmgPerDeath.toLocaleString()})`,
-                        `Dmg/Death ${diag.dmgPerDeath.toLocaleString()} (Target ${ax.heroExpectedDmgPerDeath.toLocaleString()})`
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-slate-400">
-                        {tx('1デス効率・チーム関与', 'Dmg/Death Ratio & KP')}
-                      </span>
-                      <span className="font-mono font-bold text-dl-spirit">
-                        {Math.round(ax.dmgPerDeathRatio * 100)}%
-                      </span>
-                    </div>
-                    <p className="text-[10px] font-mono text-slate-200 leading-snug">
-                      {ax.hasRosterContext
-                        ? tx(
-                            `KP ${ax.myKillParticipationPct}% · 与ダメシェア ${ax.myDmgSharePct}%`,
-                            `KP ${ax.myKillParticipationPct}% · Dmg Share ${ax.myDmgSharePct}%`
-                          )
-                        : ax.postureBadge}
-                    </p>
-                    <p className="text-[10px] text-slate-400 truncate" title={ax.environmentSummary}>
-                      {ax.environmentSummary}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-200 leading-relaxed">{ax.tradeoffSummary}</p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">{ax.heroCapabilityNote}</p>
-                <div className="rounded bg-dl-panel/85 border-l-2 border-dl-amber/80 px-2.5 py-1.5 text-[11px] text-slate-200 leading-relaxed">
-                  <span className="font-bold text-dl-amber">{tx('状況踏まえた次戦方針: ', 'Situational Gameplan: ')}</span>
-                  {ax.tacticalAdvice}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Overall Coaching Summary & Bottleneck Plan */}
-          <div
-            id="coaching-summary-card"
-            className="rounded-lg bg-dl-card border border-dl-amber/35 p-3.5 sm:p-4 space-y-3"
-          >
-            <div className="space-y-2.5">
-              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
-                {diag.coachingSummary.headline}
-              </p>
-
-              {diag.coachingSummary.winningConditionFocus && (
-                <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 flex items-start gap-2 text-[11px]">
-                  <Compass className="w-3.5 h-3.5 text-dl-spirit shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <span className="block text-[10px] font-bold text-dl-spirit">
-                      {tx('勝率最大化フォーカス・総合方針', 'Win-Rate Focus & Strategy')}
-                    </span>
-                    <p className="text-slate-100 leading-relaxed mt-0.5">
-                      {diag.coachingSummary.winningConditionFocus}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded-md bg-dl-danger/10 border border-dl-danger/30 px-2.5 py-2 flex items-start gap-2">
-                  <Target className="w-3.5 h-3.5 text-dl-danger shrink-0 mt-0.5" />
-                  <div>
-                    <span className="block text-[10px] font-bold text-dl-danger">
-                      {tx('最重要ボトルネック', 'Primary Bottleneck')}
-                    </span>
-                    <span className="text-slate-200">{diag.coachingSummary.primaryBottleneck}</span>
-                  </div>
-                </div>
-                <div className="rounded-md bg-dl-vitality/10 border border-dl-vitality/30 px-2.5 py-2 flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <span className="block text-[10px] font-bold text-dl-vitality">
-                      {tx('今試合の明確な強み', 'Key Strengths')}
-                    </span>
-                    <div className="flex flex-wrap gap-1.5 mt-0.5">
-                      {diag.coachingSummary.strengths.length > 0 ? (
-                        diag.coachingSummary.strengths.map((s) => (
-                          <span
-                            key={s}
-                            className="text-[10px] px-1.5 py-0.5 rounded bg-dl-panel border border-dl-vitality/30 text-slate-200"
-                          >
-                            {s}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-slate-300">
-                          {tx(
-                            '突出した強み指標なし（基礎指標から立て直し優先）',
-                            'No standout highs — focus on core consistency first'
-                          )}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {diag.coachingSummary.keyTakeaways && diag.coachingSummary.keyTakeaways.length > 0 && (
-                <div className="rounded-md bg-dl-panel/70 border border-dl-border/80 px-3 py-2 space-y-1">
-                  <span className="block text-[10px] font-bold text-dl-amber">
-                    {tx(
-                      '多角的コーチング総括（デス効率・実戦還元・試合状況の統合所見）',
-                      'Multi-Angle Coaching Takeaways'
-                    )}
-                  </span>
-                  <ul className="space-y-1 text-[11px] text-slate-200 leading-relaxed">
-                    {diag.coachingSummary.keyTakeaways.map((item, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="text-dl-amber font-bold shrink-0">•</span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
-              <span className="block text-[10px] font-bold text-dl-amber">
-                {tx(
-                  `次の試合で意識すべき時間帯別コーチングプラン（${diag.heroRole.roleShortLabel}向け）`,
-                  `Phase-by-Phase Next Match Action Plan (${diag.heroRole.roleShortLabel})`
-                )}
-              </span>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                {diag.coachingSummary.nextMatchActions.map((step) => (
-                  <div
-                    key={step.phase}
-                    className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1"
-                  >
-                    <span className="block text-[10px] font-bold text-dl-spirit">{step.phase}</span>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">{step.action}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          </div>
-            )}
-          </div>
-
-          {/* Compact 6-Metric Grade Summary Card (links directly to dedicated 6 Metrics tab) */}
-          <div id="overview-metrics-summary" className="rounded-lg bg-dl-card/80 border border-dl-border p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="h-6 w-6 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
-                  <BarChart2 className="w-3.5 h-3.5 text-dl-amber" />
-                </div>
-                <span className="text-xs font-bold text-white">
-                  {tx('6指標サマリー', '6-Metric Summary')}
-                </span>
-              </div>
-              <button
-                id="btn-open-metrics-tab"
-                type="button"
-                onClick={() => setActiveTab('metrics')}
-                className="shrink-0 px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/50 text-[11px] font-bold text-dl-spirit hover:bg-dl-spirit hover:text-black transition cursor-pointer whitespace-nowrap"
-              >
-                {tx('6指標詳細タブで開く →', 'Open 6 Metrics →')}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              {diag.cards.map((c) => (
-                <button
-                  key={`summary-${c.title}`}
-                  type="button"
-                  onClick={() => setActiveTab('metrics')}
-                  className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
-                >
-                  <span className="text-[11px] text-slate-200 font-medium truncate">
-                    {c.title}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
-                  >
-                    {c.level}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Quick Jump Strip to Build, Scoreboard & Counter Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-dl-card/70 border border-dl-border px-3.5 py-2.5 text-[11px]">
-            <div className="flex flex-wrap items-center gap-2 text-slate-300">
-              {buildEval.available ? (
-                <>
-                  <span className="font-semibold text-slate-200">{tx('ビルド適正度:', 'Build Score:')}</span>
-                  <span
-                    id="overview-build-pct"
-                    className={`font-mono font-bold px-2 py-0.5 rounded border ${
-                      buildEval.buildVerdictTone === 'vitality'
-                        ? 'bg-dl-vitality/15 text-dl-vitality border-dl-vitality/40'
-                        : buildEval.buildVerdictTone === 'spirit'
-                          ? 'bg-dl-spirit/15 text-dl-spirit border-dl-spirit/40'
-                          : buildEval.buildVerdictTone === 'danger'
-                            ? 'bg-dl-danger/15 text-dl-danger border-dl-danger/40'
-                            : 'bg-dl-amber/15 text-dl-amber border-dl-amber/40'
-                    }`}
-                  >
-                    {buildEval.buildCorrectnessPct}% {!isEn ? `· ${buildEval.buildVerdictLabel}` : ''}
-                  </span>
-                </>
-              ) : (
-                <span>
-                  {tx(
-                    '購入順タイムライン・12人スコアボード・敵ビルド対策もタブから確認できます。',
-                    'Check item timelines, the 12-player scoreboard, and enemy counters via the tabs above.'
-                  )}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('build')}
-                className="px-2.5 py-1 rounded bg-dl-panel border border-dl-border text-dl-amber hover:border-dl-amber transition cursor-pointer font-semibold"
-              >
-                {tx('スロット・ビルドを見る →', 'View Slots & Build →')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('scoreboard')}
-                className="px-2.5 py-1 rounded bg-dl-panel border border-dl-border text-dl-spirit hover:border-dl-spirit transition cursor-pointer font-semibold"
-              >
-                {tx('12人・レーン戦を見る →', '12P & Lane Matchup →')}
-              </button>
-            </div>
-          </div>
+            <DiagnosisScoreboardTab
+              match={match}
+              rosterRecords={rosterRecords}
+              heroImageMap={heroImageMap}
+              isLoadingRoster={isLoadingRoster}
+              onLoadMatchRoster={onLoadMatchRoster}
+              onSelectParticipant={onSelectParticipant}
+            />
+          </Suspense>
         </div>
       )}
 
-      {/* TAB 2: Dedicated Detailed 6-Metric Diagnosis */}
-      {activeTab === 'metrics' && (
-        <div id="detailed-metrics-section" className="space-y-3">
-          <div className="rounded-lg bg-dl-card/80 border border-dl-border px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
-                <BarChart2 className="w-4 h-4 text-dl-amber" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs sm:text-sm font-bold text-white leading-tight">
-                  {tx(
-                    `6指標の詳細診断（${diag.heroRole.roleShortLabel}基準）`,
-                    `Detailed 6-Metric Diagnosis (${formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)} Benchmark)`
-                  )}
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-                  {tx(
-                    '各指標の数値根拠・多角的評価ポイント・次戦アクションチェックリストを確認できます。',
-                    'Review metric breakdowns, key factors, and next-match action checklists.'
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 flex-wrap shrink-0">
-              {diag.cards.map((c) => (
-                <span
-                  key={`pill-${c.title}`}
-                  title={c.title}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
-                >
-                  {c.level}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {diag.cards.map((c) => (
-              <div key={c.title} className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5 flex flex-col justify-between">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white">{c.title}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}>
-                      {c.grade}
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-mono tabular-nums text-dl-amber">
-                    {c.metricSummary}
-                  </div>
-                  {c.benchmarkNote && (
-                    <div className="text-[10px] font-mono tabular-nums text-slate-400">
-                      {tx('比較:', 'Bench:')} {c.benchmarkNote}
-                    </div>
-                  )}
-
-                  {c.subMetrics && c.subMetrics.length > 0 && (
-                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                      {c.subMetrics.map((sm) => {
-                        const toneClass =
-                          sm.tone === 'good'
-                            ? 'text-dl-vitality'
-                            : sm.tone === 'warn'
-                              ? 'text-dl-amber'
-                              : sm.tone === 'bad'
-                                ? 'text-dl-danger'
-                                : 'text-slate-200';
-                        return (
-                          <div
-                            key={sm.label}
-                            className="rounded bg-dl-panel/85 border border-dl-border/70 px-2 py-1 flex items-center justify-between gap-1.5 text-[10px]"
-                          >
-                            <span className="text-slate-400 truncate">{sm.label}</span>
-                            <span className={`font-mono font-semibold tabular-nums shrink-0 ${toneClass}`}>
-                              {sm.value}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <p className="text-xs text-slate-300 leading-relaxed">{c.desc}</p>
-
-                  {c.diagnosisFactors && c.diagnosisFactors.length > 0 && (
-                    <div className="rounded bg-dl-panel/70 border border-dl-border/60 px-2.5 py-1.5 space-y-1">
-                      <span className="block text-[10px] font-bold text-slate-300">
-                        {tx('多角的評価ポイント', 'Key Factors')}
-                      </span>
-                      <ul className="space-y-0.5 text-[10px] text-slate-300 leading-relaxed">
-                        {c.diagnosisFactors.map((factor, fIdx) => (
-                          <li key={fIdx} className="flex items-start gap-1.5">
-                            <span className="text-dl-amber shrink-0">▪</span>
-                            <span>{factor}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded bg-dl-panel/85 border-l-2 border-dl-spirit/80 px-2.5 py-2 space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-                  <div>
-                    <span className="font-bold text-dl-spirit">{tx('次戦アクション: ', 'Next Action: ')}</span>
-                    {c.coachingTip}
-                  </div>
-                  {c.actionChecklist && c.actionChecklist.length > 0 && (
-                    <ul className="space-y-1 pt-1 border-t border-dl-border/50 text-[10px] text-slate-300">
-                      {c.actionChecklist.map((step, sIdx) => (
-                        <li key={sIdx} className="flex items-start gap-1.5">
-                          <Check className="w-3 h-3 text-dl-spirit shrink-0 mt-0.5" />
-                          <span>{step}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: Slot Loadout, Purchase Timeline & Item Build Evaluation */}
+      {/* TAB 4: Slots & Build */}
       {activeTab === 'build' && (
         <div className="space-y-4">
           {/* Primary Visual 9 Base + 3 Flex Slot Loadout */}
@@ -1585,6 +1589,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             match={match}
             itemMap={itemMap}
             onUpdateMatch={onUpdateMatch}
+            compact
           />
 
           {/* Purchased Build Card (Timeline vs Status Toggle) */}
@@ -2280,28 +2285,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
       )}
 
-      {/* TAB 3: 12-Player Scoreboard & Auto-Detected Lane Matchup */}
-      {activeTab === 'scoreboard' && (
-        <Suspense
-          fallback={
-            <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-300">
-              <Loader2 className="w-4 h-4 animate-spin text-dl-spirit" />
-              <span>{tx('12人スコアボードを読み込み中...', 'Loading 12-player scoreboard...')}</span>
-            </div>
-          }
-        >
-          <DiagnosisScoreboardTab
-            match={match}
-            rosterRecords={rosterRecords}
-            heroImageMap={heroImageMap}
-            isLoadingRoster={isLoadingRoster}
-            onLoadMatchRoster={onLoadMatchRoster}
-            onSelectParticipant={onSelectParticipant}
-          />
-        </Suspense>
-      )}
-
-      {/* TAB 4: Enemy Team Build Analysis & Counter Recommendations */}
+      {/* TAB 5: Enemy Team Build Analysis & Counter Recommendations */}
       {activeTab === 'counters' && (
         <div id="enemy-counters-section" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2512,105 +2496,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {/* TAB 5: Memo, Prompt & Raw JSON */}
-      {activeTab === 'notes' && (
-        <div className="space-y-4">
-          {/* Editable Reflection Memo */}
-          <div className="bg-dl-card/70 border border-dl-border rounded-lg p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-slate-300">{tx('振り返りメモ', 'Review Notes')}</p>
-              {!isEditingMemo && (
-                <button
-                  type="button"
-                  onClick={() => setIsEditingMemo(true)}
-                  className="text-[11px] text-dl-spirit hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Pencil className="w-3 h-3" />
-                  {tx('メモを編集', 'Edit Note')}
-                </button>
-              )}
-            </div>
-            {isEditingMemo ? (
-              <div className="space-y-2">
-                <textarea
-                  rows={2}
-                  value={memoDraft}
-                  onChange={(e) => setMemoDraft(e.target.value)}
-                  aria-label={tx('振り返りメモ編集', 'Edit review note')}
-                  className="w-full rounded-md bg-dl-panel border border-dl-border px-3 py-2 text-xs text-white focus:border-dl-amber focus:outline-none"
-                />
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditingMemo(false);
-                      setMemoDraft(match.memo);
-                    }}
-                    className="px-3 py-1 rounded text-xs text-slate-300 bg-dl-panel border border-dl-border cursor-pointer"
-                  >
-                    {tx('キャンセル', 'Cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveMemo}
-                    className="px-3 py-1 rounded text-xs font-bold text-black bg-dl-amber cursor-pointer"
-                  >
-                    {tx('保存', 'Save')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <p id="diag-memo" className="text-xs text-slate-200 leading-relaxed">
-                {displayMemo || tx('メモなし', 'No notes')}
-              </p>
-            )}
-          </div>
-
-          {/* Coaching Prompt Preview */}
-          <div className="bg-dl-bg border border-dl-border rounded-lg p-3">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-semibold text-dl-amber">
-                {tx(
-                  '生成されたGeminiコーチング用プロンプト（チャット欄にそのまま貼り付け可能）',
-                  'Generated AI Coaching Prompt (Ready to paste into Gemini / ChatGPT)'
-                )}
-              </span>
-            </div>
-            <textarea
-              id="prompt-preview-text"
-              readOnly
-              rows={8}
-              value={promptText}
-              aria-label={tx('生成されたGeminiコーチング用プロンプト', 'Generated AI coaching prompt')}
-              className="w-full bg-transparent text-xs text-slate-300 focus:outline-none resize-y leading-relaxed"
-            />
-          </div>
-
-          {/* Raw JSON Inspector */}
-          <details className="bg-dl-bg border border-dl-border rounded-lg p-3">
-            <summary className="cursor-pointer text-[11px] font-semibold text-slate-400 select-none">
-              {tx('生データ（JSON / 順序メタ情報）を確認する', 'Inspect Raw Match JSON & Metadata')}
-            </summary>
-            <pre className="mt-2 max-h-44 overflow-auto text-[11px] font-mono text-slate-400 bg-dl-panel p-2.5 rounded border border-dl-border/70">
-              {JSON.stringify(
-                {
-                  id: match.id,
-                  matchId: match.matchId,
-                  timestamp: match.timestamp,
-                  hero: match.hero,
-                  heroId: match.heroId,
-                  durationSec: getDurationSeconds(match),
-                  items: match.items,
-                  rawSource: match.rawSource || null,
-                },
-                null,
-                2
-              )}
-            </pre>
-          </details>
         </div>
       )}
 
