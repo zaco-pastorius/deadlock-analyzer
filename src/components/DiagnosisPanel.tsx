@@ -192,6 +192,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 }) => {
   const { lang, tx, isEn, formatHeroName, formatItemName, formatRoleShort } = useI18n();
   const [activeTab, setActiveTab] = useState<DiagnosisTabKey>('overview');
+  const [activeMetricIndex, setActiveMetricIndex] = useState(0);
+  const [scrollToMetrics, setScrollToMetrics] = useState(false);
+  const metricDetailRef = useRef<HTMLDivElement>(null);
   const [buildViewMode, setBuildViewMode] = useState<BuildViewMode>('timeline');
   const [isEditingMemo, setIsEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState('');
@@ -217,6 +220,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [showMoreMenu]);
+
+  // Opening a metric from the summary lands on that metric, not on the top of the tab.
+  useEffect(() => {
+    if (!scrollToMetrics || activeTab !== 'play') return;
+    metricDetailRef.current?.scrollIntoView({ block: 'start' });
+    setScrollToMetrics(false);
+  }, [scrollToMetrics, activeTab]);
 
   useEffect(() => {
     setShowMoreMenu(false);
@@ -417,6 +427,17 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     { label: tx('総獲得ソウル', 'Total Souls'), value: match.souls.toLocaleString() },
     { label: 'LH / Deny', value: `${match.lastHits} / ${match.denies}` },
     { id: 'diag-healing', label: tx('回復量', 'Healing'), value: (match.healing || 0).toLocaleString() },
+  ];
+
+  // Short names for the six metric tabs (same order as diag.cards)
+  const isHealingObjectiveCard = /回復|Healing/.test(diag.cards[3]?.title ?? '');
+  const metricTabLabels = [
+    tx('ソウル', 'Souls'),
+    tx('生存', 'Survival'),
+    tx('火力', 'Damage'),
+    isHealingObjectiveCard ? tx('回復・Obj', 'Heal/Obj') : tx('Obj', 'Obj'),
+    tx('レーン', 'Lane'),
+    tx('集団戦', 'Fights'),
   ];
 
   const tabs: {
@@ -854,11 +875,15 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              {diag.cards.map((c) => (
+              {diag.cards.map((c, idx) => (
                 <button
                   key={`summary-${c.title}`}
                   type="button"
-                  onClick={() => setActiveTab('play')}
+                  onClick={() => {
+                    setActiveMetricIndex(idx);
+                    setScrollToMetrics(true);
+                    setActiveTab('play');
+                  }}
                   className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
                 >
                   <span className="text-[11px] text-slate-200 font-medium truncate">
@@ -1016,7 +1041,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         </div>
       )}
 
-      {/* TAB 2: My Play (role benchmark, 5-axis radar, risk tradeoff, 6 metrics) */}
+      {/* TAB 2: My Play (role benchmark, 5-axis radar, risk tradeoff, 6 metrics one at a time) */}
       {activeTab === 'play' && (
         <div id="detailed-metrics-section" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1207,7 +1232,11 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             );
           })()}
 
-          <div className="rounded-lg bg-dl-card/80 border border-dl-border px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div
+            id="metric-detail-card"
+            ref={metricDetailRef}
+            className="scroll-mt-32 rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-3"
+          >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
                 <BarChart2 className="w-4 h-4 text-dl-amber" />
@@ -1227,22 +1256,49 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1 flex-wrap shrink-0">
-              {diag.cards.map((c) => (
-                <span
-                  key={`pill-${c.title}`}
-                  title={c.title}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
-                >
-                  {c.level}
-                </span>
-              ))}
+            <div
+              id="metric-tabs"
+              role="tablist"
+              aria-label={tx('6指標の切り替え', 'Switch metric')}
+              className="grid grid-cols-3 sm:grid-cols-6 gap-1.5"
+            >
+              {diag.cards.map((c, idx) => {
+                const isActive = idx === activeMetricIndex;
+                return (
+                  <button
+                    key={c.title}
+                    id={`metric-tab-${idx + 1}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls="metric-panel"
+                    title={c.title}
+                    onClick={() => setActiveMetricIndex(idx)}
+                    className={`min-w-0 rounded-md border px-1.5 py-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                      isActive
+                        ? 'bg-dl-amber/10 border-dl-amber text-dl-amber'
+                        : 'bg-dl-panel/75 border-dl-border text-slate-300 hover:text-white hover:border-slate-500'
+                    }`}
+                  >
+                    <span>{metricTabLabels[idx]}</span>
+                    <span
+                      className={`px-1 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
+                    >
+                      {c.level}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {diag.cards.map((c) => (
-              <div key={c.title} className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5 flex flex-col justify-between">
+            {diag.cards.slice(activeMetricIndex, activeMetricIndex + 1).map((c) => (
+              <div
+                key={c.title}
+                id="metric-panel"
+                role="tabpanel"
+                aria-labelledby={`metric-tab-${activeMetricIndex + 1}`}
+                className="pt-3 border-t border-dl-border space-y-2.5"
+              >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white">{c.title}</span>
