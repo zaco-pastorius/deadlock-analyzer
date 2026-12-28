@@ -24,6 +24,7 @@ export const DESKTOP_OVERLAY_AUTO_SHOW_KEY = 'deadlock_overlay_auto_show_v1';
 export const DESKTOP_OVERLAY_AUTO_TAB_KEY = 'deadlock_overlay_auto_tab_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
+export const DESKTOP_OVERLAY_LINEUP_FOLD_KEY = 'deadlock_overlay_lineup_fold_v1';
 
 export const OVERLAY_SIZE_PRESETS = {
   sm: { width: 328, height: 480 },
@@ -538,6 +539,30 @@ export function saveOverlaySizePreference(width: number, height: number): void {
       DESKTOP_OVERLAY_SIZE_KEY,
       JSON.stringify(clampOverlaySize(width, height))
     );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Window height given up when the lineup section was folded, or null while it is open.
+ * Kept across restarts so that opening it again restores the previous size.
+ */
+export function loadOverlayLineupFold(): number | null {
+  try {
+    const raw = window.localStorage.getItem(DESKTOP_OVERLAY_LINEUP_FOLD_KEY);
+    if (raw === null) return null;
+    const removed = Number(raw);
+    return Number.isFinite(removed) && removed >= 0 ? removed : 0;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOverlayLineupFold(removedHeight: number | null): void {
+  try {
+    if (removedHeight === null) window.localStorage.removeItem(DESKTOP_OVERLAY_LINEUP_FOLD_KEY);
+    else window.localStorage.setItem(DESKTOP_OVERLAY_LINEUP_FOLD_KEY, String(removedHeight));
   } catch {
     // ignore storage errors
   }

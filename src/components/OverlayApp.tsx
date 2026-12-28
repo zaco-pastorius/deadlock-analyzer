@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -54,8 +54,10 @@ import {
   listenOverlayScanHud,
   listenOverlaySnapshotUpdated,
   listenOverlayStateChanged,
+  loadOverlayLineupFold,
   loadOverlaySizePreference,
   resetOverlayPosition,
+  saveOverlayLineupFold,
   saveOverlaySizePreference,
   setOverlayClickThrough,
   setOverlayShortcuts,
@@ -423,6 +425,11 @@ export default function OverlayApp() {
   const [heroViewMode, setHeroViewMode] = useState<'icon' | 'name'>('icon');
   const [searchQuery, setSearchQuery] = useState('');
   const [gridCollapsed, setGridCollapsed] = useState(() => Boolean(initialLockedRoster));
+
+  // Lineup section (your hero, enemies, scan, threat meter) folded into one row of icons
+  const [lineupFolded, setLineupFolded] = useState(() => loadOverlayLineupFold() !== null);
+  const lineupRef = useRef<HTMLDivElement>(null);
+  const openLineupHeightRef = useRef<number | null>(null);
 
   useEffect(() => {
     savePersistedLockedRoster(lockedRoster);
@@ -1402,6 +1409,8 @@ export default function OverlayApp() {
     (preset: OverlaySizePreset) => {
       const target = OVERLAY_SIZE_PRESETS[preset];
       saveOverlaySizePreference(target.width, target.height);
+      // The preset is now the folded size, so opening the lineup must not add height on top
+      if (loadOverlayLineupFold() !== null) saveOverlayLineupFold(0);
       if (isDesktop) {
         void setOverlayWindowSize(target.width, target.height);
       } else {
@@ -1455,6 +1464,46 @@ export default function OverlayApp() {
     },
     [isDesktop, overlayState.clickThrough, previewSize.height, previewSize.width]
   );
+
+  const resizeOverlayHeight = useCallback(
+    (nextHeight: number) => {
+      if (isDesktop) {
+        void setOverlayWindowSize(window.innerWidth, nextHeight);
+        return;
+      }
+      setPreviewSize((prev) => {
+        const next = clampOverlaySize(prev.width, nextHeight);
+        saveOverlaySizePreference(next.width, next.height);
+        return next;
+      });
+    },
+    [isDesktop]
+  );
+
+  const handleFoldLineup = useCallback(() => {
+    openLineupHeightRef.current = lineupRef.current?.offsetHeight ?? null;
+    setLineupFolded(true);
+  }, []);
+
+  const handleOpenLineup = useCallback(() => {
+    const height = isDesktop ? window.innerHeight : previewSize.height;
+    const removed = loadOverlayLineupFold() ?? 0;
+    saveOverlayLineupFold(null);
+    setLineupFolded(false);
+    if (removed > 0) resizeOverlayHeight(height + removed);
+  }, [isDesktop, previewSize.height, resizeOverlayHeight]);
+
+  // Give the space freed by folding back to the game instead of stretching the item list
+  useLayoutEffect(() => {
+    const openHeight = openLineupHeightRef.current;
+    if (!lineupFolded || openHeight === null || !lineupRef.current) return;
+    openLineupHeightRef.current = null;
+    const height = isDesktop ? window.innerHeight : previewSize.height;
+    const freed = Math.max(0, openHeight - lineupRef.current.offsetHeight);
+    const nextHeight = clampOverlaySize(0, height - freed).height;
+    saveOverlayLineupFold(Math.max(0, height - nextHeight));
+    if (nextHeight < height) resizeOverlayHeight(nextHeight);
+  }, [isDesktop, lineupFolded, previewSize.height, resizeOverlayHeight]);
 
   const handleOpacityChange = useCallback((nextVal: number) => {
     setOpacity(nextVal);
@@ -1751,6 +1800,29 @@ export default function OverlayApp() {
     .map((id) => heroById.get(id))
     .filter((h): h is OverlayHeroOption => Boolean(h))
     .map((h) => (isEn ? h.en : h.ja));
+
+  const scanStatusBanner = scanStatus && (
+    <div
+      className={`rounded-md border px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 ${
+        scanStatus.kind === 'ok'
+          ? 'border-dl-vitality/45 bg-dl-vitality/10 text-dl-vitality'
+          : scanStatus.kind === 'warn'
+            ? 'border-dl-amber/50 bg-dl-amber/10 text-dl-amberLight'
+            : scanStatus.kind === 'err'
+              ? 'border-dl-danger/50 bg-dl-danger/10 text-dl-danger'
+              : 'border-dl-spirit/45 bg-dl-spirit/10 text-dl-spirit'
+      }`}
+    >
+      <span className="truncate">{scanStatus.text}</span>
+      <button
+        type="button"
+        onClick={() => setScanStatus(null)}
+        className="opacity-70 hover:opacity-100 shrink-0 cursor-pointer"
+      >
+        <X className="w-3 h-3" />
+      </button>
+    </div>
+  );
 
   return (
     <div
@@ -2147,6 +2219,100 @@ export default function OverlayApp() {
         {/* Body */}
         {activeTab === 'counter' ? (
           <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
+            {/* Lineup: your hero, enemies, scan, and threat meter. Folds into one row of icons. */}
+            <div ref={lineupRef} className="flex flex-col gap-2 shrink-0">
+              {lineupFolded ? (
+                <>
+                  <div className="flex items-center gap-1.5 rounded-lg border border-dl-border bg-dl-panel px-2 py-1">
+                    {activeSelfHero && (
+                      <>
+                        <HeroAvatar
+                          heroId={activeSelfHero.id}
+                          nameEn={activeSelfHero.en}
+                          imageUrl={activeSelfHero.imageUrl}
+                          sizeClass="w-6 h-6"
+                          textClass="text-[9px]"
+                        />
+                        <span className="text-[9.5px] text-slate-500 shrink-0">vs</span>
+                      </>
+                    )}
+                    <div className="flex items-center gap-1 flex-1 min-w-0">
+                      {selectedEnemyIds.map((eid) => {
+                        const h = heroById.get(eid);
+                        if (!h) return null;
+                        const isFocused = focusedEnemyIds.includes(eid);
+                        const label = isEn ? h.en : h.ja;
+                        const ringCls = isFocused
+                          ? 'ring-2 ring-dl-amber'
+                          : enemyBuildSignals[eid]?.isFed
+                            ? 'ring-2 ring-dl-danger'
+                            : laneEnemyIdSet.has(eid)
+                              ? 'ring-1 ring-sky-400'
+                              : '';
+                        return (
+                          <button
+                            key={eid}
+                            type="button"
+                            onClick={() => handleToggleFocusEnemy(eid)}
+                            title={
+                              isFocused
+                                ? tx(`${label} の重点絞り込みを解除`, `Remove ${label} from focus`)
+                                : tx(`${label} を重点対策に絞り込む`, `Focus counters on ${label}`)
+                            }
+                            className={`rounded-md cursor-pointer transition shrink-0 ${ringCls} ${
+                              focusedEnemyIds.length > 0 && !isFocused
+                                ? 'opacity-55 hover:opacity-90'
+                                : ''
+                            }`}
+                          >
+                            <HeroAvatar
+                              heroId={h.id}
+                              nameEn={h.en}
+                              imageUrl={h.imageUrl}
+                              sizeClass="w-6 h-6"
+                              textClass="text-[9px]"
+                            />
+                          </button>
+                        );
+                      })}
+                      {unknownEnemyCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGridCollapsed(false);
+                            handleOpenLineup();
+                          }}
+                          title={tx(
+                            '判別できなかった敵です。押すと一覧から選べます',
+                            'Unidentified enemy. Click to pick from the list'
+                          )}
+                          className="h-6 px-1 rounded-md border border-dashed border-dl-amber/60 bg-dl-amber/10 text-[10px] font-bold text-dl-amberLight cursor-pointer shrink-0"
+                        >
+                          ?{unknownEnemyCount > 1 ? `×${unknownEnemyCount}` : ''}
+                        </button>
+                      )}
+                      {selectedEnemyIds.length === 0 && unknownEnemyCount === 0 && (
+                        <span className="text-[10.5px] text-slate-400 truncate">
+                          {tx('敵はまだ未設定です', 'No enemies set yet')}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenLineup}
+                      title={tx('構成をひらく', 'Open lineup')}
+                      aria-label={tx('構成をひらく', 'Open lineup')}
+                      aria-expanded={false}
+                      className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+                    >
+                      <ChevronDown className="w-3 h-3" />
+                      <span className="hidden min-[350px]:inline">{tx('構成', 'Lineup')}</span>
+                    </button>
+                  </div>
+                  {(scanStatus?.kind === 'warn' || scanStatus?.kind === 'err') && scanStatusBanner}
+                </>
+              ) : (
+                <>
             {/* Self Hero Filter Row */}
             <div className="flex items-center gap-2 rounded-lg border border-dl-border bg-dl-panel px-2 py-1.5 shrink-0">
               {activeSelfHero ? (
@@ -2207,6 +2373,16 @@ export default function OverlayApp() {
                   {counterResult.selfRoleLabel}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={handleFoldLineup}
+                title={tx('構成をしまって小さくする', 'Fold the lineup and shrink the overlay')}
+                aria-expanded
+                className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <ChevronUp className="w-3 h-3" />
+                <span>{tx('しまう', 'Fold')}</span>
+              </button>
             </div>
 
             {/* Mode / Scan / View Switch / Clear */}
@@ -2349,28 +2525,7 @@ export default function OverlayApp() {
             </div>
 
             {/* Inline Scan Status Banner */}
-            {scanStatus && (
-              <div
-                className={`rounded-md border px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 ${
-                  scanStatus.kind === 'ok'
-                    ? 'border-dl-vitality/45 bg-dl-vitality/10 text-dl-vitality'
-                    : scanStatus.kind === 'warn'
-                      ? 'border-dl-amber/50 bg-dl-amber/10 text-dl-amberLight'
-                      : scanStatus.kind === 'err'
-                        ? 'border-dl-danger/50 bg-dl-danger/10 text-dl-danger'
-                        : 'border-dl-spirit/45 bg-dl-spirit/10 text-dl-spirit'
-                }`}
-              >
-                <span className="truncate">{scanStatus.text}</span>
-                <button
-                  type="button"
-                  onClick={() => setScanStatus(null)}
-                  className="opacity-70 hover:opacity-100 shrink-0 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            )}
+            {scanStatusBanner}
 
             {/* Locked Roster & Lane-Color Swap Strip */}
             {lockedRoster && (
@@ -2713,6 +2868,10 @@ export default function OverlayApp() {
               </div>
             </div>
 
+                </>
+              )}
+            </div>
+
             {/* Counter Recommendations */}
             <div className="flex-1 min-h-0 flex flex-col border-t border-dl-border pt-1.5 overflow-hidden">
               <div className="flex items-center justify-between gap-2 mb-1 shrink-0">
@@ -2788,8 +2947,8 @@ export default function OverlayApp() {
                 {selectedEnemyIds.length === 0 ? (
                   <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 leading-relaxed">
                     {tx(
-                      '上のグリッドから敵ヒーローを選ぶと、序盤・中盤・終盤ごとの優先カウンターアイテムが表示されます。',
-                      'Pick enemy heroes above to see prioritized Early, Mid, and Late game counter items.'
+                      '敵ヒーローを選ぶと、序盤・中盤・終盤ごとの優先カウンターアイテムが表示されます。',
+                      'Pick enemy heroes to see prioritized Early, Mid, and Late game counter items.'
                     )}
                   </div>
                 ) : counterResult.stages.length === 0 ? (
