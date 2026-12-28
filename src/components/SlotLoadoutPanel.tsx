@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Crown,
   Gift,
@@ -111,6 +113,9 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
   const [inspectedBrokerItem, setInspectedBrokerItem] = useState<BuildItem | null>(null);
   const [dragFromIdx, setDragFromIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [showObjectives, setShowObjectives] = useState(false);
+  // On the overview tab the objective controls stay folded until asked for
+  const detailsVisible = !compact || showObjectives;
   const [showObjEditor, setShowObjEditor] = useState(false);
 
   useEffect(() => {
@@ -368,16 +373,30 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                 </span>
               )}
             </h4>
-            <p className="text-[10px] text-slate-400">
-              {tx(
-                '敵Walker破壊でFlex枠が解放。アイテムをタップで正式名・簡易効果を表示（ドラッグまたは詳細から移動可能）。',
-                'Enemy Walker kills unlock Flex slots. Tap an item for full name & quick summary (drag or use Move to swap slots).'
-              )}
-            </p>
+            {detailsVisible && (
+              <p className="text-[10px] text-slate-400">
+                {tx(
+                  '敵Walker破壊でFlex枠が解放。アイテムをタップで正式名・簡易効果を表示（ドラッグまたは詳細から移動可能）。',
+                  'Enemy Walker kills unlock Flex slots. Tap an item for full name & quick summary (drag or use Move to swap slots).'
+                )}
+              </p>
+            )}
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {compact && (
+            <button
+              id="btn-toggle-loadout-objectives"
+              type="button"
+              aria-expanded={showObjectives}
+              onClick={() => setShowObjectives((v) => !v)}
+              className="px-2 py-0.5 rounded border border-dl-border text-[11px] text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>{tx('オブジェクト・編集', 'Objectives & Edit')}</span>
+              {showObjectives ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          )}
           <span className="px-2 py-0.5 rounded bg-dl-panel border border-dl-amber/40 text-[11px] font-mono font-bold text-dl-amber tabular-nums">
             {loadout.activeCount} / {totalCapacity} {tx('枠', 'slots')}
           </span>
@@ -396,7 +415,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
       </div>
 
       {/* Enemy Walker Count Selector (0-3) + Objective Stats Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-dl-panel/75 border border-dl-border/70 rounded-lg p-2.5">
+      <div className={`${detailsVisible ? 'flex' : 'hidden'} flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-dl-panel/75 border border-dl-border/70 rounded-lg p-2.5`}>
         <div className="space-y-1">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-300">
             <Unlock className="w-3 h-3 text-dl-amber" />
@@ -469,7 +488,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
       </div>
 
       {/* Collapsible Objective Detail Editor (Walker timestamps + Guardian/MidBoss/Patron) */}
-      {showObjEditor && canEdit && (
+      {detailsVisible && showObjEditor && canEdit && (
         <div
           id="obj-detail-editor"
           className="rounded-lg bg-dl-panel border border-dl-spirit/35 p-3 space-y-2.5 text-[11px]"
