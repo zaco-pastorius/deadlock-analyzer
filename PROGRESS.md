@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### 1試合の診断の上部を整理する
+- 担当: Claude（スレッド「ごちゃつきをタブで整理する」）
+- 状態: 実装中（表示内容は減らさず、ボタン・数字・タブの枠をまとめる）
+- 触るファイル: `src/components/DiagnosisPanel.tsx`、`src/components/SlotLoadoutPanel.tsx`
+- ブランチ: `claude/project-thread-4vhgqo`
+- 次の一手: PR の確認用サイトで ZACO さんが見る
+- 更新: 2026-12-28 11:48 JST
+
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
