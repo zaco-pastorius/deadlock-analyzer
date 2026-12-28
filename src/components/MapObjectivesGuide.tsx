@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { ChevronDown, Scale, Sparkles, X } from 'lucide-react';
 import {
   BRIDGE_BUFFS,
+  BRIDGE_BUFF_DECISION,
   BRIDGE_BUFF_RULES,
   BRIDGE_BUFF_TIPS,
   BRIDGE_BUFF_VALUE,
   BUFF_TIME_OPTIONS,
+  MID_BOSS_DECISION,
   MID_BOSS_DONTS,
   MID_BOSS_FACTS,
   MID_BOSS_STEPS,
@@ -22,10 +24,12 @@ import {
   getPermanentBuffTier,
   getWaveSouls,
   type BridgeBuffKey,
+  type GoOrSkip,
   type LocalizedText,
   type ObjectiveValueChain,
 } from '../data/objectiveDetailData';
 import { ObjectiveIcon } from './DeadlockIcons';
+import { LeaveLaneGuide } from './LeaveLaneGuide';
 import { useI18n } from '../i18n';
 
 const BUFF_TONE: Record<BridgeBuffKey, { text: string; icon: string }> = {
@@ -60,6 +64,23 @@ const ValueChain: React.FC<{ value: ObjectiveValueChain }> = ({ value }) => {
       <div className="rounded-lg border border-dl-amber/40 bg-dl-amber/10 px-3 py-2.5">
         <dt className="font-bold text-dl-amber">{tx('つまり', 'What it means')}</dt>
         <dd className="mt-0.5 text-sm leading-relaxed text-white">{t(value.meaning)}</dd>
+      </div>
+    </dl>
+  );
+};
+
+const DecisionNote: React.FC<{ value: GoOrSkip }> = ({ value }) => {
+  const { isEn, tx } = useI18n();
+  const t = (text: LocalizedText) => (isEn ? text.en : text.ja);
+  return (
+    <dl className="text-xs leading-relaxed space-y-2">
+      <div>
+        <dt className="font-bold text-dl-vitality">{tx('行くとき', 'Go when')}</dt>
+        <dd className="text-slate-300">{t(value.goWhen)}</dd>
+      </div>
+      <div>
+        <dt className="font-bold text-dl-danger">{tx('やめるとき', 'Skip it when')}</dt>
+        <dd className="text-slate-300">{t(value.skipWhen)}</dd>
       </div>
     </dl>
   );
@@ -180,6 +201,8 @@ export const MapObjectivesGuide: React.FC = () => {
         </p>
       </div>
 
+      <LeaveLaneGuide minute={minute} timePicker={timePicker} />
+
       <div id="bridge-buffs" className={PANEL}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-dl-border/80">
           <div className="flex items-center gap-2.5">
@@ -192,6 +215,7 @@ export const MapObjectivesGuide: React.FC = () => {
         </div>
 
         <ValueChain value={BRIDGE_BUFF_VALUE} />
+        <DecisionNote value={BRIDGE_BUFF_DECISION} />
 
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
           {BRIDGE_BUFF_RULES.map((rule) => (
@@ -270,6 +294,7 @@ export const MapObjectivesGuide: React.FC = () => {
         </div>
 
         <ValueChain value={MID_BOSS_VALUE} />
+        <DecisionNote value={MID_BOSS_DECISION} />
 
         <dl className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3">
           {MID_BOSS_FACTS.map((fact) => (
@@ -337,16 +362,7 @@ export const MapObjectivesGuide: React.FC = () => {
               </div>
             )}
 
-            <dl className="text-xs leading-relaxed space-y-2">
-              <div>
-                <dt className="font-bold text-dl-vitality">{tx('行くとき', 'Go when')}</dt>
-                <dd className="text-slate-300">{t(objective.goWhen)}</dd>
-              </div>
-              <div>
-                <dt className="font-bold text-dl-danger">{tx('やめるとき', 'Skip it when')}</dt>
-                <dd className="text-slate-300">{t(objective.skipWhen)}</dd>
-              </div>
-            </dl>
+            <DecisionNote value={objective} />
 
             <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed list-disc pl-4 marker:text-dl-amber">
               {objective.points.map((point) => (

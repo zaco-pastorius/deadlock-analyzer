@@ -18,6 +18,12 @@ export interface ObjectiveValueChain {
   meaning: LocalizedText;
 }
 
+/** レーンを離れて行くとき・やめるときの目安 */
+export interface GoOrSkip {
+  goWhen: LocalizedText;
+  skipWhen: LocalizedText;
+}
+
 export type BridgeBuffKey = 'gun' | 'casting' | 'movement' | 'survival';
 
 export interface BridgeBuffEffect {
@@ -137,6 +143,17 @@ export const BRIDGE_BUFF_VALUE: ObjectiveValueChain = {
   meaning: {
     ja: '800ソウルのアイテム1〜2個分を、タダで2分40秒借りられる。その間に戦う、タワーを削る、ガンクするのどれかをしないと、取った意味がない。',
     en: 'You borrow one or two 800-soul items for free for 2:40. It only pays off if you fight, hit a tower or gank during that window.',
+  },
+};
+
+export const BRIDGE_BUFF_DECISION: GoOrSkip = {
+  goWhen: {
+    ja: '出る前にウェーブを押し終えていて、直後に戦うかタワーを攻める予定があるとき。サイドレーンからは近いので、離れる時間が短く、リスクは小さい。',
+    en: 'Your wave is already pushed and you plan to fight or hit a tower right after. It is close to the side lanes, so the trip is short and low risk.',
+  },
+  skipWhen: {
+    ja: 'ウェーブが自分のタワー側に来ているとき、または橋で敵2人を1人で相手にすることになるとき。',
+    en: 'The wave is on your side of the lane, or you would face two enemies alone at the bridge.',
   },
 };
 
@@ -283,6 +300,17 @@ export const MID_BOSS_VALUE: ObjectiveValueChain = {
   },
 };
 
+export const MID_BOSS_DECISION: GoOrSkip = {
+  goWhen: {
+    ja: '敵を2人以上倒した直後。敵は人数が足りず、レーンを攻めるのもボスを止めるのも難しいので、全員がレーンを離れても失うものが少ない。',
+    en: 'Right after killing two or more enemies. They are too short-handed to push lanes or stop you, so the whole team can leave with little to lose.',
+  },
+  skipWhen: {
+    ja: '敵が全員生きているとき、またはWalkerや本陣の近くまで敵のウェーブが来ているとき。ボスを殴っている間に折られるか、クリスタルを横取りされる。',
+    en: 'All enemies are alive, or their waves are near your Walker or base. You would lose structures while hitting the boss, or have the crystals stolen.',
+  },
+};
+
 export const MID_BOSS_DONTS: LocalizedText[] = [
   {
     ja: '敵が5〜6人生きていて、位置も分からないまま始める',
@@ -298,13 +326,11 @@ export const MID_BOSS_DONTS: LocalizedText[] = [
   },
 ];
 
-export interface SideObjectiveSpec {
+export interface SideObjectiveSpec extends GoOrSkip {
   id: 'unstable-rift' | 'soul-urn';
   name: LocalizedText;
   timing: LocalizedText;
   value: ObjectiveValueChain;
-  goWhen: LocalizedText;
-  skipWhen: LocalizedText;
   points: LocalizedText[];
 }
 

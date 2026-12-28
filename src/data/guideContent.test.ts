@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BUILTIN_HEROES } from './heroes';
+import * as leave from './leaveLaneData';
 import { getMacroGuideData } from './macroGuideData';
 import * as micro from './microGuideData';
 import * as detail from './objectiveDetailData';
@@ -18,7 +19,7 @@ function collectEnglish(value: unknown, out: string[] = []): string[] {
 }
 
 test('guide English text contains no Japanese characters', () => {
-  const english = [...collectEnglish({ ...detail }), ...collectEnglish({ ...micro })];
+  const english = [...collectEnglish({ ...detail }), ...collectEnglish({ ...micro }), ...collectEnglish({ ...leave })];
   assert.ok(english.length > 100);
   for (const text of english) assert.doesNotMatch(text, JAPANESE, text);
   assert.doesNotMatch(JSON.stringify(getMacroGuideData('en')), JAPANESE);
@@ -84,4 +85,26 @@ test('text claims about giving up waves hold at every selectable time', () => {
 
 test('permanent buff tier follows the 10:00 and 30:00 steps', () => {
   assert.deepEqual([0, 9, 10, 29, 30].map(detail.getPermanentBuffTier), [0, 0, 1, 1, 2]);
+});
+
+test('leaving lane compares the reward with missed waves and lost towers', () => {
+  const urn = detail.OBJECTIVE_WORTH.find((o) => o.id === 'soul-urn')!;
+  const rift = detail.OBJECTIVE_WORTH.find((o) => o.id === 'unstable-rift')!;
+  const base = { objective: urn, minute: 10, missedWaves: 2, partnerStays: true, towerLost: 'none' } as const;
+
+  // 2人レーン: 自分は54%ずつ、チームは8%ずつ失う
+  assert.deepEqual(leave.getLeaveLaneResult(base), { you: 432, team: 873 });
+  assert.deepEqual(leave.getLeaveLaneResult({ ...base, partnerStays: false }), { you: -10, team: -10 });
+  assert.equal(leave.getLeaveLaneResult({ ...base, minute: 5 }), null);
+
+  const lostTower = leave.getLeaveLaneResult({ ...base, missedWaves: 0, towerLost: 'guardian' })!;
+  assert.equal(lostTower.team, -425);
+  assert.match(leave.getLeaveLaneVerdict(lostTower).en, /Stay/);
+
+  const riftResult = leave.getLeaveLaneResult({ ...base, objective: rift })!;
+  assert.ok(riftResult.you < 0 && riftResult.team > 0);
+  assert.match(leave.getLeaveLaneVerdict(riftResult).en, /bad for you/);
+  for (const result of [lostTower, riftResult, { you: 1, team: 1 }]) {
+    assert.doesNotMatch(leave.getLeaveLaneVerdict(result).en, JAPANESE);
+  }
 });
