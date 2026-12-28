@@ -24,6 +24,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-28 09:03 JST Claude: 上部ヘッダーのナビと言語切替の重なりを修正（PR #2）
 - 2026-12-28 07:46 JST Claude: 「次の試合の目標チェック」を追加（PR #1）。PRごとの確認用サイトが作られるよう `wrangler.jsonc` も設定
 - 2026-12-27 22:21 JST Antigravity: `AGENTS.md` / `CLAUDE.md` / `PROGRESS.md` の読み込みと `origin main` 同期を確認（現在待機中・触るファイルなし）
 - 2026-12-27 Claude: 進行状況ボード `PROGRESS.md` と Antigravity 用の入口 `AGENTS.md` を追加
