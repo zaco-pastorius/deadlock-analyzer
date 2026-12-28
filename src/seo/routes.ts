@@ -109,7 +109,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     ja: {
       title: 'Deadlock マクロ・4800スパイク＆時間軸ガイド | Deadlock Match Analyzer',
       description:
-        'Deadlockの4800ソウル投資スパイク、Walker破壊とFlexスロット解放、ソウル壺（Urn）・Midボス（Rejuvenator）のタイミングを時間軸で解説する実践マクロガイド。',
+        'Deadlockの4800ソウル投資スパイク、Walker破壊とFlexスロット解放、橋バフ4種の効果、Midボス・リフト・ソウル壺の攻略に加え、ラストヒットやパリィなどのミクロも解説する実践ガイド。',
       ogTitle: 'Deadlock マクロ・4800スパイク＆時間軸ガイド',
       ogDescription:
         '4800投資スパイク・Walker破壊・ソウル壺・MidボスなどDeadlockの勝敗を分ける時間軸マクロを徹底解説。',
@@ -120,7 +120,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     en: {
       title: 'Deadlock Macro, 4.8k Spike & Objective Timeline Guide | Deadlock Match Analyzer',
       description:
-        'Practical Deadlock macro guide covering the 4,800 soul investment power spike, Walker & Flex slot timings, Soul Urn windows, and Mid Boss (Rejuvenator) setups.',
+        'Practical Deadlock guide covering the 4,800 soul spike, Walker & Flex slots, all four bridge buffs, Mid Boss, Unstable Rift and Soul Urn, plus micro basics like last hits and parries.',
       ogTitle: 'Deadlock Macro, 4.8k Spike & Objective Timeline Guide',
       ogDescription:
         'Master Deadlock match timings: 4.8k investment spikes, Walker Flex unlocks, Soul Urn, and Mid Boss Rejuvenator.',
