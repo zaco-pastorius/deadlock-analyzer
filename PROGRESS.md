@@ -22,14 +22,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### マクロガイドの充実とミクロガイドの追加
-- 担当: Claude（スレッド「マクロ・ミクロガイドを充実させる」）
-- 状態: 確認待ち（PR #4。ZACO さんの指摘を受けて、各オブジェクトの「なぜ強いのか」とウェーブとの損得比較、レーンを離れる判断の手順を追加。橋バフ・ミッドボス・裂け目の解説、古くなった数値の修正、ミクロガイドの新設）
-- 触るファイル: `src/data/macroGuideData.ts`、`src/data/objectiveDetailData.ts`（新規）、`src/data/microGuideData.ts`（新規）、`src/components/MacroTimelineGuideView.tsx`、`src/components/MapObjectivesGuide.tsx`（新規）、`src/components/LeaveLaneGuide.tsx`（新規）、`src/data/leaveLaneData.ts`（新規）、`src/components/MicroGuideSection.tsx`（新規）、`src/components/DeadlockIcons.tsx`、`src/seo/routes.ts`、`src/data/guideContent.test.ts`（新規）、`CLAUDE.md`
-- ブランチ: `claude/project-thread-3a3326`
-- 次の一手: ZACO さんが PR #4 を確認し、よければ `main` へ取り込む
-- 更新: 2026-12-28 23:14 JST
-
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
@@ -40,6 +32,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-29 03:19 JST Claude: マクロガイドに橋バフ・ミッドボス・壺・裂け目の価値、レーンを離れる判断と損得計算を追加し、ミクロガイドを新設（PR #4）
 - 2026-12-28 18:49 JST Claude: 1試合の診断を「まとめ・自分の動き・チーム・ビルド・敵対策」の5タブに整理し、振り返りメモ・プロンプト表示・生データの欄を外した（PR #3）
 - 2026-12-28 09:43 JST Claude: おすすめカウンターを全44ヒーローの組み合わせで見直し、実戦データ（`src/data/counterItemStats.ts`）で並べる方式に変更。アイテム説明の数値と脅威タグも修正
 - 2026-12-28 09:42 JST Claude: マクロ解説の復活時間を11月29日のゲーム更新に合わせて修正（中型キャンプ4:40、大型5:20、木箱・黄金像2:45）
