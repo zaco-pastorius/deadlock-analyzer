@@ -1,3 +1,8 @@
+import {
+  COUNTER_ITEM_COLUMNS,
+  COUNTER_ITEM_LIFT_BY_ENEMY,
+  COUNTER_ITEM_PICK_BY_HERO,
+} from '../data/counterItemStats';
 import { BUILTIN_HEROES } from '../data/heroes';
 import { getHeroRoleProfile } from '../data/heroProfiles';
 import type {
@@ -110,25 +115,25 @@ export const HERO_THREAT_TAGS_BY_ID: Record<number, HeroThreatTag[]> = {
   3: ['weapon', 'air_channel'], // Vindicta (flight sniper)
   4: ['heal', 'spirit'], // Lady Geist (life drain/spirit burst)
   6: ['heal', 'cc', 'weapon', 'melee', 'tank'], // Abrams (sustain bruiser/charge CC/melee)
-  7: ['weapon', 'cc'], // Wraith (gun carry/telekinesis ult)
+  7: ['weapon', 'cc', 'dive'], // Wraith (gun carry/teleport/telekinesis ult)
   8: ['heal', 'weapon', 'spirit', 'tank'], // McGinnis (heal aura/turrets/gun/tanky)
   10: ['cc', 'spirit', 'weapon'], // Paradox (swap CC/burst)
   11: ['cc', 'heal', 'spirit', 'tank', 'air_channel'], // Dynamo (Black Hole/heal/tank)
   12: ['heal', 'cc', 'spirit', 'tank'], // Kelvin (dome heal/slow/beam/tank)
-  13: ['weapon', 'cc', 'dive', 'air_channel'], // Haze (sleep/bullet dance/stealth dive)
+  13: ['weapon', 'cc', 'dive'], // Haze (sleep/bullet dance/stealth dive)
   14: ['cc', 'weapon', 'dive'], // Holliday (lasso/jump pad/crackshot)
   15: ['cc', 'spirit', 'air_channel'], // Bebop (hook/bomb/hyper beam)
   16: ['heal', 'spirit', 'melee', 'dive'], // Calico (melee dive assassin/sustain)
-  17: ['spirit', 'weapon', 'air_channel'], // Grey Talon (flight/owl/spirit burst)
-  18: ['heal', 'cc', 'melee', 'tank', 'dive'], // Mo & Krill (scorn heal/combo lockdown/tank)
-  19: ['heal', 'weapon', 'melee', 'tank', 'dive'], // Shiv (bloodletting/rage melee dive)
-  20: ['heal', 'cc', 'air_channel'], // Ivy (stone form/air drop/tether heal)
+  17: ['spirit', 'air_channel'], // Grey Talon (flight/owl/spirit burst)
+  18: ['heal', 'cc', 'tank', 'dive'], // Mo & Krill (scorn heal/combo lockdown/tank)
+  19: ['heal', 'weapon', 'spirit', 'tank', 'dive'], // Shiv (knife bleed/bloodletting/rage dive)
+  20: ['heal', 'cc', 'weapon', 'air_channel'], // Ivy (gun/stone form/air drop/tether heal)
   25: ['weapon', 'cc', 'tank', 'dive'], // Warden (binding word/gun frontline)
   27: ['heal', 'spirit', 'melee', 'dive'], // Yamato (slash burst/immortal ult)
   31: ['cc', 'spirit', 'dive', 'air_channel'], // Lash (aerial slam/ult throw)
   35: ['heal', 'cc', 'spirit', 'melee', 'tank'], // Viscous (cube heal/ball CC/punch)
   50: ['spirit', 'dive'], // Pocket (affliction burst/cloak dive)
-  52: ['weapon', 'cc'], // Mirage (tornado/djinn mark)
+  52: ['weapon', 'spirit', 'cc'], // Mirage (tornado/djinn mark burst)
   58: ['weapon', 'dive', 'cc'], // Vyper (high-ROF slide dive / petrifying bola)
   60: ['spirit', 'cc'], // Sinclair (rabbit hex / bolt spirit)
   63: ['spirit', 'dive', 'cc'], // Mina (burst dive / Nox Nostra silence)
@@ -139,15 +144,15 @@ export const HERO_THREAT_TAGS_BY_ID: Record<number, HeroThreatTag[]> = {
   69: ['cc', 'spirit'], // The Doorman (luggage cart / hotel guest)
   72: ['weapon', 'melee', 'tank', 'dive', 'cc'], // Billy (melee brawler / knockups / chain gang)
   76: ['spirit', 'weapon', 'cc'], // Graves (pusher / grasping hands immobilize)
-  77: ['weapon', 'melee', 'dive', 'cc'], // Apollo (riposte / Itani Lo Sahn freeze & anti-heal)
-  78: ['spirit', 'weapon', 'cc', 'air_channel'], // Deadman Danny (jetpack / grab slam)
+  77: ['spirit', 'dive', 'cc'], // Apollo (riposte / Itani Lo Sahn freeze & anti-heal)
+  78: ['spirit', 'cc', 'air_channel'], // Deadman Danny (jetpack / grab slam)
   79: ['heal', 'cc', 'spirit'], // Rem (support heal / naptime sleep)
-  80: ['weapon', 'heal', 'melee', 'dive', 'cc'], // Silver (werewolf carry / tail whack disarm / entangling bola)
+  80: ['weapon', 'heal', 'dive', 'cc'], // Silver (werewolf carry / tail whack disarm / entangling bola)
   81: ['spirit', 'heal', 'cc'], // Celeste (dazzling trick silence / sky beam)
   84: ['weapon', 'spirit', 'tank', 'cc'], // Rat King (banner slow immunity / knockup / swarm)
   85: ['spirit', 'cc'], // Solomon (zone spirit / delayed queen stun / rook immobilize)
   86: ['spirit', 'cc'], // Violet (still life stun / abstract landscape silence)
-  87: ['heal', 'spirit', 'cc'], // Nurse Harrow (dedicated healer / fear ult)
+  87: ['heal', 'spirit', 'cc', 'air_channel'], // Nurse Harrow (dedicated healer / channeled fear ult)
   88: ['spirit', 'cc', 'melee'], // Baba (brew silence / feed the birds curse / knockup melee)
 };
 
@@ -239,8 +244,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { frontline_bruiser: 28, spirit_burst: 28, support_initiator: 28, assassin_pick: 22, gun_carry: 14, objective_pusher: 14 },
     typeJa: '回復阻害',
     typeEn: 'Anti-Heal',
-    reasonJa: '1,600ソウルからスキル命中で回復-40%＋キル時回復',
-    reasonEn: 'Affordable 1,600 anti-heal (-40%) on spirit damage + heal on kill',
+    reasonJa: '1,600ソウルからスキル命中で回復-35%＋キル時回復',
+    reasonEn: 'Affordable 1,600 anti-heal (-35%) on spirit damage + heal on kill',
     isFirstBuy: true,
   },
   {
@@ -253,8 +258,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { gun_carry: 34, objective_pusher: 30, assassin_pick: 28, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
     typeJa: '回復阻害・対タンク',
     typeEn: 'Anti-Heal / Tank',
-    reasonJa: '通常射撃で割合HP出血と回復阻害-55%を継続付与',
-    reasonEn: 'Applies % HP bleed and -55% healing reduction on gun hits',
+    reasonJa: '通常射撃で割合HP出血と回復阻害-40%を継続付与',
+    reasonEn: 'Applies % HP bleed and -40% healing reduction on gun hits',
     isFirstBuy: true,
   },
   {
@@ -267,8 +272,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { spirit_burst: 30, support_initiator: 26, assassin_pick: 22, frontline_bruiser: 22, objective_pusher: 12, gun_carry: 8 },
     typeJa: '回復阻害・割合削り',
     typeEn: 'Anti-Heal / %HP',
-    reasonJa: '対象に回復阻害-55%と最大HP割合ダメを付与',
-    reasonEn: 'Inflicts -55% anti-heal plus % max HP damage over time',
+    reasonJa: '対象に回復阻害-55%と現在HP割合の継続ダメージを付与',
+    reasonEn: 'Inflicts -55% anti-heal plus % current HP damage over time',
   },
   {
     itemId: 2037039379,
@@ -302,12 +307,12 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     enName: 'Spirit Burn',
     cost: 6400,
     category: 'spirit',
-    tags: ['heal', 'spirit'],
+    tags: ['heal'],
     roleWeights: { spirit_burst: 26, support_initiator: 18, frontline_bruiser: 14, assassin_pick: 14, objective_pusher: 10, gun_carry: 4 },
     typeJa: '範囲回復阻害',
     typeEn: 'AoE Anti-Heal',
-    reasonJa: 'スキル火力と同時に範囲回復阻害-70%を発動',
-    reasonEn: 'Triggers AoE -70% anti-heal alongside burst spirit damage',
+    reasonJa: '短時間に大きなスキルダメージを与えると回復阻害-70%の炎上を付与',
+    reasonEn: 'Heavy spirit burst ignites the target with a -70% healing burn',
   },
 
   // ===== Weapon defense =====
@@ -320,8 +325,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { support_initiator: 26, spirit_burst: 24, frontline_bruiser: 18, assassin_pick: 16, objective_pusher: 14, gun_carry: 12 },
     typeJa: '連射低下(序盤)',
     typeEn: 'Early Fire Rate Slow',
-    reasonJa: '800枠アクティブで敵の連射速度と弾耐性を大幅低下',
-    reasonEn: '800-soul active slashes enemy fire rate and bullet resist in lane',
+    reasonJa: '800枠アクティブで敵の連射速度を-32%し、弾耐性も下げる',
+    reasonEn: '800-soul active cuts enemy fire rate by 32% and lowers bullet resist',
   },
   {
     jaName: 'バトルベスト',
@@ -330,10 +335,10 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     category: 'vitality',
     tags: ['weapon'],
     roleWeights: { gun_carry: 28, objective_pusher: 26, frontline_bruiser: 28, assassin_pick: 22, support_initiator: 14, spirit_burst: 12 },
-    typeJa: '弾耐性＋連射',
-    typeEn: 'Bullet Resist + ROF',
-    reasonJa: '1,600枠で弾耐性・発射速度・HPを同時に補強する序中盤定番',
-    reasonEn: '1,600 staple granting bullet resist, fire rate, and health for trades',
+    typeJa: '弾耐性＋武器火力',
+    typeEn: 'Bullet Resist + Damage',
+    reasonJa: '1,600枠で弾耐性を確保し、HP65%以上なら武器火力と連射も伸びる',
+    reasonEn: '1,600 staple with bullet resist, plus weapon damage and fire rate above 65% HP',
   },
   {
     jaName: 'ウェポンシールド',
@@ -359,8 +364,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { spirit_burst: 26, support_initiator: 26, frontline_bruiser: 18, objective_pusher: 14, assassin_pick: 14, gun_carry: 8 },
     typeJa: '連射低下',
     typeEn: 'Fire Rate Slow',
-    reasonJa: 'スキル命中で敵の連射速度-30%を付与',
-    reasonEn: 'Spirit hits slow enemy fire rate by 30%',
+    reasonJa: 'スキル命中で敵の連射速度-28%を付与',
+    reasonEn: 'Spirit hits slow enemy fire rate by 28%',
   },
   {
     itemId: 3361075077,
@@ -433,12 +438,12 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     enName: 'Juggernaut',
     cost: 6400,
     category: 'vitality',
-    tags: ['weapon'],
+    tags: ['weapon', 'melee'],
     roleWeights: { frontline_bruiser: 24, objective_pusher: 14, support_initiator: 14, gun_carry: 10, spirit_burst: 8, assassin_pick: 8 },
-    typeJa: '連射低下オーラ',
-    typeEn: 'Anti-ROF Aura',
-    reasonJa: '周囲の敵の連射速度-40%で前線を維持',
-    reasonEn: 'Slows nearby enemies fire rate by 40% while brawling',
+    typeJa: '被弾時の連射低下',
+    typeEn: 'Fire Rate Slow on Hit',
+    reasonJa: '撃ってきた敵の連射速度を-40%し、近接耐性とスロウ耐性も得る',
+    reasonEn: 'Enemies that shoot you lose 40% fire rate; adds melee and slow resist',
   },
 
   // ===== Spirit defense =====
@@ -466,8 +471,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { spirit_burst: 28, support_initiator: 26, frontline_bruiser: 24, assassin_pick: 22, objective_pusher: 20, gun_carry: 18 },
     typeJa: 'スピリット耐性＋CD',
     typeEn: 'Spirit Resist + CDR',
-    reasonJa: '1,600枠でスピリット耐性・HP・CD短縮を同時に確保する定番防具',
-    reasonEn: '1,600 staple adding spirit resist, spirit power, and cooldown reduction',
+    reasonJa: '1,600枠でスピリット耐性を確保し、HP65%以上ならスピリット力とCD短縮も得る',
+    reasonEn: '1,600 staple with spirit resist, plus spirit power and cooldown reduction above 65% HP',
   },
   {
     jaName: 'レストラティブロケット',
@@ -478,8 +483,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { support_initiator: 26, frontline_bruiser: 18, spirit_burst: 16, objective_pusher: 6, gun_carry: 6, assassin_pick: 6 },
     typeJa: 'スキル反応回復',
     typeEn: 'Ability-Stack Heal',
-    reasonJa: '敵のスキル連打でスタックを溜め、瞬間回復とスピリット耐性を確保',
-    reasonEn: 'Charges off nearby enemy ability casts for burst heal + spirit resist',
+    reasonJa: '敵のスキル使用でスタックを溜め、瞬間回復とスタミナ補充に変える',
+    reasonEn: 'Charges off nearby enemy ability casts for burst heal and stamina',
   },
   {
     jaName: 'スピリットサップ',
@@ -665,12 +670,12 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     enName: 'Mystic Slow',
     cost: 1600,
     category: 'spirit',
-    tags: ['dive', 'weapon'],
+    tags: ['dive'],
     roleWeights: { spirit_burst: 24, support_initiator: 24, frontline_bruiser: 16, objective_pusher: 14, assassin_pick: 14, gun_carry: 8 },
     typeJa: 'スキルスロウ',
     typeEn: 'Spirit Slow',
-    reasonJa: 'スキル命中で移動速度と連射速度を同時に低下',
-    reasonEn: 'Spirit damage slows enemy movement and fire rate in early/mid fights',
+    reasonJa: 'スキル命中で移動速度を-24%し、ダイバーの接近と離脱を妨げる',
+    reasonEn: 'Spirit damage slows movement by 24% to hinder divers going in or out',
   },
   {
     jaName: 'ディスペルマジック',
@@ -682,8 +687,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { gun_carry: 28, objective_pusher: 28, support_initiator: 26, frontline_bruiser: 24, assassin_pick: 22, spirit_burst: 22 },
     typeJa: 'デバフ解除',
     typeEn: 'Cleanse',
-    reasonJa: '拘束・スロウ・沈黙・DoTを即時解除して移動速度とHPを回復',
-    reasonEn: 'Cleanses slows, silences, and DoT debuffs instantly with speed boost',
+    reasonJa: 'スロウ・沈黙・継続ダメージなどを解除して回復＋加速（スタン・睡眠中は使用不可）',
+    reasonEn: 'Purges slows, silences, and DoTs with a heal and speed boost (not usable while stunned or slept)',
   },
   {
     itemId: 3270001687,
@@ -734,8 +739,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { frontline_bruiser: 28, spirit_burst: 26, gun_carry: 24, objective_pusher: 20, assassin_pick: 18, support_initiator: 18 },
     typeJa: 'CC完全無効',
     typeEn: 'CC Immune',
-    reasonJa: 'スタン・ノックアップ・沈黙を完全無効化',
-    reasonEn: 'Grants immunity to stuns, silences, and knockups',
+    reasonJa: '先に使えばスタン・沈黙・睡眠・移動不能・武装解除を5.5秒無効化',
+    reasonEn: 'Use it early for 5.5s immunity to stun, silence, sleep, root, and disarm',
   },
   {
     jaName: 'ディバインバリア',
@@ -768,12 +773,12 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     enName: 'Capacitor',
     cost: 6400,
     category: 'weapon',
-    tags: ['dive', 'weapon'],
+    tags: ['dive'],
     roleWeights: { gun_carry: 32, objective_pusher: 28, assassin_pick: 22, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
-    typeJa: 'バフ剥離(武器)',
-    typeEn: 'Purge (Weapon)',
-    reasonJa: '敵の強化バフ・シールド・機動力を即時剥離',
-    reasonEn: 'Strips enemy buffs, shields, and movement speed boosts',
+    typeJa: '機動力封じ(武器)',
+    typeEn: 'Mobility Lock (Weapon)',
+    reasonJa: '強いスロウを与え、スタミナと移動スキルの使用を封じる',
+    reasonEn: 'Heavy slow that blocks stamina use and movement abilities',
   },
   {
     itemId: 1371725689,
@@ -785,8 +790,8 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { frontline_bruiser: 28, assassin_pick: 26, objective_pusher: 14, gun_carry: 10, spirit_burst: 8, support_initiator: 8 },
     typeJa: '追撃＆武装解除',
     typeEn: 'Gap Close Disarm',
-    reasonJa: '高機動や空中の敵へ瞬時に飛び込み武装解除',
-    reasonEn: 'Teleports to mobile or flying targets and disarms them',
+    reasonJa: '高機動や空中の敵へ瞬時に飛び込み、地面に引き下ろして武装解除',
+    reasonEn: 'Teleports to mobile or flying targets, pulls them to the ground, and disarms them',
   },
   {
     itemId: 2617435668,
@@ -796,10 +801,10 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     category: 'spirit',
     tags: ['cc', 'dive', 'air_channel'],
     roleWeights: { spirit_burst: 24, assassin_pick: 24, support_initiator: 22, frontline_bruiser: 16, objective_pusher: 14, gun_carry: 10 },
-    typeJa: '全行動封じ',
+    typeJa: 'スキル・射撃・アイテム封じ',
     typeEn: 'Full Lockout',
-    reasonJa: 'スキル・アイテム・移動すべてを強制封印',
-    reasonEn: 'Silences, disarms, and blocks enemy items completely',
+    reasonJa: '行動を中断させ、スキル・射撃・アイテムを3.25秒封じる',
+    reasonEn: 'Interrupts, silences, disarms, and blocks enemy items for 3.25s',
   },
 
   // ===== Melee / Tank Shred / Sudden CC =====
@@ -812,15 +817,15 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     roleWeights: { gun_carry: 26, objective_pusher: 24, spirit_burst: 24, frontline_bruiser: 28, assassin_pick: 24, support_initiator: 24 },
     typeJa: '近接パリィ対策',
     typeEn: 'Anti-Melee Parry',
-    reasonJa: '強近接をパリィするとCD短縮＋回復＋反射で殴り合いを逆転',
-    reasonEn: '800-soul parry counter cutting CD, healing, and reflecting melee bursts',
+    reasonJa: '強近接をパリィすると回復＋反射＋与ダメージ増加で殴り合いを逆転',
+    reasonEn: '800-soul parry counter that heals, reflects the hit, and boosts your damage',
     isFirstBuy: true,
   },
   {
     jaName: 'レジストシュレッダー',
     enName: 'Bullet Resist Shredder',
     cost: 1600,
-    category: 'vitality',
+    category: 'spirit',
     tags: ['tank'],
     roleWeights: { gun_carry: 26, objective_pusher: 24, frontline_bruiser: 24, assassin_pick: 22, spirit_burst: 14, support_initiator: 14 },
     typeJa: '弾耐性削り',
@@ -845,12 +850,12 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     enName: 'Siphon Bullets',
     cost: 6400,
     category: 'vitality',
-    tags: ['tank', 'heal'],
+    tags: ['tank'],
     roleWeights: { gun_carry: 30, objective_pusher: 28, assassin_pick: 22, frontline_bruiser: 20, spirit_burst: 8, support_initiator: 8 },
     typeJa: '最大HP吸収',
     typeEn: 'Max HP Steal',
-    reasonJa: '射撃で敵タンクの最大HPを継続的に削り奪い、長期戦を支配',
-    reasonEn: 'Steals max HP on gun hits to shred high-health frontline tanks',
+    reasonJa: '射撃で敵の最大HPを一時的に奪い、HPの高い前衛を崩しやすくする',
+    reasonEn: 'Gun hits temporarily steal max HP from high-health frontliners',
   },
   {
     jaName: 'アーマーピアサー',
@@ -889,6 +894,59 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Automatically cleanses one sudden hard-CC hit and grants a barrier',
   },
 ];
+
+export const OVERLAY_COUNTER_ITEM_NAMES = OVERLAY_COUNTER_CATALOG.map((entry) => entry.enName);
+
+const COUNTER_ITEM_COLUMN = new Map(COUNTER_ITEM_COLUMNS.map((name, index) => [name, index]));
+
+/** Average pick share (0-1) of each counter item across all heroes with data. */
+const AVERAGE_PICK_BY_COLUMN = COUNTER_ITEM_COLUMNS.map((_, index) => {
+  const rows = Object.values(COUNTER_ITEM_PICK_BY_HERO);
+  return rows.reduce((sum, row) => sum + row[index], 0) / Math.max(1, rows.length) / 1000;
+});
+
+/** Below this lift, buyers avoid the item against that enemy, so it is not a counter to them. */
+const MIN_COUNTER_LIFT = 92;
+/** Heroes who buy an item in fewer than 0.5% of matches do not get it recommended. */
+const MIN_SELF_PICK = 0.005;
+
+/**
+ * How well an item answers one enemy whose tags it matches: 1 = ordinary, above 1 = players
+ * reach for it against this hero, 0 = players avoid it. Heroes without data count as ordinary.
+ */
+export function getCounterItemStrength(enemyHeroId: number, itemEnName: string): number {
+  const column = COUNTER_ITEM_COLUMN.get(itemEnName);
+  const lift = column === undefined ? undefined : COUNTER_ITEM_LIFT_BY_ENEMY[enemyHeroId]?.[column];
+  if (lift === undefined) return 1;
+  if (lift < MIN_COUNTER_LIFT) return 0;
+  // Stretched so one real counter outweighs a staple that merely fits several enemies
+  return Math.min(4, ((lift / 100) ** 2 - 0.25) / 0.75);
+}
+
+/**
+ * How well an item suits the player's own hero, as a score multiplier around 1.
+ * Returns null when that hero practically never buys it.
+ */
+function resolveSelfFit(entry: OverlayCounterCatalogEntry, selfHeroId: number | null): number | null {
+  const column = COUNTER_ITEM_COLUMN.get(entry.enName);
+  const average = column === undefined ? undefined : AVERAGE_PICK_BY_COLUMN[column];
+  // Popular items are the safer suggestion when two items answer the enemy equally well
+  const popularity = (pick: number) => Math.min(1.1, Math.max(0.75, (pick / 0.05) ** 0.08));
+
+  if (!selfHeroId) return average === undefined ? 1 : popularity(average);
+
+  const row = COUNTER_ITEM_PICK_BY_HERO[selfHeroId];
+  if (row && column !== undefined && average) {
+    const pick = row[column] / 1000;
+    if (pick < MIN_SELF_PICK) return null;
+    const relative = Math.min(4, Math.max(0.1, pick / average));
+    return relative ** 0.3 * popularity(pick);
+  }
+
+  // No data yet (newly released hero): fall back to the role table
+  const roleWeight = entry.roleWeights[getHeroRoleProfile(selfHeroId).role] ?? 14;
+  return roleWeight <= 8 ? null : 0.6 + roleWeight / 50;
+}
 
 function resolveItemStage(cost: number): OverlayItemStage {
   if (cost <= 1600) return 'early';
@@ -1041,6 +1099,23 @@ function resolveFilterTags(filter: OverlayThreatFilter): HeroThreatTag[] | null 
   }
 }
 
+/** Extra threat from what an enemy is actually building, read from the TAB scoreboard. */
+function getBuildLeanThreat(
+  signal: TabEnemyBuildSignal | undefined,
+  itemTags: HeroThreatTag[]
+): number {
+  switch (signal?.buildLean) {
+    case 'weapon':
+      return itemTags.includes('weapon') ? 1 : 0;
+    case 'spirit':
+      return itemTags.includes('spirit') ? 1 : 0;
+    case 'vitality':
+      return itemTags.includes('tank') || itemTags.includes('heal') ? 0.75 : 0;
+    default:
+      return 0;
+  }
+}
+
 export function computeOverlayCounterRecommendations(params: {
   selfHeroId: number | null;
   enemyHeroIds: number[];
@@ -1087,28 +1162,6 @@ export function computeOverlayCounterRecommendations(params: {
   }
 
   const allowedTags = resolveFilterTags(threatFilter);
-  const tagCounts: Record<HeroThreatTag, number> = {
-    heal: 0,
-    cc: 0,
-    spirit: 0,
-    weapon: 0,
-    melee: 0,
-    tank: 0,
-    air_channel: 0,
-    dive: 0,
-  };
-  const tagWeights: Record<HeroThreatTag, number> = {
-    heal: 0,
-    cc: 0,
-    spirit: 0,
-    weapon: 0,
-    melee: 0,
-    tank: 0,
-    air_channel: 0,
-    dive: 0,
-  };
-  const tabBoostedTags = new Set<HeroThreatTag>();
-
   const heroNameMap = new Map<number, string>();
   for (const h of BUILTIN_HEROES) {
     heroNameMap.set(h.id, lang === 'en' ? h.en : h.ja);
@@ -1122,32 +1175,6 @@ export function computeOverlayCounterRecommendations(params: {
     }
   }
 
-  for (const enemyId of uniqueEnemies) {
-    const sig = enemyBuildSignals?.[enemyId];
-    const mult = sig ? sig.threatMultiplier : 1.0;
-    for (const t of getHeroThreatTags(enemyId)) {
-      tagCounts[t] += 1;
-      tagWeights[t] += mult;
-      if (sig && sig.threatMultiplier > 1.0) {
-        tabBoostedTags.add(t);
-      }
-    }
-    if (sig?.buildLean === 'weapon') {
-      tagWeights.weapon += 0.85 * mult;
-      tabBoostedTags.add('weapon');
-    } else if (sig?.buildLean === 'spirit') {
-      tagWeights.spirit += 0.85 * mult;
-      tabBoostedTags.add('spirit');
-    } else if (sig?.buildLean === 'vitality') {
-      tagWeights.tank += 0.75 * mult;
-      tagWeights.heal += 0.75 * mult;
-      tabBoostedTags.add('tank');
-      tabBoostedTags.add('heal');
-    }
-  }
-
-  const maxThreatWeight = Math.max(0, ...Object.values(tagWeights));
-
   let excludedCount = 0;
   const seenNames = new Set<string>();
   const scored: OverlayCounterItem[] = [];
@@ -1157,10 +1184,6 @@ export function computeOverlayCounterRecommendations(params: {
       ? entry.tags.filter((tag) => allowedTags.includes(tag))
       : entry.tags;
     if (activeTags.length === 0) continue;
-
-    const threatHits = activeTags.reduce((sum, tag) => sum + tagCounts[tag], 0);
-    const threatWeightSum = activeTags.reduce((sum, tag) => sum + tagWeights[tag], 0);
-    if (threatHits <= 0 && threatWeightSum <= 0) continue;
 
     const stage = resolveItemStage(entry.cost);
     if (gameStage !== 'all' && stage !== gameStage) continue;
@@ -1178,9 +1201,9 @@ export function computeOverlayCounterRecommendations(params: {
       continue;
     }
 
-    // 2. Role/build synergy filter when self hero is chosen
-    const roleWeight = selfRole ? (entry.roleWeights[selfRole] ?? 14) : 16;
-    if (selfRole && roleWeight <= 8) {
+    // 2. Skip items this hero practically never builds
+    const selfFit = resolveSelfFit(entry, selfHeroId);
+    if (selfFit === null) {
       excludedCount += 1;
       continue;
     }
@@ -1189,30 +1212,29 @@ export function computeOverlayCounterRecommendations(params: {
     if (seenNames.has(dedupeKey)) continue;
     seenNames.add(dedupeKey);
 
-    const matchedEnemyNames = uniqueEnemies
-      .filter((eid) => {
-        const eTags = getHeroThreatTags(eid);
-        const sig = enemyBuildSignals?.[eid];
-        return activeTags.some(
-          (t) =>
-            eTags.includes(t) ||
-            (sig?.buildLean === 'weapon' && t === 'weapon') ||
-            (sig?.buildLean === 'spirit' && t === 'spirit') ||
-            (sig?.buildLean === 'vitality' && (t === 'tank' || t === 'heal'))
-        );
-      })
-      .map((eid) => heroNameMap.get(eid) || `#${eid}`);
+    // 3. Add up how well the item answers each enemy
+    let threat = 0;
+    let boostedByTab = false;
+    const matchedEnemyNames: string[] = [];
+    for (const enemyId of uniqueEnemies) {
+      const sig = enemyBuildSignals?.[enemyId];
+      const mult = sig ? sig.threatMultiplier : 1.0;
+      const enemyTags = getHeroThreatTags(enemyId);
+      const tagged = enemyTags.some((tag) => activeTags.includes(tag));
+      // The first tag is what the item is mainly for; the others are side benefits
+      const mainTag = entry.tags[0];
+      const answersMainly = activeTags.includes(mainTag) && enemyTags.includes(mainTag);
+      const relevance = !tagged ? 0 : answersMainly ? 1 : 0.75;
+      const fromKit = relevance * getCounterItemStrength(enemyId, entry.enName) * mult;
+      const fromBuild = getBuildLeanThreat(sig, activeTags) * mult;
+      if (fromKit + fromBuild <= 0) continue;
+      threat += fromKit + fromBuild;
+      if (fromBuild > 0 || mult > 1.0) boostedByTab = true;
+      matchedEnemyNames.push(heroNameMap.get(enemyId) || `#${enemyId}`);
+    }
+    if (threat <= 0) continue;
 
-    // Score by peak TAB-weighted threat density + dominant alignment + First Buy anchor bonus
-    const peakTagWeight = Math.max(...activeTags.map((t) => tagWeights[t]));
-    const peakTagCount = Math.max(...activeTags.map((t) => tagCounts[t]));
-    const secondaryExtra = Math.min(2, Math.max(0, matchedEnemyNames.length - peakTagCount)) * 3.5;
-    const dominantBonus = maxThreatWeight > 0 && peakTagWeight >= maxThreatWeight - 0.15 ? 8 : 0;
-    const firstBuyBonus = entry.isFirstBuy ? 10 : 0;
-    const boostedByTab = activeTags.some((t) => tabBoostedTags.has(t));
-    const score = Math.round(
-      peakTagWeight * 22 + dominantBonus + secondaryExtra + roleWeight + firstBuyBonus
-    );
+    const score = Math.round(threat * 100 * selfFit * (entry.isFirstBuy ? 1.1 : 1));
 
     scored.push({
       itemId: entry.itemId,
@@ -1226,7 +1248,7 @@ export function computeOverlayCounterRecommendations(params: {
       reason: lang === 'en' ? entry.reasonEn : entry.reasonJa,
       score,
       matchedEnemyNames,
-      threatHits,
+      threatHits: matchedEnemyNames.length,
       imageUrl: resolveItemImageUrl(entry, itemMap),
       isFirstBuy: Boolean(entry.isFirstBuy),
       boostedByTab,

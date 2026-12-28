@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 141 / 141 pass）
+# 2. 単体テスト全件（現在 145 / 145 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -113,7 +113,8 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/data/heroAbilityProfiles.ts`: 全44体の4スキル・状態異常・発動タイプ・`interruptsChannel`・`conditional`
     - **重要不変条件**: 純粋 `knockup` / 純粋 `silence` / `sleep` は **絶対に `interruptsChannel: true` にしない**（テストで強制）。壁当て限定・リアクティブ・死亡パッシブ等は `conditional: true`。
   - `src/utils/overlayMatchups.ts`: 12ルール相性計算エンジン
-  - `src/utils/overlayCounter.ts`: 序盤 / 中盤 / 終盤カウンター提案・脅威タグ（`HERO_THREAT_TAGS_BY_ID`）
+  - `src/utils/overlayCounter.ts`: 序盤 / 中盤 / 終盤カウンター提案・脅威タグ（`HERO_THREAT_TAGS_BY_ID`）。タグが合うアイテムを、`counterItemStats.ts` の「その敵相手に買われやすいか」と「自分のヒーローが実際に買うか」で並べる
+  - `src/data/counterItemStats.ts`: 上の実戦データ（自動生成・手で編集しない）。大型パッチの約2週間後、またはカタログのアイテムを増減したときに `npx tsx scripts/generate-counter-item-stats.ts` で作り直す。効果の数値を書いた説明文は手動なので、パッチ後に公式値と照合する
   - `src/components/HeroMatchupEncyclopediaView.tsx`: Web版「相性・カウンター・スキル効果表」＋「デバフ・効果別 逆引き表」（`条件付き` バッジ対応）
 - **デスクトップアプリ & オーバーレイ**
   - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。デスクトップ版専用で、本番 Web の `/overlay` と `?overlay=1` はトップページになる（UI 確認は `npm run dev` で可）。

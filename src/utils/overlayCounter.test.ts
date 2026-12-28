@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  COUNTER_ITEM_COLUMNS,
+  COUNTER_ITEM_LIFT_BY_ENEMY,
+  COUNTER_ITEM_PICK_BY_HERO,
+} from '../data/counterItemStats';
 import { BUILTIN_HEROES } from '../data/heroes';
 import {
   HERO_THREAT_TAGS_BY_ID,
+  OVERLAY_COUNTER_ITEM_NAMES,
   computeEnemyDangerMeter,
   computeOverlayCounterRecommendations,
   resolveOverlayHeroList,
@@ -86,7 +92,7 @@ test('spirit support vs gun carry receive role-tailored counters and exclude poo
     selfHeroId: 11, // Dynamo (support_initiator)
     enemyHeroIds: healEnemies,
     lang: 'en',
-    limit: 6,
+    limit: 9,
   });
 
   assert.ok(hazeRes.excludedCount > 0);
@@ -308,7 +314,7 @@ test('sharp melee, tank, and First Buy anchors plus TAB dynamic build shifts wor
     false
   );
 
-  // TAB build shift: fed weapon-building enemies boost Weapon Shielding to top & mark boostedByTab
+  // TAB build shift: fed weapon-building enemies boost the bullet defense Warden actually builds & mark boostedByTab
   const fedWeaponRes = computeOverlayCounterRecommendations({
     selfHeroId: 25,
     enemyHeroIds: [17, 79, 85], // Normally spirit-leaning
@@ -340,7 +346,73 @@ test('sharp melee, tank, and First Buy anchors plus TAB dynamic build shifts wor
     lang: 'en',
     limit: 3,
   });
-  assert.equal(fedWeaponRes.recommendations[0]?.enName, 'Weapon Shielding');
+  assert.equal(fedWeaponRes.recommendations[0]?.enName, 'Battle Vest');
   assert.equal(fedWeaponRes.recommendations[0]?.boostedByTab, true);
   assertNoJapanese({ meleeRes, tankMid, tankEarly, spiritEarly, fedWeaponRes });
+});
+
+test('counter item stats cover every builtin hero and every catalog item', () => {
+  assert.deepEqual(COUNTER_ITEM_COLUMNS, OVERLAY_COUNTER_ITEM_NAMES);
+  for (const h of BUILTIN_HEROES) {
+    assert.equal(COUNTER_ITEM_LIFT_BY_ENEMY[h.id]?.length, COUNTER_ITEM_COLUMNS.length, h.en);
+    assert.equal(COUNTER_ITEM_PICK_BY_HERO[h.id]?.length, COUNTER_ITEM_COLUMNS.length, h.en);
+  }
+});
+
+test('all 44x43 pairs get early/mid/late counters that suit both the enemy and the own hero', () => {
+  for (const self of BUILTIN_HEROES) {
+    for (const enemy of BUILTIN_HEROES) {
+      if (self.id === enemy.id) continue;
+      const res = computeOverlayCounterRecommendations({
+        selfHeroId: self.id,
+        enemyHeroIds: [enemy.id],
+        lang: 'en',
+        limit: 9,
+      });
+      const pair = `${self.en} vs ${enemy.en}`;
+      assert.equal(res.stages.length, 3, `${pair} is missing a stage`);
+      for (const item of res.recommendations) {
+        const column = COUNTER_ITEM_COLUMNS.indexOf(item.enName);
+        assert.ok(
+          COUNTER_ITEM_LIFT_BY_ENEMY[enemy.id][column] >= 92,
+          `${pair}: ${item.enName} is avoided against this enemy`
+        );
+        assert.ok(
+          COUNTER_ITEM_PICK_BY_HERO[self.id][column] >= 5,
+          `${pair}: ${item.enName} is practically never bought by this hero`
+        );
+      }
+    }
+  }
+});
+
+test('enemy-specific counters lead over generic picks that share the same threat tag', () => {
+  const against = (enemyId: number) =>
+    computeOverlayCounterRecommendations({
+      selfHeroId: null,
+      enemyHeroIds: [enemyId],
+      lang: 'en',
+      limit: 9,
+    }).recommendations.map((r) => r.enName);
+
+  assert.ok(against(13).includes('Metal Skin')); // Haze
+  assert.ok(against(58).includes('Disarming Hex')); // Vyper
+  assert.ok(against(3).includes('Phantom Strike')); // Vindicta
+  assert.ok(against(31).includes('Counterspell')); // Lash
+  assert.ok(against(1).includes('Dispel Magic')); // Infernus
+  assert.ok(against(6).includes('Rebuttal')); // Abrams
+  for (const id of [18, 19, 77]) {
+    assert.equal(against(id).includes('Rebuttal'), false, `Rebuttal suggested against #${id}`);
+  }
+  assert.equal(against(13).includes('Knockdown'), false);
+});
+
+test('heroes without stats still get role-based counters', () => {
+  const res = computeOverlayCounterRecommendations({
+    selfHeroId: 9999,
+    enemyHeroIds: [9998],
+    lang: 'en',
+    limit: 9,
+  });
+  assert.ok(res.recommendations.length > 0);
 });

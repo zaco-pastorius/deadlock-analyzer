@@ -14,14 +14,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: 新しいテスト版で ZACO さんが試合中にTABを開いて確認する
 - 更新: 2026-12-28 08:38 JST
 
-### おすすめカウンターの妥当性を見直す
-- 担当: Claude（スレッド「おすすめカウンターの妥当性を見直す」）
-- 状態: 調査中（全44ヒーローの組み合わせを公式アイテム情報と実戦データに照らして確認）
-- 触るファイル: `src/utils/overlayCounter.ts`、`src/utils/overlayCounter.test.ts`、`src/utils/overlayMatchups.ts`、`src/utils/overlayMatchups.test.ts`、`src/data/`の新規データファイル
-- ブランチ: `claude/project-thread-ysz99n`（完了後 `main`）
-- 次の一手: 提案の穴を洗い出して修正する
-- 更新: 2026-12-28 09:37 JST
-
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
@@ -32,6 +24,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-28 09:43 JST Claude: おすすめカウンターを全44ヒーローの組み合わせで見直し、実戦データ（`src/data/counterItemStats.ts`）で並べる方式に変更。アイテム説明の数値と脅威タグも修正
 - 2026-12-28 09:42 JST Claude: マクロ解説の復活時間を11月29日のゲーム更新に合わせて修正（中型キャンプ4:40、大型5:20、木箱・黄金像2:45）
 - 2026-12-28 09:03 JST Claude: 上部ヘッダーのナビと言語切替の重なりを修正（PR #2）
 - 2026-12-28 07:46 JST Claude: 「次の試合の目標チェック」を追加（PR #1）。PRごとの確認用サイトが作られるよう `wrangler.jsonc` も設定
