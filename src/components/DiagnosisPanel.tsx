@@ -195,6 +195,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const [showRadarSection, setShowRadarSection] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
+  const [showContribution, setShowContribution] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
   const [showDeepSummary, setShowDeepSummary] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
@@ -788,259 +791,289 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             return (
               <div
                 id="match-contribution-card"
-                className={`rounded-lg bg-dl-card border ${borderToneClass} p-3.5 sm:p-4 space-y-3`}
+                className={`rounded-lg bg-dl-card border ${borderToneClass} overflow-hidden`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-dl-amber shrink-0" />
-                    <h4 className="text-xs font-bold text-white">
-                      {contribution.isWin
-                        ? tx('勝利寄与度 ＆ 味方運診断', 'Win Contribution & Team Context')
-                        : tx('敗北寄与度 ＆ 味方運診断', 'Loss Factors & Team Context')}
-                    </h4>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      id="contribution-verdict-badge"
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold border ${toneBadgeClass}`}
-                    >
-                      {contribution.verdictLabel}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-dl-panel border border-dl-border text-slate-300">
-                      {contribution.allyLuckLabel}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Score & Self vs Teammate Split Gauge */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-stretch">
-                  <div className="sm:col-span-4 rounded-md bg-dl-panel/90 border border-dl-border/80 px-3 py-2 flex flex-col justify-center">
-                    <span className="text-[10px] text-slate-400">
-                      {contribution.isWin
-                        ? tx('勝利寄与スコア', 'Win Impact Score')
-                        : tx('個人の踏ん張り・貢献度', 'Personal Resilience Score')}
-                    </span>
-                    <div className="flex items-baseline gap-1.5 mt-0.5">
-                      <span
-                        id="contribution-score-value"
-                        className="text-lg font-bold font-mono tabular-nums text-dl-amber"
-                      >
-                        {contribution.contributionScore}
-                      </span>
-                      <span className="text-[11px] font-mono text-slate-400">/ {tx('100点', '100')}</span>
-                    </div>
-                  </div>
-
-                  <div className="sm:col-span-8 rounded-md bg-dl-panel/90 border border-dl-border/80 px-3 py-2 space-y-1.5 flex flex-col justify-center">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
-                      <span className="text-dl-amber font-bold">
-                        {tx(`あなたの影響 ${contribution.selfImpactPct}%`, `Your Impact ${contribution.selfImpactPct}%`)}
-                      </span>
-                      <span className="text-dl-spirit font-bold">
-                        {tx(`味方・チーム運 ${contribution.teammateFactorPct}%`, `Team Factor ${contribution.teammateFactorPct}%`)}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full overflow-hidden bg-dl-card flex border border-dl-border/80">
-                      <div
-                        style={{ width: `${contribution.selfImpactPct}%` }}
-                        className="bg-dl-amber h-full transition-all"
-                      />
-                      <div
-                        style={{ width: `${contribution.teammateFactorPct}%` }}
-                        className="bg-dl-spirit h-full transition-all"
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-400">
-                      {contribution.hasRosterData
-                        ? tx(
-                            `個人6指標(${contribution.personalScore}点) × チーム内シェア(${contribution.teamRankScore}点) × 味方5人の仕上がり(${contribution.allyQualityScore}点)から算出`,
-                            `Calculated from personal metrics (${contribution.personalScore}) × team share (${contribution.teamRankScore}) × 5 allies' output (${contribution.allyQualityScore})`
-                          )
-                        : tx(
-                            '個人6指標からの暫定判定（全12人データ読込でチームシェア＆味方5人の比較が反映されます）',
-                            'Estimated from personal stats (load 12-player roster to factor in exact team shares)'
-                          )}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-100 leading-relaxed font-medium">
-                  {contribution.summaryHeadline}
-                </p>
-
-                {contribution.accountability && (() => {
-                  const acc = contribution.accountability;
-                  const myTeamLadder = contribution.isWin ? acc.winDrivers : acc.lossPlayers;
-                  return (
-                    <div
-                      id="contribution-team-ladder"
-                      className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-3 space-y-2.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
-                        <span className="font-bold text-white">
+                <button
+                  id="btn-toggle-contribution"
+                  type="button"
+                  aria-expanded={showContribution}
+                  onClick={() => setShowContribution((v) => !v)}
+                  className="w-full px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-dl-panel/60 transition cursor-pointer"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Scale className="w-4 h-4 text-dl-amber shrink-0" />
+                        <span className="text-xs font-bold text-white">
                           {contribution.isWin
-                            ? tx('勝利チーム6人の貢献ランキング', 'Winning Team Contribution Ranking (6 Players)')
-                            : tx('敗北チーム6人の抗戦 ＆ 敗因ランキング', 'Losing Team Impact & Tough Matchup Breakdown (6 Players)')}
+                            ? tx('勝利寄与度 ＆ 味方運診断', 'Win Contribution & Team Context')
+                            : tx('敗北寄与度 ＆ 味方運診断', 'Loss Factors & Team Context')}
                         </span>
-                        {acc.currentPlayerVerdict && (
+                      </span>
+                      <span
+                        id="contribution-verdict-badge"
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold border ${toneBadgeClass}`}
+                      >
+                        {contribution.verdictLabel}
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-dl-panel border border-dl-border text-slate-300">
+                        {contribution.allyLuckLabel}
+                      </span>
+                    </div>
+                    {!showContribution && (
+                      <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                        {contribution.summaryHeadline}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-dl-spirit inline-flex items-center gap-0.5 font-semibold shrink-0">
+                    {showContribution ? (
+                      <>
+                        {tx('折りたたむ', 'Hide')}
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        {tx('表示する', 'Show')}
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </span>
+                </button>
+
+                {showContribution && (
+                  <div className="p-3.5 sm:p-4 space-y-3 border-t border-dl-border/60">
+                    {/* Score & Self vs Teammate Split Gauge */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-stretch">
+                      <div className="sm:col-span-4 rounded-md bg-dl-panel/90 border border-dl-border/80 px-3 py-2 flex flex-col justify-center">
+                        <span className="text-[10px] text-slate-400">
+                          {contribution.isWin
+                            ? tx('勝利寄与スコア', 'Win Impact Score')
+                            : tx('個人の踏ん張り・貢献度', 'Personal Resilience Score')}
+                        </span>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
                           <span
-                            className={`font-mono font-bold ${
-                              acc.currentPlayerIsCulprit
-                                ? 'text-dl-danger'
-                                : acc.currentPlayerVerdict.result === 'Loss' &&
-                                    acc.currentPlayerVerdict.teamRank <= 2
-                                  ? 'text-dl-spirit'
-                                  : 'text-dl-vitality'
-                            }`}
+                            id="contribution-score-value"
+                            className="text-lg font-bold font-mono tabular-nums text-dl-amber"
                           >
-                            {tx(
-                              `あなた: ${myTeamLadder.length}人中 第${acc.currentPlayerVerdict.teamRank}位 (${acc.currentPlayerVerdict.roleLabel})`,
-                              `You: #${acc.currentPlayerVerdict.teamRank} of ${myTeamLadder.length} (${acc.currentPlayerVerdict.roleLabel})`
-                            )}
+                            {contribution.contributionScore}
                           </span>
-                        )}
+                          <span className="text-[11px] font-mono text-slate-400">/ {tx('100点', '100')}</span>
+                        </div>
                       </div>
 
-                      {acc.currentPlayerResistanceSummary && (
-                        <p
-                          className={`text-[11px] leading-relaxed px-2.5 py-1.5 rounded border ${
-                            acc.currentPlayerIsCulprit
-                              ? 'bg-dl-danger/10 border-dl-danger/35 text-rose-100'
-                              : acc.currentPlayerVerdict?.result === 'Loss' &&
-                                  (acc.currentPlayerVerdict?.teamRank ?? 9) <= 2
-                                ? 'bg-dl-spirit/10 border-dl-spirit/35 text-sky-100'
-                                : 'bg-dl-card/70 border-dl-border/70 text-slate-200'
-                          }`}
-                        >
-                          {acc.currentPlayerResistanceSummary}
+                      <div className="sm:col-span-8 rounded-md bg-dl-panel/90 border border-dl-border/80 px-3 py-2 space-y-1.5 flex flex-col justify-center">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                          <span className="text-dl-amber font-bold">
+                            {tx(`あなたの影響 ${contribution.selfImpactPct}%`, `Your Impact ${contribution.selfImpactPct}%`)}
+                          </span>
+                          <span className="text-dl-spirit font-bold">
+                            {tx(`味方・チーム運 ${contribution.teammateFactorPct}%`, `Team Factor ${contribution.teammateFactorPct}%`)}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full overflow-hidden bg-dl-card flex border border-dl-border/80">
+                          <div
+                            style={{ width: `${contribution.selfImpactPct}%` }}
+                            className="bg-dl-amber h-full transition-all"
+                          />
+                          <div
+                            style={{ width: `${contribution.teammateFactorPct}%` }}
+                            className="bg-dl-spirit h-full transition-all"
+                          />
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          {contribution.hasRosterData
+                            ? tx(
+                                `個人6指標(${contribution.personalScore}点) × チーム内シェア(${contribution.teamRankScore}点) × 味方5人の仕上がり(${contribution.allyQualityScore}点)から算出`,
+                                `Calculated from personal metrics (${contribution.personalScore}) × team share (${contribution.teamRankScore}) × 5 allies' output (${contribution.allyQualityScore})`
+                              )
+                            : tx(
+                                '個人6指標からの暫定判定（全12人データ読込でチームシェア＆味方5人の比較が反映されます）',
+                                'Estimated from personal stats (load 12-player roster to factor in exact team shares)'
+                              )}
                         </p>
-                      )}
+                      </div>
+                    </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
-                        {myTeamLadder.map((p) => {
-                          const isCulprit =
-                            p.roleKey === 'loss_culprit' || p.roleKey === 'win_carried';
-                          const toneText =
-                            p.roleKey === 'win_mvp' || p.roleKey === 'win_key'
-                              ? 'text-dl-vitality'
-                              : p.roleKey === 'loss_resisted' || p.roleKey === 'loss_fought'
-                                ? 'text-dl-spirit'
-                                : p.roleKey === 'loss_culprit'
-                                  ? 'text-dl-danger'
-                                  : p.roleKey === 'win_carried' || p.roleKey === 'loss_culprit_sub'
-                                    ? 'text-dl-amber'
-                                    : 'text-slate-300';
-                          const barBg =
-                            p.roleKey === 'loss_culprit'
-                              ? 'bg-dl-danger'
-                              : p.roleKey === 'win_carried' || p.roleKey === 'loss_culprit_sub'
-                                ? 'bg-dl-amber'
-                                : contribution.isWin
-                                  ? 'bg-dl-vitality'
-                                  : 'bg-dl-spirit';
-                          const meterPct = isCulprit
-                            ? p.burdenScore
-                            : contribution.isWin
-                              ? p.impactScore
-                              : p.resistanceScore;
-                          const canSwitch = Boolean(
-                            onSelectParticipant && match.matchId && p.accountId && !p.isCurrentPlayer
-                          );
+                    <p className="text-xs text-slate-100 leading-relaxed font-medium">
+                      {contribution.summaryHeadline}
+                    </p>
 
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              disabled={!canSwitch}
-                              onClick={() => {
-                                if (canSwitch && match.matchId && p.accountId) {
-                                  onSelectParticipant!(match.matchId, p.accountId);
-                                }
-                              }}
-                              className={`text-left rounded border px-2.5 py-1.5 space-y-1 transition ${
-                                p.isCurrentPlayer
-                                  ? 'bg-dl-card border-dl-amber text-white'
-                                  : canSwitch
-                                    ? 'bg-dl-card/55 border-dl-border/70 text-slate-200 hover:border-dl-spirit cursor-pointer'
-                                    : 'bg-dl-card/55 border-dl-border/70 text-slate-200'
+                    {contribution.accountability && (() => {
+                      const acc = contribution.accountability;
+                      const myTeamLadder = contribution.isWin ? acc.winDrivers : acc.lossPlayers;
+                      return (
+                        <div
+                          id="contribution-team-ladder"
+                          className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-3 space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                            <span className="font-bold text-white">
+                              {contribution.isWin
+                                ? tx('勝利チーム6人の貢献ランキング', 'Winning Team Contribution Ranking (6 Players)')
+                                : tx('敗北チーム6人の抗戦 ＆ 敗因ランキング', 'Losing Team Impact & Tough Matchup Breakdown (6 Players)')}
+                            </span>
+                            {acc.currentPlayerVerdict && (
+                              <span
+                                className={`font-mono font-bold ${
+                                  acc.currentPlayerIsCulprit
+                                    ? 'text-dl-danger'
+                                    : acc.currentPlayerVerdict.result === 'Loss' &&
+                                        acc.currentPlayerVerdict.teamRank <= 2
+                                      ? 'text-dl-spirit'
+                                      : 'text-dl-vitality'
+                                }`}
+                              >
+                                {tx(
+                                  `あなた: ${myTeamLadder.length}人中 第${acc.currentPlayerVerdict.teamRank}位 (${acc.currentPlayerVerdict.roleLabel})`,
+                                  `You: #${acc.currentPlayerVerdict.teamRank} of ${myTeamLadder.length} (${acc.currentPlayerVerdict.roleLabel})`
+                                )}
+                              </span>
+                            )}
+                          </div>
+
+                          {acc.currentPlayerResistanceSummary && (
+                            <p
+                              className={`text-[11px] leading-relaxed px-2.5 py-1.5 rounded border ${
+                                acc.currentPlayerIsCulprit
+                                  ? 'bg-dl-danger/10 border-dl-danger/35 text-rose-100'
+                                  : acc.currentPlayerVerdict?.result === 'Loss' &&
+                                      (acc.currentPlayerVerdict?.teamRank ?? 9) <= 2
+                                    ? 'bg-dl-spirit/10 border-dl-spirit/35 text-sky-100'
+                                    : 'bg-dl-card/70 border-dl-border/70 text-slate-200'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className={`font-mono tabular-nums font-bold w-4 shrink-0 ${toneText}`}>
-                                    #{p.teamRank}
-                                  </span>
-                                  <HeroIcon
-                                    heroId={p.heroId}
-                                    heroName={p.hero}
-                                    heroImageMap={heroImageMap}
-                                    size="xs"
-                                  />
-                                  <span className="font-semibold truncate">
-                                    {formatHeroName(p.hero).split(' (')[0]}
-                                    {p.isCurrentPlayer && (
-                                      <span className="ml-1 text-dl-amber font-bold">
-                                        {tx('[あなた]', '[YOU]')}
-                                      </span>
-                                    )}
-                                  </span>
-                                  <span className={`text-[9.5px] font-semibold shrink-0 ${toneText}`}>
-                                    {p.roleLabel}
-                                  </span>
-                                </div>
-                                <span className={`font-mono tabular-nums text-[10px] font-bold shrink-0 ${toneText}`}>
-                                  {isCulprit
-                                    ? tx(`負荷${p.burdenScore}`, `Pressure ${p.burdenScore}`)
+                              {acc.currentPlayerResistanceSummary}
+                            </p>
+                          )}
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                            {myTeamLadder.map((p) => {
+                              const isCulprit =
+                                p.roleKey === 'loss_culprit' || p.roleKey === 'win_carried';
+                              const toneText =
+                                p.roleKey === 'win_mvp' || p.roleKey === 'win_key'
+                                  ? 'text-dl-vitality'
+                                  : p.roleKey === 'loss_resisted' || p.roleKey === 'loss_fought'
+                                    ? 'text-dl-spirit'
+                                    : p.roleKey === 'loss_culprit'
+                                      ? 'text-dl-danger'
+                                      : p.roleKey === 'win_carried' || p.roleKey === 'loss_culprit_sub'
+                                        ? 'text-dl-amber'
+                                        : 'text-slate-300';
+                              const barBg =
+                                p.roleKey === 'loss_culprit'
+                                  ? 'bg-dl-danger'
+                                  : p.roleKey === 'win_carried' || p.roleKey === 'loss_culprit_sub'
+                                    ? 'bg-dl-amber'
                                     : contribution.isWin
-                                      ? tx(`${p.impactScore}点`, `${p.impactScore} pts`)
-                                      : tx(`抗戦${p.resistanceScore}`, `Effort ${p.resistanceScore}`)}
-                                </span>
-                              </div>
-                              <div className="h-1 w-full rounded-full bg-dl-panel overflow-hidden">
-                                <div className={`h-full ${barBg}`} style={{ width: `${meterPct}%` }} />
-                              </div>
-                              <div className="text-[9.5px] text-slate-400 truncate font-mono tabular-nums">
-                                {p.kills}/{p.deaths}/{p.assists} · {p.primaryReason}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                                      ? 'bg-dl-vitality'
+                                      : 'bg-dl-spirit';
+                              const meterPct = isCulprit
+                                ? p.burdenScore
+                                : contribution.isWin
+                                  ? p.impactScore
+                                  : p.resistanceScore;
+                              const canSwitch = Boolean(
+                                onSelectParticipant && match.matchId && p.accountId && !p.isCurrentPlayer
+                              );
+
+                              return (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  disabled={!canSwitch}
+                                  onClick={() => {
+                                    if (canSwitch && match.matchId && p.accountId) {
+                                      onSelectParticipant!(match.matchId, p.accountId);
+                                    }
+                                  }}
+                                  className={`text-left rounded border px-2.5 py-1.5 space-y-1 transition ${
+                                    p.isCurrentPlayer
+                                      ? 'bg-dl-card border-dl-amber text-white'
+                                      : canSwitch
+                                        ? 'bg-dl-card/55 border-dl-border/70 text-slate-200 hover:border-dl-spirit cursor-pointer'
+                                        : 'bg-dl-card/55 border-dl-border/70 text-slate-200'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <span className={`font-mono tabular-nums font-bold w-4 shrink-0 ${toneText}`}>
+                                        #{p.teamRank}
+                                      </span>
+                                      <HeroIcon
+                                        heroId={p.heroId}
+                                        heroName={p.hero}
+                                        heroImageMap={heroImageMap}
+                                        size="xs"
+                                      />
+                                      <span className="font-semibold truncate">
+                                        {formatHeroName(p.hero).split(' (')[0]}
+                                        {p.isCurrentPlayer && (
+                                          <span className="ml-1 text-dl-amber font-bold">
+                                            {tx('[あなた]', '[YOU]')}
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className={`text-[9.5px] font-semibold shrink-0 ${toneText}`}>
+                                        {p.roleLabel}
+                                      </span>
+                                    </div>
+                                    <span className={`font-mono tabular-nums text-[10px] font-bold shrink-0 ${toneText}`}>
+                                      {isCulprit
+                                        ? tx(`負荷${p.burdenScore}`, `Pressure ${p.burdenScore}`)
+                                        : contribution.isWin
+                                          ? tx(`${p.impactScore}点`, `${p.impactScore} pts`)
+                                          : tx(`抗戦${p.resistanceScore}`, `Effort ${p.resistanceScore}`)}
+                                    </span>
+                                  </div>
+                                  <div className="h-1 w-full rounded-full bg-dl-panel overflow-hidden">
+                                    <div className={`h-full ${barBg}`} style={{ width: `${meterPct}%` }} />
+                                  </div>
+                                  <div className="text-[9.5px] text-slate-400 truncate font-mono tabular-nums">
+                                    {p.kills}/{p.deaths}/{p.assists} · {p.primaryReason}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <ul className="space-y-1 text-[11px] text-slate-300 bg-dl-panel/70 rounded-md border border-dl-border/70 px-3 py-2">
+                      {contribution.evidencePoints.map((pt, idx) => (
+                        <li key={idx} className="flex items-start gap-1.5">
+                          <span className="text-dl-amber shrink-0">•</span>
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <p className="text-slate-200 leading-relaxed">
+                        <span className="font-bold text-dl-spirit">{tx('判定メモ: ', 'Verdict Note: ')}</span>
+                        {contribution.nextMatchAdvice}
+                      </p>
+                      {!contribution.hasRosterData && match.matchId && (
+                        <button
+                          id="btn-load-roster-from-contribution"
+                          type="button"
+                          disabled={isLoadingRoster}
+                          onClick={() => onLoadMatchRoster(match.matchId as string, match.accountId)}
+                          className="px-2.5 py-1 rounded bg-dl-spirit text-black font-bold text-[10px] hover:opacity-90 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {isLoadingRoster ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+                          <span>
+                            {isLoadingRoster
+                              ? tx('読込中...', 'Loading...')
+                              : tx('全12人で味方運を精密判定', 'Load 12P Roster for Impact Split')}
+                          </span>
+                        </button>
+                      )}
                     </div>
-                  );
-                })()}
-
-                <ul className="space-y-1 text-[11px] text-slate-300 bg-dl-panel/70 rounded-md border border-dl-border/70 px-3 py-2">
-                  {contribution.evidencePoints.map((pt, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5">
-                      <span className="text-dl-amber shrink-0">•</span>
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <p className="text-slate-200 leading-relaxed">
-                    <span className="font-bold text-dl-spirit">{tx('判定メモ: ', 'Verdict Note: ')}</span>
-                    {contribution.nextMatchAdvice}
-                  </p>
-                  {!contribution.hasRosterData && match.matchId && (
-                    <button
-                      id="btn-load-roster-from-contribution"
-                      type="button"
-                      disabled={isLoadingRoster}
-                      onClick={() => onLoadMatchRoster(match.matchId as string, match.accountId)}
-                      className="px-2.5 py-1 rounded bg-dl-spirit text-black font-bold text-[10px] hover:opacity-90 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
-                    >
-                      {isLoadingRoster ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                      <span>
-                        {isLoadingRoster
-                          ? tx('読込中...', 'Loading...')
-                          : tx('全12人で味方運を精密判定', 'Load 12P Roster for Impact Split')}
-                      </span>
-                    </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             );
           })()}
