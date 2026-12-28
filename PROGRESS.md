@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### マクロガイドの充実とミクロガイドの追加
 - 担当: Claude（スレッド「マクロ・ミクロガイドを充実させる」）
-- 状態: 実装中（橋バフ・ミッドボス・リフトの解説、古くなった数値の修正、ミクロガイドの新設）
+- 状態: 確認待ち（PR #4。橋バフ・ミッドボス・リフトの解説、古くなった数値の修正、ミクロガイドの新設）
 - 触るファイル: `src/data/macroGuideData.ts`、`src/data/objectiveDetailData.ts`（新規）、`src/data/microGuideData.ts`（新規）、`src/components/MacroTimelineGuideView.tsx`、`src/components/MapObjectivesGuide.tsx`（新規）、`src/components/MicroGuideSection.tsx`（新規）、`src/components/DeadlockIcons.tsx`、`src/seo/routes.ts`
 - ブランチ: `claude/project-thread-3a3326`
-- 次の一手: PR と確認用サイトを出して ZACO さんが確認する
-- 更新: 2026-12-28 21:13 JST
+- 次の一手: ZACO さんが PR #4 を確認し、よければ `main` へ取り込む
+- 更新: 2026-12-28 21:20 JST
 
 ## 待ち
 
