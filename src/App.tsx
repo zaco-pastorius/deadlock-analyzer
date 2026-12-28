@@ -680,15 +680,6 @@ export default function App() {
     );
   };
 
-  const handleUpdateMemo = (matchId: string, newMemo: string) => {
-    const next = matches.map((m) => (m.id === matchId ? { ...m, memo: newMemo } : m));
-    setMatches(next);
-    showToast(
-      tx('メモを保存しました', 'Note Saved'),
-      tx('振り返りメモを更新しました。', 'Your match review note has been updated.')
-    );
-  };
-
   const handleAddManualMatch = (record: MatchRecord) => {
     trackEvent('manual_submit', lang);
     setMatches((prev) => sortMatchesNewestFirst([record, ...prev]));
@@ -1184,11 +1175,16 @@ export default function App() {
       // fall through to textarea copy fallback
     }
 
-    const el = document.getElementById('prompt-preview-text') as HTMLTextAreaElement | null;
-    if (el) {
-      el.select();
-      el.setSelectionRange(0, text.length);
+    try {
+      const tmp = document.createElement('textarea');
+      tmp.value = text;
+      tmp.setAttribute('readonly', '');
+      tmp.style.position = 'fixed';
+      tmp.style.opacity = '0';
+      document.body.appendChild(tmp);
+      tmp.select();
       const ok = document.execCommand('copy');
+      document.body.removeChild(tmp);
       if (ok) {
         showToast(
           tx('コーチング用プロンプトをコピーしました', 'Coaching Prompt Copied'),
@@ -1199,13 +1195,15 @@ export default function App() {
         );
         return;
       }
+    } catch {
+      // report the failure below
     }
 
     showToast(
       tx('コピーに失敗しました', 'Copy Failed'),
       tx(
-        'テキストボックス内の文章を手動でコピーしてください。',
-        'Please copy the text manually from the prompt preview box.'
+        'ブラウザのクリップボードの許可を確認して、もう一度お試しください。',
+        'Check your browser clipboard permission and try again.'
       ),
       true
     );
@@ -2693,7 +2691,6 @@ export default function App() {
                   onLoadSample={handleLoadSample}
                   onCopyPrompt={(text) => void handleCopyPrompt(text)}
                   onShareMatch={(mid, aid) => void handleShareMatch(mid, aid)}
-                  onUpdateMemo={handleUpdateMemo}
                   onUpdateMatch={handleUpdateMatch}
                   onToast={showToast}
                 />

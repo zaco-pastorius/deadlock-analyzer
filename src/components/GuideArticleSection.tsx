@@ -233,12 +233,12 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                   </span>
                 </div>
                 <h4 className="text-sm font-bold text-white">
-                  {tx('ビルド・カウンター診断と振り返りメモを保存', 'Inspect Build/Counters & Export AI Prompt')}
+                  {tx('診断タブの確認と AI 用プロンプトのコピー', 'Inspect the Diagnosis Tabs & Copy the AI Prompt')}
                 </h4>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {tx(
-                    '診断パネルで「総合診断」「ビルド購入順・適正度」「敵構成カウンター対策」「メモ・AIコーチング」の4タブを確認します。気になった反省点は試合メモに記録でき、AI コーチング用プロンプトをワンクリックでコピーすれば、ChatGPT や Gemini などでさらに深い個別レビューを受けられます。',
-                    'Explore the 4 diagnosis tabs—Overview, Build & Timeline, Enemy Counters, and Notes/AI Coach. Save quick takeaway notes per match or copy the structured AI coaching prompt into ChatGPT or Gemini for deeper personalized feedback.'
+                    '診断パネルで「まとめ」「自分の動き」「チーム」「ビルド」「敵対策」の5タブを確認します。「その他」から AI コーチング用プロンプトをコピーすれば、ChatGPT や Gemini などでさらに深い個別レビューを受けられます。',
+                    'Explore the 5 diagnosis tabs: Summary, My Play, Team, Build, and Counters. Then copy the structured AI coaching prompt from the More menu into ChatGPT or Gemini for deeper personalized feedback.'
                   )}
                 </p>
               </li>
@@ -438,7 +438,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {tx(
-                    '使用ヒーローのコミュニティ統計ベンチマークと比較し、キャリー・フロントライン・サポートなど役割に応じた貢献度を評価します。試合データとメモを構造化した AI コーチング用プロンプトをワンクリックで生成できるため、振り返りの言語化もスムーズです。',
+                    '使用ヒーローのコミュニティ統計ベンチマークと比較し、キャリー・フロントライン・サポートなど役割に応じた貢献度を評価します。試合データを構造化した AI コーチング用プロンプトをワンクリックで生成できるため、振り返りの言語化もスムーズです。',
                     'Benchmarks your stats against community averages for your specific hero and role (Gun Carry, Frontline, Support, etc.), and builds a structured AI coaching prompt ready to paste into your favorite AI assistant.'
                   )}
                 </p>
@@ -526,15 +526,15 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                   <LineChart className="w-4 h-4 text-dl-weapon shrink-0" />
                   <span>
                     {tx(
-                      'コツ4：1試合ごとに「次の1試合で意識すること」を1行メモする',
-                      'Tip 4: Write One Actionable Goal per Match'
+                      'コツ4：1試合ごとに「次の1試合で意識すること」を1つだけ決める',
+                      'Tip 4: Set One Actionable Goal per Match'
                     )}
                   </span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {tx(
-                    '課題が多すぎると実戦では意識できません。「10分までにデスを1回以下に抑える」「Walker 前に必ずサイドウェーブを押す」のように、診断パネルのメモ欄へ1つだけ具体的な行動目標を書き出し、推移グラフで数試合単位の変化を追うのがもっとも効果的です。',
-                    'Trying to fix five things at once rarely sticks. Write a single concrete focus in the match memo—such as "max 1 death before 10:00" or "shove side wave before Walker"—and track your progress across 5–10 games on the trend chart.'
+                    '課題が多すぎると実戦では意識できません。「10分までにデスを1回以下に抑える」「Walker 前に必ずサイドウェーブを押す」のように、具体的な行動目標を1つだけ決めて、推移グラフで数試合単位の変化を追うのがもっとも効果的です。',
+                    'Trying to fix five things at once rarely sticks. Pick a single concrete focus, such as "max 1 death before 10:00" or "shove side wave before Walker", and track your progress across 5–10 games on the trend chart.'
                   )}
                 </p>
               </div>

@@ -3,7 +3,6 @@ import {
   BarChart2,
   Check,
   Copy,
-  Pencil,
   RefreshCw,
   Download,
   ShieldCheck,
@@ -94,7 +93,6 @@ interface DiagnosisPanelProps {
   onLoadSample: () => void;
   onCopyPrompt: (text: string) => void;
   onShareMatch?: (matchId: string, accountId?: string | null) => void;
-  onUpdateMemo: (matchId: string, newMemo: string) => void;
   onUpdateMatch?: (matchId: string, patch: Partial<MatchRecord>) => void;
   onToast?: (title: string, message: string, isError?: boolean) => void;
 }
@@ -186,7 +184,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   onLoadSample,
   onCopyPrompt,
   onShareMatch,
-  onUpdateMemo,
   onUpdateMatch,
   onToast,
 }) => {
@@ -196,8 +193,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const [scrollToMetrics, setScrollToMetrics] = useState(false);
   const metricDetailRef = useRef<HTMLDivElement>(null);
   const [buildViewMode, setBuildViewMode] = useState<BuildViewMode>('timeline');
-  const [isEditingMemo, setIsEditingMemo] = useState(false);
-  const [memoDraft, setMemoDraft] = useState('');
   const [copiedJustNow, setCopiedJustNow] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showLobbyDetail, setShowLobbyDetail] = useState(false);
@@ -230,9 +225,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
   useEffect(() => {
     setShowMoreMenu(false);
-    setIsEditingMemo(false);
-    setMemoDraft(match?.memo || '');
-  }, [match?.id, match?.memo]);
+  }, [match?.id]);
 
   if (!match) {
     return (
@@ -285,6 +278,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     lang,
   });
   const categoryPrinciples = isEn ? LATE_GAME_CATEGORY_PRINCIPLES_EN : LATE_GAME_CATEGORY_PRINCIPLES;
+  // Notes are no longer shown here, but saved ones still go into the coaching prompt.
   const displayMemo = isEn && match.enMemo ? match.enMemo : match.memo;
 
   const objSum = summarizeObjectivesForPrompt(match);
@@ -334,11 +328,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     onCopyPrompt(promptText);
     setCopiedJustNow(true);
     setTimeout(() => setCopiedJustNow(false), 1800);
-  };
-
-  const handleSaveMemo = () => {
-    onUpdateMemo(match.id, memoDraft.trim() || tx('メモなし', 'No notes'));
-    setIsEditingMemo(false);
   };
 
   const renderItemChip = (item: MatchItemEntry, idx: number, variant: 'active' | 'upgraded' | 'sold') => {
@@ -724,7 +713,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         })}
       </div>
 
-      {/* TAB 1: Summary (verdict, coaching takeaways, grades, memo) */}
+      {/* TAB 1: Summary (verdict, coaching takeaways, grades) */}
       {activeTab === 'overview' && (
         <div id="auto-diagnosis-section" className="space-y-3">
           {/* Verdict in one line (details live in the Team tab) */}
@@ -946,98 +935,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Editable Reflection Memo */}
-          <div className="bg-dl-card/70 border border-dl-border rounded-lg p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-slate-300">{tx('振り返りメモ', 'Review Notes')}</p>
-              {!isEditingMemo && (
-                <button
-                  type="button"
-                  onClick={() => setIsEditingMemo(true)}
-                  className="text-[11px] text-dl-spirit hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Pencil className="w-3 h-3" />
-                  {tx('メモを編集', 'Edit Note')}
-                </button>
-              )}
-            </div>
-            {isEditingMemo ? (
-              <div className="space-y-2">
-                <textarea
-                  rows={2}
-                  value={memoDraft}
-                  onChange={(e) => setMemoDraft(e.target.value)}
-                  aria-label={tx('振り返りメモ編集', 'Edit review note')}
-                  className="w-full rounded-md bg-dl-panel border border-dl-border px-3 py-2 text-xs text-white focus:border-dl-amber focus:outline-none"
-                />
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditingMemo(false);
-                      setMemoDraft(match.memo);
-                    }}
-                    className="px-3 py-1 rounded text-xs text-slate-300 bg-dl-panel border border-dl-border cursor-pointer"
-                  >
-                    {tx('キャンセル', 'Cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveMemo}
-                    className="px-3 py-1 rounded text-xs font-bold text-black bg-dl-amber cursor-pointer"
-                  >
-                    {tx('保存', 'Save')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <p id="diag-memo" className="text-xs text-slate-200 leading-relaxed">
-                {displayMemo || tx('メモなし', 'No notes')}
-              </p>
-            )}
-          </div>
-
-          {/* Coaching Prompt Preview */}
-          <details className="bg-dl-bg border border-dl-border rounded-lg p-3">
-            <summary className="cursor-pointer text-[11px] font-semibold text-slate-400 select-none">
-              {tx(
-                '生成されたGeminiコーチング用プロンプト（チャット欄にそのまま貼り付け可能）',
-                'Generated AI Coaching Prompt (Ready to paste into Gemini / ChatGPT)'
-              )}
-            </summary>
-            <textarea
-              id="prompt-preview-text"
-              readOnly
-              rows={8}
-              value={promptText}
-              aria-label={tx('生成されたGeminiコーチング用プロンプト', 'Generated AI coaching prompt')}
-              className="mt-2 w-full bg-transparent text-xs text-slate-300 focus:outline-none resize-y leading-relaxed"
-            />
-          </details>
-
-          {/* Raw JSON Inspector */}
-          <details className="bg-dl-bg border border-dl-border rounded-lg p-3">
-            <summary className="cursor-pointer text-[11px] font-semibold text-slate-400 select-none">
-              {tx('生データ（JSON / 順序メタ情報）を確認する', 'Inspect Raw Match JSON & Metadata')}
-            </summary>
-            <pre className="mt-2 max-h-44 overflow-auto text-[11px] font-mono text-slate-400 bg-dl-panel p-2.5 rounded border border-dl-border/70">
-              {JSON.stringify(
-                {
-                  id: match.id,
-                  matchId: match.matchId,
-                  timestamp: match.timestamp,
-                  hero: match.hero,
-                  heroId: match.heroId,
-                  durationSec: getDurationSeconds(match),
-                  items: match.items,
-                  rawSource: match.rawSource || null,
-                },
-                null,
-                2
-              )}
-            </pre>
-          </details>
         </div>
       )}
 
