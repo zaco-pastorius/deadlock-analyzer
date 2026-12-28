@@ -7,9 +7,12 @@ import {
   LEAVE_LANE_RISKS,
   LEAVE_LANE_SUMMARY,
   MISSED_WAVE_OPTIONS,
+  OTHER_EMPTY_LANE_OPTIONS,
   TOWER_LOSS_OPTIONS,
+  getDefaultLaneCoverage,
   getLeaveLaneResult,
   getLeaveLaneVerdict,
+  type LeaveLaneSide,
   type TowerLossKey,
 } from '../data/leaveLaneData';
 import { OBJECTIVE_WORTH, type LocalizedText, type ObjectiveWorthSpec } from '../data/objectiveDetailData';
@@ -57,13 +60,28 @@ export const LeaveLaneGuide: React.FC<{ minute: number; timePicker: React.ReactN
   const [objectiveId, setObjectiveId] = useState<ObjectiveWorthSpec['id']>('soul-urn');
   const [missedWaves, setMissedWaves] = useState<number>(2);
   const [partnerStays, setPartnerStays] = useState<boolean>(true);
+  const [otherEmptyLanes, setOtherEmptyLanes] = useState<number>(0);
   const [towerLost, setTowerLost] = useState<TowerLossKey>('none');
   const t = (text: LocalizedText) => (isEn ? text.en : text.ja);
   const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('en-US')}`;
   const tone = (value: number) => (value > 0 ? 'text-dl-vitality' : value < 0 ? 'text-dl-danger' : 'text-white');
 
   const objective = OBJECTIVE_WORTH.find((item) => item.id === objectiveId)!;
-  const result = getLeaveLaneResult({ objective, minute, missedWaves, partnerStays, towerLost });
+  const result = getLeaveLaneResult({ objective, minute, missedWaves, partnerStays, otherEmptyLanes, towerLost });
+
+  const selectObjective = (id: ObjectiveWorthSpec['id']) => {
+    const coverage = getDefaultLaneCoverage(id);
+    setObjectiveId(id);
+    setPartnerStays(coverage.partnerStays);
+    setOtherEmptyLanes(coverage.otherEmptyLanes);
+  };
+
+  const sides: { id: string; label: string; side: LeaveLaneSide }[] = result
+    ? [
+        { id: 'you', label: tx('自分のソウル', 'Your souls'), side: result.you },
+        { id: 'team', label: tx('チームのソウル', 'Team souls'), side: result.team },
+      ]
+    : [];
 
   return (
     <div id="leave-lane" className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-5">
@@ -75,20 +93,19 @@ export const LeaveLaneGuide: React.FC<{ minute: number; timePicker: React.ReactN
       </div>
 
       <div className="space-y-2.5">
-        <h4 className="text-sm font-bold text-white">{tx('行く前に、上から順に確認する', 'Check these in order before you go')}</h4>
+        <h4 className="text-sm font-bold text-white">{tx('行く前に確認すること', 'Check before you go')}</h4>
         <ol className="divide-y divide-dl-border/60 border-y border-dl-border/60">
           {LEAVE_LANE_CHECKS.map((check, idx) => (
-            <li key={check.question.en} className="py-2.5 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1 text-xs leading-relaxed">
+            <li key={check.situation.en} className="py-3 grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-1 text-xs leading-relaxed">
               <p className="md:col-span-5 text-sm font-bold text-white">
                 <span className="font-mono text-dl-amber mr-1.5">{idx + 1}.</span>
-                {t(check.question)}
+                {t(check.situation)}
               </p>
-              <p className="md:col-span-7 text-slate-300">
-                <span className={`font-bold ${check.required ? 'text-dl-danger' : 'text-dl-amber'}`}>
-                  {tx('いいえなら: ', 'If no: ')}
-                </span>
-                {t(check.ifNo)}
+              <p className={`md:col-span-2 text-sm font-bold ${check.blocking ? 'text-dl-danger' : 'text-dl-amber'}`}>
+                <span aria-hidden="true">→ </span>
+                {t(check.decision)}
               </p>
+              <p className="md:col-span-5 text-slate-300">{t(check.reason)}</p>
             </li>
           ))}
         </ol>
@@ -120,7 +137,7 @@ export const LeaveLaneGuide: React.FC<{ minute: number; timePicker: React.ReactN
               label={tx('取りに行くもの', 'Going for')}
               options={OBJECTIVE_WORTH.map((item) => ({ value: item.id, label: t(item.name) }))}
               value={objectiveId}
-              onChange={setObjectiveId}
+              onChange={selectObjective}
             />
             <ChoiceRow
               id="leave-waves"
@@ -131,13 +148,20 @@ export const LeaveLaneGuide: React.FC<{ minute: number; timePicker: React.ReactN
             />
             <ChoiceRow
               id="leave-partner"
-              label={tx('レーンに味方が残る？', 'Does a teammate stay in lane?')}
+              label={tx('自分のレーンに味方が残る？', 'Does a teammate stay in your lane?')}
               options={[
                 { value: 'yes', label: tx('残る', 'Yes') },
                 { value: 'no', label: tx('誰もいない', 'Nobody') },
               ]}
               value={partnerStays ? 'yes' : 'no'}
               onChange={(value) => setPartnerStays(value === 'yes')}
+            />
+            <ChoiceRow
+              id="leave-other-lanes"
+              label={tx('ほかに、味方が全員いなくなるレーン', 'Other lanes left empty by your team')}
+              options={OTHER_EMPTY_LANE_OPTIONS.map((count) => ({ value: count, label: tx(`${count}本`, `${count}`) }))}
+              value={otherEmptyLanes}
+              onChange={setOtherEmptyLanes}
             />
             <ChoiceRow
               id="leave-tower"
@@ -155,27 +179,35 @@ export const LeaveLaneGuide: React.FC<{ minute: number; timePicker: React.ReactN
               </p>
             ) : (
               <>
-                <dl className="grid grid-cols-2 gap-3">
-                  <div>
-                    <dt className="text-xs text-slate-400">{tx('自分のソウル', 'Your souls')}</dt>
-                    <dd id="leave-result-you" className={`text-2xl font-bold font-mono tabular-nums ${tone(result.you)}`}>
-                      {signed(result.you)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-400">{tx('チームのソウル', 'Team souls')}</dt>
-                    <dd id="leave-result-team" className={`text-2xl font-bold font-mono tabular-nums ${tone(result.team)}`}>
-                      {signed(result.team)}
-                    </dd>
-                  </div>
-                </dl>
+                <div className="grid grid-cols-2 gap-4">
+                  {sides.map(({ id, label, side }) => (
+                    <div key={id}>
+                      <p className="text-xs text-slate-400">{label}</p>
+                      <p id={`leave-result-${id}`} className={`text-2xl font-bold font-mono tabular-nums ${tone(side.total)}`}>
+                        {signed(side.total)}
+                      </p>
+                      <dl className="mt-1 space-y-0.5 text-[11px] text-slate-300">
+                        {[
+                          { label: tx('報酬', 'Reward'), value: side.reward },
+                          { label: tx('逃すウェーブ', 'Missed waves'), value: -side.waves },
+                          { label: tx('タワー', 'Tower'), value: -side.tower },
+                        ].map((row) => (
+                          <div key={row.label} className="flex items-baseline justify-between gap-2">
+                            <dt>{row.label}</dt>
+                            <dd className="font-mono tabular-nums">{signed(row.value)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
                 <p className="text-sm font-bold text-white leading-relaxed">{t(getLeaveLaneVerdict(result))}</p>
               </>
             )}
             <p className="text-[11px] text-slate-400 leading-relaxed">
               {tx(
-                '離れるのが自分1人の場合のソウル差。味方が残る場合は、ウェーブを取りきれた前提。タワーは敵に入るソウルを引いている。永続バフ、強化トルーパー、復活の価値は入れていないので、実際はその分だけ得になる。',
-                'Soul difference if only you leave. If a teammate stays, they are assumed to clear the waves. A lost tower counts the souls the enemy gains. Permanent buffs, empowered troopers and revives are not included, so the real value is higher.'
+                '行かなければ取れなかった場合の計算。逃すウェーブの回数は、空いたレーンすべてに同じだけ当てはめる。残った味方はウェーブを取りきり、壺の玉は敵に撃たれず、ミッドボスのクリスタルは3つとも取れた前提。タワーは敵に入るソウルを引いている。永続バフ、強化トルーパー、復活の価値は入れていない。',
+                'Assumes nobody would have taken it without you. Missed waves apply equally to every empty lane. A teammate who stays clears the waves, no Urn orbs are denied, and all three Mid Boss crystals are yours. A lost tower counts the souls the enemy gains. Permanent buffs, empowered troopers and revives are not included.'
               )}
             </p>
           </div>

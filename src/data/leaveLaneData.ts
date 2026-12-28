@@ -2,6 +2,7 @@
  * 「レーンを離れて行くべきか」の判断手順と、損得の計算。
  *
  * タワーのソウル（Guardian 1,375 / Walker 3,675）はゲームデータ（2026-12-25）と実戦データで照合済み。
+ * 壺・裂け目・ミッドボスのソウルも、2026-12-20 の実戦データの受取額と照合済み。
  * ソウルの分配率は macroGuideData.ts の SOUL_SHARING_TIERS と同じ値を使う。
  */
 import { SOUL_SHARING_TIERS } from './macroGuideData';
@@ -31,44 +32,54 @@ export const LEAVE_LANE_RISKS: { title: LocalizedText; body: LocalizedText }[] =
   },
 ];
 
-export const LEAVE_LANE_CHECKS: { question: LocalizedText; ifNo: LocalizedText; required: boolean }[] = [
+export const LEAVE_LANE_CHECKS: {
+  situation: LocalizedText;
+  decision: LocalizedText;
+  reason: LocalizedText;
+  /** 当てはまったら、報酬に関係なく行かない */
+  blocking: boolean;
+}[] = [
   {
-    question: { ja: 'ウェーブを敵のタワーまで押したか', en: 'Is your wave pushed to the enemy tower?' },
-    ifNo: {
-      ja: '行かない。先に押す。押さずに離れると、敵の兵隊がこちらのタワーに着いて削り始める。',
-      en: 'Do not go. Push first, or enemy troopers will reach your tower and start hitting it.',
+    situation: { ja: 'まだウェーブを押し終えていない', en: 'Your wave is not pushed yet' },
+    decision: { ja: '行かない', en: 'Stay' },
+    reason: {
+      ja: '敵のタワーまで押すのが先。押さずに離れると、敵の兵隊がこちらのタワーに着いて削り始める。',
+      en: 'Push it to the enemy tower first. Otherwise enemy troopers reach your tower and start hitting it.',
     },
-    required: true,
+    blocking: true,
   },
   {
-    question: { ja: '敵が何人、どこにいるか分かるか', en: 'Do you know how many enemies are where?' },
-    ifNo: {
-      ja: '行かない。マップに2人以上映っていないなら、目的地で待たれているつもりで動く。',
-      en: 'Do not go. If two or more are missing from the map, assume they are waiting at the objective.',
+    situation: { ja: '敵が2人以上、マップに映っていない', en: 'Two or more enemies are missing from the map' },
+    decision: { ja: '行かない', en: 'Stay' },
+    reason: {
+      ja: '目的地や道中で待たれているかもしれない。見えるまでレーンを続ける。',
+      en: 'They may be waiting at the objective or on the way. Keep laning until they show up.',
     },
-    required: true,
+    blocking: true,
   },
   {
-    question: { ja: 'レーンに味方が残るか', en: 'Is a teammate staying in your lane?' },
-    ifNo: {
-      ja: '次のウェーブまでに戻れる距離だけ行く。橋バフなら近いので行けるが、壺や遠い裂け目はやめておく。',
-      en: 'Only go as far as you can return from before the next wave. A nearby bridge buff is fine; skip the Urn or a distant Rift.',
+    situation: { ja: '自分が離れると、レーンに誰もいなくなる', en: 'Nobody would be left in your lane' },
+    decision: { ja: '近くだけ行く', en: 'Stay close' },
+    reason: {
+      ja: '次のウェーブまでに戻れる橋バフなら行ってよい。壺や遠い裂け目はやめておく。',
+      en: 'A bridge buff is fine if you can return before the next wave. Skip the Urn or a distant Rift.',
     },
-    required: false,
+    blocking: false,
   },
   {
-    question: { ja: '取ったあと、何をするか決まっているか', en: 'Do you know what you will do after taking it?' },
-    ifNo: {
-      ja: '壺だけは、届けた時点で得が決まるので行ってよい。橋バフ・裂け目・ミッドボスは、その後に攻めないと元が取れない。',
-      en: 'Only the Urn pays in full on delivery. Bridge buffs, the Rift and the Mid Boss need a push afterwards to be worth it.',
+    situation: { ja: '取ったあとに攻める予定がない', en: 'You have no push planned afterwards' },
+    decision: { ja: '壺だけ行く', en: 'Urn only' },
+    reason: {
+      ja: '壺は届けた時点で得になる。橋バフ・裂け目・ミッドボスは、そのあと攻めないと元が取れない。',
+      en: 'The Urn pays on delivery. Bridge buffs, the Rift and the Mid Boss need a push afterwards to be worth it.',
     },
-    required: false,
+    blocking: false,
   },
 ];
 
 export const LEAVE_LANE_SUMMARY: LocalizedText = {
-  ja: '最初の2つが「はい」なら行ってよい。どちらかが「いいえ」なら、報酬が何でも行かない。3と4は、どこまで行くかを決める。',
-  en: 'If the first two are "yes", you can go. If either is "no", stay, whatever the reward. Checks 3 and 4 decide how far to go.',
+  ja: '1か2に当てはまるなら、報酬が何でも行かない。どちらにも当てはまらなければ行ってよい。3と4は、何を取りに行くかを決めるために見る。',
+  en: 'If 1 or 2 applies, stay, whatever the reward. If neither does, you can go. Use 3 and 4 to choose what to go for.',
 };
 
 export const LEAVE_LANE_ALTERNATIVE: LocalizedText = {
@@ -110,21 +121,43 @@ export type TowerLossKey = (typeof TOWER_LOSS_OPTIONS)[number]['key'];
 
 export const MISSED_WAVE_OPTIONS = [0, 1, 2, 3, 4] as const;
 
+/** 自分のレーンのほかに、味方が全員いなくなるレーンの数 */
+export const OTHER_EMPTY_LANE_OPTIONS = [0, 1, 2] as const;
+
+/** ミッドボスはチーム全員で行くことが多いので、全レーンが空く前提を初期値にする */
+export function getDefaultLaneCoverage(id: ObjectiveWorthSpec['id']): { partnerStays: boolean; otherEmptyLanes: number } {
+  return id === 'mid-boss'
+    ? { partnerStays: false, otherEmptyLanes: 2 }
+    : { partnerStays: true, otherEmptyLanes: 0 };
+}
+
 export interface LeaveLaneInput {
   objective: ObjectiveWorthSpec;
   minute: number;
   missedWaves: number;
-  /** レーンに残った味方がウェーブを取りきる */
+  /** 自分のレーンに残った味方がウェーブを取りきる */
   partnerStays: boolean;
+  otherEmptyLanes: number;
   towerLost: TowerLossKey;
 }
 
-export interface LeaveLaneResult {
-  you: number;
-  team: number;
+export interface LeaveLaneSide {
+  reward: number;
+  waves: number;
+  tower: number;
+  total: number;
 }
 
-/** 行った場合と残った場合の差。まだ出ていない時間は null */
+export interface LeaveLaneResult {
+  you: LeaveLaneSide;
+  team: LeaveLaneSide;
+}
+
+function toSide(reward: number, waves: number, tower: number): LeaveLaneSide {
+  return { reward, waves, tower, total: reward - waves - tower };
+}
+
+/** 取れた場合と、レーンに残って何も取られなかった場合の差。まだ出ていない時間は null */
 export function getLeaveLaneResult(input: LeaveLaneInput): LeaveLaneResult | null {
   const gain = input.objective.soulsPerReceiver(input.minute);
   const teamGain = input.objective.teamSouls(input.minute);
@@ -133,23 +166,24 @@ export function getLeaveLaneResult(input: LeaveLaneInput): LeaveLaneResult | nul
   const [solo, duo] = SOUL_SHARING_TIERS;
   const missed = getWaveSouls(input.minute) * input.missedWaves;
   const yourShare = input.partnerStays ? duo.perPlayerPct : solo.perPlayerPct;
-  const teamShare = input.partnerStays ? duo.teamTotalPct - solo.teamTotalPct : solo.teamTotalPct;
+  const ownLaneShare = input.partnerStays ? duo.teamTotalPct - solo.teamTotalPct : solo.teamTotalPct;
+  const teamShare = ownLaneShare + input.otherEmptyLanes * solo.teamTotalPct;
   const tower = TOWER_LOSS_OPTIONS.find((option) => option.key === input.towerLost)!.souls;
 
   return {
-    you: Math.round(gain - (missed * yourShare) / 100),
-    team: Math.round(teamGain - (missed * teamShare) / 100 - tower),
+    you: toSide(gain, Math.round((missed * yourShare) / 100), 0),
+    team: toSide(teamGain, Math.round((missed * teamShare) / 100), tower),
   };
 }
 
 export function getLeaveLaneVerdict(result: LeaveLaneResult): LocalizedText {
-  if (result.team <= 0) {
+  if (result.team.total <= 0) {
     return {
-      ja: 'チームは赤字。行かずに、レーンとタワーを守るほうがよい。',
-      en: 'Your team loses souls. Stay and protect the lane and tower.',
+      ja: 'ソウルはチーム全体で赤字。ソウル目当てなら、レーンとタワーを守るほうがよい。',
+      en: 'Your team loses souls overall. If souls are the goal, stay and protect the lane and tower.',
     };
   }
-  if (result.you < 0) {
+  if (result.you.total < 0) {
     return {
       ja: 'チームは得だが、自分は損。味方だけで取れるなら残り、人数が足りないときだけ行く。',
       en: 'Good for the team, bad for you. Stay if teammates can take it without you; go only if they need you.',

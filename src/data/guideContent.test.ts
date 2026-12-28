@@ -88,23 +88,41 @@ test('permanent buff tier follows the 10:00 and 30:00 steps', () => {
 });
 
 test('leaving lane compares the reward with missed waves and lost towers', () => {
-  const urn = detail.OBJECTIVE_WORTH.find((o) => o.id === 'soul-urn')!;
-  const rift = detail.OBJECTIVE_WORTH.find((o) => o.id === 'unstable-rift')!;
-  const base = { objective: urn, minute: 10, missedWaves: 2, partnerStays: true, towerLost: 'none' } as const;
+  const spec = (id: string) => detail.OBJECTIVE_WORTH.find((o) => o.id === id)!;
+  const base = {
+    objective: spec('soul-urn'),
+    minute: 10,
+    missedWaves: 2,
+    partnerStays: true,
+    otherEmptyLanes: 0,
+    towerLost: 'none',
+  } as const;
+  const totals = (input: leave.LeaveLaneInput) => {
+    const result = leave.getLeaveLaneResult(input)!;
+    return [result.you.total, result.team.total];
+  };
 
   // 2人レーン: 自分は54%ずつ、チームは8%ずつ失う
-  assert.deepEqual(leave.getLeaveLaneResult(base), { you: 432, team: 873 });
-  assert.deepEqual(leave.getLeaveLaneResult({ ...base, partnerStays: false }), { you: -10, team: -10 });
+  assert.deepEqual(totals(base), [432, 873]);
+  assert.deepEqual(totals({ ...base, partnerStays: false }), [-10, -10]);
   assert.equal(leave.getLeaveLaneResult({ ...base, minute: 5 }), null);
 
   const lostTower = leave.getLeaveLaneResult({ ...base, missedWaves: 0, towerLost: 'guardian' })!;
-  assert.equal(lostTower.team, -425);
-  assert.match(leave.getLeaveLaneVerdict(lostTower).en, /Stay/);
+  assert.equal(lostTower.team.total, -425);
+  assert.match(leave.getLeaveLaneVerdict(lostTower).en, /loses souls/);
 
-  const riftResult = leave.getLeaveLaneResult({ ...base, objective: rift })!;
-  assert.ok(riftResult.you < 0 && riftResult.team > 0);
+  const riftResult = leave.getLeaveLaneResult({ ...base, objective: spec('unstable-rift') })!;
+  assert.ok(riftResult.you.total < 0 && riftResult.team.total > 0);
   assert.match(leave.getLeaveLaneVerdict(riftResult).en, /bad for you/);
-  for (const result of [lostTower, riftResult, { you: 1, team: 1 }]) {
-    assert.doesNotMatch(leave.getLeaveLaneVerdict(result).en, JAPANESE);
-  }
+
+  // ミッドボスは3レーンとも空く: 4,300 − 600 × 2回 × 3レーン
+  const boss = { ...base, minute: 25, objective: spec('mid-boss'), ...leave.getDefaultLaneCoverage('mid-boss') };
+  assert.equal(totals(boss)[1], 700);
+});
+
+test('timed rewards match what players received in real matches', () => {
+  const each = (total: number) => total / detail.TEAM_SIZE;
+  // 157623672: 42:17 に討伐とクリスタル3つで1人863、157623682: 25:34 に同じく1人714
+  assert.ok(Math.abs(each(detail.getMidBossSouls(2537 / 60)) - 863) < 5);
+  assert.ok(Math.abs(each(detail.getMidBossSouls(1534 / 60)) - 714) < 10);
 });
