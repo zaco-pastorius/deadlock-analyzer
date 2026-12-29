@@ -22,14 +22,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### 管理画面に流入元ごとの行動と目印付きリンクを追加する
-- 担当: Claude（スレッド「アクセス元を管理画面で調べる」）
-- 状態: 確認待ち（PR #5 を作成済み）
-- 触るファイル: `worker/index.ts`、`worker/index.test.ts`、`src/admin/`、`src/utils/analytics.ts`、`src/utils/trafficSource.ts`（新規）、`public/privacy.html`、`CLAUDE.md`
-- ブランチ: `claude/project-thread-6lyuaz`
-- 次の一手: ZACO さんが確認してマージする
-- 更新: 2026-12-29 10:07 JST
-
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
@@ -40,6 +32,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-29 10:25 JST Claude: 管理画面に流入元ごとの行動・段階ごとの割合・前の期間との比較・目印付きリンクを追加（PR #5）
 - 2026-12-29 03:19 JST Claude: マクロガイドに橋バフ・ミッドボス・壺・裂け目の価値、レーンを離れる判断と損得計算を追加し、ミクロガイドを新設（PR #4）
 - 2026-12-28 18:49 JST Claude: 1試合の診断を「まとめ・自分の動き・チーム・ビルド・敵対策」の5タブに整理し、振り返りメモ・プロンプト表示・生データの欄を外した（PR #3）
 - 2026-12-28 09:43 JST Claude: おすすめカウンターを全44ヒーローの組み合わせで見直し、実戦データ（`src/data/counterItemStats.ts`）で並べる方式に変更。アイテム説明の数値と脅威タグも修正
@@ -48,15 +41,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-28 07:46 JST Claude: 「次の試合の目標チェック」を追加（PR #1）。PRごとの確認用サイトが作られるよう `wrangler.jsonc` も設定
 - 2026-12-27 22:21 JST Antigravity: `AGENTS.md` / `CLAUDE.md` / `PROGRESS.md` の読み込みと `origin main` 同期を確認（現在待機中・触るファイルなし）
 - 2026-12-27 Claude: 進行状況ボード `PROGRESS.md` と Antigravity 用の入口 `AGENTS.md` を追加
+- 担当: Antigravity または Claude（スレッド名）
 
 ## 記入テンプレート
 
 ```markdown
 ### 作業名
-- 担当: Antigravity または Claude（スレッド名）
-- 状態: 調査中 / 実装中 / 検証中 / 確認待ち（ひとこと説明）
-- 触るファイル: `path/to/file.ts`
-- ブランチ: `main` またはブランチ名
-- 次の一手: 次にすること
-- 更新: YYYY-MM-DD HH:MM JST
 ```
