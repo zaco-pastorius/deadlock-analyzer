@@ -33,10 +33,10 @@ Free, bilingual (English / Japanese) post-game analytics tool and Windows deskto
 ### Download & Install
 1. Download the latest Windows installer (`.exe` NSIS or `.msi`) from [GitHub Releases](https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest) or https://dlaz.win/guide#guide-desktop-app.
 2. Run the installer (`currentUser` install mode; no administrator privileges required).
-3. Launch **Deadlock Analyzer** from the Start Menu or Desktop shortcut.
+3. Launch **DLAZ - Deadlock Analyzer** from the Start Menu or Desktop shortcut.
 
 ### Uninstall
-- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **Deadlock Analyzer**, and click **Uninstall**.
+- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **DLAZ - Deadlock Analyzer**, and click **Uninstall**.
 
 ---
 
