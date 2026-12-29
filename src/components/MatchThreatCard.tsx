@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, CircleHelp, Crosshair, HandFist, Package, Skull, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MatchRecord } from '../types/deadlock';
@@ -39,11 +40,75 @@ function PartIcon({ part, className }: { part: ThreatPart; className: string }) 
   return Icon ? <Icon className={`${className} text-white`} /> : null;
 }
 
+interface Tip {
+  enemy: ThreatEnemy;
+  part: ThreatPart;
+  /** Center of the icon, and its edges, in the window */
+  x: number;
+  top: number;
+  bottom: number;
+}
+const TIP_WIDTH = 240;
+
+/** Name and details of one attack, above its icon or below it when there is no room. */
+function AttackTip({ tip, damageText }: { tip: Tip; damageText: string }) {
+  const { tx } = useI18n();
+  const { enemy, part } = tip;
+  const left = Math.max(8, Math.min(tip.x - TIP_WIDTH / 2, document.documentElement.clientWidth - TIP_WIDTH - 8));
+  const above = tip.top > 180;
+  return createPortal(
+    <div
+      id="attack-tip"
+      role="tooltip"
+      className="fixed z-[100] pointer-events-none rounded-md bg-dl-bg border border-slate-500 shadow-xl px-2.5 py-2 space-y-1 text-[11px] leading-relaxed"
+      style={{
+        width: TIP_WIDTH,
+        left,
+        ...(above ? { bottom: window.innerHeight - tip.top + 6 } : { top: tip.bottom + 6 }),
+      }}
+    >
+      <p className="flex items-center gap-1.5">
+        <span className="w-2.5 h-2.5 shrink-0 rounded-sm" style={{ backgroundColor: KINDS[kindOf(part)].color }} />
+        <span className="font-bold text-white">{part.label}</span>
+      </p>
+      <p className="text-slate-300">
+        {tx(`${enemy.name}から ${damageText}（${enemy.name}の${part.pct}%）`, `${damageText} from ${enemy.name} (${part.pct}% of their damage)`)}
+      </p>
+      {part.text && <p className="text-[10px] text-slate-400">{part.text}</p>}
+    </div>,
+    document.body
+  );
+}
+
 /** Which enemy hurt the player most, with what, and what would have helped. */
 export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
   const { lang, tx } = useI18n();
   const report = useMemo(() => computeThreatReport(match, rosterRecords, lang), [match, rosterRecords, lang]);
+  const [tip, setTip] = useState<Tip | null>(null);
+  useEffect(() => {
+    if (!tip) return;
+    // The tip is placed in the window, so it would come loose from its icon
+    const hide = () => setTip(null);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [tip]);
   if (!report) return null;
+  const showTip = (target: Element, enemy: ThreatEnemy, part: ThreatPart) => {
+    const box = target.getBoundingClientRect();
+    setTip({ enemy, part, x: box.left + box.width / 2, top: box.top, bottom: box.bottom });
+  };
+  const hoverTip = (enemy: ThreatEnemy, part: ThreatPart) => ({
+    onPointerEnter: (ev: React.PointerEvent) => {
+      if (ev.pointerType === 'mouse') showTip(ev.currentTarget, enemy, part);
+    },
+    onPointerLeave: (ev: React.PointerEvent) => {
+      if (ev.pointerType === 'mouse') setTip(null);
+    },
+  });
   const { main } = report;
   const verdict = VERDICTS[report.verdict];
 
@@ -92,8 +157,8 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
                 {segments.map((p) => (
                   <span
                     key={p.key}
-                    title={`${p.label}: ${barsText(barsOf(e, p))}`}
-                    className="@container min-w-0 basis-0 rounded-sm flex items-center justify-center overflow-hidden"
+                    {...hoverTip(e, p)}
+                    className="@container min-w-0 hover:brightness-125 basis-0 rounded-sm flex items-center justify-center overflow-hidden"
                     style={{ flexGrow: p.damage, backgroundColor: KINDS[kindOf(p)].color }}
                   >
                     {/* The icon shows only where it fits */}
@@ -174,29 +239,35 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
             <p className="text-[11px] font-bold text-white">{tx('いちばん痛かった攻撃', 'What hurt the most')}</p>
             <ol className="grid grid-cols-3 gap-1.5">
               {hits.slice(0, 3).map(({ e, p }) => (
-                <li
-                  key={`${e.heroId}-${p.key}`}
-                  className="min-w-0 rounded-md bg-dl-panel/70 border border-dl-border px-1.5 py-2 flex flex-col items-center gap-1.5 text-center"
-                >
-                  <span className="relative">
-                    <span
-                      className="w-11 h-11 flex items-center justify-center rounded-lg"
-                      style={{ backgroundColor: KINDS[kindOf(p)].color }}
-                    >
-                      <PartIcon part={p} className="w-8 h-8" />
+                <li key={`${e.heroId}-${p.key}`} className="min-w-0 flex">
+                  {/* A tap or the keyboard shows the same details as hovering */}
+                  <button
+                    type="button"
+                    {...hoverTip(e, p)}
+                    onClick={(ev) => showTip(ev.currentTarget, e, p)}
+                    onBlur={() => setTip(null)}
+                    className="min-w-0 w-full cursor-pointer rounded-md bg-dl-panel/70 border border-dl-border hover:border-slate-500 px-1.5 py-2 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <span className="relative">
+                      <span
+                        className="w-11 h-11 flex items-center justify-center rounded-lg"
+                        style={{ backgroundColor: KINDS[kindOf(p)].color }}
+                      >
+                        <PartIcon part={p} className="w-8 h-8" />
+                      </span>
+                      <HeroIcon
+                        heroId={e.heroId}
+                        heroName={e.name}
+                        heroImageMap={heroImageMap}
+                        size="sm"
+                        className="absolute -bottom-1 -right-3 pointer-events-none"
+                      />
                     </span>
-                    <HeroIcon
-                      heroId={e.heroId}
-                      heroName={e.name}
-                      heroImageMap={heroImageMap}
-                      size="sm"
-                      className="absolute -bottom-1 -right-3"
-                    />
-                  </span>
-                  <span className="w-full text-[10px] leading-tight">
-                    <span className="block text-slate-400">{e.name}</span>
-                    <span className="block font-bold text-slate-100">{p.label}</span>
-                  </span>
+                    <span className="w-full text-[10px] leading-tight">
+                      <span className="block text-slate-400">{e.name}</span>
+                      <span className="block font-bold text-slate-100">{p.label}</span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ol>
@@ -217,8 +288,8 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
             </ul>
             <p className="text-[10px] text-slate-400">
               {tx(
-                'バーが長いほど痛かった相手です。縦線1つ分が、あなたの体力満タン1本分。押すとスキルの説明が開きます。',
-                'Longer bar, more damage. Each vertical line is one of your full health bars. Tap an enemy to see what their skills do.'
+                'バーが長いほど痛かった相手です。縦線1つ分が、あなたの体力満タン1本分。敵を押すと、攻撃の名前と説明が開きます。',
+                'Longer bar, more damage. Each vertical line is one of your full health bars. Tap an enemy for the name and details of each attack.'
               )}
             </p>
             {report.enemies.map(enemyRow)}
@@ -231,6 +302,7 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
           </p>
         </div>
       </details>
+      {tip && <AttackTip tip={tip} damageText={barsText(barsOf(tip.enemy, tip.part))} />}
     </section>
   );
 }
