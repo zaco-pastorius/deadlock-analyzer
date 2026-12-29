@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 156 / 156 pass）
+# 2. 単体テスト全件（現在 161 / 161 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -130,6 +130,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
     - `/meta`, `/items`, `/macro`, `/guide` 等のエッジ SEO HTML リライト
   - `src/utils/announcements.ts`, `src/components/HomeAnnouncementsBar.tsx`
   - `src/admin/AdminDashboard.tsx`: `/admin`（利用状況 / デスクトップDL / お知らせ管理 / 称号・勲章リクエスト）
+  - `src/admin/TrafficInsights.tsx`, `src/utils/trafficSource.ts`: 流入元ごとの行動・段階ごとの割合・目印付きリンク（`utm_source` / `utm_campaign`、`events` の `src` / `camp` 列）。サービス名のまとめ方は `SOURCE_RULES` に足す
   - `src/components/InstagramFollowButton.tsx`: 公式 Instagram フォローボタン共通部品
 - **その他コンテンツ**
   - `src/components/HeroMetaTierView.tsx`

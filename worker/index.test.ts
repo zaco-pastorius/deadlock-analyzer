@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import worker, {
   classifyReleaseAssetFormat,
   cleanText,
@@ -380,6 +381,67 @@ test('admin stats requires bearer token', async () => {
   assert.equal((await get({ authorization: 'Bearer secret-token' })).status, 200);
   const noTok = { ...env, ADMIN_TOKEN: undefined } as Env;
   assert.equal((await worker.fetch(new Request('https://x.test/api/admin/stats'), noTok)).status, 503);
+});
+
+// The traffic queries rely on window functions, so they run on real SQLite instead of the hand-written matcher.
+function sqliteEnv() {
+  const db = new DatabaseSync(':memory:');
+  const prepare = (sql: string) => {
+    let args: SQLInputValue[] = [];
+    const stmt = {
+      bind(...v: SQLInputValue[]) { args = v; return stmt; },
+      async run() { return db.prepare(sql).run(...args); },
+      async all() { return { results: db.prepare(sql).all(...args) }; },
+    };
+    return stmt;
+  };
+  const env = {
+    ASSETS: { fetch: async () => new Response('asset') },
+    ADMIN_TOKEN: 'secret-token',
+    DB: { prepare, exec: async (sql: string) => db.exec(sql) },
+  } as unknown as Env;
+  return { db, env };
+}
+
+test('admin stats: tagged links, behaviour by source, funnel and previous period on a pre-tag table', async () => {
+  const { db, env } = sqliteEnv();
+  db.exec('CREATE TABLE events (ts INTEGER NOT NULL, day TEXT NOT NULL, event TEXT NOT NULL, lang TEXT, device TEXT, ref TEXT, country TEXT, vid TEXT)');
+  const DAY = 86400000;
+  const old = (agoMs: number, event: string, vid: string, ref = '') => {
+    const ts = Date.now() - agoMs;
+    db.prepare('INSERT INTO events (ts, day, event, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?,?)')
+      .run(ts, new Date(ts).toISOString().slice(0, 10), event, 'ja', 'mobile', ref, 'JP', vid);
+  };
+  const stats = async () => {
+    const res = await worker.fetch(
+      new Request('https://x.test/api/admin/stats?days=7', { headers: { authorization: 'Bearer secret-token' } }), env);
+    assert.equal(res.status, 200);
+    return res.json() as Promise<any>;
+  };
+  // Old rows, without the tag columns
+  old(2 * DAY, 'pageview', 'g1', 'google.co.jp');
+  old(2 * DAY - 1000, 'pageview', 'g1'); // reload without a referrer must not add a visitor
+  old(2 * DAY - 2000, 'api_fetch', 'g1');
+  old(7 * DAY + 60000, 'pageview', 'p1');
+  assert.equal((await stats()).previous, null, 'the data does not cover the whole previous period');
+  old(13 * DAY, 'pageview', 'p2');
+
+  const visit = async (ip: string, events: string[], tag: Record<string, string> = {}, r = '') => {
+    for (const e of events) {
+      assert.equal((await worker.fetch(post({ e, l: 'ja', d: 'mobile', r, ...tag }, { 'cf-connecting-ip': ip }), env)).status, 204);
+    }
+  };
+  await visit('1.1.1.1', ['pageview', 'api_fetch', 'share_card'], { s: 'instagram', c: 'reel1' });
+  await visit('2.2.2.2', ['pageview', 'share_card'], {}, 'l.instagram.com');
+  await visit('3.3.3.3', ['pageview', 'desktop_download'], { s: '<script>', c: 'x' });
+
+  const s = await stats();
+  assert.deepEqual(s.totals, { views: 5, visitors: 4, analyzed: 2 });
+  assert.deepEqual(s.previous, { views: 2, visitors: 2, analyzed: 0 });
+  assert.deepEqual(s.traffic.funnel, { visitors: 4, analyzed: 2, shared: 2, analyzedShared: 1, downloaded: 1 });
+  const by = Object.fromEntries(s.traffic.sources.map((x: any) => [x.k, [x.visitors, x.analyzed, x.shared, x.downloaded]]));
+  assert.deepEqual(by, { Instagram: [2, 1, 2, 0], Google: [1, 1, 0, 0], '': [1, 0, 0, 1] });
+  assert.deepEqual(s.traffic.campaigns.map((c: any) => [c.source, c.campaign, c.visitors]), [['Instagram', 'reel1', 1]]);
 });
 
 test('admin route sets x-robots-tag noindex header', async () => {

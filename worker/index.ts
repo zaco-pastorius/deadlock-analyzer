@@ -20,6 +20,7 @@ import {
   type AnnouncementCategory,
   type AnnouncementTarget,
 } from '../src/utils/announcements.ts';
+import { summarizeTraffic, type SourceGroupRow } from '../src/utils/trafficSource.ts';
 
 interface D1Result<T> { results: T[] }
 interface D1Stmt {
@@ -91,8 +92,10 @@ export interface GitHubReleaseSummary {
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS events (
   ts INTEGER NOT NULL, day TEXT NOT NULL, event TEXT NOT NULL,
-  lang TEXT, device TEXT, ref TEXT, country TEXT, vid TEXT
+  lang TEXT, device TEXT, ref TEXT, country TEXT, vid TEXT, src TEXT, camp TEXT
 )`;
+// Tables created before tagged links existed lack these columns.
+const EVENTS_ADDED_COLUMNS = ['src', 'camp'];
 const INDEX = `CREATE INDEX IF NOT EXISTS idx_events_day ON events(day, event)`;
 const REQUESTS_SCHEMA = `CREATE TABLE IF NOT EXISTS award_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -311,6 +314,13 @@ async function ensure(db: D1DB) {
   if (initializedDbs.has(db)) return;
   await db.exec(SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(INDEX);
+  for (const col of EVENTS_ADDED_COLUMNS) {
+    try {
+      await db.exec(`ALTER TABLE events ADD COLUMN ${col} TEXT`);
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e))) throw e;
+    }
+  }
   await db.exec(REQUESTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(REQUESTS_INDEX);
   await db.exec(DESKTOP_DOWNLOADS_SCHEMA.replace(/\n\s*/g, ' '));
@@ -388,14 +398,16 @@ async function collect(req: Request, env: Env): Promise<Response> {
   const lang = body.l === 'en' ? 'en' : 'ja';
   const device = body.d === 'mobile' || body.d === 'tablet' ? body.d : 'desktop';
   const ref = cleanToken(body.r, 64) ?? '';
+  const src = cleanToken(body.s) ?? '';
+  const camp = src ? cleanToken(body.c) ?? '' : '';
   const country = (req as Request & { cf?: { country?: string } }).cf?.country ?? '';
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
   const vid = await computeVisitorHash(req, env, day);
   try {
     await ensure(env.DB);
-    await env.DB.prepare('INSERT INTO events (ts, day, event, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?,?)')
-      .bind(now.getTime(), day, event, lang, device, ref, country, vid).run();
+    await env.DB.prepare('INSERT INTO events (ts, day, event, lang, device, ref, country, vid, src, camp) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(now.getTime(), day, event, lang, device, ref, country, vid, src, camp).run();
     if (Math.random() < 0.01) {
       const cutoff = new Date(now.getTime() - 120 * 86400000).toISOString().slice(0, 10);
       await env.DB.prepare('DELETE FROM events WHERE day < ?').bind(cutoff).run();
@@ -404,22 +416,71 @@ async function collect(req: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
+// One row per source and tag. Each visitor (vid changes daily) counts once, under the first known source of the day.
+const TRAFFIC_SQL = `WITH base AS (
+  SELECT vid, event, ts, COALESCE(NULLIF(src, ''), ref, '') AS source, COALESCE(camp, '') AS campaign
+  FROM events WHERE day >= ?
+), landing AS (
+  SELECT vid, source, campaign, ROW_NUMBER() OVER (PARTITION BY vid ORDER BY source = '', ts) AS rn
+  FROM base WHERE event = 'pageview'
+), acts AS (
+  SELECT vid, MAX(event IN ('api_fetch', 'manual_submit')) AS analyzed,
+    MAX(event = 'share_card') AS shared, MAX(event = 'desktop_download') AS downloaded
+  FROM base GROUP BY vid
+)
+SELECT source, campaign, COUNT(*) AS visitors, SUM(analyzed) AS analyzed, SUM(shared) AS shared,
+  SUM(analyzed * shared) AS analyzedShared, SUM(downloaded) AS downloaded
+FROM landing JOIN acts ON acts.vid = landing.vid WHERE rn = 1 GROUP BY source, campaign`;
+
+interface PeriodTotals {
+  views: number;
+  visitors: number;
+  analyzed: number;
+}
+
+/** Totals for `days` calendar days ending at `until`. `covered` is false when the data starts later than the first of them. */
+async function periodTotals(db: D1DB, days: number, until: number): Promise<{ totals: PeriodTotals; covered: boolean }> {
+  const sinceDay = new Date(until - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const { results } = await db
+    .prepare(
+      `SELECT (SELECT MIN(day) FROM events) AS firstDay,
+        COUNT(CASE WHEN event = 'pageview' THEN 1 END) AS views,
+        COUNT(DISTINCT CASE WHEN event = 'pageview' THEN vid END) AS visitors,
+        COUNT(DISTINCT CASE WHEN event IN ('api_fetch', 'manual_submit') THEN vid END) AS analyzed
+      FROM events WHERE day >= ? AND ts <= ?`
+    )
+    .bind(sinceDay, until)
+    .all<PeriodTotals & { firstDay: string | null }>();
+  const { firstDay = null, views = 0, visitors = 0, analyzed = 0 } = results[0] ?? {};
+  return { totals: { views, visitors, analyzed }, covered: firstDay !== null && firstDay <= sinceDay };
+}
+
 async function stats(req: Request, env: Env): Promise<Response> {
   const denied = requireAdmin(req, env);
   if (denied) return denied;
   const days = Math.min(90, Math.max(1, Number(new URL(req.url).searchParams.get('days')) || 14));
-  const since = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const now = Date.now();
+  const since = new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
   await ensure(env.DB!);
   const q = async <T,>(sql: string) => (await env.DB!.prepare(sql).bind(since).all<T>()).results;
-  const [daily, events, langs, devices, refs, countries] = await Promise.all([
+  const [daily, events, langs, devices, refs, countries, traffic, current, previous] = await Promise.all([
     q<{ day: string; views: number; visitors: number }>(`SELECT day, COUNT(*) views, COUNT(DISTINCT vid) visitors FROM events WHERE event='pageview' AND day>=? GROUP BY day ORDER BY day`),
     q<{ event: string; n: number; visitors: number }>(`SELECT event, COUNT(*) n, COUNT(DISTINCT vid) visitors FROM events WHERE day>=? GROUP BY event ORDER BY n DESC`),
     q<{ k: string; n: number }>(`SELECT lang k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY lang ORDER BY n DESC`),
     q<{ k: string; n: number }>(`SELECT device k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY device ORDER BY n DESC`),
     q<{ k: string; n: number }>(`SELECT ref k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY ref ORDER BY n DESC LIMIT 10`),
     q<{ k: string; n: number }>(`SELECT country k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY country ORDER BY n DESC LIMIT 10`),
+    q<SourceGroupRow>(TRAFFIC_SQL),
+    periodTotals(env.DB!, days, now),
+    // Up to the same time of day, so that a half-finished today is not compared with a full day
+    periodTotals(env.DB!, days, now - days * 86400000),
   ]);
-  return json({ days, since, daily, events, langs, devices, refs, countries });
+  return json({
+    days, since, daily, events, langs, devices, refs, countries,
+    traffic: summarizeTraffic(traffic),
+    totals: current.totals,
+    previous: previous.covered ? previous.totals : null,
+  });
 }
 
 async function submitAwardRequest(req: Request, env: Env): Promise<Response> {
