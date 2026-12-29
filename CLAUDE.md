@@ -161,7 +161,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 - HUD スキャナー精度改善: 上部バーの位置・大きさ（80〜120%）の自動補正 `estimateHudAlignment`、顔絵3種（通常 / `_critical` / `_gloat`）照合、不明瞭時のみ最大3コマの多数決 `combineHudScans`、僅差は確定せず「?」表示、弱い誤固定の自動訂正。1920×1080 の実画面18枚（5試合・両チーム側・開始前・TAB 6枚）で顔絵の位置 `PORTRAIT_*` を合わせ、216枠のヒーローと敵36列のアイテム数がすべて正解。系統は投資バー、優勢は投資バーの合計で判定（`readTabColumn`）。キャプチャ範囲は6段目まで入るよう 640×260 に拡大（`capture.rs` と `hudScanner.ts` で揃える）。**ほかの解像度の実画面は未検証**
 - オーバーレイの試合切り替え: 同じ試合かどうかは両チームの枠ごとの一致・矛盾で判定（`isSameMatchAsRoster`、前の試合と同じヒーローがいても切り替わる）。Deadlock が最前面のとき Rust が0.75秒ごとに `overlay-auto-tick` を送り、新しい試合が見えたら構成を固定して1試合に1回だけ自動表示（`handleAutoTick`、設定 `DESKTOP_OVERLAY_AUTO_SHOW_KEY` で OFF 可）。最前面の判定はプロセス名一覧だけを使い、ゲームのプロセスは開かない
 - TAB の自動ビルド解析: 同じ `overlay-auto-tick` で画面に TAB の表が出たかを `isTabScoreboardOpen` で調べ、開いたら F8 なしで解析（キー入力は読まない。`DESKTOP_OVERLAY_AUTO_TAB_KEY` で OFF 可）。オーバーレイに隠れた敵の列は `coveredX` で除外
-- 1試合の診断（`DiagnosisPanel.tsx`）を「まとめ・詳細分析・チーム・ビルド・敵対策」の5タブに整理。詳細分析は `MatchDetailSections.tsx` で「受けたダメージ・良い点と改善点・6指標の評価」を1つずつ表示。振り返りメモの欄は外したが、保存済みの `memo` は残り、コピーするプロンプトに入る
+- 1試合の診断（`DiagnosisPanel.tsx`）を「まとめ・詳細分析・チーム・ビルド・敵対策」の5タブに整理。詳細分析は `MatchDetailSections.tsx`、チームは `MatchTeamSections.tsx`、ビルドと敵対策は同じファイル内で、上の大きなボタン（`SectionSwitch.tsx`）を使い中身を1つずつ表示。振り返りメモの欄は外したが、保存済みの `memo` は残り、コピーするプロンプトに入る
 - `cd8bdb0`: オーバーレイ HUD スキャナー修正（シヴ等の長髪キャラ自枠を左右上部コーナーで検出・味方キルストリーク干渉防止・味方6人 `allySlots` 保持・前試合の自キャラ残留防止・未確定時に黄色レーンを誤って「対面」表示しないよう修正）
 
 ### 保留・次のアクション待ち

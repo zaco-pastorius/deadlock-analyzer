@@ -728,7 +728,7 @@ function computeRosterEnvironmentSnapshot(
   const empty: RosterEnvSnapshot = {
     hasRosterContext: false,
     environmentKey: 'solo_unknown',
-    environmentLabel: '単体戦績基準（全12人未読込）',
+    environmentLabel: '自分の成績だけで判定（12人分は未読込）',
     environmentSummary: '全12人スコアボード読込で味方・敵のK/D差や経済差を加味して補正評価します。',
     teamKills: null,
     teamDeaths: null,
@@ -820,20 +820,20 @@ function computeRosterEnvironmentSnapshot(
     (teamKills - enemyKills <= -12 && strugglingAlliesCount >= 2)
   ) {
     environmentKey = 'heavy_disadvantage';
-    environmentLabel = `重度劣勢・防衛展開 (味方${teamKills}K/${teamDeaths}D · 経済差 ${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%)`;
+    environmentLabel = `味方が大きく不利（キル${teamKills}・デス${teamDeaths}、ソウル差${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%）`;
   } else if (
     teamKdRatio <= 0.90 ||
     teamSoulDiffPct <= -4 ||
     (myRecord.result === 'Loss' && strugglingAlliesCount >= 2)
   ) {
     environmentKey = 'moderate_disadvantage';
-    environmentLabel = `劣勢展開 (味方${teamKills}K/${teamDeaths}D · 経済差 ${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%)`;
+    environmentLabel = `味方が少し不利（キル${teamKills}・デス${teamDeaths}、ソウル差${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%）`;
   } else if (teamKdRatio >= 1.25 || teamSoulDiffPct >= 6) {
     environmentKey = 'advantage';
-    environmentLabel = `優勢・主導権あり (味方${teamKills}K/${teamDeaths}D · 経済差 ${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%)`;
+    environmentLabel = `味方が有利（キル${teamKills}・デス${teamDeaths}、ソウル差${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%）`;
   } else {
     environmentKey = 'even';
-    environmentLabel = `互角・接戦 (味方${teamKills}K/${teamDeaths}D · 経済差 ${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%)`;
+    environmentLabel = `互角（キル${teamKills}・デス${teamDeaths}、ソウル差${teamSoulDiffPct >= 0 ? '+' : ''}${teamSoulDiffPct}%）`;
   }
 
   const soulDiffStr = `${teamSoulDiff >= 0 ? '+' : ''}${teamSoulDiff.toLocaleString()}`;
@@ -2575,24 +2575,24 @@ export function evaluateMatch(
   ) {
     postureKey = 'balanced_dominant';
     postureGrade = 'S';
-    postureLabel = '攻守両立・高効率型';
-    postureBadge = '生存×出力バランス◎';
-    tradeoffSummary = `デスを抑えつつ（10分${dpm10.toFixed(2)}死）、1死あたり ${dmgPerDeath.toLocaleString()} Dmg（${dmgPerDeathPctNote}）と${heroRole.siegeCapability === 'low' ? 'チーム支援/起点火力を' : '対人・対物プレッシャーを'}高水準で両立できています。`;
-    tacticalAdvice = '生存規律と攻めの圧力が最も良いバランスで噛み合っています。このリスク管理基準を次戦も維持してください。';
+    postureLabel = '攻めも生き残りも良い';
+    postureBadge = '攻めも生き残りも良い';
+    tradeoffSummary = `デスは10分あたり${dpm10.toFixed(1)}回に抑え、1回倒されるまでに${dmgPerDeath.toLocaleString()}ダメージを出しました。倒されずに攻められている、理想に近い形です。`;
+    tacticalAdvice = 'このバランスを次の試合でも続ける。';
   } else if (highRiskDpm && (objRatioVsHero >= 0.85 || dmgRatio >= 0.88 || kaRatio >= 0.92)) {
     postureKey = 'reckless_trade';
     postureGrade = 'C';
-    postureLabel = 'ハイリスク消耗・相打ち先行型';
-    postureBadge = '攻め過多／デス代償大';
-    tradeoffSummary = `対物や交戦での積極性（攻め投入 ${aggressionRiskScore}点）は見られますが、代償として ${m.deaths}デス（10分${dpm10.toFixed(2)}死${rosterEnv.myDeathSharePct !== null ? `・チームデスの${rosterEnv.myDeathSharePct}%` : ''} / 1死あたり ${dmgPerDeath.toLocaleString()} Dmg）を重ねて相手にソウルを渡しています。`;
-    tacticalAdvice = 'オブジェクトや交戦へ踏み込む前の「敵2人以上がマップに見えているか」の確認を入れるだけで、リターンを残したまま無駄デスを半減できます。';
+    postureLabel = '攻めているが、倒されすぎ';
+    postureBadge = '倒されすぎ';
+    tradeoffSummary = `攻めには参加できていますが、${m.deaths}回倒されました（10分あたり${dpm10.toFixed(1)}回${rosterEnv.myDeathSharePct !== null ? `、チーム全体の${rosterEnv.myDeathSharePct}%` : ''}）。つまり、攻めて得た分を、倒された時に敵へ渡したソウルで失っています。`;
+    tacticalAdvice = 'タワーや戦いへ踏み込む前に、敵が2人以上マップに見えているか確認する。見えなければ、見えるまで待つ。';
   } else if (dpm10 >= Math.max(2.15, deathBench * 1.1) && dmgPerDeathRatio < 0.85) {
     postureKey = 'collapsing_under_pressure';
     postureGrade = 'D';
-    postureLabel = 'リスク過多・消耗崩れ型';
-    postureBadge = '被デス先行';
-    tradeoffSummary = `10分あたり ${dpm10.toFixed(2)}デスに対して1死あたり ${dmgPerDeath.toLocaleString()} Dmg（${dmgPerDeathPctNote}）と、リスクを取った結果のリターンが伴わずデス先行で失速しています。`;
-    tacticalAdvice = 'まずは先落ちしない立ち位置と防御/離脱枠（Warp Stone等）の早期確保を優先し、1回の生存で2ローテーション以上スキルを撃つことを目標にしてください。';
+    postureLabel = '倒されることが多く、押し負けた';
+    postureBadge = '倒されすぎ';
+    tradeoffSummary = `10分あたり${dpm10.toFixed(1)}回倒され、1回倒されるまでに${dmgPerDeath.toLocaleString()}ダメージ（目安の${Math.round(dmgPerDeathRatio * 100)}%）でした。つまり、戦う前に倒されていて、ダメージを出す時間が足りていません。`;
+    tacticalAdvice = '味方より前に立たず、身を守るアイテムか逃げるためのアイテム（ワープストーンなど）を早めに買う。1回の戦いでスキルを2周使うまで生き残るのが目標。';
   } else if (
     (isDisadvantagedEnv || (!rosterEnv.hasRosterContext && m.result === 'Loss')) &&
     isLowDeathDiscipline &&
@@ -2600,17 +2600,13 @@ export function evaluateMatch(
   ) {
     postureKey = 'disadvantage_disciplined';
     postureGrade = 'A';
-    postureLabel = '劣勢下の堅実生存・被害限定型';
-    postureBadge = '劣勢適応◎・低デス規律';
-    tradeoffSummary = `${
-      rosterEnv.hasRosterContext
-        ? `味方が計${rosterEnv.teamDeaths}デス（他味方平均 ${rosterEnv.allyAvgDpm10}/10分）と苦戦する劣勢下で、`
-        : '苦しい展開の中で、'
-    }デスを ${m.deaths}回（${dpm10.toFixed(2)}/10分${rosterEnv.myDeathSharePct !== null ? `・チームデスの${rosterEnv.myDeathSharePct}%` : ''}）に抑えつつ1死あたり ${dmgPerDeath.toLocaleString()} Dmg（${dmgPerDeathPctNote}）を確保。一方、生存優先と${heroRole.combatStyleLabel}の制約により総火力・対物数値は控えめに留まるトレードオフです。`;
+    postureLabel = '不利な試合でも、倒されずに耐えた';
+    postureBadge = '不利でも耐えた';
+    tradeoffSummary = `${rosterEnv.hasRosterContext ? `味方が合計${rosterEnv.teamDeaths}回倒される苦しい試合で、` : '苦しい試合で、'}自分のデスは${m.deaths}回${rosterEnv.myDeathSharePct !== null ? `（チーム全体の${rosterEnv.myDeathSharePct}%）` : ''}に抑えました。生き残りを優先した分、ダメージは控えめですが、敵に渡すソウルを減らせています。`;
     tacticalAdvice =
       heroRole.siegeCapability === 'low'
-        ? 'この状況で単身シージや無謀なダイブをしてデスを増やさなかった判断は的確です。次戦は自陣防衛ライン手前からのポークと、敵の移動スキル消費後のウルト起点だけ狙いましょう。'
-        : '低デス規律を保てているため、敵が逆サイドに3人以上見えた10秒だけ安全にウェーブを押し当てて対物を削ると逆転の糸口になります。';
+        ? '1人で攻め込まなかった判断は正解。不利な間は味方のタワーの近くから削り、敵が移動スキルを使った後にだけ仕掛ける。'
+        : '敵が反対側に3人以上見えたら、その間だけウェーブを押してタワーを削る。安全に差を縮められます。';
   } else if (
     isLowDeathDiscipline &&
     dmgRatio < 0.65 &&
@@ -2620,27 +2616,27 @@ export function evaluateMatch(
   ) {
     postureKey = 'excessive_passive';
     postureGrade = 'C';
-    postureLabel = isSevereOverFarming ? 'ファーム籠もり・実戦見送り型' : '安全過多・ローリスク偏重型';
-    postureBadge = isSevereOverFarming ? 'ファーム偏重／合流不足' : '慎重すぎ／機会損失';
+    postureLabel = isSevereOverFarming ? 'ソウル集めに時間を使いすぎ' : '安全に動きすぎて、攻めが足りない';
+    postureBadge = isSevereOverFarming ? '戦いへの参加不足' : '慎重すぎ';
     tradeoffSummary = isSevereOverFarming
-      ? `生存とソウル収集（${spm.toLocaleString()}/分）は順調な一方、集団戦・対物へのリスク投入（${aggressionRiskScore}点 / 実戦還元率 ${soulConversionPct}%）が欠落し、装備優位を使わずに試合を終えています。`
-      : `生存規律は高い（${m.deaths}デス / ${survivalScore}点）ものの、味方が崩れていない展開でも対人・対物へのリスク投入（${aggressionRiskScore}点 / 1死あたり ${dmgPerDeath.toLocaleString()} Dmg）が不足し、勝機を活かし切れていません。`;
-    tacticalAdvice = '死なない安定感やファーム力は十分にあるため、3,200/6,400完成後やウルトCD中は必ず前線・小規模戦へ踏み込んでダメージ変換を優先しましょう。';
+      ? `ソウルは1分あたり${spm.toLocaleString()}と集められていますが、集団戦やタワー攻めへの参加が少なめです。つまり、買った装備の強さを使わないまま試合が終わっています。`
+      : `デスは${m.deaths}回と少ないですが、味方が不利ではない場面でも、ダメージとタワー攻めが少なめです。つまり、勝てる戦いを見送っています。`;
+    tacticalAdvice = '3,200か6,400のアイテムを買ったら、すぐ味方と合流して次の戦いに参加する。';
   } else {
     postureKey = 'steady_standard';
     postureGrade = dpm10 <= deathBench * 0.95 && dmgPerDeathRatio >= 0.95 ? 'A' : 'B';
-    postureLabel = '標準バランス型';
-    postureBadge = postureGrade === 'A' ? '安定・平均水準' : '標準・微調整余地';
-    tradeoffSummary = `生存規律 ${survivalScore}点（${dpm10.toFixed(2)}死/10分）・リスク投入 ${aggressionRiskScore}点（1死あたり ${dmgPerDeath.toLocaleString()} Dmg / ${dmgPerDeathPctNote}）で極端な偏りはありません。`;
-    tacticalAdvice = '状況の有利・不利に応じて「味方有利時は対物へ一歩踏み込む／劣勢時はデスを出さずCDだけ回す」の切り替えを意識すると勝率が伸びます。';
+    postureLabel = 'バランスは普通';
+    postureBadge = postureGrade === 'A' ? '安定している' : 'あと少し';
+    tradeoffSummary = `デスは10分あたり${dpm10.toFixed(1)}回、1回倒されるまでに${dmgPerDeath.toLocaleString()}ダメージでした。攻めすぎでも、守りすぎでもありません。`;
+    tacticalAdvice = '味方が有利な時は一歩踏み込んでタワーを取り、不利な時は倒されないことを優先する。この切り替えを意識する。';
   }
 
-  const heroCapabilityNote = `${heroShortName}は「${heroRole.combatStyleLabel} / ${heroRole.siegeCapabilityLabel}」です。${
+  const heroCapabilityNote = `${heroShortName}は${
     heroRole.siegeCapability === 'low'
-      ? '単体でのタワー削り力は低いため、集団戦の起点作りや味方ガンナーの護衛を通じて対物機会を生むロールです。'
+      ? '、1人でタワーを削るのが苦手です。集団戦のきっかけを作ったり味方を守ったりして、タワーを取る機会を作ります。'
       : heroRole.siegeCapability === 'high'
-        ? '武器DPSや召喚物によるタワー削りが強みのため、人数有利や敵位置の隙を直接オブジェクトへ変換する期待値が高いロールです。'
-        : '人数有利やウェーブ帯同時に対物へ参加しつつ、前線圧やバーストで主導権を握るロールです。'
+        ? '、タワーを削るのが得意です。人数で勝っている時や、敵が離れている時に、すぐタワーを攻めると強みが出ます。'
+        : '、タワーを削る力は普通です。人数で勝っている時や、味方のウェーブがいる時に一緒に攻めます。'
   }`;
 
   const situationalAxis: MatchSituationalAxis = {
@@ -6601,7 +6597,7 @@ export function computeRosterAccountabilityBreakdown(
       if (currentPlayerVerdict.roleKey === 'win_mvp' || currentPlayerVerdict.roleKey === 'win_key') {
         currentPlayerResistanceSummary = `${heroShort}（あなた）は勝利側 ${n}人中 第${currentPlayerVerdict.teamRank}位（貢献スコア ${currentPlayerVerdict.impactScore}点）。間違いなくこの勝利を作った中心メンバーです。`;
       } else if (currentPlayerVerdict.roleKey === 'win_carried') {
-        currentPlayerResistanceSummary = `チームは勝ちましたが、あなた（${n}人中 ${currentPlayerVerdict.teamRank}位 / 負荷度 ${currentPlayerVerdict.burdenScore}）は勝利側で最も足を引っ張ったポジションです（${currentPlayerVerdict.primaryReason}）。下の6項目で自責ポイントを確認しましょう。`;
+        currentPlayerResistanceSummary = `チームは勝ちましたが、あなた（${n}人中 ${currentPlayerVerdict.teamRank}位 / 負荷度 ${currentPlayerVerdict.burdenScore}）は勝利側で最も足を引っ張ったポジションです（${currentPlayerVerdict.primaryReason}）。「詳細分析」の6指標で自責ポイントを確認しましょう。`;
       } else {
         currentPlayerResistanceSummary = `あなたは勝利側 ${n}人中 第${currentPlayerVerdict.teamRank}位（貢献スコア ${currentPlayerVerdict.impactScore}点）として堅実に勝利を支えました。`;
       }
@@ -6609,7 +6605,7 @@ export function computeRosterAccountabilityBreakdown(
       const n = lossPlayers.length;
       const topResisterName = lossResisters[0] ? lossResisters[0].hero.split(' (')[0] : 'トップ';
       if (currentPlayerIsCulprit) {
-        currentPlayerResistanceSummary = `正直な敗因判定：この試合はあなた（${heroShort}・敗北側 ${n}人中 ${currentPlayerVerdict.teamRank}位 / 負荷度 ${currentPlayerVerdict.burdenScore}）も敗戦の主因側に入っています（${currentPlayerVerdict.primaryReason}）。下の6項目でどこを直すべきか確認しましょう。`;
+        currentPlayerResistanceSummary = `正直な敗因判定：この試合はあなた（${heroShort}・敗北側 ${n}人中 ${currentPlayerVerdict.teamRank}位 / 負荷度 ${currentPlayerVerdict.burdenScore}）も敗戦の主因側に入っています（${currentPlayerVerdict.primaryReason}）。「詳細分析」の6指標でどこを直すべきか確認しましょう。`;
       } else if (currentPlayerVerdict.teamRank === 1 || currentPlayerVerdict.roleKey === 'loss_resisted') {
         currentPlayerResistanceSummary = `報われる抗戦判定：あなたは敗北側 ${n}人の中で第1位（抗戦スコア ${currentPlayerVerdict.resistanceScore}点）の粘りを見せていました（${currentPlayerVerdict.primaryReason}）。敗戦は他レーン・味方の崩壊比重が大きく、あなたの抗いは十分に意味があります。`;
       } else if (currentPlayerVerdict.teamRank <= 2 || currentPlayerVerdict.roleKey === 'loss_fought') {

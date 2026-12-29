@@ -1841,7 +1841,7 @@ test('evaluateMatch adapts Cards 3 & 4 to team KDA disadvantage, hero siege capa
 
   const prompt = buildCoachingPrompt(lash, lashDiag);
   assert.ok(prompt.includes('状況＆リスク管理軸:'));
-  assert.ok(prompt.includes('劣勢下の堅実生存・被害限定型'));
+  assert.ok(prompt.includes('不利な試合でも、倒されずに耐えた'));
 
   // 2) High-risk Billy (9,279 obj but 8 deaths & 1,316 Dmg/death) on same team -> reckless_trade
   const billyDiag = evaluateMatch(billy, null, roster);

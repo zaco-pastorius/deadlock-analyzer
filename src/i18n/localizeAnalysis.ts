@@ -84,6 +84,12 @@ const ROLE_FOCUS_EN: Record<HeroRoleKey, string[]> = {
   support_initiator: ['Assists / K+A participation', 'Healing & ally saves', 'Low deaths & lane orbs'],
 };
 
+const TOWER_NOTE_EN: Record<HeroSiegeCapability, string> = {
+  high: 'This hero takes towers fast. Attack one right away when you outnumber the enemy or they are far away.',
+  medium: 'This hero is average at taking towers. Attack them with teammates or together with your wave.',
+  low: 'This hero is slow at taking towers alone. Start fights or protect teammates to create the chance.',
+};
+
 const SIEGE_CAP_EN: Record<HeroSiegeCapability, string> = {
   high: 'High Siege Potential (Tower / Walker Specialist)',
   medium: 'Standard Siege Potential (Follow-up Objective Helper)',
@@ -451,8 +457,8 @@ export function localizeMatchEvaluation(
       environmentSummary: envEn.summary,
       postureLabel: postureEn.label,
       postureBadge: postureEn.badge,
-      heroCapabilityNote: SIEGE_CAP_EN[diag.heroRole.siegeCapability],
-      tradeoffSummary: `Survival discipline ${diag.situationalAxis.survivalScore} vs Risk aggression ${diag.situationalAxis.aggressionRiskScore} · ${Math.round(diag.situationalAxis.dmgPerDeathRatio * 100)}% dmg/death ratio`,
+      heroCapabilityNote: TOWER_NOTE_EN[diag.heroRole.siegeCapability],
+      tradeoffSummary: `You died ${diag.dpm10.toFixed(1)} times per 10 minutes and dealt ${Math.round(diag.situationalAxis.dmgPerDeathRatio * 100)}% of the damage per death we expect from this hero.`,
       tacticalAdvice: postureEn.advice,
     },
     cards: localizedCards,
