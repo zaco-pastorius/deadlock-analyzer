@@ -227,7 +227,7 @@ export function computeThreatReport(
   const boughtText = bought && (ja ? `「${bought.item.name}」（${mmss(bought.timeS)}）` : `${bought.item.name} (${mmss(bought.timeS)})`);
   if (at.length <= 1) {
     verdict = 'handled';
-    title = ja ? `${main.name}の攻撃はいなせている` : `You handled ${main.name}`;
+    title = ja ? `${main.name}の攻撃には対処できている` : `You handled ${main.name}`;
     why = ja
       ? `いちばんダメージを受けた相手ですが、${at.length === 0 ? '1回も倒されていません' : '倒されたのは1回だけです'}。つまり、${c.myDeaths.length >= 4 ? 'デスは特定の1人のせいではありません。原因は下の「この試合の自分の動き」で見つけられます' : '攻撃を受けても、倒される前に対応できています'}。`
       : `They hurt you the most but ${at.length === 0 ? 'never killed you' : 'killed you only once'}. ${c.myDeaths.length >= 4 ? 'No single enemy explains your deaths, so look at “What you did in this match” below' : 'You reacted before it became fatal'}.`;

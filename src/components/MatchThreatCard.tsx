@@ -12,7 +12,7 @@ interface Props {
 }
 
 const VERDICTS: Record<ThreatVerdict, { ja: string; en: string; style: string }> = {
-  handled: { ja: 'いなせている', en: 'Handled', style: 'text-dl-vitality border-dl-vitality/40 bg-dl-vitality/10' },
+  handled: { ja: '対処できている', en: 'Handled', style: 'text-dl-vitality border-dl-vitality/40 bg-dl-vitality/10' },
   build: { ja: '主な原因: ビルド', en: 'Main cause: items', style: 'text-dl-amber border-dl-amber/40 bg-dl-amber/10' },
   position: { ja: '主な原因: 立ち回り', en: 'Main cause: positioning', style: 'text-dl-amber border-dl-amber/40 bg-dl-amber/10' },
   both: { ja: '原因: ビルドと立ち回り', en: 'Cause: items and positioning', style: 'text-dl-amber border-dl-amber/40 bg-dl-amber/10' },
@@ -95,7 +95,7 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
       <div className="space-y-1.5 text-[11px] leading-relaxed text-slate-300">
         <p>{report.what}</p>
         <p>
-          <span className="font-bold text-slate-100">{tx('いなせていたか: ', 'Did you cope: ')}</span>
+          <span className="font-bold text-slate-100">{tx('対処できていたか: ', 'Did you handle it: ')}</span>
           {report.why}
         </p>
         <p>
