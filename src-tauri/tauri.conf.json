@@ -25,8 +25,8 @@
         "label": "overlay",
         "title": "DLAZ Overlay",
         "url": "index.html?overlay=1",
-        "width": 392,
-        "height": 640,
+        "width": 316,
+        "height": 480,
         "minWidth": 300,
         "minHeight": 320,
         "resizable": true,
@@ -37,8 +37,8 @@
         "visible": false,
         "focus": false,
         "shadow": false,
-        "x": 24,
-        "y": 48
+        "x": 1592,
+        "y": 130
       },
       {
         "label": "counter",

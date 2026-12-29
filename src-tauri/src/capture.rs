@@ -43,6 +43,11 @@ pub fn covered_canonical_x(crop: &CropRect, x: i32, y: i32, width: u32, height: 
     ))
 }
 
+/// The outermost scoreboard columns end at canonical x 29 and 611; outside is only game scenery.
+pub fn reaches_scoreboard(range: (i32, i32)) -> bool {
+    range.1 > 28 && range.0 < 612
+}
+
 /// Computes the top-center Deadlock HUD strip covering all 6 ally and 6 enemy portraits
 /// plus the TAB scoreboard columns below them across 16:9, 16:10, and ultrawide monitors.
 pub fn compute_hud_crop_rect(mon_left: i32, mon_top: i32, mon_w: u32, mon_h: u32) -> CropRect {
@@ -188,7 +193,7 @@ mod win_impl {
     use std::ffi::c_void;
     use std::io::Read;
     use std::ptr;
-    use std::sync::Mutex;
+    use std::sync::{Mutex, MutexGuard};
     use std::time::Duration;
 
     type HWND = *mut c_void;
@@ -285,6 +290,53 @@ mod win_impl {
         fn GetDC(hwnd: HWND) -> HDC;
         fn ReleaseDC(hwnd: HWND, hdc: HDC) -> i32;
         fn GetSystemMetrics(n_index: i32) -> i32;
+        fn SetWindowDisplayAffinity(hwnd: HWND, dw_affinity: u32) -> i32;
+    }
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmFlush() -> i32;
+    }
+
+    const WDA_NONE: u32 = 0;
+    const WDA_EXCLUDEFROMCAPTURE: u32 = 0x11;
+
+    /// Keeps windows of this app out of screen captures until dropped. They stay visible on the
+    /// monitor. This is held only for one capture, so recordings and streams still show them.
+    /// Only one can exist at a time, so an ending capture never exposes the windows to another one.
+    pub struct ExcludedFromCapture(Vec<isize>, #[allow(dead_code)] MutexGuard<'static, ()>);
+
+    static EXCLUSION: Mutex<()> = Mutex::new(());
+
+    impl ExcludedFromCapture {
+        /// None when Windows cannot exclude one of them (before Windows 10 version 2004).
+        pub fn new(windows: &[isize]) -> Option<Self> {
+            let lock = EXCLUSION.lock().unwrap_or_else(|e| e.into_inner());
+            let mut excluded = Self(Vec::new(), lock);
+            for &hwnd in windows {
+                if unsafe { SetWindowDisplayAffinity(hwnd as HWND, WDA_EXCLUDEFROMCAPTURE) } == 0 {
+                    return None;
+                }
+                excluded.0.push(hwnd);
+            }
+            if !windows.is_empty() {
+                unsafe { DwmFlush() };
+            }
+            Some(excluded)
+        }
+    }
+
+    impl Drop for ExcludedFromCapture {
+        fn drop(&mut self) {
+            for &hwnd in &self.0 {
+                unsafe { SetWindowDisplayAffinity(hwnd as HWND, WDA_NONE) };
+            }
+        }
+    }
+
+    pub fn active_hud_crop() -> CropRect {
+        let (left, top, width, height) = active_monitor_rect();
+        compute_hud_crop_rect(left, top, width, height)
     }
 
     #[link(name = "gdi32")]
@@ -564,13 +616,28 @@ mod win_impl {
 
 #[cfg(all(target_os = "windows", not(test_standalone)))]
 pub use win_impl::{
-    capture_hud_top_strip, fetch_deadlock_asset_data_url, foreground_window,
-    is_deadlock_foreground, set_foreground_window,
+    active_hud_crop, capture_hud_top_strip, fetch_deadlock_asset_data_url, foreground_window,
+    is_deadlock_foreground, set_foreground_window, ExcludedFromCapture,
 };
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
 pub fn capture_hud_top_strip() -> Result<CapturedHudStrip, String> {
     Err("Screen capture is only supported on Windows".to_string())
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub struct ExcludedFromCapture;
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+impl ExcludedFromCapture {
+    pub fn new(_windows: &[isize]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn active_hud_crop() -> CropRect {
+    compute_hud_crop_rect(0, 0, 1920, 1080)
 }
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
@@ -640,6 +707,18 @@ mod tests {
         // Below the strip or beside it
         assert_eq!(covered_canonical_x(&crop, 24, 600, 392, 400), None);
         assert_eq!(covered_canonical_x(&crop, 1660, 0, 200, 640), None);
+    }
+
+    #[test]
+    fn default_window_spots_leave_the_scoreboard_free() {
+        let crop = compute_hud_crop_rect(0, 0, 1920, 1080);
+        let reaches = |x, y, w, h| {
+            covered_canonical_x(&crop, x, y, w, h).is_some_and(reaches_scoreboard)
+        };
+        assert!(!reaches(24, 497, 236, 180));
+        assert!(!reaches(1592, 130, 316, 480));
+        assert!(reaches(24, 48, 392, 640));
+        assert!(reaches(1500, 130, 392, 480));
     }
 
     #[test]

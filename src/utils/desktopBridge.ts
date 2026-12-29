@@ -17,7 +17,7 @@ export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
 export const DESKTOP_DISCORD_ACTIVITY_KEY = 'deadlock_desktop_discord_activity_v1';
 export const DESKTOP_OVERLAY_OPACITY_KEY = 'deadlock_overlay_opacity_v1';
-export const DESKTOP_OVERLAY_SIZE_KEY = 'deadlock_overlay_size_v1';
+export const DESKTOP_OVERLAY_SIZE_KEY = 'deadlock_overlay_size_v2';
 export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
 export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
 export const DESKTOP_OVERLAY_SCAN_KEY = 'deadlock_overlay_scan_hotkey_v1';
@@ -28,9 +28,16 @@ export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 export const DESKTOP_OVERLAY_LINEUP_FOLD_KEY = 'deadlock_overlay_lineup_fold_v1';
 
 export const DESKTOP_COUNTER_POSITION_KEY = 'deadlock_counter_window_position_v1';
+export const DESKTOP_OVERLAY_POSITION_KEY = 'deadlock_overlay_position_v1';
+const DESKTOP_OVERLAY_PANEL_OPEN_KEY = 'deadlock_overlay_panel_open_v1';
 
 /** Width of the small counter window; its height follows the content. */
 export const COUNTER_WINDOW_WIDTH = 236;
+
+/** Fits above the minimap and beside the TAB scoreboard on a 1920x1080 screen. */
+export const DEFAULT_OVERLAY_SIZE = { width: 316, height: 480 };
+/** Extra height for the lineup section, which starts folded at the default size. */
+const DEFAULT_OVERLAY_LINEUP_HEIGHT = 260;
 
 export const OVERLAY_SIZE_PRESETS = {
   sm: { width: 328, height: 480 },
@@ -58,6 +65,8 @@ export interface OverlayState {
   visible: boolean;
   /** The small window that only lists the next counter items. */
   counterVisible: boolean;
+  /** Whether the panel comes up together with the counter window. */
+  panelOpen: boolean;
   clickThrough: boolean;
   toggleShortcut: string;
   lockShortcut: string;
@@ -260,6 +269,7 @@ export async function listenNotificationOpenMatch(
 export const DEFAULT_OVERLAY_STATE: OverlayState = {
   visible: false,
   counterVisible: false,
+  panelOpen: true,
   clickThrough: false,
   toggleShortcut: DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
   lockShortcut: DEFAULT_OVERLAY_LOCK_SHORTCUT,
@@ -303,7 +313,7 @@ export async function setCounterVisible(visible: boolean): Promise<OverlayState>
   }
 }
 
-/** Hides both overlay windows if any is up; otherwise shows the small counter window. */
+/** Hides both overlay windows if any is up; otherwise brings back the ones the user keeps open. */
 export async function toggleOverlayVisible(): Promise<OverlayState> {
   if (!isTauriDesktop()) return DEFAULT_OVERLAY_STATE;
   try {
@@ -412,17 +422,16 @@ export async function listenOverlayScanHud(handler: () => void): Promise<() => v
   }
 }
 
-/** Moves the counter window to where the user last dragged it, or to its default spot. */
-export async function restoreCounterPosition(): Promise<void> {
-  if (!isTauriDesktop()) return;
+/** Moves the current window to where the user last dragged it, or to its default spot. */
+async function restoreWindowPosition(key: string): Promise<void> {
   let saved: { x?: unknown; y?: unknown } | null = null;
   try {
-    saved = JSON.parse(window.localStorage.getItem(DESKTOP_COUNTER_POSITION_KEY) || 'null');
+    saved = JSON.parse(window.localStorage.getItem(key) || 'null');
   } catch {
     // fall back to the default spot
   }
   try {
-    await invoke('place_counter_window', {
+    await invoke('place_overlay_window', {
       x: Number.isInteger(saved?.x) ? saved?.x : null,
       y: Number.isInteger(saved?.y) ? saved?.y : null,
     });
@@ -431,15 +440,58 @@ export async function restoreCounterPosition(): Promise<void> {
   }
 }
 
-/** Reports every move of the current window, in physical pixels. */
-export async function listenWindowMoved(
-  handler: (position: { x: number; y: number }) => void
-): Promise<() => void> {
+/**
+ * Restores the current window's position and remembers it whenever the user drags the title bar.
+ * Moves made by the app itself (first placement, position reset) are not the user's choice, so only
+ * moves after a press on the title bar (`data-tauri-drag-region`) count.
+ */
+export function keepWindowPosition(key: string): () => void {
   if (!isTauriDesktop()) return () => {};
+  let disposed = false;
+  let unlisten: (() => void) | null = null;
+  let isDragging = false;
+  const onPointerDown = (e: PointerEvent) => {
+    isDragging = e.target instanceof Element && e.target.hasAttribute('data-tauri-drag-region');
+  };
+  window.addEventListener('pointerdown', onPointerDown, true);
+  void restoreWindowPosition(key);
+  void getCurrentWindow()
+    .onMoved(({ payload }) => {
+      if (!isDragging) return;
+      try {
+        window.localStorage.setItem(key, JSON.stringify({ x: payload.x, y: payload.y }));
+      } catch {
+        // ignore storage errors
+      }
+    })
+    .then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    })
+    .catch(() => {});
+  return () => {
+    disposed = true;
+    window.removeEventListener('pointerdown', onPointerDown, true);
+    unlisten?.();
+  };
+}
+
+/** Tells the app whether the user had the panel open last time. */
+export async function restorePanelOpen(): Promise<void> {
+  if (!isTauriDesktop()) return;
   try {
-    return await getCurrentWindow().onMoved(({ payload }) => handler(payload));
+    const saved = window.localStorage.getItem(DESKTOP_OVERLAY_PANEL_OPEN_KEY);
+    if (saved !== null) await invoke('set_panel_open', { open: saved === '1' });
   } catch {
-    return () => {};
+    // keep the default
+  }
+}
+
+export function savePanelOpen(open: boolean): void {
+  try {
+    window.localStorage.setItem(DESKTOP_OVERLAY_PANEL_OPEN_KEY, open ? '1' : '0');
+  } catch {
+    // ignore storage errors
   }
 }
 
@@ -509,6 +561,7 @@ export function subscribeSharedValue(key: string, handler: (value: string) => vo
 export async function resetOverlayPosition(): Promise<OverlayState> {
   try {
     window.localStorage.removeItem(DESKTOP_COUNTER_POSITION_KEY);
+    window.localStorage.removeItem(DESKTOP_OVERLAY_POSITION_KEY);
   } catch {
     // ignore storage errors
   }
@@ -688,6 +741,10 @@ export function saveOverlaySizePreference(width: number, height: number): void {
  */
 export function loadOverlayLineupFold(): number | null {
   try {
+    // Until the user picks a size, the panel is too short for the open lineup
+    if (window.localStorage.getItem(DESKTOP_OVERLAY_SIZE_KEY) === null) {
+      return DEFAULT_OVERLAY_LINEUP_HEIGHT;
+    }
     const raw = window.localStorage.getItem(DESKTOP_OVERLAY_LINEUP_FOLD_KEY);
     if (raw === null) return null;
     const removed = Number(raw);

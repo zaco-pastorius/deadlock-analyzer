@@ -13,6 +13,8 @@ pub struct OverlayStatePayload {
     pub visible: bool,
     /// The small window that only lists the next counter items.
     pub counter_visible: bool,
+    /// Whether the panel comes up together with the counter window. Follows the user's last choice.
+    pub panel_open: bool,
     pub click_through: bool,
     pub toggle_shortcut: String,
     pub lock_shortcut: String,
@@ -25,6 +27,7 @@ impl Default for OverlayStatePayload {
         Self {
             visible: false,
             counter_visible: false,
+            panel_open: true,
             click_through: false,
             toggle_shortcut: DEFAULT_TOGGLE_SHORTCUT.to_string(),
             lock_shortcut: DEFAULT_LOCK_SHORTCUT.to_string(),
@@ -40,6 +43,20 @@ pub fn default_counter_position(monitor_pos: (i32, i32), monitor_size: (u32, u32
     (
         monitor_pos.0 + (monitor_size.0 as f64 * 0.0125).round() as i32,
         monitor_pos.1 + (monitor_size.1 as f64 * 0.46).round() as i32,
+    )
+}
+
+/// Default spot of the panel: against the right edge, above the minimap (from y 645 on 1920x1080).
+/// At its default width it also stays clear of the TAB scoreboard columns.
+pub fn default_panel_position(
+    monitor_pos: (i32, i32),
+    monitor_size: (u32, u32),
+    panel_width: u32,
+) -> (i32, i32) {
+    let margin = (monitor_size.0 as f64 * 0.00625).round() as i32;
+    (
+        monitor_pos.0 + (monitor_size.0 as i32 - panel_width as i32 - margin).max(0),
+        monitor_pos.1 + (monitor_size.1 as f64 * 0.12).round() as i32,
     )
 }
 
@@ -237,6 +254,13 @@ mod tests {
     fn places_counter_window_in_the_free_band() {
         assert_eq!(default_counter_position((0, 0), (1920, 1080)), (24, 497));
         assert_eq!(default_counter_position((1920, 0), (2560, 1440)), (1952, 662));
+    }
+
+    #[test]
+    fn places_panel_beside_the_scoreboard() {
+        assert_eq!(default_panel_position((0, 0), (1920, 1080), 316), (1592, 130));
+        assert_eq!(default_panel_position((-1920, 0), (1920, 1080), 316), (-328, 130));
+        assert_eq!(default_panel_position((0, 0), (800, 600), 900), (0, 72));
     }
 
     #[test]

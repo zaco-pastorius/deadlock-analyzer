@@ -28,6 +28,7 @@ import {
 } from '../utils/deadlockApi';
 import {
   DEFAULT_OVERLAY_LOCK_SHORTCUT,
+  DEFAULT_OVERLAY_SIZE,
   DEFAULT_OVERLAY_SCAN_SHORTCUT,
   DEFAULT_OVERLAY_STATE,
   DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
@@ -36,6 +37,7 @@ import {
   DESKTOP_OVERLAY_LOCK_KEY,
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
+  DESKTOP_OVERLAY_POSITION_KEY,
   DESKTOP_OVERLAY_SCAN_KEY,
   DESKTOP_OVERLAY_AUTO_SHOW_KEY,
   DESKTOP_OVERLAY_AUTO_TAB_KEY,
@@ -50,6 +52,7 @@ import {
   getOverlaySnapshot,
   getOverlayState,
   isTauriDesktop,
+  keepWindowPosition,
   listenOverlayAutoTick,
   listenOverlayScanHud,
   listenOverlaySnapshotUpdated,
@@ -57,8 +60,11 @@ import {
   loadOverlayLineupFold,
   loadOverlaySizePreference,
   resetOverlayPosition,
+  restorePanelOpen,
   saveOverlayLineupFold,
   saveOverlaySizePreference,
+  savePanelOpen,
+  toggleOverlayVisible,
   setOverlayClickThrough,
   setOverlayShortcuts,
   loadOverlayAutoSetting,
@@ -382,7 +388,7 @@ export default function OverlayApp() {
   );
   const [lanePairOverride, setLanePairOverride] = useState<0 | 1 | 2 | null>(null);
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
-    return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
+    return loadOverlaySizePreference() || { ...DEFAULT_OVERLAY_SIZE };
   });
   const [heroViewMode, setHeroViewMode] = useState<'icon' | 'name'>('icon');
   const [searchQuery, setSearchQuery] = useState('');
@@ -390,6 +396,8 @@ export default function OverlayApp() {
 
   // Lineup section (your hero, enemies, scan, threat meter) folded into one row of icons
   const [lineupFolded, setLineupFolded] = useState(() => loadOverlayLineupFold() !== null);
+  // Written down once, so a first resize does not turn the folded default into an open lineup
+  useEffect(() => saveOverlayLineupFold(loadOverlayLineupFold()), []);
   const lineupRef = useRef<HTMLDivElement>(null);
   const openLineupHeightRef = useRef<number | null>(null);
 
@@ -471,16 +479,20 @@ export default function OverlayApp() {
     let unlistenSnap: (() => void) | null = null;
 
     if (isDesktop) {
-      void getOverlayState().then((st) => {
-        if (!disposed) setOverlayState(st);
-      });
+      void restorePanelOpen()
+        .then(getOverlayState)
+        .then((st) => {
+          if (!disposed) setOverlayState(st);
+        });
       void getOverlaySnapshot().then((raw) => {
         if (disposed) return;
         const parsed = parseSnapshotJson(raw);
         if (parsed) setSnapshot(parsed);
       });
       void listenOverlayStateChanged((st) => {
-        if (!disposed) setOverlayState(st);
+        if (disposed) return;
+        setOverlayState(st);
+        savePanelOpen(st.panelOpen);
       }).then((fn) => {
         if (disposed) fn();
         else unlistenState = fn;
@@ -569,19 +581,29 @@ export default function OverlayApp() {
   // Restore saved desktop window size on mount & persist user drag resizes
   useEffect(() => {
     if (!isDesktop) return;
-    const saved = loadOverlaySizePreference();
-    if (saved) {
-      void setOverlayWindowSize(saved.width, saved.height);
-    }
+    const size = loadOverlaySizePreference();
+    let stopKeepingPosition: (() => void) | null = null;
+    let disposed = false;
+    // The default position depends on the window's width
+    void (size ? setOverlayWindowSize(size.width, size.height) : Promise.resolve()).then(() => {
+      if (!disposed) stopKeepingPosition = keepWindowPosition(DESKTOP_OVERLAY_POSITION_KEY);
+    });
     let timer: number | null = null;
+    let lastSize = `${window.innerWidth}x${window.innerHeight}`;
     const onResize = () => {
       if (timer !== null) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        // Showing the window can fire this without any change; the default size is not a choice
+        const nextSize = `${window.innerWidth}x${window.innerHeight}`;
+        if (nextSize === lastSize) return;
+        lastSize = nextSize;
         saveOverlaySizePreference(window.innerWidth, window.innerHeight);
       }, 200);
     };
     window.addEventListener('resize', onResize);
     return () => {
+      disposed = true;
+      stopKeepingPosition?.();
       window.removeEventListener('resize', onResize);
       if (timer !== null) window.clearTimeout(timer);
     };
@@ -1184,7 +1206,7 @@ export default function OverlayApp() {
         decodeBase64ToBytes((await captureHudTopStrip()).rgbaBase64)
       );
       if (!overlayState.visible && !overlayState.counterVisible) {
-        void setCounterVisible(true);
+        void toggleOverlayVisible();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

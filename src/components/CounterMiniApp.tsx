@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PanelLeftOpen, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import {
   COUNTER_WINDOW_WIDTH,
@@ -9,8 +9,7 @@ import {
   getOverlayState,
   isTauriDesktop,
   listenOverlayStateChanged,
-  listenWindowMoved,
-  restoreCounterPosition,
+  keepWindowPosition,
   setCounterVisible,
   setCounterWindowHeight,
   setOverlayVisible,
@@ -44,7 +43,6 @@ export default function CounterMiniApp() {
   const { togglePurchased } = usePurchasedItems();
   const cardRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef(0);
-  const wasDraggedRef = useRef(false);
 
   const savedOpacity = Number(opacityRaw);
   const opacity = savedOpacity >= 0.4 && savedOpacity <= 1 ? savedOpacity : 0.94;
@@ -61,21 +59,10 @@ export default function CounterMiniApp() {
       if (!disposed) setOverlayState(state);
     });
     void listenOverlayStateChanged(setOverlayState).then(keep);
-    void restoreCounterPosition();
-    void listenWindowMoved((position) => {
-      // Moves made by the app itself (first placement, position reset) are not the user's choice
-      if (!wasDraggedRef.current) return;
-      try {
-        window.localStorage.setItem(
-          DESKTOP_COUNTER_POSITION_KEY,
-          JSON.stringify({ x: position.x, y: position.y })
-        );
-      } catch {
-        // ignore storage errors
-      }
-    }).then(keep);
+    const stopKeepingPosition = keepWindowPosition(DESKTOP_COUNTER_POSITION_KEY);
     return () => {
       disposed = true;
+      stopKeepingPosition();
       unlisteners.forEach((fn) => fn());
     };
   }, [isDesktop]);
@@ -112,9 +99,6 @@ export default function CounterMiniApp() {
       >
         <header
           data-tauri-drag-region
-          onPointerDown={() => {
-            wasDraggedRef.current = true;
-          }}
           className="flex items-center gap-1 pl-2 pr-1 h-6 bg-dl-panel border-b border-dl-border cursor-move"
         >
           <span
@@ -132,19 +116,20 @@ export default function CounterMiniApp() {
             )}
             className="px-1.5 rounded border border-dl-border bg-dl-card text-[10px] font-semibold text-dl-amberLight hover:border-dl-amber/60 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {miniStage === 'auto' ? tx(`自動・${stageLabel}`, `Auto: ${stageLabel}`) : stageLabel}
+            {miniStage === 'auto' ? tx(`自動・${stageLabel}`, `Auto·${stageLabel}`) : stageLabel}
           </button>
           <button
             type="button"
             onClick={handleTogglePanel}
             title={tx('構成・相性・設定をひらく / しまう', 'Open / close lineup, matchups and settings')}
-            aria-label={tx('構成・相性・設定', 'Lineup, matchups and settings')}
             aria-pressed={overlayState.visible}
-            className={`p-0.5 rounded hover:bg-dl-card shrink-0 cursor-pointer ${
-              overlayState.visible ? 'text-dl-amberLight' : 'text-slate-400 hover:text-white'
+            className={`px-1.5 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+              overlayState.visible
+                ? 'border-dl-border bg-dl-card text-slate-300 hover:text-white'
+                : 'border-dl-amber bg-dl-amber text-black hover:bg-dl-amberLight'
             }`}
           >
-            <PanelLeftOpen className="w-3.5 h-3.5" />
+            {overlayState.visible ? tx('閉じる', 'Less') : tx('詳細', 'More')}
           </button>
           <button
             type="button"
