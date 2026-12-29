@@ -1541,7 +1541,7 @@ export function computeMatchCoaching(
   if (!c) return null;
   const play = run(PLAY_RULES, c);
   const team = run(TEAM_RULES, c);
-  // The damage card at the top of My Play covers that enemy in more depth
+  // The damage card in the Details tab covers that enemy in more depth
   const listed = c.me.damageFrom?.length ? play.filter((x) => x.id !== 'same_killer') : play;
   const playShown = [...pick(listed, 'improve', SHOWN_IMPROVE), ...pick(listed, 'good', SHOWN_GOOD)];
   const teamShown = [...pick(team, 'improve', SHOWN_IMPROVE), ...pick(team, 'good', SHOWN_GOOD)];

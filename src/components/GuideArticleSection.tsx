@@ -237,8 +237,8 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 </h4>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {tx(
-                    '診断パネルで「まとめ」「自分の動き」「チーム」「ビルド」「敵対策」の5タブを確認します。「その他」から AI コーチング用プロンプトをコピーすれば、ChatGPT や Gemini などでさらに深い個別レビューを受けられます。',
-                    'Explore the 5 diagnosis tabs: Summary, My Play, Team, Build, and Counters. Then copy the structured AI coaching prompt from the More menu into ChatGPT or Gemini for deeper personalized feedback.'
+                    '診断パネルで「まとめ」「詳細分析」「チーム」「ビルド」「敵対策」の5タブを確認します。「その他」から AI コーチング用プロンプトをコピーすれば、ChatGPT や Gemini などでさらに深い個別レビューを受けられます。',
+                    'Explore the 5 diagnosis tabs: Summary, Details, Team, Build, and Counters. Then copy the structured AI coaching prompt from the More menu into ChatGPT or Gemini for deeper personalized feedback.'
                   )}
                 </p>
               </li>

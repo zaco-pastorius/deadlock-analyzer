@@ -1,14 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, CircleHelp, Crosshair, HandFist, Package, Skull, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MatchRecord } from '../types/deadlock';
-import { computeThreatReport, type ThreatEnemy, type ThreatPart, type ThreatVerdict } from '../utils/matchCoachingThreat';
+import type { ThreatEnemy, ThreatPart, ThreatReport, ThreatVerdict } from '../utils/matchCoachingThreat';
 import { HeroIcon } from './DeadlockIcons';
 
 interface Props {
   match: MatchRecord;
-  rosterRecords: MatchRecord[] | null;
+  report: ThreatReport;
   heroImageMap?: Record<number, string> | null;
 }
 
@@ -81,9 +81,8 @@ function AttackTip({ tip, damageText }: { tip: Tip; damageText: string }) {
 }
 
 /** Which enemy hurt the player most, with what, and what would have helped. */
-export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
-  const { lang, tx } = useI18n();
-  const report = useMemo(() => computeThreatReport(match, rosterRecords, lang), [match, rosterRecords, lang]);
+export function ThreatCard({ match, report, heroImageMap }: Props) {
+  const { tx } = useI18n();
   const [tip, setTip] = useState<Tip | null>(null);
   useEffect(() => {
     if (!tip) return;
@@ -96,7 +95,6 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
       window.removeEventListener('resize', hide);
     };
   }, [tip]);
-  if (!report) return null;
   const showTip = (target: Element, enemy: ThreatEnemy, part: ThreatPart) => {
     const box = target.getBoundingClientRect();
     setTip({ enemy, part, x: box.left + box.width / 2, top: box.top, bottom: box.bottom });
@@ -287,7 +285,7 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
               'Longer bar, more damage. Each vertical line is one of your full health bars. Tap an enemy for the name and details of each attack.'
             )}
           </p>
-          {report.enemies.map(enemyRow)}
+          <div className="grid sm:grid-cols-2 gap-1.5 items-start">{report.enemies.map(enemyRow)}</div>
         </div>
         <p className="text-[10px] text-slate-400 leading-relaxed">
           {tx(
