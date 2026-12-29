@@ -24,7 +24,7 @@ Free, bilingual (English / Japanese) post-game analytics tool and Windows deskto
 - **Zero-Copy Steam ID Auto-Detection:** Reads Steam's local `config/loginusers.vdf` on launch to detect logged-in accounts with one-click switching.
 - **System Tray Resident Mode:** Closing the window minimizes quietly to the system tray (toggleable). Left-click restores; right-click menu provides Open / Refresh Latest / Quit.
 - **Automatic Post-Match Watcher & Alerts:** Polls every 90 seconds for newly finished matches and shows a Windows desktop notification with hero, WIN/LOSS, K/D/A, and earned match title.
-- **100% VAC-Safe:** No game memory reading, no DLL injection, and no DirectX overlay hooks.
+- **No Game Tampering:** No game memory reading, no DLL injection, no DirectX hooks, and no automated input. Valve has not reviewed or approved this app.
 
 ---
 
@@ -57,7 +57,7 @@ For the Windows desktop installer (`.exe` / `.msi`):
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Releases published so far are not signed yet.
 
 ### Team Roles
 - **Committers:** [@zaco-pastorius](https://github.com/zaco-pastorius)
@@ -69,13 +69,13 @@ Multi-factor authentication (MFA) is required for all team members on both GitHu
 ### Privacy Policy
 Full policy: https://dlaz.win/privacy.html?lang=en
 
-> This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exception is the "Show on Discord" setting described below.
+> This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests and the optional Discord status described below.
 
 - **No desktop telemetry:** Anonymous web usage analytics are completely disabled inside the Windows desktop executable.
-- **Local Steam detection only:** Steam's `config/loginusers.vdf` is read locally solely to populate Steam Account IDs in the UI and is never uploaded to any server operated by this project.
-- **Public API queries only:** Match lookups, item dictionaries, and hero statistics (including optional 90-second auto-watch) communicate directly with the public community Deadlock API (`https://api.deadlock-api.com` and `https://assets.deadlock-api.com`).
-- **Optional release update checks:** The desktop app checks `https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest` for newer versions and, when approved by the user (or when the opt-in Auto-update toggle is enabled), downloads SHA-256 verified installers solely from `https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/`.
-- **Discord activity (on by default):** While "Show on Discord" is on, the app tells the Discord client running on the same PC that it is in use and when it was started. Discord may show this to other users, depending on your Discord settings. Clear the checkbox at the top of the app to stop it. No match data or Steam account details are shared.
+- **Steam detection:** Steam's `config/loginusers.vdf` is read locally to find your Steam account IDs. On launch, the detected account ID is looked up with the Deadlock API to load match history. Nothing from this file is uploaded to any server operated by this project.
+- **Automatic requests:** Match lookups, dictionaries, images, and hero statistics come from the public community Deadlock API (`https://api.deadlock-api.com`, `https://assets.deadlock-api.com`, `https://assets-bucket.deadlock-api.com`), including the 90-second auto-watch, which is on by default and can be turned off. Announcements are loaded from `https://dlaz.win` and fonts from Google Fonts.
+- **Update checks (installer version only):** The app checks `https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest` for newer versions and, when approved by the user (or when the opt-in Auto-update toggle is enabled), downloads SHA-256 verified installers solely from `https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/`. From version 1.3.0, the Microsoft Store version is updated only by the Microsoft Store.
+- **Discord activity (asks first):** If you agree, the app tells the Discord client running on the same PC that it is in use and when it was started. Discord may show this to other users, depending on your Discord settings. Clear the "Show on Discord" checkbox at the top of the app to stop it. No match data or Steam account details are shared.
 
 ---
 

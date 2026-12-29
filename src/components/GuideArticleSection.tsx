@@ -20,6 +20,7 @@ import { useI18n } from '../i18n';
 import type { AppPage } from '../seo/routes';
 import { getAwardCatalog } from '../utils/awards';
 import { AwardCatalogGrid } from './AwardCatalog';
+import { useCanOfferInstaller } from '../utils/useStoreInstall';
 import { DesktopAppSection } from './DesktopAppSection';
 
 interface GuideArticleSectionProps {
@@ -42,6 +43,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
   onNavigateTab,
 }) => {
   const { tx, isEn } = useI18n();
+  const canOfferInstaller = useCanOfferInstaller();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -96,13 +98,15 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
             className="mt-5 flex flex-wrap items-center gap-2 text-xs"
           >
             <span className="text-slate-400 font-medium mr-1">{tx('目次:', 'Contents:')}</span>
-            <a
-              href="#guide-desktop-app"
-              className="px-3 py-1.5 rounded-lg bg-dl-spirit/15 border border-dl-spirit/50 text-dl-spirit font-semibold hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1.5"
-            >
-              <Monitor className="w-3.5 h-3.5 shrink-0" />
-              {tx('Windowsアプリ (.exe)', 'Windows App (.exe)')}
-            </a>
+            {canOfferInstaller && (
+              <a
+                href="#guide-desktop-app"
+                className="px-3 py-1.5 rounded-lg bg-dl-spirit/15 border border-dl-spirit/50 text-dl-spirit font-semibold hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1.5"
+              >
+                <Monitor className="w-3.5 h-3.5 shrink-0" />
+                {tx('Windowsアプリ (.exe)', 'Windows App (.exe)')}
+              </a>
+            )}
             <a
               href="#guide-awards-catalog"
               className="px-3 py-1.5 rounded-lg bg-dl-amber/15 border border-dl-amber/50 text-dl-amberLight font-semibold hover:bg-dl-amber hover:text-black transition inline-flex items-center gap-1.5"
@@ -137,7 +141,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </nav>
         </div>
 
-        <DesktopAppSection />
+        {canOfferInstaller && <DesktopAppSection />}
 
         <div className="p-5 sm:p-8 space-y-10">
           {/* Featured Section: Titles & Medals Catalog */}

@@ -7,9 +7,11 @@ type LegalModalKey = 'privacy' | 'contact' | 'disclaimer' | null;
 
 interface SiteFooterProps {
   onOpenDesktopApp?: () => void;
+  /** False in the Microsoft Store copy, which must not point to the GitHub installer. */
+  canOfferInstaller: boolean;
 }
 
-export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
+export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp, canOfferInstaller }) => {
   const { lang, isEn, tx } = useI18n();
   const [activeModal, setActiveModal] = useState<LegalModalKey>(null);
 
@@ -86,7 +88,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
               aria-label={tx('フッターナビゲーション', 'Footer navigation')}
               className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs shrink-0"
             >
-              {onOpenDesktopApp ? (
+              {!canOfferInstaller ? null : onOpenDesktopApp ? (
                 <button
                   id="footer-link-desktop-app"
                   type="button"
@@ -247,7 +249,16 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                       </p>
                     </section>
                     <section className="space-y-1.5">
-                      <h3 className="text-sm font-bold text-white">4. Policy Updates</h3>
+                      <h3 className="text-sm font-bold text-white">4. Windows Desktop App</h3>
+                      <p>
+                        The desktop app sends no usage statistics. On launch it reads the Steam account IDs saved on your PC and looks up match history with the Deadlock API. It also loads announcements from dlaz.win and fonts from Google Fonts, and the installer version checks GitHub for updates. Discord is told that you are using the app only if you agree.{' '}
+                        <a href="/privacy.html?lang=en" className="text-dl-spirit underline hover:text-white">
+                          Full Privacy Policy
+                        </a>
+                      </p>
+                    </section>
+                    <section className="space-y-1.5">
+                      <h3 className="text-sm font-bold text-white">5. Policy Updates</h3>
                       <p>
                         This Privacy Policy may be updated without prior notice to reflect legal or service changes. Updates take effect once posted on this page.
                       </p>
@@ -311,7 +322,16 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                       </p>
                     </section>
                     <section className="space-y-1.5">
-                      <h3 className="text-sm font-bold text-white">4. プライバシーポリシーの変更</h3>
+                      <h3 className="text-sm font-bold text-white">4. Windows デスクトップアプリ版について</h3>
+                      <p>
+                        デスクトップアプリ版は利用統計を送信しません。起動時に PC 内の Steam アカウント ID を読み取り、Deadlock API へ戦績を問い合わせます。ほかに、dlaz.win からお知らせ、Google Fonts からフォントを読み込み、インストーラー版は GitHub で更新を確認します。Discord へ利用中であることを伝えるのは、同意した場合だけです。
+                        <a href="/privacy.html" className="text-dl-spirit underline hover:text-white ml-1">
+                          プライバシーポリシー全文
+                        </a>
+                      </p>
+                    </section>
+                    <section className="space-y-1.5">
+                      <h3 className="text-sm font-bold text-white">5. プライバシーポリシーの変更</h3>
                       <p>
                         当サイトは、法令の変更やサービス内容の更新に応じて本ポリシーを予告なく見直すことがあります。改定後のプライバシーポリシーは本ページに掲載された時点から効力を生じるものとします。
                       </p>

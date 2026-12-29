@@ -87,6 +87,15 @@ export async function getDesktopAppVersion(): Promise<string> {
   }
 }
 
+let storeInstallCheck: Promise<boolean> | null = null;
+
+/** True in the Microsoft Store copy, which must only be updated through the Store. */
+export function isStoreInstall(): Promise<boolean> {
+  if (!isTauriDesktop()) return Promise.resolve(false);
+  storeInstallCheck ??= invoke<boolean>('is_store_install').catch(() => false);
+  return storeInstallCheck;
+}
+
 export async function installDesktopUpdate(params: {
   downloadUrl: string;
   version: string;

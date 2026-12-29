@@ -22,20 +22,12 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### 規約に触れそうな所を直す
-- 担当: Claude（スレッド「規約に触れそうな所を直す」）
-- 状態: 実装中（ストア版では GitHub からの更新案内とインストーラーへの導線を止める。プライバシーポリシーと VAC の表記を実態に合わせる）
-- 触るファイル: `src-tauri/src/updater.rs`、`src-tauri/src/lib.rs`、`src-tauri/msix/AppxManifest.xml`、`src/App.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src/utils/useStoreInstall.ts`、`src/components/{DesktopControlBar,DesktopAppSection,GuideArticleSection,SiteFooter,OverlayApp}.tsx`、`public/privacy.html`、`README.md`、`.github/workflows/release-desktop.yml`（文面のみ）、`CLAUDE.md`
-- ブランチ: `claude/project-thread-3t99lj`
-- 次の一手: 検証して `main` へ反映する
-- 更新: 2026-12-29 21:58 JST
-
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
 - 担当: 未定（点検は Claude のスレッド「全体の品質を点検する」で完了）
 - 状態: ZACO さんの返事待ち。コードは未変更。一覧は `docs/HANDOFF.md` のセクション 5
-- 次の一手: 直すかどうかと担当が決まったら「進行中」へ登録する。1（二重起動）は規約の作業と `src-tauri/src/lib.rs` が重なるため、そちらの反映後に始める
+- 次の一手: 直すかどうかと担当が決まったら「進行中」へ登録する。1（二重起動）は規約の作業は `main` に反映済みなので、始めてよい
 - 更新: 2026-12-29 21:51 JST
 
 ### MS Store `1.2.0.0` の審査
@@ -46,6 +38,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-29 21:54 JST Claude: 規約の点検。ストア版（MSIX）では GitHub からの更新案内とインストーラーへの導線を出さず、Discord への表示は初回に確認した人だけに変更。プライバシーポリシーを実際の通信に合わせ、「VAC 完全安全」の表記を外した。アプリの変更は `v1.3.0` から届く。残り: 実際の MSIX での確認、提出時のストア説明文の更新（`CLAUDE.md` 2-④）
 - 2026-12-29 21:48 JST Claude: Antigravity への引き継ぎ資料 `docs/HANDOFF.md` と、「引き継いで」と言われたときの手順（`AGENTS.md`）を追加
 - 2026-12-29 21:36 JST Claude: デスクトップ版の Discord アクティビティに、サイトのアイコンと新しい名前を表示。設定でオフにでき、初期はオン。`v1.3.0` から届く（PR #12）
 - 2026-12-29 21:05 JST Claude: サイトとアプリの名前を「DLAZ - Deadlock Analyzer」に統一。旧名のアプリからは二重にならず更新できる（PR #11）
@@ -55,7 +48,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-29 13:51 JST Claude: ヒーロー解説ページ（`/heroes`、全44体）を追加し、ロール名とスキルの日本語名をゲームの呼び方に統一（PR #7）
 - 2026-12-29 10:43 JST Claude: 管理画面に検索された内容（プレイヤー・マッチID・見つからなかった名前）を追加し、プライバシーポリシーを更新（PR #6）
 - 2026-12-29 10:25 JST Claude: 管理画面に流入元ごとの行動・段階ごとの割合・前の期間との比較・目印付きリンクを追加（PR #5）
-- 2026-12-29 03:19 JST Claude: マクロガイドに橋バフ・ミッドボス・壺・裂け目の価値、レーンを離れる判断と損得計算を追加し、ミクロガイドを新設（PR #4）
 
 ## 記入テンプレート
 

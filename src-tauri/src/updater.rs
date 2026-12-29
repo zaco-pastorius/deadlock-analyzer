@@ -1,6 +1,28 @@
 pub const ALLOWED_RELEASE_URL_PREFIX: &str =
     "https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/";
 
+/// True when this process runs from an MSIX package, which is how the Microsoft Store installs it.
+/// The Store updates that copy itself, so the GitHub updater must stay off there.
+#[cfg(target_os = "windows")]
+pub fn is_store_install() -> bool {
+    const APPMODEL_ERROR_NO_PACKAGE: i32 = 15700;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+
+    let mut length: u32 = 0;
+    // SAFETY: a null buffer with length 0 only asks for the required size.
+    let rc = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+    rc != APPMODEL_ERROR_NO_PACKAGE
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn is_store_install() -> bool {
+    false
+}
+
 /// Validates that an update download URL points strictly to an `.exe` asset
 /// hosted on this project's official GitHub Releases path.
 pub fn validate_release_download_url(url: &str) -> Result<(), String> {
@@ -96,6 +118,9 @@ pub fn download_and_install_update(
     expected_sha256: Option<String>,
     silent: bool,
 ) -> Result<(), String> {
+    if is_store_install() {
+        return Err("This copy is updated through the Microsoft Store.".to_string());
+    }
     validate_release_download_url(&download_url)?;
     let normalized_sha = match expected_sha256 {
         Some(raw) if !raw.trim().is_empty() => Some(normalize_sha256_hex(&raw)?),

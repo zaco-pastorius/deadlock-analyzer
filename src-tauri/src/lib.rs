@@ -376,6 +376,11 @@ fn get_desktop_app_version(app: AppHandle) -> String {
 }
 
 #[tauri::command]
+fn is_store_install() -> bool {
+    updater::is_store_install()
+}
+
+#[tauri::command]
 async fn install_desktop_update(
     app: AppHandle,
     download_url: String,
@@ -474,6 +479,7 @@ pub fn run() {
             sync_overlay_snapshot,
             get_overlay_snapshot,
             get_desktop_app_version,
+            is_store_install,
             install_desktop_update,
             send_match_notification
         ])
@@ -543,11 +549,12 @@ pub fn run() {
                     &toggle_overlay_lock_item,
                     &scan_hud_item,
                     &refresh_item,
-                    &check_update_item,
-                    &sep,
-                    &quit_item,
                 ],
             )?;
+            if !updater::is_store_install() {
+                menu.append(&check_update_item)?;
+            }
+            menu.append_items(&[&sep, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)

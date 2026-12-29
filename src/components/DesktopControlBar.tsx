@@ -47,7 +47,10 @@ interface DesktopControlBarProps {
   autoWatchEnabled: boolean;
   minimizeToTray: boolean;
   autoUpdateEnabled: boolean;
-  discordActivityEnabled: boolean;
+  /** False in the Microsoft Store copy, which the Store updates. */
+  canOfferInstaller: boolean;
+  /** null until the user has answered the first-launch question. */
+  discordActivityChoice: boolean | null;
   updateStatus: DesktopUpdateStatus;
   availableUpdate: DesktopUpdateInfo | null;
   updateProgress: UpdateDownloadProgress | null;
@@ -88,7 +91,8 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   autoWatchEnabled,
   minimizeToTray,
   autoUpdateEnabled,
-  discordActivityEnabled,
+  canOfferInstaller,
+  discordActivityChoice,
   updateStatus,
   availableUpdate,
   updateProgress,
@@ -228,32 +232,34 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             <Keyboard className="w-3 h-3 shrink-0" />
             <span>{tx('ホットキー', 'Hotkeys')}</span>
           </button>
-          <button
-            id="btn-desktop-check-update"
-            type="button"
-            disabled={isCheckingUpdate || isBusyUpdating}
-            onClick={availableUpdate ? onInstallUpdate : onCheckForUpdate}
-            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap ${
-              availableUpdate
-                ? 'bg-dl-amber border-dl-amber text-black hover:bg-dl-amberLight'
-                : 'bg-dl-card border-dl-border text-slate-200 hover:border-dl-amber hover:text-dl-amberLight'
-            }`}
-          >
-            {availableUpdate ? (
-              <Sparkles className="w-3 h-3 shrink-0" />
-            ) : (
-              <Download className={`w-3 h-3 shrink-0 ${isCheckingUpdate ? 'animate-pulse' : ''}`} />
-            )}
-            <span>
-              {isCheckingUpdate
-                ? tx('更新確認中...', 'Checking...')
-                : availableUpdate
-                  ? tx(`v${availableUpdate.latestVersion} あり`, `v${availableUpdate.latestVersion} ready`)
-                  : updateStatus === 'up_to_date'
-                    ? tx('最新です', 'Up to date')
-                    : tx('更新確認', 'Check Updates')}
-            </span>
-          </button>
+          {canOfferInstaller && (
+            <button
+              id="btn-desktop-check-update"
+              type="button"
+              disabled={isCheckingUpdate || isBusyUpdating}
+              onClick={availableUpdate ? onInstallUpdate : onCheckForUpdate}
+              className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 whitespace-nowrap ${
+                availableUpdate
+                  ? 'bg-dl-amber border-dl-amber text-black hover:bg-dl-amberLight'
+                  : 'bg-dl-card border-dl-border text-slate-200 hover:border-dl-amber hover:text-dl-amberLight'
+              }`}
+            >
+              {availableUpdate ? (
+                <Sparkles className="w-3 h-3 shrink-0" />
+              ) : (
+                <Download className={`w-3 h-3 shrink-0 ${isCheckingUpdate ? 'animate-pulse' : ''}`} />
+              )}
+              <span>
+                {isCheckingUpdate
+                  ? tx('更新確認中...', 'Checking...')
+                  : availableUpdate
+                    ? tx(`v${availableUpdate.latestVersion} あり`, `v${availableUpdate.latestVersion} ready`)
+                    : updateStatus === 'up_to_date'
+                      ? tx('最新です', 'Up to date')
+                      : tx('更新確認', 'Check Updates')}
+              </span>
+            </button>
+          )}
           <button
             id="btn-desktop-check-now"
             type="button"
@@ -276,6 +282,48 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           <InstagramFollowButton id="btn-desktop-instagram" variant="compact" />
         </div>
       </div>
+
+      {discordActivityChoice === null && (
+        <div
+          id="desktop-discord-consent"
+          role="region"
+          aria-label={tx('Discordへの表示の確認', 'Discord status question')}
+          className="rounded-lg border border-dl-spirit/45 bg-dl-card/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1 basis-72">
+            <Gamepad2 className="w-4 h-4 text-dl-spirit shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-slate-100">
+                {tx('Discordに「DLAZを利用中」と表示しますか？', 'Show that you are using DLAZ on Discord?')}
+              </p>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                {tx(
+                  'アプリの利用中であることと起動時刻をDiscordへ伝えます。ほかのDiscord利用者に見えることがあります。試合データやSteamの情報は伝えません。あとからこの画面でいつでも変えられます。',
+                  'This tells Discord that the app is in use and when it was started. Other Discord users may see it. No match data or Steam details are shared. You can change this here at any time.'
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              id="btn-discord-consent-no"
+              type="button"
+              onClick={() => onToggleDiscordActivity(false)}
+              className="px-3 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] font-semibold text-slate-200 hover:border-slate-400 transition cursor-pointer whitespace-nowrap"
+            >
+              {tx('表示しない', 'Do not show')}
+            </button>
+            <button
+              id="btn-discord-consent-yes"
+              type="button"
+              onClick={() => onToggleDiscordActivity(true)}
+              className="px-3 py-1 rounded-md bg-dl-spirit text-black text-[11px] font-bold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
+            >
+              {tx('表示する', 'Show')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Overlay Hotkey & Controls Drawer */}
       {showHotkeySettings && (
@@ -566,22 +614,24 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             <Pin className="w-3 h-3 text-dl-amberLight shrink-0" />
             <span>{tx('×ボタンでトレイ常駐', 'Minimize to tray on close')}</span>
           </label>
-          <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap">
-            <input
-              id="toggle-desktop-autoupdate"
-              type="checkbox"
-              checked={autoUpdateEnabled}
-              onChange={(e) => onToggleAutoUpdate(e.target.checked)}
-              className="accent-emerald-400 w-3.5 h-3.5 cursor-pointer"
-            />
-            <Download className="w-3 h-3 text-emerald-300 shrink-0" />
-            <span>{tx('自動アップデート', 'Auto-update')}</span>
-          </label>
+          {canOfferInstaller && (
+            <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap">
+              <input
+                id="toggle-desktop-autoupdate"
+                type="checkbox"
+                checked={autoUpdateEnabled}
+                onChange={(e) => onToggleAutoUpdate(e.target.checked)}
+                className="accent-emerald-400 w-3.5 h-3.5 cursor-pointer"
+              />
+              <Download className="w-3 h-3 text-emerald-300 shrink-0" />
+              <span>{tx('自動アップデート', 'Auto-update')}</span>
+            </label>
+          )}
           <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap">
             <input
               id="toggle-desktop-discord"
               type="checkbox"
-              checked={discordActivityEnabled}
+              checked={discordActivityChoice === true}
               onChange={(e) => onToggleDiscordActivity(e.target.checked)}
               className="accent-dl-spirit w-3.5 h-3.5 cursor-pointer"
             />

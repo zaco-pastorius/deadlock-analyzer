@@ -36,7 +36,7 @@
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="DLAZ - Match Analyzer for Deadlock"
-        Description="Free post-game analytics companion for Valve's Deadlock."
+        Description="Free, unofficial match analytics and overlay companion for Deadlock."
         BackgroundColor="#0c0e12"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

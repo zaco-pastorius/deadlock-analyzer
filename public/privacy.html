@@ -123,16 +123,16 @@
             Windows デスクトップアプリ版（Tauri v2 製 <code>.exe</code> / <code>.msi</code>）では、上記 2 の匿名利用統計（テレメトリ）送信を完全に無効化しています。
           </p>
           <p>
-            Steam ID 自動検出のために PC 内の <code>config/loginusers.vdf</code> をローカルで読み取りますが、このファイルやアカウント情報が当サイト運営者のサーバーへ送信・保存されることは一切ありません。
+            Steam ID 自動検出のために PC 内の <code>config/loginusers.vdf</code> を読み取ります。戦績を取得するため、起動時に検出したアカウントの ID を公開コミュニティ API（Deadlock API）へ問い合わせます。このファイルやアカウント情報が当サイト運営者のサーバーへ送信・保存されることはありません。
           </p>
           <p>
-            外部通信は、ユーザーの操作またはユーザーが有効化した自動監視機能（90秒毎）によって公開コミュニティ API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code>）へ戦績・辞書データを照会する場合、および公式リリースの更新確認（<code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code>）とユーザー許可または自動アップデート有効時の SHA-256 検証済みインストーラー取得（<code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code>）のみ発生します。
+            自動で行う外部通信は次のとおりです。公開コミュニティ API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code>、<code>https://assets-bucket.deadlock-api.com</code>）への戦績・辞書・画像の照会（起動時、操作時、および自動監視がオンの間は 90 秒ごと。自動監視の初期設定はオンで、アプリ上部で止められます）、<code>https://dlaz.win</code> からのお知らせの取得、Google Fonts からのフォントの読み込み。インストーラー版（<code>.exe</code> / <code>.msi</code>）はこれに加えて、<code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code> で更新を確認し、許可した場合または自動アップデートがオンの場合に <code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code> から SHA-256 検証済みのインストーラーを取得します。Microsoft Store 版の更新は Microsoft Store が行います（バージョン 1.3.0 以降）。通信先には、IP アドレスなど通信に必要な情報が伝わります。
           </p>
           <p>
-            設定「Discordに利用中と表示」がオンの間（初期設定はオン）、同じ PC で Discord が動いていれば、本アプリを利用中であることと起動時刻を Discord に伝えます。Discord の設定に応じて、ほかの Discord 利用者に表示されます。アプリ上部のチェックを外すと、いつでも止められます。試合データや Steam アカウントの情報は伝えません。
+            Discord への表示は、アプリの確認画面で「表示する」を選んだ場合、または設定「Discordに利用中と表示」をオンにした場合だけ行います。オンの間、同じ PC で Discord が動いていれば、本アプリを利用中であることと起動時刻を Discord に伝えます。Discord の設定に応じて、ほかの Discord 利用者に表示されます。アプリ上部のチェックを外すと、いつでも止められます。試合データや Steam アカウントの情報は伝えません。
           </p>
           <p>
-            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exception is the &quot;Show on Discord&quot; setting described above.</em>
+            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests and the optional Discord status described above.</em>
           </p>
           <h2>5. お問い合わせ時の個人情報の利用目的</h2>
           <p>
@@ -178,16 +178,16 @@
             The Windows desktop app (Tauri v2 <code>.exe</code> / <code>.msi</code>) completely disables the anonymous web usage analytics/telemetry described in Section 2.
           </p>
           <p>
-            For zero-copy Steam ID detection, the app reads Steam&apos;s local <code>config/loginusers.vdf</code> file solely on your machine. This file and your account identifiers are never uploaded to any server operated by this project.
+            For automatic Steam ID detection, the app reads Steam&apos;s local <code>config/loginusers.vdf</code> file. To load your match history, it looks up the detected account ID with the public community Deadlock API on launch. This file and your account details are never uploaded to any server operated by this project.
           </p>
           <p>
-            Network requests occur only to query the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>) when requested by the user or while the user-toggleable 90-second auto-watch feature is enabled, as well as checking official updates at <code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code> and downloading SHA-256 verified installers solely from <code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code> when triggered by the user or the opt-in Auto-update setting.
+            The app makes these requests automatically: match, dictionary, and image lookups at the public community Deadlock API (<code>https://api.deadlock-api.com</code>, <code>https://assets.deadlock-api.com</code>, and <code>https://assets-bucket.deadlock-api.com</code>) on launch, when you use the app, and every 90 seconds while auto-watch is on (it is on by default and can be turned off at the top of the app); announcements from <code>https://dlaz.win</code>; and fonts from Google Fonts. The installer version (<code>.exe</code> / <code>.msi</code>) also checks <code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code> for updates and, with your approval or while Auto-update is on, downloads SHA-256 verified installers from <code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code>. The Microsoft Store version is updated by the Microsoft Store (from version 1.3.0). These services receive the information needed to connect, such as your IP address.
           </p>
           <p>
-            While the &quot;Show on Discord&quot; setting is on (it is on by default), the app tells the Discord client running on the same PC, if there is one, that you are using it and when it was started. Depending on your Discord settings, other Discord users can see this. You can stop it at any time by clearing the checkbox at the top of the app. No match data or Steam account details are shared.
+            The app shares a status with Discord only if you choose &quot;Show&quot; when it asks, or turn on the &quot;Show on Discord&quot; setting. While it is on, the app tells the Discord client running on the same PC, if there is one, that you are using it and when it was started. Depending on your Discord settings, other Discord users can see this. You can stop it at any time by clearing the checkbox at the top of the app. No match data or Steam account details are shared.
           </p>
           <p>
-            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exception is the &quot;Show on Discord&quot; setting described above.</em>
+            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests and the optional Discord status described above.</em>
           </p>
           <h2>5. Contact Information Handling</h2>
           <p>

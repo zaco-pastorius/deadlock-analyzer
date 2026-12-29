@@ -1,6 +1,6 @@
 //! Tells the Discord client on this PC that DLAZ is running, so the activity shows
 //! the registered app name and icon instead of an unknown-app placeholder.
-//! Only talks to Discord's local pipe, and only while the setting is on (the default).
+//! Only talks to Discord's local pipe, and only after the user has agreed to it.
 
 use serde_json::{json, Value};
 use std::io::{self, Read, Write};

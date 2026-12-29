@@ -65,6 +65,7 @@ import {
   getDesktopAppVersion,
   getOverlayState,
   installDesktopUpdate,
+  isStoreInstall,
   isTauriDesktop,
   listenNotificationOpenMatch,
   listenOverlayStateChanged,
@@ -118,6 +119,7 @@ import {
   saveHeroStatsCache,
   saveItemCache,
 } from './utils/storage';
+import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import {
   AnnouncementsModal,
@@ -285,14 +287,17 @@ export default function App() {
       return false;
     }
   });
-  const [discordActivityEnabled, setDiscordActivityEnabled] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+  // null until the user has answered; nothing is sent to Discord before that
+  const [discordActivityChoice, setDiscordActivityChoice] = useState<boolean | null>(() => {
+    if (typeof window === 'undefined') return null;
     try {
-      return window.localStorage.getItem(DESKTOP_DISCORD_ACTIVITY_KEY) !== '0';
+      const raw = window.localStorage.getItem(DESKTOP_DISCORD_ACTIVITY_KEY);
+      return raw === null ? null : raw === '1';
     } catch {
-      return true;
+      return null;
     }
   });
+  const canOfferInstaller = useCanOfferInstaller();
   const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus>('idle');
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
@@ -1582,7 +1587,7 @@ export default function App() {
   }, []);
 
   const handleToggleDiscordActivity = useCallback((enabled: boolean) => {
-    setDiscordActivityEnabled(enabled);
+    setDiscordActivityChoice(enabled);
     try {
       window.localStorage.setItem(DESKTOP_DISCORD_ACTIVITY_KEY, enabled ? '1' : '0');
     } catch {
@@ -1801,7 +1806,7 @@ export default function App() {
 
   const handleCheckForDesktopUpdate = useCallback(
     async (opts?: { manual?: boolean }) => {
-      if (!isDesktop || isUpdatingRef.current) return;
+      if (!isDesktop || isUpdatingRef.current || (await isStoreInstall())) return;
       if (opts?.manual) {
         setUpdateError(null);
       }
@@ -1976,7 +1981,7 @@ export default function App() {
   useEffect(() => {
     if (!isDesktop) return;
     void setDesktopMinimizeToTray(minimizeToTray);
-    void setDiscordActivity(discordActivityEnabled);
+    void setDiscordActivity(discordActivityChoice === true);
     void getDesktopAppVersion().then((ver) => {
       desktopAppVersionRef.current = ver;
       setDesktopAppVersion(ver);
@@ -2591,7 +2596,8 @@ export default function App() {
                 autoWatchEnabled={autoWatchEnabled}
                 minimizeToTray={minimizeToTray}
                 autoUpdateEnabled={autoUpdateEnabled}
-                discordActivityEnabled={discordActivityEnabled}
+                canOfferInstaller={canOfferInstaller}
+                discordActivityChoice={discordActivityChoice}
                 updateStatus={updateStatus}
                 availableUpdate={availableUpdate}
                 updateProgress={updateProgress}
@@ -2796,7 +2802,7 @@ export default function App() {
         )}
       </main>
 
-      <SiteFooter onOpenDesktopApp={handleOpenDesktopAppGuide} />
+      <SiteFooter onOpenDesktopApp={handleOpenDesktopAppGuide} canOfferInstaller={canOfferInstaller} />
 
       <AnnouncementsModal
         open={isAnnouncementsModalOpen}

@@ -3495,7 +3495,7 @@ export default function OverlayApp() {
             {overlayState.lockShortcut || '—'} {tx('透過', 'Lock')} ·{' '}
             {overlayState.scanShortcut || '—'} {tx('認識', 'Scan')}
           </button>
-          <span className="text-emerald-400 shrink-0">VAC Safe</span>
+          <span className="text-slate-400 shrink-0">{tx('非公式ツール', 'Unofficial')}</span>
         </footer>
 
         {/* Perimeter Resize Handles + Visible Bottom-Right Grip */}

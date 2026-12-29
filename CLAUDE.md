@@ -42,10 +42,14 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 2. `.github/workflows/release-desktop.yml` のリリースノート文面を最新内容に更新
 3. `origin main` へコミット & push → `v1.3.0` タグを作成して push
 4. `build-msix.yml` が生成する `1.3.0.0` MSIX を Microsoft Partner Center へ提出するよう案内
+5. ストアの説明文に、オーバーレイ機能と非公式ツールであることを書くよう案内
+6. ストア版では GitHub の更新確認・`.exe` への導線を出さない（`is_store_install`、画面側は `useCanOfferInstaller`）。お知らせのリンクも同じ
 
 ### ⑤ VAC 完全安全（絶対原則）
 - ゲームメモリ読み取り・DLL 注入・キー入力自動送信マクロは **絶対に実装しない**。
 - 許可される手段は「画面キャプチャ画像の解析」「公開 API 参照」「Steam ローカル設定 `loginusers.vdf` 読み取り」のみ。
+- 公開文面に「VAC 完全安全」と書かない（Valve の承認はない）。「メモリ読み取りをしない」などの事実だけを書く。
+- 通信先や送る情報を変えたら `privacy.html`・`SiteFooter.tsx`・`README.md` も直す。
 
 ### ⑥ 日英バイリンガル（JA / EN）厳守
 - UI テキストは `useI18n()` の `tx(ja, en)` を使用。
@@ -122,7 +126,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。デスクトップ版専用で、本番 Web の `/overlay` と `?overlay=1` はトップページになる（UI 確認は `npm run dev` で可）。
   - `src/utils/hudScanner.ts`: 上部HUD 6v6認識・Pass 1A/1B 自キャラ枠検出（長髪/コーナー対応 & キルストリーク分離）・味方6人 `allySlots` 保持・ダウン中シルエット形状判別 & 自己修復構成ロック・TAB ビルド解析
   - `src/utils/desktopBridge.ts`, `src/utils/desktopUpdate.ts`, `src/components/DesktopControlBar.tsx`
-  - `src-tauri/src/{lib,main,steam,updater,overlay,capture,discord}.rs`（`discord` は利用中表示、初期オン）, `src-tauri/tauri.conf.json`
+  - `src-tauri/src/{lib,main,steam,updater,overlay,capture,discord}.rs`（`discord` は初回に同意した人だけ表示）, `src-tauri/tauri.conf.json`
 - **ライブお知らせ & 管理画面 & Cloudflare Worker**
   - `worker/index.ts`:
     - `POST /api/collect`: 匿名 PV / イベント解析（Cookie 不使用、生 IP 非保存）
@@ -156,8 +160,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 
 ### 完了済みの直近変更
 - `ac39f1c`: 全44ヒーローのスキル・詠唱中断（純粋 knockup / silence / sleep 除外）・条件付き CC（`conditional: true`）の精査と修正、図鑑 UI バッジ追加
-- `c457b6a`: D1 バックエンドのライブお知らせ機能（Instagram 開設お知らせ & 新勲章「ゲームメーカー」初回自動シード、Admin CRUD、テンプレート・プレビュー・期限・配信対象切替、デスクトップ自動同期）
-- `0f1c3b2`: スマホ幅の「デバフ・効果別 逆引き表」サブタブ見切れ修正、オーバーレイのビルド傾向タグ表記改善（`武器` / `スピリット` / `耐久` / `バランス` + ツールチップ）
+- `c457b6a`: D1 のライブお知らせ機能（初回自動シード、管理画面、期限・配信対象切替、デスクトップ自動同期）
 - HUD スキャナー精度改善: 上部バーの位置・大きさ（80〜120%）の自動補正 `estimateHudAlignment`、顔絵3種（通常 / `_critical` / `_gloat`）照合、不明瞭時のみ最大3コマの多数決 `combineHudScans`、僅差は確定せず「?」表示、弱い誤固定の自動訂正。1920×1080 の実画面18枚（5試合・両チーム側・開始前・TAB 6枚）で顔絵の位置 `PORTRAIT_*` を合わせ、216枠のヒーローと敵36列のアイテム数がすべて正解。系統は投資バー、優勢は投資バーの合計で判定（`readTabColumn`）。キャプチャ範囲は6段目まで入るよう 640×260 に拡大（`capture.rs` と `hudScanner.ts` で揃える）。**ほかの解像度の実画面は未検証**
 - オーバーレイの試合切り替え: 同じ試合かどうかは両チームの枠ごとの一致・矛盾で判定（`isSameMatchAsRoster`、前の試合と同じヒーローがいても切り替わる）。Deadlock が最前面のとき Rust が0.75秒ごとに `overlay-auto-tick` を送り、新しい試合が見えたら構成を固定して1試合に1回だけ自動表示（`handleAutoTick`、設定 `DESKTOP_OVERLAY_AUTO_SHOW_KEY` で OFF 可）。最前面の判定はプロセス名一覧だけを使い、ゲームのプロセスは開かない
 - TAB の自動ビルド解析: 同じ `overlay-auto-tick` で画面に TAB の表が出たかを `isTabScoreboardOpen` で調べ、開いたら F8 なしで解析（キー入力は読まない。`DESKTOP_OVERLAY_AUTO_TAB_KEY` で OFF 可）。オーバーレイに隠れた敵の列は `coveredX` で除外
@@ -167,7 +170,6 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 ### 保留・次のアクション待ち
 - **MS Store `1.2.0.0` 審査通過待ち**: 通過後、`v1.3.0` 正式リリース（セクション 2-④ の手順）。
 - **名前は「DLAZ - Deadlock Analyzer」**（日英共通。文中は「Deadlock Analyzer」、狭い場所は「DLAZ」）。ストアの掲載名と `src-tauri/msix/AppxManifest.xml` は Partner Center の予約名と一致が必要なため `DLAZ - Match Analyzer for Deadlock` のまま。変えるときは、審査通過後に新しい名前を予約してから揃える。旧名のインストールの引き継ぎは `src-tauri/windows/` と `wix.upgradeCode`。消すと二重に入る（確認は③の `upgrade_test`）。
-- プレビュー版デスクトップアプリで上記 `ac39f1c`〜`cd8bdb0` の修正を確認する場合は、`Build Preview Installer (Artifact Only)` を手動実行。
 
 ---
 

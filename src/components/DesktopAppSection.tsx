@@ -164,7 +164,7 @@ export const DesktopAppSection: React.FC = () => {
         {
           icon: ShieldCheck,
           tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35',
-          title: 'Auto-Update, Ultra-Light & VAC-Safe',
+          title: 'Auto-Update, Ultra-Light & No Game Tampering',
           desc: 'Built-in SHA-256 verified one-click and opt-in auto-updates. No game memory reading, no DLL injection, and zero DirectX hooks — only public API data and local Steam config.',
         },
       ]
@@ -190,7 +190,7 @@ export const DesktopAppSection: React.FC = () => {
         {
           icon: ShieldCheck,
           tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35',
-          title: 'アプリ内自動更新 ＆ 超軽量・VAC安全設計',
+          title: 'アプリ内自動更新 ＆ 超軽量・ゲームに干渉しない設計',
           desc: 'SHA-256 検証付きのワンクリック更新・自動アップデート設定を搭載。ゲームメモリ読み取りや DLL 注入は一切行わず、公開 API と Steam の設定ファイル参照のみで軽量動作します。',
         },
       ];
@@ -449,8 +449,8 @@ export const DesktopAppSection: React.FC = () => {
         </p>
         <p className="text-[11.5px] text-slate-400 leading-relaxed">
           {tx(
-            'デスクトップアプリ版では利用統計・テレメトリの送信を完全に無効化しており、公開コミュニティ Deadlock API（api.deadlock-api.com / assets.deadlock-api.com）以外への外部送信は行いません（更新の確認と、「Discordに利用中と表示」（初期設定はオン）で Discord へ伝える利用状況を除く）。Steam の loginusers.vdf もローカル参照のみです。',
-            'Desktop builds completely disable usage analytics/telemetry and only query the public community Deadlock API (api.deadlock-api.com / assets.deadlock-api.com), apart from update checks and the "Show on Discord" status (on by default). Steam’s loginusers.vdf is read locally and never uploaded.'
+            'デスクトップアプリ版は利用統計を送信しません。戦績の取得には、PC 内の Steam の設定から見つけたアカウント ID を公開コミュニティ Deadlock API に問い合わせます。ほかの通信は、お知らせ・フォントの読み込みと更新の確認です。Discord へ利用中と伝えるのは、同意した場合だけです。これまでに公開した版には、まだ署名が付いていません。',
+            'The desktop app sends no usage statistics. To load match history, it looks up the account ID found in your local Steam settings with the public community Deadlock API. It also loads announcements and fonts and checks for updates. Discord is told that you are using the app only if you agree. Releases published so far are not signed yet.'
           )}
         </p>
       </div>
