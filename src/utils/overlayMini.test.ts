@@ -11,6 +11,7 @@ import {
   parseMiniPayload,
   parseMiniStage,
   parsePurchased,
+  removeSoldItems,
   restoreAll,
   serializePurchased,
   togglePurchasedName,
@@ -83,6 +84,13 @@ test('items read from the screen are marked, except those the player put back', 
   assert.deepEqual(addReadItems(putBack, ['Metal Skin']).names, ['Healbane']);
   assert.deepEqual(togglePurchasedName(putBack, 'Metal Skin'), read);
   assert.deepEqual(addReadItems(restoreAll(read), ['Healbane', 'Extra Regen']).names, ['Extra Regen']);
+  // Sold: suggested again, and marked again when bought back, even after putting it back by hand
+  assert.deepEqual(removeSoldItems(read, ['Metal Skin']).names, ['Healbane']);
+  assert.deepEqual(
+    addReadItems(removeSoldItems(putBack, ['Metal Skin']), ['Metal Skin']).names,
+    ['Healbane', 'Metal Skin']
+  );
+  assert.equal(removeSoldItems(read, ['Leech']), read);
   // Marks stored by the previous version have no list of restored items
   assert.deepEqual(parsePurchased('{"names":["Healbane"],"updatedAt":1}', 2).restored, []);
 });

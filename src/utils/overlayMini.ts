@@ -96,6 +96,13 @@ export function addReadItems(marks: PurchasedMarks, enNames: readonly string[]):
   return added.length > 0 ? { ...marks, names: [...marks.names, ...added] } : marks;
 }
 
+/** Forgets sold items, so they are suggested again and marked again when bought back. */
+export function removeSoldItems(marks: PurchasedMarks, enNames: readonly string[]): PurchasedMarks {
+  const keep = (name: string) => !enNames.includes(name);
+  if (marks.names.every(keep) && marks.restored.every(keep)) return marks;
+  return { names: marks.names.filter(keep), restored: marks.restored.filter(keep) };
+}
+
 /** Puts every item back by hand. */
 export function restoreAll(marks: PurchasedMarks): PurchasedMarks {
   return { names: [], restored: [...new Set([...marks.restored, ...marks.names])] };
@@ -140,8 +147,9 @@ export function usePurchasedItems() {
       (enName: string) => change((current) => togglePurchasedName(current, enName)),
       [change]
     ),
-    addPurchasedFromScreen: useCallback(
-      (enNames: readonly string[]) => change((current) => addReadItems(current, enNames)),
+    updatePurchasedFromScreen: useCallback(
+      (bought: readonly string[], sold: readonly string[] = []) =>
+        change((current) => addReadItems(removeSoldItems(current, sold), bought)),
       [change]
     ),
     restoreAllPurchased: useCallback(() => change(restoreAll), [change]),

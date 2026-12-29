@@ -420,7 +420,7 @@ export default function OverlayApp() {
   const {
     purchased,
     togglePurchased,
-    addPurchasedFromScreen,
+    updatePurchasedFromScreen,
     restoreAllPurchased,
     resetPurchased,
   } = usePurchasedItems();
@@ -1176,7 +1176,8 @@ export default function OverlayApp() {
         const slots = cropItemSlots(img.rgba, img.w, img.h);
         if (slots && knownMatchRef.current) {
           const { width, height } = SLOT_AREA;
-          addPurchasedFromScreen(readOwnItems(slots, width, height, await loadIconTemplates()));
+          const { names } = readOwnItems(slots, width, height, await loadIconTemplates());
+          updatePurchasedFromScreen(names);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1189,7 +1190,7 @@ export default function OverlayApp() {
         setIsScanning(false);
       }
     },
-    [addPurchasedFromScreen, applyHudScanFromStrip, loadImageRgba, tx]
+    [updatePurchasedFromScreen, applyHudScanFromStrip, loadImageRgba, tx]
   );
 
   const handleScanHud = useCallback(async () => {
@@ -1328,10 +1329,10 @@ export default function OverlayApp() {
     );
     // A new match may have been found while the icons were loading
     if (match !== knownMatchRef.current) return;
-    const { state, confirmed } = addOwnItemsRead(ownItemsRef.current, read);
+    const { state, bought, sold } = addOwnItemsRead(ownItemsRef.current, read);
     ownItemsRef.current = state;
-    if (confirmed.length > 0) addPurchasedFromScreen(confirmed);
-  }, [addPurchasedFromScreen, autoItems]);
+    if (bought.length > 0 || sold.length > 0) updatePurchasedFromScreen(bought, sold);
+  }, [updatePurchasedFromScreen, autoItems]);
 
   // Runs while Deadlock is in front. Locks the roster and shows the overlay once per new match
   // (hiding the overlay or unlocking the roster during that match is respected), and reads the

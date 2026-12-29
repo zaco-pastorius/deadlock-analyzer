@@ -15,6 +15,7 @@ interface ApiItem {
   shopable?: boolean;
   is_active_item?: boolean;
   shop_image?: string;
+  component_items?: string[] | null;
 }
 
 /** Decodes 8-bit, non-interlaced RGB or RGBA images, which is all the item icons use. */
@@ -66,6 +67,12 @@ const items = (await getJson<ApiItem[]>('/assets/items'))
   .filter((i) => i.type === 'upgrade' && i.shopable && i.shop_image && i.name !== i.class_name)
   .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
+const nameByClass = new Map(items.map((i) => [i.class_name, i.name]));
+const components = items.flatMap((item) => {
+  const names = (item.component_items ?? []).flatMap((c) => nameByClass.get(c) ?? []);
+  return names.length > 0 ? [`  ${JSON.stringify(item.name)}: ${JSON.stringify(names)},`] : [];
+});
+
 const rows: string[] = [];
 for (const item of items) {
   const res = await fetch(item.shop_image as string);
@@ -85,6 +92,11 @@ writeFileSync(
 export const ITEM_ICON_SIGNATURES: [string, 0 | 1, string][] = [
 ${rows.join('\n')}
 ];
+
+/** Items that are used up when the key item is bought. */
+export const ITEM_COMPONENTS: Record<string, string[]> = {
+${components.join('\n')}
+};
 `
 );
 console.log(`${rows.length} icons`);

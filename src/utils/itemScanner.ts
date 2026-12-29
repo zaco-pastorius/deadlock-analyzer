@@ -13,6 +13,14 @@ const MIN_LEAD = 0.05;
 const MIN_ROUGH_SCORE = 0.7;
 const MAX_SHIFT = 2;
 
+/** An item scoring this much in any slot may still be there, greyed out or partly hidden. */
+const MIN_TRACE_SCORE = 0.6;
+/** Empty slots are slightly brighter than the gaps around them, on all four sides. */
+const EMPTY_EDGE = { min: 1, max: 35 };
+const MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR = 6;
+/** How many reads in a row must miss an item before it counts as sold. */
+const READS_TO_SELL = 2;
+
 /** How many reads in a row may disagree with the known items before they are believed. */
 const DISAGREEING_READS_LIMIT = 40;
 
@@ -20,6 +28,19 @@ export interface IconTemplate {
   name: string;
   isRound: boolean;
   vector: Float32Array;
+  /** Everything used up on the way to this item. */
+  components: string[];
+}
+
+export interface SlotsRead {
+  /** English names of the items read with confidence. */
+  names: string[];
+  /** Items used up when the ones above were bought. */
+  components: string[];
+  /** Items that may be in a slot without being clear enough. */
+  traces: string[];
+  /** False when something such as a menu may cover the slots. */
+  isBarVisible: boolean;
 }
 
 /** Averages an area of the image down to ICON_SIZE x ICON_SIZE RGB values. */
@@ -100,11 +121,19 @@ function toVector(icon: ArrayLike<number>, isRound: boolean): Float32Array {
 }
 
 export function buildIconTemplates(
-  signatures: readonly (readonly [string, 0 | 1, string])[]
+  signatures: readonly (readonly [string, 0 | 1, string])[],
+  componentsByItem: Record<string, string[]> = {}
 ): IconTemplate[] {
+  const allComponents = (name: string): string[] =>
+    (componentsByItem[name] ?? []).flatMap((c) => [c, ...allComponents(c)]);
   return signatures.map(([name, round, base64]) => {
     const pixels = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
-    return { name, isRound: round === 1, vector: toVector(pixels, round === 1) };
+    return {
+      name,
+      isRound: round === 1,
+      vector: toVector(pixels, round === 1),
+      components: allComponents(name),
+    };
   });
 }
 
@@ -112,7 +141,7 @@ let templatesPromise: Promise<IconTemplate[]> | null = null;
 
 export function loadIconTemplates(): Promise<IconTemplate[]> {
   templatesPromise ??= import('../data/itemIconSignatures').then((m) =>
-    buildIconTemplates(m.ITEM_ICON_SIGNATURES)
+    buildIconTemplates(m.ITEM_ICON_SIGNATURES, m.ITEM_COMPONENTS)
   );
   return templatesPromise;
 }
@@ -131,14 +160,35 @@ function raiseScores(scores: Float32Array, icon: Float32Array, templates: IconTe
   });
 }
 
-/** The item in one slot, or null when it is empty, hidden or not clear enough. */
+function brightness(rgba: Uint8Array, imageWidth: number, x: number, y: number): number {
+  const at = (y * imageWidth + x) * 4;
+  return rgba[at] * 0.3 + rgba[at + 1] * 0.59 + rgba[at + 2] * 0.11;
+}
+
+function looksEmpty(rgba: Uint8Array, imageWidth: number, x: number, y: number): boolean {
+  const last = SLOT.size - 1;
+  const steps: number[][] = [[], [], [], []];
+  for (let i = 8; i < SLOT.size - 8; i += 1) {
+    const at = (dx: number, dy: number) => brightness(rgba, imageWidth, x + dx, y + dy);
+    steps[0].push(at(2, i) - at(-3, i));
+    steps[1].push(at(last - 2, i) - at(last + 3, i));
+    steps[2].push(at(i, 2) - at(i, -3));
+    steps[3].push(at(i, last - 2) - at(i, last + 3));
+  }
+  return steps.every((step) => {
+    const median = step.sort((a, b) => a - b)[step.length >> 1];
+    return median >= EMPTY_EDGE.min && median <= EMPTY_EDGE.max;
+  });
+}
+
+/** The item in one slot, if clear enough, and the items it might be otherwise. */
 function readSlot(
   rgba: Uint8Array,
   imageWidth: number,
   x: number,
   y: number,
   templates: IconTemplate[]
-): string | null {
+): { name: string | null; traces: string[] } {
   const scores = new Float32Array(templates.length).fill(-1);
   const sampleAt = (dx: number, dy: number) =>
     raiseScores(
@@ -147,7 +197,8 @@ function readSlot(
       templates
     );
   sampleAt(0, 0);
-  if (Math.max(...scores) < MIN_ROUGH_SCORE) return null;
+  const traces = templates.filter((_, i) => scores[i] >= MIN_TRACE_SCORE).map((t) => t.name);
+  if (Math.max(...scores) < MIN_ROUGH_SCORE) return { name: null, traces };
   for (let dy = -MAX_SHIFT; dy <= MAX_SHIFT; dy += 1) {
     for (let dx = -MAX_SHIFT; dx <= MAX_SHIFT; dx += 1) {
       if (dx !== 0 || dy !== 0) sampleAt(dx, dy);
@@ -161,33 +212,39 @@ function readSlot(
       best = i;
     } else if (scores[i] > second) second = scores[i];
   }
-  return scores[best] >= MIN_SCORE && scores[best] - second >= MIN_LEAD
-    ? templates[best].name
-    : null;
+  const isClear = scores[best] >= MIN_SCORE && scores[best] - second >= MIN_LEAD;
+  return { name: isClear ? templates[best].name : null, traces };
 }
 
-/** English names of the items that can be read with confidence from a SLOT_AREA image. */
+/** Reads a SLOT_AREA image. */
 export function readOwnItems(
   rgba: Uint8Array,
   width: number,
   height: number,
   templates: IconTemplate[]
-): string[] {
-  if (width !== SLOT_AREA.width || height !== SLOT_AREA.height || templates.length === 0) return [];
+): SlotsRead {
+  if (width !== SLOT_AREA.width || height !== SLOT_AREA.height || templates.length === 0) {
+    return { names: [], components: [], traces: [], isBarVisible: false };
+  }
   const names = new Set<string>();
+  const traces = new Set<string>();
+  let emptySlots = 0;
   for (let row = 0; row < SLOT.rows; row += 1) {
     for (let col = 0; col < SLOT.columns; col += 1) {
-      const name = readSlot(
-        rgba,
-        width,
-        SLOT.x + col * SLOT.pitch,
-        SLOT.y + row * SLOT.pitch,
-        templates
-      );
-      if (name) names.add(name);
+      const x = SLOT.x + col * SLOT.pitch;
+      const y = SLOT.y + row * SLOT.pitch;
+      const slot = readSlot(rgba, width, x, y, templates);
+      if (slot.name) names.add(slot.name);
+      else if (looksEmpty(rgba, width, x, y)) emptySlots += 1;
+      else slot.traces.forEach((name) => traces.add(name));
     }
   }
-  return [...names];
+  return {
+    names: [...names],
+    components: templates.filter((t) => names.has(t.name)).flatMap((t) => t.components),
+    traces: [...traces],
+    isBarVisible: names.size > 0 || emptySlots >= MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR,
+  };
 }
 
 /** Cuts the slot area out of a full screenshot. Only 1920x1080 is supported; others give null. */
@@ -206,26 +263,57 @@ export interface OwnItemsState {
   known: string[];
   previousRead: string[];
   disagreeingReads: number;
+  /** How many reads in a row each known item has been missing. */
+  missing: Record<string, number>;
 }
 
-export const NO_OWN_ITEMS: OwnItemsState = { known: [], previousRead: [], disagreeingReads: 0 };
+export const NO_OWN_ITEMS: OwnItemsState = {
+  known: [],
+  previousRead: [],
+  disagreeingReads: 0,
+  missing: {},
+};
 
 /**
  * Takes in one read. Items count once two reads in a row show the same set. While dead, the game
- * may show a teammate instead, so a read that lacks most of the known items is held back.
+ * may show a teammate instead, so a read that lacks most of the known items is held back, unless
+ * it shows nothing else. Items gone from a visible bar were sold, or used up for a bigger item.
  */
 export function addOwnItemsRead(
   state: OwnItemsState,
-  read: string[]
-): { state: OwnItemsState; confirmed: string[] } {
+  read: SlotsRead
+): { state: OwnItemsState; bought: string[]; sold: string[] } {
+  const { names } = read;
   const isStable =
-    read.length > 0 &&
-    read.length === state.previousRead.length &&
-    read.every((name) => state.previousRead.includes(name));
-  if (!isStable) return { state: { ...state, previousRead: read }, confirmed: [] };
-  const shared = read.filter((name) => state.known.includes(name)).length;
-  if (shared * 2 < state.known.length && state.disagreeingReads < DISAGREEING_READS_LIMIT) {
-    return { state: { ...state, disagreeingReads: state.disagreeingReads + 1 }, confirmed: [] };
+    names.length === state.previousRead.length &&
+    names.every((name) => state.previousRead.includes(name));
+  const hasOnlyKnown = names.every((name) => state.known.includes(name));
+  const shared = names.filter((name) => state.known.includes(name)).length;
+  const next: OwnItemsState = { ...state, previousRead: names, missing: {} };
+
+  if (!hasOnlyKnown && shared * 2 < state.known.length) {
+    if (!isStable) return { state: next, bought: [], sold: [] };
+    if (state.disagreeingReads < DISAGREEING_READS_LIMIT) {
+      next.disagreeingReads += 1;
+      return { state: next, bought: [], sold: [] };
+    }
+    return { state: { ...next, known: names, disagreeingReads: 0 }, bought: names, sold: [] };
   }
-  return { state: { known: read, previousRead: read, disagreeingReads: 0 }, confirmed: read };
+
+  const bought = isStable ? names : [];
+  const sold: string[] = [];
+  const kept = state.known.filter((name) => {
+    if (names.includes(name)) return true;
+    if (!read.isBarVisible || read.traces.includes(name)) return true;
+    const reads = (state.missing[name] ?? 0) + 1;
+    if (reads < READS_TO_SELL) {
+      next.missing[name] = reads;
+      return true;
+    }
+    if (!read.components.includes(name)) sold.push(name);
+    return false;
+  });
+  next.known = [...new Set([...kept, ...bought])];
+  if (names.length > 0) next.disagreeingReads = 0;
+  return { state: next, bought, sold };
 }
