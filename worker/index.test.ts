@@ -527,6 +527,15 @@ test('rewriteHtmlForSeo rewrites title, canonical, hreflang, and OGP per route a
   assert.ok(!/[\u3040-\u30ff\u3400-\u9faf]/.test(brokerEn.match(/og:description" content="([^"]*)"/i)?.[1] || ''));
 });
 
+test('rewriteHtmlForSeo gives each hero guide its own title and canonical URL', () => {
+  const ja = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/heroes/haze'));
+  assert.match(ja, /<title>ヘイズ（Haze）/);
+  assert.match(ja, /<link rel="canonical" href="https:\/\/dlaz\.win\/heroes\/haze" \/>/);
+  const en = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/heroes/haze?lang=en'));
+  assert.match(en, /<title>Haze Guide/);
+  assert.match(en, /<link rel="canonical" href="https:\/\/dlaz\.win\/heroes\/haze\?lang=en" \/>/);
+});
+
 test('worker rewrites HTML responses for /meta, /items, /macro, /guide', async () => {
   const { env } = fakeEnv(true, true);
   const res = await worker.fetch(new Request('https://dlaz.win/meta'), env);

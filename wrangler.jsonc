@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/", "/meta", "/items", "/macro", "/guide", "/admin"]
+    "run_worker_first": ["/api/*", "/", "/meta", "/heroes", "/heroes/*", "/items", "/macro", "/guide", "/admin"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "deadlock-analytics" }

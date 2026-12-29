@@ -1,9 +1,12 @@
-export type AppPage = 'analyzer' | 'meta' | 'items' | 'macro' | 'guide';
+import { BUILTIN_HEROES, type HeroDefinition } from '../data/heroes';
+
+export type AppPage = 'analyzer' | 'meta' | 'heroes' | 'items' | 'macro' | 'guide';
+export type PagePath = '/' | '/meta' | '/heroes' | '/items' | '/macro' | '/guide';
 export type SeoLang = 'ja' | 'en';
 
 export interface RouteSeoMeta {
   page: AppPage;
-  path: '/' | '/meta' | '/items' | '/macro' | '/guide';
+  path: PagePath;
   ja: {
     title: string;
     description: string;
@@ -75,6 +78,32 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
       noscriptHeading: 'Deadlock Hero Tier List & Win Rate Meta Stats',
       noscriptSummary:
         'Explore live Deadlock hero win rates, pick rates, rank-bracket tiers, and role benchmarks.',
+    },
+  },
+  heroes: {
+    page: 'heroes',
+    path: '/heroes',
+    ja: {
+      title: 'Deadlock 全ヒーロー解説・強みと立ち回り・ビルド別勝率 | Deadlock Match Analyzer',
+      description:
+        'Deadlock全44ヒーローの強み・弱み・立ち回りを初心者向けに解説。強い時間帯、4,800ソウルで強くなるタイミング、ビルド別の勝率、スキル順、相性を実戦データで確認できます。',
+      ogTitle: 'Deadlock 全ヒーロー解説・強みと立ち回り・ビルド別勝率',
+      ogDescription:
+        '全44ヒーローの強み・立ち回り・強い時間帯・ビルド別勝率・相性を、実戦データつきで分かりやすく解説。',
+      noscriptHeading: 'Deadlock 全ヒーロー解説',
+      noscriptSummary:
+        'Deadlock全44ヒーローの強み・弱み・立ち回り・強い時間帯・ビルド別勝率・スキル順・相性をまとめた解説ページです。',
+    },
+    en: {
+      title: 'Deadlock Hero Guides: Strengths, Power Spikes & Build Win Rates | Deadlock Match Analyzer',
+      description:
+        'Beginner-friendly guides to all 44 Deadlock heroes: strengths, weaknesses, how to play, strongest phase, 4,800-soul spikes, win rate by build, skill order, and matchups from real matches.',
+      ogTitle: 'Deadlock Hero Guides: Strengths, Power Spikes & Build Win Rates',
+      ogDescription:
+        'How to play all 44 Deadlock heroes, with power spikes, build win rates, and matchups from real matches.',
+      noscriptHeading: 'Deadlock Hero Guides',
+      noscriptSummary:
+        'Guides to all 44 Deadlock heroes covering strengths, weaknesses, game plan, power spikes, build win rates, skill order, and matchups.',
     },
   },
   items: {
@@ -157,9 +186,10 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
   },
 };
 
-export const PAGE_PATHS: Record<AppPage, '/' | '/meta' | '/items' | '/macro' | '/guide'> = {
+export const PAGE_PATHS: Record<AppPage, PagePath> = {
   analyzer: '/',
   meta: '/meta',
+  heroes: '/heroes',
   items: '/items',
   macro: '/macro',
   guide: '/guide',
@@ -170,10 +200,51 @@ export function normalizePathname(pathname: string): string {
   return trimmed === '' ? '/' : trimmed;
 }
 
+/** Address of one hero guide, e.g. /heroes/mo-krill */
+export function heroSlug(hero: Pick<HeroDefinition, 'en'>): string {
+  return hero.en
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function resolveHeroFromPath(pathname: string): HeroDefinition | null {
+  const slug = /^\/heroes\/([^/]+)$/.exec(normalizePathname(pathname))?.[1].toLowerCase();
+  return (slug && BUILTIN_HEROES.find((h) => heroSlug(h) === slug)) || null;
+}
+
+/** Title and description of a page, or of one hero guide when a hero is given. */
+export function getRouteSeo(page: AppPage, lang: SeoLang, hero?: HeroDefinition | null): RouteSeoMeta['ja'] {
+  if (page !== 'heroes' || !hero) return ROUTE_SEO_MAP[page][lang];
+  if (lang === 'en') {
+    const ogTitle = `${hero.en} Guide: How to Play, Power Spikes & Builds (Deadlock)`;
+    const summary = `How to play ${hero.en} in Deadlock: strengths, weaknesses, strongest phase, 4,800-soul spike, win rate by build, skill order, and matchups from real matches.`;
+    return {
+      title: `${ogTitle} | Deadlock Match Analyzer`,
+      description: summary,
+      ogTitle,
+      ogDescription: summary,
+      noscriptHeading: `${hero.en} Guide`,
+      noscriptSummary: summary,
+    };
+  }
+  const ogTitle = `${hero.ja}（${hero.en}）の使い方・強い時間帯・ビルド別勝率【Deadlock】`;
+  const summary = `Deadlockのヒーロー「${hero.ja}（${hero.en}）」の強み・弱み・立ち回り、強い時間帯、4,800ソウルのタイミング、ビルド別の勝率、スキル順、相性を実戦データで解説。`;
+  return {
+    title: `${ogTitle} | Deadlock Match Analyzer`,
+    description: summary,
+    ogTitle,
+    ogDescription: summary,
+    noscriptHeading: `${hero.ja}（${hero.en}）解説`,
+    noscriptSummary: summary,
+  };
+}
+
 export function resolvePageFromPath(pathname: string): AppPage | null {
   const norm = normalizePathname(pathname);
   if (norm === '/') return 'analyzer';
   if (norm === '/meta') return 'meta';
+  if (norm === '/heroes' || resolveHeroFromPath(norm)) return 'heroes';
   if (norm === '/items') return 'items';
   if (norm === '/macro') return 'macro';
   if (norm === '/guide') return 'guide';
@@ -185,17 +256,26 @@ export function resolvePageFromLocation(pathname: string, search = ''): AppPage 
   if (byPath && byPath !== 'analyzer') return byPath;
   const params = new URLSearchParams(search);
   const tab = params.get('tab');
-  if (tab === 'meta' || tab === 'items' || tab === 'macro' || tab === 'guide') return tab;
+  if (tab === 'meta' || tab === 'heroes' || tab === 'items' || tab === 'macro' || tab === 'guide') return tab;
   return 'analyzer';
 }
 
-export function buildPageUrl(page: AppPage, lang: SeoLang): string {
-  const path = PAGE_PATHS[page];
+function pagePath(page: AppPage, hero?: HeroDefinition | null): string {
+  return page === 'heroes' && hero ? `/heroes/${heroSlug(hero)}` : PAGE_PATHS[page];
+}
+
+export function buildPageUrl(page: AppPage, lang: SeoLang, hero?: HeroDefinition | null): string {
+  const path = pagePath(page, hero);
   return lang === 'en' ? `${SITE_ORIGIN}${path}?lang=en` : `${SITE_ORIGIN}${path}`;
 }
 
-export function buildRelativePageUrl(page: AppPage, lang: SeoLang, currentSearch = ''): string {
-  const path = PAGE_PATHS[page];
+export function buildRelativePageUrl(
+  page: AppPage,
+  lang: SeoLang,
+  currentSearch = '',
+  hero?: HeroDefinition | null
+): string {
+  const path = pagePath(page, hero);
   const params = new URLSearchParams(currentSearch);
   params.delete('tab');
   if (lang === 'en') {

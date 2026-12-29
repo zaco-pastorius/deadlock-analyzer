@@ -15,6 +15,7 @@ import type {
 } from '../types/deadlock';
 import { fetchHeroPopularItemsFromApi, syncHeroStatsFromApi } from '../utils/deadlockApi';
 import { formatSecondsMMSS, resolveHeroName } from '../utils/deadlockLogic';
+import { BUILTIN_HEROES, type HeroDefinition } from '../data/heroes';
 import { useI18n } from '../i18n';
 import { HeroIcon, ItemIcon } from './DeadlockIcons';
 import { HeroMatchupEncyclopediaView } from './HeroMatchupEncyclopediaView';
@@ -24,6 +25,7 @@ interface HeroMetaTierViewProps {
   heroImageMap: Record<number, string>;
   itemMap: Record<string, ItemDictionaryEntry>;
   initialAllRankStats: Record<number, HeroCommunityBenchmark>;
+  onOpenHeroGuide: (hero: HeroDefinition) => void;
 }
 
 const RANK_FILTER_OPTIONS: {
@@ -91,6 +93,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
   heroImageMap,
   itemMap,
   initialAllRankStats,
+  onOpenHeroGuide,
 }) => {
   const { tx, isEn, formatHeroName, formatItemName, formatRoleShort } = useI18n();
   const [metaSubView, setMetaSubView] = useState<'tier' | 'matchup'>('tier');
@@ -552,6 +555,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
               ) : (
                 rows.map((row) => {
                   const isOpen = expandedHeroId === row.heroId;
+                  const guideHero = BUILTIN_HEROES.find((h) => h.id === row.heroId);
                   const cacheKey = `${rankFilter}:${row.heroId}`;
                   const popularItems = popularItemsCache[cacheKey];
                   const isLoadingItems = loadingHeroItemsKey === cacheKey;
@@ -661,6 +665,17 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                                   )}
                                 </span>
                               </div>
+                              {guideHero && (
+                                <button
+                                  id={`btn-hero-guide-${row.heroId}`}
+                                  type="button"
+                                  onClick={() => onOpenHeroGuide(guideHero)}
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-dl-amber hover:text-dl-amberLight cursor-pointer"
+                                >
+                                  {tx(`${heroDisp} の強み・立ち回り・ビルド別勝率を見る`, `Open the ${heroDisp} guide`)}
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
                               {isLoadingItems ? (
                                 <div className="py-4 flex items-center justify-center gap-2 text-xs text-dl-spirit">

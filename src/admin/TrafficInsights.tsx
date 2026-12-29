@@ -142,6 +142,7 @@ const PLACES: [string, string, string][] = [
 const PAGE_LABELS: Record<AppPage, [string, string]> = {
   analyzer: ['トップ（戦績分析）', 'Home (analyzer)'],
   meta: ['ヒーローTier表', 'Hero tier list'],
+  heroes: ['ヒーロー解説', 'Hero guides'],
   items: ['アイテム図鑑', 'Items'],
   macro: ['マクロ解説', 'Macro guide'],
   guide: ['使い方ガイド', 'Usage guide'],

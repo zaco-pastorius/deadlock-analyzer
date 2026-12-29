@@ -14,8 +14,9 @@ import {
   Trash2,
   Upload,
   X,
+  Users,
 } from 'lucide-react';
-import { BUILTIN_HERO_ID_MAP } from './data/heroes';
+import { BUILTIN_HERO_ID_MAP, type HeroDefinition } from './data/heroes';
 import { resolveBuiltinHeroId } from './data/heroProfiles';
 import { createSampleCareerHeroStats, createSampleMatches } from './data/sampleMatches';
 import { SUPPORTED_LANGUAGES, useI18n } from './i18n';
@@ -143,13 +144,17 @@ import {
   type MatchGoalsStore,
 } from './utils/matchGoals';
 import {
-  ROUTE_SEO_MAP,
   buildPageUrl,
+  getRouteSeo,
+  resolveHeroFromPath,
   buildRelativePageUrl,
   resolvePageFromLocation,
   type AppPage,
 } from './seo/routes';
 
+const HeroGuideView = lazy(() =>
+  import('./components/HeroGuideView').then((m) => ({ default: m.HeroGuideView }))
+);
 const HeroMetaTierView = lazy(() =>
   import('./components/HeroMetaTierView').then((m) => ({ default: m.HeroMetaTierView }))
 );
@@ -174,9 +179,22 @@ export default function App() {
       ? resolvePageFromLocation(window.location.pathname, window.location.search)
       : 'analyzer'
   );
+  const [guideHero, setGuideHero] = useState<HeroDefinition | null>(() =>
+    typeof window !== 'undefined' ? resolveHeroFromPath(window.location.pathname) : null
+  );
+  const openHeroGuide = useCallback(
+    (hero: HeroDefinition | null) => {
+      setActivePageState('heroes');
+      setGuideHero(hero);
+      window.history.pushState(null, '', buildRelativePageUrl('heroes', lang, window.location.search, hero));
+      window.scrollTo({ top: 0 });
+    },
+    [lang]
+  );
   const setActivePage = useCallback(
     (nextPage: AppPage, options?: { replace?: boolean }) => {
       setActivePageState(nextPage);
+      setGuideHero(null);
       if (typeof window === 'undefined') return;
       const targetUrl = buildRelativePageUrl(nextPage, lang, window.location.search);
       const currentUrl = `${window.location.pathname}${window.location.search}`;
@@ -493,6 +511,7 @@ export default function App() {
 
   useEffect(() => {
     if (activePage === 'meta') trackEvent('view_meta', lang);
+    else if (activePage === 'heroes') trackEvent('view_heroes', lang);
     else if (activePage === 'items') trackEvent('view_items', lang);
     else if (activePage === 'macro') trackEvent('view_macro', lang);
     else if (activePage === 'guide') trackEvent('view_guide', lang);
@@ -502,6 +521,7 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       setActivePageState(resolvePageFromLocation(window.location.pathname, window.location.search));
+      setGuideHero(resolveHeroFromPath(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -509,10 +529,10 @@ export default function App() {
 
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
-    const meta = ROUTE_SEO_MAP[activePage][lang];
-    const canonicalUrl = buildPageUrl(activePage, lang);
-    const jaUrl = buildPageUrl(activePage, 'ja');
-    const enUrl = buildPageUrl(activePage, 'en');
+    const meta = getRouteSeo(activePage, lang, guideHero);
+    const canonicalUrl = buildPageUrl(activePage, lang, guideHero);
+    const jaUrl = buildPageUrl(activePage, 'ja', guideHero);
+    const enUrl = buildPageUrl(activePage, 'en', guideHero);
 
     document.title = meta.title;
     const setMeta = (selector: string, attr: string, value: string) => {
@@ -532,12 +552,12 @@ export default function App() {
     setMeta('link[rel="alternate"][hreflang="en"]', 'href', enUrl);
     setMeta('link[rel="alternate"][hreflang="x-default"]', 'href', jaUrl);
 
-    const targetUrl = buildRelativePageUrl(activePage, lang, window.location.search);
+    const targetUrl = buildRelativePageUrl(activePage, lang, window.location.search, guideHero);
     const currentUrl = `${window.location.pathname}${window.location.search}`;
     if (targetUrl !== currentUrl) {
       window.history.replaceState(null, '', targetUrl);
     }
-  }, [activePage, lang]);
+  }, [activePage, lang, guideHero]);
 
   useEffect(() => {
     clearSavedAccountId();
@@ -550,7 +570,7 @@ export default function App() {
     const accountParam = params.get('account');
     const tabParam = params.get('tab');
 
-    if (tabParam === 'meta' || tabParam === 'items' || tabParam === 'macro') {
+    if (tabParam === 'meta' || tabParam === 'heroes' || tabParam === 'items' || tabParam === 'macro') {
       setActivePage(tabParam, { replace: true });
     }
 
@@ -2086,7 +2106,7 @@ export default function App() {
 
       {/* Top Navigation Bar (Compact on Mobile + Collapsible Utility Drawer) */}
       <header className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center gap-2 xl:gap-x-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center gap-2">
           {/* Row 1 on mobile / Left group on xl (never shrinks: the utility group wraps to the next row instead of overlapping) */}
           <div className="flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between xl:justify-start gap-2 md:gap-x-3 min-w-0 xl:shrink-0 xl:max-w-full">
             <div className="flex items-center justify-between gap-2 shrink-0">
@@ -2142,7 +2162,7 @@ export default function App() {
 
             <nav
               aria-label={tx('メインビュー切替', 'Main navigation')}
-              className="grid grid-cols-5 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0 shrink-0"
+              className="grid grid-cols-6 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-lg bg-dl-bg border border-dl-border max-w-full min-w-0 shrink-0"
             >
               {(
                 [
@@ -2165,12 +2185,21 @@ export default function App() {
                     desktopEn: 'Hero Meta',
                   },
                   {
+                    page: 'heroes' as const,
+                    id: 'nav-heroes-tab',
+                    icon: Users,
+                    mobileJa: 'ヒーロー',
+                    mobileEn: 'Heroes',
+                    desktopJa: 'ヒーロー',
+                    desktopEn: 'Heroes',
+                  },
+                  {
                     page: 'items' as const,
                     id: 'nav-items-tab',
                     icon: BookOpen,
                     mobileJa: 'アイテム',
                     mobileEn: 'Items',
-                    desktopJa: 'アイテム解説',
+                    desktopJa: 'アイテム',
                     desktopEn: 'Items',
                   },
                   {
@@ -2208,7 +2237,7 @@ export default function App() {
                       setActivePage(tab.page);
                       setMobileMenuOpen(false);
                     }}
-                    className={`px-1 sm:px-2 lg:px-2.5 py-1.5 rounded-md text-[10px] sm:text-xs font-semibold transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
+                    className={`px-1 sm:px-2 py-1.5 rounded-md text-[10px] sm:text-xs font-semibold transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1 cursor-pointer whitespace-nowrap min-w-0 shrink-0 ${
                       isActive ? 'bg-dl-amber text-black' : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -2468,6 +2497,22 @@ export default function App() {
               heroImageMap={heroImageMap}
               itemMap={itemMap}
               initialAllRankStats={heroStatsMap}
+              onOpenHeroGuide={openHeroGuide}
+            />
+          </Suspense>
+        ) : activePage === 'heroes' ? (
+          <Suspense
+            fallback={
+              <div className="bg-dl-panel border border-dl-border rounded-xl p-10 text-center text-xs text-slate-400">
+                {tx('ヒーロー解説を読み込み中...', 'Loading hero guides...')}
+              </div>
+            }
+          >
+            <HeroGuideView
+              hero={guideHero}
+              heroImageMap={heroImageMap}
+              itemMap={itemMap}
+              onSelectHero={openHeroGuide}
             />
           </Suspense>
         ) : activePage === 'items' ? (

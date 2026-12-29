@@ -190,6 +190,7 @@ const EVENT_LABELS: Record<string, [string, string]> = {
   copy_prompt: ['AIプロンプトコピー', 'Prompt copied'],
   view_meta: ['メタ画面', 'Meta view'],
   view_items: ['アイテム図鑑', 'Items view'],
+  view_heroes: ['ヒーロー解説', 'Hero guides'],
   view_macro: ['マクロ解説', 'Macro guide'],
   view_guide: ['使い方ガイド', 'Usage guide'],
   award_request: ['称号・勲章応募', 'Badge request'],
