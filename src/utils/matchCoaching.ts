@@ -52,23 +52,23 @@ const FIGHT_GAP_S = 15;
 /** Something that falls this soon after a fight counts as won by it */
 const CONVERT_S = 90;
 const SPIKE = 4800;
-const DEEP = 2200;
+export const DEEP = 2200;
 const SHOWN_IMPROVE = 3;
 const SHOWN_GOOD = 2;
 
 const HERO_NAMES = new Map(BUILTIN_HEROES.map((h) => [h.id, h]));
 
-interface Death extends MatchDeathEvent {
+export interface Death extends MatchDeathEvent {
   player: MatchRecord;
   mine: boolean;
 }
-interface Fight {
+export interface Fight {
   start: number;
   end: number;
   ally: Death[];
   enemy: Death[];
 }
-interface Ctx {
+export interface Ctx {
   lang: Lang;
   me: MatchRecord;
   allies: MatchRecord[];
@@ -96,7 +96,7 @@ export function heroNameById(id: number | null | undefined, lang: Lang): string 
 }
 
 /** First few times, so that long lists stay readable. */
-function times(list: number[], lang: Lang): string {
+export function times(list: number[], lang: Lang): string {
   const shown = list.slice(0, 3).map(mmss).join(lang === 'ja' ? '、' : ', ');
   if (list.length <= 3) return shown;
   return lang === 'ja' ? `${shown} など` : `${shown} and more`;
@@ -111,7 +111,7 @@ function mostCommonPhase(list: number[]): Phase {
 type SnapshotValue = 'netWorth' | 'playerDamage' | 'bossDamage' | 'goldTreasure' | 'goldDeathLoss' | 'goldBreakable';
 
 /** Value at a time, drawn as a straight line between the 3 to 5 minute snapshots. */
-function valueAt(m: MatchRecord, key: SnapshotValue, s: number): number {
+export function valueAt(m: MatchRecord, key: SnapshotValue, s: number): number {
   let prevT = 0;
   let prevV = 0;
   for (const snap of m.timelineSnapshots ?? []) {
@@ -136,7 +136,7 @@ const deadCount = (list: Death[], s: number, except?: Death) =>
 const allyDeaths = (c: Ctx) => c.deaths.filter((d) => d.player.team === c.myTeam);
 const enemyDeaths = (c: Ctx) => c.deaths.filter((d) => d.player.team !== c.myTeam);
 /** Two or more allies are down, and fewer enemies than that. */
-function isOutnumberedAt(c: Ctx, s: number, except: Death): boolean {
+export function isOutnumberedAt(c: Ctx, s: number, except: Death): boolean {
   const down = deadCount(allyDeaths(c), s, except);
   return down >= 2 && deadCount(enemyDeaths(c), s) < down;
 }
@@ -1505,7 +1505,7 @@ function run(rules: Record<string, Rule>, c: Ctx): CoachingInsight[] {
 
 const pick = (list: CoachingInsight[], tone: CoachingInsight['tone'], n: number) => list.filter((x) => x.tone === tone).slice(0, n);
 
-function buildContext(match: MatchRecord, roster: MatchRecord[] | null | undefined, lang: Lang): Ctx | null {
+export function buildContext(match: MatchRecord, roster: MatchRecord[] | null | undefined, lang: Lang): Ctx | null {
   if (!roster) return null;
   const me = roster.find((r) => (match.accountId ? r.accountId === match.accountId : r.id === match.id));
   if (!me || (me.team !== 0 && me.team !== 1) || !me.timelineSnapshots?.length) return null;
@@ -1541,7 +1541,9 @@ export function computeMatchCoaching(
   if (!c) return null;
   const play = run(PLAY_RULES, c);
   const team = run(TEAM_RULES, c);
-  const playShown = [...pick(play, 'improve', SHOWN_IMPROVE), ...pick(play, 'good', SHOWN_GOOD)];
+  // The damage card at the top of My Play covers that enemy in more depth
+  const listed = c.me.damageFrom?.length ? play.filter((x) => x.id !== 'same_killer') : play;
+  const playShown = [...pick(listed, 'improve', SHOWN_IMPROVE), ...pick(listed, 'good', SHOWN_GOOD)];
   const teamShown = [...pick(team, 'improve', SHOWN_IMPROVE), ...pick(team, 'good', SHOWN_GOOD)];
   // Own play comes first: it is what the player can change
   const top = (tone: CoachingInsight['tone']) => pick(play, tone, 1)[0] ?? pick(team, tone, 1)[0] ?? null;

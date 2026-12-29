@@ -84,6 +84,22 @@ export interface MatchDeathEvent {
   enemySideDepth: number | null;
 }
 
+/** An ability slot, or where else the damage came from */
+export type DamagePartKey = 1 | 2 | 3 | 4 | 'gun' | 'melee' | 'item' | 'other';
+
+/** Damage one enemy dealt to this player over the whole match */
+export interface MatchDamageFrom {
+  heroId: number;
+  total: number;
+  /** The same damage counted in this player's full health bars */
+  healthBars: number;
+  /** What stops it: bullet, spirit or melee protection. Item effects are partly left out. */
+  kinds: { bullet: number; ability: number; melee: number };
+  parts: Partial<Record<DamagePartKey, number>>;
+  /** Internal name of the item behind most of `parts.item` */
+  topItem?: string;
+}
+
 /** A structure or Mid Boss that fell. `team` owned the structure, or claimed the Mid Boss. */
 export interface MatchObjectiveEvent {
   timeS: number;
@@ -105,6 +121,8 @@ export interface MatchRecord {
   /** Oldest first. Missing on records saved before this was collected. */
   deathEvents?: MatchDeathEvent[];
   objectiveEvents?: MatchObjectiveEvent[];
+  /** Most damage first. Only on records built from the 12-player metadata. */
+  damageFrom?: MatchDamageFrom[];
   /** Where this record came from (used for slot-layout defaults / badges). */
   source?: 'api' | 'manual' | 'sample';
   /** Enemy Walkers (Tier-2 structures) destroyed by the player's team (0-3). Each unlocks one Flex slot. */

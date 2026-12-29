@@ -1,4 +1,5 @@
 import { BUILTIN_HERO_ID_MAP } from '../data/heroes';
+import { extractDamageTaken } from './damageTaken';
 import {
   extractDeathEvents,
   extractObjectiveEvents,
@@ -753,6 +754,7 @@ interface MatchMetadataPayload {
     players?: Record<string, unknown>[];
     objectives?: Record<string, unknown>[];
     mid_boss?: Record<string, unknown>[];
+    damage_matrix?: unknown;
   };
   duration_s?: number;
   winning_team?: number;
@@ -760,6 +762,7 @@ interface MatchMetadataPayload {
   players?: Record<string, unknown>[];
   objectives?: Record<string, unknown>[];
   mid_boss?: Record<string, unknown>[];
+  damage_matrix?: unknown;
 }
 
 /** Crates and statues in `gold_sources` */
@@ -849,6 +852,7 @@ function buildRosterRecordsFromMetadataInfo(params: {
   });
 
   const objectiveEvents = extractObjectiveEvents(info?.objectives, info?.mid_boss);
+  const damageTaken = extractDamageTaken(info?.damage_matrix, players);
 
   return players.map((p, idx) => {
     const resolvedPlayerAccountId = p.account_id ? String(p.account_id) : `player-${idx + 1}`;
@@ -885,6 +889,7 @@ function buildRosterRecordsFromMetadataInfo(params: {
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
       deathEvents: extractDeathEvents(p, players),
       objectiveEvents,
+      damageFrom: damageTaken.get(Number(p.player_slot)),
       orderIndex,
       timestamp: matchTs,
       heroId,

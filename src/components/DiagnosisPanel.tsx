@@ -963,7 +963,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
       {activeTab === 'play' && (
         <div id="detailed-metrics-section" className="space-y-3">
           <Suspense fallback={coachingLoading}>
-            <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="play" />
+            <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="play" heroImageMap={heroImageMap} />
           </Suspense>
 
           <div className="flex flex-wrap items-center justify-between gap-2">

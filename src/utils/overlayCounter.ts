@@ -948,6 +948,42 @@ function resolveSelfFit(entry: OverlayCounterCatalogEntry, selfHeroId: number | 
   return roleWeight <= 8 ? null : 0.6 + roleWeight / 50;
 }
 
+export interface DefenseItem {
+  enNames: string[];
+  name: string;
+  cost: number;
+  typeLabel: string;
+  reason: string;
+}
+
+/**
+ * Catalog items that protect against one kind of damage, best for this pair of heroes first.
+ * `owned` accepts any item that helps against it; `suggest` holds only those made for it.
+ */
+export function getDefenseItems(
+  kind: 'weapon' | 'spirit' | 'melee',
+  selfHeroId: number | null,
+  enemyHeroId: number,
+  lang: 'ja' | 'en'
+): { owned: DefenseItem[]; suggest: DefenseItem[] } {
+  const toItem = (entry: OverlayCounterCatalogEntry): DefenseItem => ({
+    enNames: [entry.enName, ...(entry.fallbackEnNames ?? [])],
+    name: lang === 'en' ? entry.enName : entry.jaName,
+    cost: entry.cost,
+    typeLabel: lang === 'en' ? entry.typeEn : entry.typeJa,
+    reason: lang === 'en' ? entry.reasonEn : entry.reasonJa,
+  });
+  const helping = OVERLAY_COUNTER_CATALOG.filter((entry) => entry.tags.includes(kind));
+  const suggest = helping
+    .filter((entry) => entry.tags[0] === kind || kind === 'melee')
+    .filter((entry) => isItemUsableByHero({ heroId: selfHeroId, itemName: `${entry.jaName} (${entry.enName})`, itemId: entry.itemId }))
+    .map((entry) => ({ entry, score: getCounterItemStrength(enemyHeroId, entry.enName) * (resolveSelfFit(entry, selfHeroId) ?? 0) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.entry.cost - b.entry.cost)
+    .map((x) => toItem(x.entry));
+  return { owned: helping.map(toItem), suggest };
+}
+
 function resolveItemStage(cost: number): OverlayItemStage {
   if (cost <= 1600) return 'early';
   if (cost <= 3200) return 'mid';

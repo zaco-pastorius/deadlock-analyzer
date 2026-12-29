@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { ChevronDown, ThumbsUp, TrendingUp } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MatchRecord } from '../types/deadlock';
+import { ThreatCard } from './MatchThreatCard';
 import { computeMatchCoaching, type CoachingInsight } from '../utils/matchCoaching';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   view: 'summary' | 'play' | 'team';
   /** Shown when the match has no 12-player data to coach from */
   children?: React.ReactNode;
+  heroImageMap?: Record<number, string> | null;
 }
 
 const PHASE_LABELS = {
@@ -24,7 +26,7 @@ const TONES = {
 } as const;
 
 /** Match-specific coaching for the Summary, My Play and Team tabs. */
-export function MatchCoachingCards({ match, rosterRecords, view, children }: Props) {
+export function MatchCoachingCards({ match, rosterRecords, view, heroImageMap, children }: Props) {
   const { lang, tx } = useI18n();
   const coaching = useMemo(() => computeMatchCoaching(match, rosterRecords, lang), [match, rosterRecords, lang]);
   if (!coaching) return <>{children}</>;
@@ -93,7 +95,7 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
 
   const list = coaching[view];
   if (list.length === 0) return <>{children}</>;
-  return (
+  const cards = (
     <section
       id={`match-coaching-${view}`}
       className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5"
@@ -127,5 +129,12 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
         })}
       </div>
     </section>
+  );
+  if (view !== 'play') return cards;
+  return (
+    <div className="space-y-3">
+      <ThreatCard match={match} rosterRecords={rosterRecords} heroImageMap={heroImageMap} />
+      {cards}
+    </div>
   );
 }
