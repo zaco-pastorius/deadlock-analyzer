@@ -225,7 +225,7 @@ export function rewriteHtmlForSeo(html: string, url: URL): string {
   const meta = isBrokerSub
     ? lang === 'en'
       ? {
-          title: 'Deadlock Holiday Broker Items (All 67 Free Gifts) | Deadlock analyzer',
+          title: 'Deadlock Holiday Broker Items (All 67 Free Gifts) | Deadlock Analyzer',
           description:
             'Complete guide to all 67 free Holiday Broker items from Deadlock December 2026 update. Check 7/14/21/28 min unlock tiers, stats, drawbacks, Secret Santa & Street Brawl exclusions.',
           ogTitle: 'Deadlock Holiday Broker Guide — All 67 Free Items',
@@ -236,7 +236,7 @@ export function rewriteHtmlForSeo(html: string, url: URL): string {
             'Browse all 67 free Holiday Broker items from the December 2026 update with 7/14/21/28-minute unlock schedules, stats, drawbacks, and mechanics FAQ.',
         }
       : {
-          title: '【Deadlock】ホリデー・ブローカー限定67種 全効果・代償一覧（日英対応） | Deadlock analyzer',
+          title: '【Deadlock】ホリデー・ブローカー限定67種 全効果・代償一覧（日英対応） | Deadlock Analyzer',
           description:
             '2026年クリスマスアプデ「The Broker Arrives」の全67種無料アイテムを日本語完全解説。7/14/21/28分解放ティア・数値・注意点・シークレットサンタ対策・Street Brawl対象外11種まで検索可能。',
           ogTitle: 'Deadlock ブローカー限定67種 全アイテム日英図鑑',

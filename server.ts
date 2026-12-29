@@ -59,8 +59,8 @@ function applyDynamicShareMeta(html: string, req: Request): string {
   }
 
   const title = matchParam
-    ? `Match ${matchParam} 診断レポート | Deadlock analyzer`
-    : `Player ID ${accountParam} 戦績診断 | Deadlock analyzer`;
+    ? `Match ${matchParam} 診断レポート | Deadlock Analyzer`
+    : `Player ID ${accountParam} 戦績診断 | Deadlock Analyzer`;
   const desc = matchParam
     ? `Match ID ${matchParam} の全12人スコアボード、時間帯別の構成有利度、ビルド適正度・購入順タイムライン、敵ビルド対策を確認できます。`
     : `Steam Account ID ${accountParam} の直近戦績とロール別パフォーマンス診断、ビルド適正度を自動分析します。`;
@@ -183,7 +183,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Deadlock analyzer server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Deadlock Analyzer server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -71,7 +71,7 @@ export const DEFAULT_SEED_ANNOUNCEMENTS: AnnouncementItem[] = [
     bodyJa:
       '開発中のオーバーレイ機能や最新アップデート情報・新勲章のお知らせを発信しています。ぜひフォローしてください！',
     bodyEn:
-      'Follow for upcoming overlay previews, new medal drops, and Deadlock analyzer updates!',
+      'Follow for upcoming overlay previews, new medal drops, and Deadlock Analyzer updates!',
     linkUrl: 'https://www.instagram.com/dlaz_zacopastorius/',
     linkLabelJa: 'Instagramをフォロー →',
     linkLabelEn: 'Follow on Instagram →',

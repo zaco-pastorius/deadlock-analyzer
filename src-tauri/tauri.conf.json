@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Deadlock analyzer",
+  "productName": "Deadlock Analyzer",
   "version": "1.2.0",
   "identifier": "win.dlaz.analyzer",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Deadlock analyzer",
+        "title": "Deadlock Analyzer",
         "width": 1360,
         "height": 860,
         "minWidth": 420,
@@ -56,9 +56,6 @@
       "icons/icon.png"
     ],
     "windows": {
-      "wix": {
-        "upgradeCode": "69b1845b-2415-5a57-9706-cb25a540cad7"
-      },
       "nsis": {
         "languages": ["Japanese", "English"],
         "displayLanguageSelector": true,
