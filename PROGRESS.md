@@ -6,13 +6,13 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
-### オーバーレイのカウンターを小さい窓に分ける（第1段階）
+### 買ったアイテムを画面から自動で読む（オーバーレイ第2段階）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
-- 状態: 確認待ち（PR #14。カウンター専用のミニ窓と、クリックで購入済みを消す・戻す・次の試合でリセット。テスト版 `a9667bd` を作成済み。第2段階の自動読み取りと第3段階の入れ替え候補は未着手）
-- 触るファイル: `src/components/{OverlayApp,CounterMiniApp,DesktopControlBar}.tsx`、`src/utils/{desktopBridge,overlayCounter,overlayMini}.ts`、`src/main.tsx`、`src-tauri/src/{lib,capture}.rs`、`src-tauri/tauri.conf.json`、`src-tauri/capabilities/default.json`（バージョンは触らない）
+- 状態: 調査中（左下の自分のアイテム枠と TAB の自分の列のどちらが正確に読めるかを、実画面で測る。自信がない時は消さない。第3段階の入れ替え候補はその後）
+- 触るファイル: `src/utils/{itemScanner,hudScanner,overlayMini,overlayCounter,desktopBridge}.ts`、`src/components/OverlayApp.tsx`、`src-tauri/src/{lib,capture}.rs`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: ZACO さんがテスト版で確認し、OK なら PR #14 をマージする
-- 更新: 2026-12-30 00:34 JST
+- 次の一手: 実画面での精度を出し、PR とテスト版を作る
+- 更新: 2026-12-30 01:08 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
@@ -46,6 +46,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-30 01:07 JST Claude: オーバーレイに、次に買うカウンターを最大3件だけ出す小さい窓を追加。買ったものは押すと消え、次の試合で戻る。窓が重なっていても画面を読める。`v1.3.0` から届く（PR #14、ZACO さんがテスト版で確認済み）
 - 2026-12-29 23:12 JST Antigravity: 品質点検1〜3の修正（二重起動防止・英語エラーの日本語混入解消・API接続失敗と未検出の区別）と資料の整合（PR #13）
 - 2026-12-29 21:54 JST Claude: 規約の点検。ストア版（MSIX）では GitHub からの更新案内とインストーラーへの導線を出さず、Discord への表示は初回に確認した人だけに変更。プライバシーポリシーを実際の通信に合わせ、「VAC 完全安全」の表記を外した。アプリの変更は `v1.3.0` から届く。残り: 実際の MSIX での確認、提出時のストア説明文の更新（`CLAUDE.md` 2-④）
 - 2026-12-29 21:48 JST Claude: Antigravity への引き継ぎ資料 `docs/HANDOFF.md` と、「引き継いで」と言われたときの手順（`AGENTS.md`）を追加
@@ -55,7 +56,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-29 15:35 JST Claude: 1試合の診断に、試合で起きたことから出すコーチングと、敵別・スキル別の「誰に、何で削られたか」を追加（PR #9）
 - 2026-12-29 14:26 JST Claude: 「6指標の詳細診断」のランク表記を大きくして見やすくした（PR #8）
 - 2026-12-29 13:51 JST Claude: ヒーロー解説ページ（`/heroes`、全44体）を追加し、ロール名とスキルの日本語名をゲームの呼び方に統一（PR #7）
-- 2026-12-29 10:43 JST Claude: 管理画面に検索された内容（プレイヤー・マッチID・見つからなかった名前）を追加し、プライバシーポリシーを更新（PR #6）
 
 ## 記入テンプレート
 
