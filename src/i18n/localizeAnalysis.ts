@@ -23,6 +23,7 @@ import type {
   TeamCompositionAnalysis,
   TeamCompositionTeamProfile,
 } from '../types/deadlock';
+import { getMainRole } from '../data/heroRoleTags';
 import { formatSecondsMMSS, type CategoryScalingPrinciple } from '../utils/deadlockLogic';
 import {
   formatHeroNameForLang,
@@ -429,6 +430,8 @@ export function localizeMatchEvaluation(
     const rank: Record<DiagnosticGradeLevel, number> = { S: 5, A: 4, B: 3, C: 2, D: 1 };
     return rank[a.level] - rank[b.level];
   })[0];
+  const mainRole = getMainRole(match.heroId, true);
+  const roleShort = mainRole?.name ?? formatRoleShortForLang(roleKey, 'en');
   const strongCards = localizedCards.filter((c) => c.level === 'S' || c.level === 'A');
 
   return {
@@ -436,8 +439,8 @@ export function localizeMatchEvaluation(
     heroRole: {
       ...diag.heroRole,
       roleLabel: formatRoleFullForLang(roleKey, 'en'),
-      roleShortLabel: formatRoleShortForLang(roleKey, 'en'),
-      roleDescription: ROLE_DESC_EN[roleKey],
+      roleShortLabel: roleShort,
+      roleDescription: mainRole?.desc ?? ROLE_DESC_EN[roleKey],
       focusMetrics: ROLE_FOCUS_EN[roleKey],
       siegeCapabilityLabel: SIEGE_CAP_EN[diag.heroRole.siegeCapability],
       combatStyleLabel: COMBAT_STYLE_EN[diag.heroRole.combatStyle],
@@ -454,7 +457,7 @@ export function localizeMatchEvaluation(
     },
     cards: localizedCards,
     coachingSummary: {
-      headline: `${heroShort} (${formatRoleShortForLang(roleKey, 'en')}) — ${match.result === 'Win' ? 'Victory' : 'Defeat'} Review`,
+      headline: `${heroShort} (${roleShort}) — ${match.result === 'Win' ? 'Victory' : 'Defeat'} Review`,
       primaryBottleneck: `${weakestCard.title} (${weakestCard.grade}): ${weakestCard.metricSummary}`,
       strengths: strongCards.map((c) => `${c.title} (${c.grade})`),
       winningConditionFocus: postureEn.advice,

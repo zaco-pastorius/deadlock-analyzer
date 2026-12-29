@@ -229,79 +229,73 @@ export function ThreatCard({ match, rosterRecords, heroImageMap }: Props) {
           {report.next}
         </p>
       </div>
-      <details key={match.id} className="group border-t border-dl-border/70 pt-2">
-        <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer flex items-center justify-between gap-2 text-[11px] font-bold text-dl-spirit">
-          {tx(`敵${report.enemies.length}人の内訳をスキル別に見る`, `See all ${report.enemies.length} enemies by skill`)}
-          <ChevronDown className="w-4 h-4 shrink-0 transition group-open:rotate-180" />
-        </summary>
-        <div className="pt-2.5 space-y-3">
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-bold text-white">{tx('いちばん痛かった攻撃', 'What hurt the most')}</p>
-            <ol className="grid grid-cols-3 gap-1.5">
-              {hits.slice(0, 3).map(({ e, p }) => (
-                <li key={`${e.heroId}-${p.key}`} className="min-w-0 flex">
-                  {/* A tap or the keyboard shows the same details as hovering */}
-                  <button
-                    type="button"
-                    {...hoverTip(e, p)}
-                    onClick={(ev) => showTip(ev.currentTarget, e, p)}
-                    onBlur={() => setTip(null)}
-                    className="min-w-0 w-full cursor-pointer rounded-md bg-dl-panel/70 border border-dl-border hover:border-slate-500 px-1.5 py-2 flex flex-col items-center gap-1.5 text-center"
-                  >
-                    <span className="relative">
-                      <span
-                        className="w-11 h-11 flex items-center justify-center rounded-lg"
-                        style={{ backgroundColor: KINDS[kindOf(p)].color }}
-                      >
-                        <PartIcon part={p} className="w-8 h-8" />
-                      </span>
-                      <HeroIcon
-                        heroId={e.heroId}
-                        heroName={e.name}
-                        heroImageMap={heroImageMap}
-                        size="sm"
-                        className="absolute -bottom-1 -right-3 pointer-events-none"
-                      />
+      <div className="border-t border-dl-border/70 pt-2.5 space-y-3">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold text-white">{tx('いちばん痛かった攻撃', 'What hurt the most')}</p>
+          <ol className="grid grid-cols-3 gap-1.5">
+            {hits.slice(0, 3).map(({ e, p }) => (
+              <li key={`${e.heroId}-${p.key}`} className="min-w-0 flex">
+                {/* A tap or the keyboard shows the same details as hovering */}
+                <button
+                  type="button"
+                  {...hoverTip(e, p)}
+                  onClick={(ev) => showTip(ev.currentTarget, e, p)}
+                  onBlur={() => setTip(null)}
+                  className="min-w-0 w-full cursor-pointer rounded-md bg-dl-panel/70 border border-dl-border hover:border-slate-500 px-1.5 py-2 flex flex-col items-center gap-1.5 text-center"
+                >
+                  <span className="relative">
+                    <span
+                      className="w-11 h-11 flex items-center justify-center rounded-lg"
+                      style={{ backgroundColor: KINDS[kindOf(p)].color }}
+                    >
+                      <PartIcon part={p} className="w-8 h-8" />
                     </span>
-                    <span className="w-full text-[10px] leading-tight">
-                      <span className="block text-slate-400">{e.name}</span>
-                      <span className="block font-bold text-slate-100">{p.label}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-bold text-white">{tx('敵ごとの合計', 'Total from each enemy')}</p>
-            <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] text-slate-300">
-              {KIND_ORDER.filter((k) => report.enemies.some((e) => e.parts.some((p) => kindOf(p) === k))).map((k) => (
-                <li key={k} className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: KINDS[k].color }} />
-                  {tx(KINDS[k].ja, KINDS[k].en)}
-                </li>
-              ))}
-              <li className="flex items-center gap-1">
-                <Skull className="w-3 h-3 text-dl-danger" />
-                {tx('倒された回数', 'Times they killed you')}
+                    <HeroIcon
+                      heroId={e.heroId}
+                      heroName={e.name}
+                      heroImageMap={heroImageMap}
+                      size="sm"
+                      className="absolute -bottom-1 -right-3 pointer-events-none"
+                    />
+                  </span>
+                  <span className="w-full text-[10px] leading-tight">
+                    <span className="block text-slate-400">{e.name}</span>
+                    <span className="block font-bold text-slate-100">{p.label}</span>
+                  </span>
+                </button>
               </li>
-            </ul>
-            <p className="text-[10px] text-slate-400">
-              {tx(
-                'バーが長いほど痛かった相手です。縦線1つ分が、あなたの体力満タン1本分。敵を押すと、攻撃の名前と説明が開きます。',
-                'Longer bar, more damage. Each vertical line is one of your full health bars. Tap an enemy for the name and details of each attack.'
-              )}
-            </p>
-            {report.enemies.map(enemyRow)}
-          </div>
-          <p className="text-[10px] text-slate-400 leading-relaxed">
+            ))}
+          </ol>
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold text-white">{tx('敵ごとの合計', 'Total from each enemy')}</p>
+          <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] text-slate-300">
+            {KIND_ORDER.filter((k) => report.enemies.some((e) => e.parts.some((p) => kindOf(p) === k))).map((k) => (
+              <li key={k} className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: KINDS[k].color }} />
+                {tx(KINDS[k].ja, KINDS[k].en)}
+              </li>
+            ))}
+            <li className="flex items-center gap-1">
+              <Skull className="w-3 h-3 text-dl-danger" />
+              {tx('倒された回数', 'Times they killed you')}
+            </li>
+          </ul>
+          <p className="text-[10px] text-slate-400">
             {tx(
-              'ダメージは試合データの実際の値です。原因の判定は、対策アイテムを買った時刻と、倒された時の人数・場所からの推定です。スキルを避けたかどうかはデータに残りません。',
-              'Damage is taken directly from the match data. The cause is an estimate from when you bought protection and from the numbers and place at each death. The data does not record dodged skills.'
+              'バーが長いほど痛かった相手です。縦線1つ分が、あなたの体力満タン1本分。敵を押すと、攻撃の名前と説明が開きます。',
+              'Longer bar, more damage. Each vertical line is one of your full health bars. Tap an enemy for the name and details of each attack.'
             )}
           </p>
+          {report.enemies.map(enemyRow)}
         </div>
-      </details>
+        <p className="text-[10px] text-slate-400 leading-relaxed">
+          {tx(
+            'ダメージは試合データの実際の値です。原因の判定は、対策アイテムを買った時刻と、倒された時の人数・場所からの推定です。スキルを避けたかどうかはデータに残りません。',
+            'Damage is taken directly from the match data. The cause is an estimate from when you bought protection and from the numbers and place at each death. The data does not record dodged skills.'
+          )}
+        </p>
+      </div>
       {tip && <AttackTip tip={tip} damageText={barsText(barsOf(tip.enemy, tip.part))} />}
     </section>
   );

@@ -1,5 +1,6 @@
 import { BUILTIN_HERO_ID_MAP, HERO_ALIAS_MAP } from '../data/heroes';
 import { getHeroCommunityBenchmark, getHeroRoleProfile, resolveBuiltinHeroId } from '../data/heroProfiles';
+import { getMainRole } from '../data/heroRoleTags';
 import { isBrokerHolidayItem, lookupBrokerHolidayItem } from '../data/brokerHolidayItems';
 import { summarizeObjectivesForPrompt } from './objectives';
 import type {
@@ -886,7 +887,12 @@ export function evaluateMatch(
     (m.assists >= Math.max(8, m.kills * 2) && (m.healing >= 12000 || healPerMin >= 400)) ||
     (m.healing >= 20000 && m.assists >= 12);
 
-  const heroRole = getHeroRoleProfile(m.heroId, m.hero, isSupportHeuristic);
+  // Scores use `role`; the text uses the same role names as the hero guide and the tier list
+  const roleProfile = getHeroRoleProfile(m.heroId, m.hero, isSupportHeuristic);
+  const mainRole = getMainRole(m.heroId, false);
+  const heroRole = mainRole
+    ? { ...roleProfile, roleShortLabel: mainRole.name, roleDescription: mainRole.desc }
+    : roleProfile;
   const heroBenchmark = getHeroCommunityBenchmark(m.heroId, m.hero, heroStatsMap, heroRole.role);
   const isSupportProfile = heroRole.role === 'support_initiator' || isSupportHeuristic;
   const heroShortName = m.hero.split(' (')[0];

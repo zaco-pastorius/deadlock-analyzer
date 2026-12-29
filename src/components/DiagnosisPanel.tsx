@@ -199,7 +199,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   onUpdateMatch,
   onToast,
 }) => {
-  const { lang, tx, isEn, formatHeroName, formatItemName, formatRoleShort } = useI18n();
+  const { lang, tx, isEn, formatHeroName, formatItemName } = useI18n();
   const [activeTab, setActiveTab] = useState<DiagnosisTabKey>('overview');
   const [activeMetricIndex, setActiveMetricIndex] = useState(0);
   const [scrollToMetrics, setScrollToMetrics] = useState(false);
@@ -307,7 +307,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         `Please act as a high-rank Deadlock coach and review my match in English.`,
         ``,
         `## Match Overview`,
-        `- Hero: ${heroDisp} (Role: ${formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)})`,
+        `- Hero: ${heroDisp} (Role: ${diag.heroRole.roleShortLabel})`,
         `- Result: ${isWin ? 'VICTORY' : 'DEFEAT'} · Duration: ${formatDurationMMSS(match)}${match.matchId ? ` · Match ID: ${match.matchId}` : ''}`,
         `- K / D / A: ${match.kills} / ${match.deaths} / ${match.assists} (Deaths/10m: ${diag.dpm10.toFixed(2)})`,
         `- Souls: ${match.souls.toLocaleString()} (${diag.spm.toLocaleString()} Souls/min) · LH/Denies: ${match.lastHits}/${match.denies}`,
@@ -505,7 +505,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               <p className="text-xs text-slate-400">
                 <strong className={isWin ? 'text-dl-vitality' : 'text-dl-danger'}>{isWin ? 'VICTORY' : 'DEFEAT'}</strong>
                 {' · '}<span className="font-mono">{formatDurationMMSS(match)}</span>
-                {' · '}{formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)}
+                {' · '}{diag.heroRole.roleShortLabel}
                 {matchIndex === 0 ? tx(' · 最新の試合', ' · Latest') : ` · #${matchIndex + 1}`}
               </p>
             </div>
@@ -966,79 +966,16 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="play" heroImageMap={heroImageMap} />
           </Suspense>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h4 className="text-xs font-bold text-slate-200">
-                {tx(
-                  `自動パフォーマンス診断（${diag.heroRole.roleShortLabel}・同ヒーロー統計比較）`,
-                  `Automated Performance Diagnosis (${diag.heroRole.roleShortLabel} · Hero Benchmark)`
-                )}
-              </h4>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {diag.mitigationPct !== null && (
-                <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300">
-                  {tx(`被ダメ軽減率 ${diag.mitigationPct}%`, `Mitigation ${diag.mitigationPct}%`)}
-                </span>
+          <div id="hero-role-banner" className="pt-1 space-y-0.5">
+            <h4 className="text-sm font-bold text-white">
+              {tx('同じヒーローの平均と比べた評価', 'Compared with the average for this hero')}
+            </h4>
+            <p className="text-[11px] leading-relaxed text-slate-300">
+              {tx(
+                `${heroDisp}は${diag.heroRole.roleShortLabel}。${diag.heroRole.roleDescription}`,
+                `${heroDisp}: ${diag.heroRole.roleShortLabel}. ${diag.heroRole.roleDescription}`
               )}
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                  diag.heroBenchmark.isLiveApi
-                    ? 'bg-dl-vitality/10 border-dl-vitality/35 text-dl-vitality'
-                    : 'bg-dl-panel border-dl-border text-slate-300'
-                }`}
-              >
-                {diag.heroBenchmark.isLiveApi
-                  ? tx('Deadlock API統計比較中', 'Live Deadlock API Benchmarks')
-                  : tx('ヒーロー別基準統計で評価中', 'Role & Hero Baseline')}
-              </span>
-            </div>
-          </div>
-
-          {/* Hero Role & Community Benchmark Banner */}
-          <div
-            id="hero-role-banner"
-            className="rounded-lg bg-dl-card/90 border border-dl-spirit/35 p-3 space-y-2"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-dl-spirit/15 border border-dl-spirit/40 text-dl-spirit">
-                  {diag.heroRole.roleLabel}
-                </span>
-                <span className="text-[11px] text-slate-200">{diag.heroRole.roleDescription}</span>
-              </div>
-              <span className="text-[10px] font-mono tabular-nums text-slate-400">
-                {tx(
-                  `同ヒーロー統計勝率 ${diag.heroBenchmark.winRatePct}% · 平均K/D/A ${diag.heroBenchmark.avgKills}/${diag.heroBenchmark.avgDeaths}/${diag.heroBenchmark.avgAssists}`,
-                  `Hero Win Rate ${diag.heroBenchmark.winRatePct}% · Avg K/D/A ${diag.heroBenchmark.avgKills}/${diag.heroBenchmark.avgDeaths}/${diag.heroBenchmark.avgAssists}`
-                )}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] pt-1 border-t border-dl-border/60">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-slate-400 font-semibold">{tx('キャラ適性:', 'Profile:')}</span>
-                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-dl-amber">
-                  {diag.heroRole.combatStyleLabel}
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-200">
-                  {diag.heroRole.siegeCapabilityLabel}
-                </span>
-                {diag.heroRole.focusMetrics.map((metric) => (
-                  <span
-                    key={metric}
-                    className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-slate-300"
-                  >
-                    {metric}
-                  </span>
-                ))}
-              </div>
-              <span className="font-mono tabular-nums text-slate-400">
-                {tx(
-                  `平均目安: ${diag.heroBenchmark.spmBenchmark.toLocaleString()}/分 · 対人 ${diag.heroBenchmark.heroDmgPerMinBenchmark.toLocaleString()}/分 · 対物 ${diag.heroBenchmark.objDmgPerMinBenchmark}/分`,
-                  `Targets: ${diag.heroBenchmark.spmBenchmark.toLocaleString()}/m · Hero ${diag.heroBenchmark.heroDmgPerMinBenchmark.toLocaleString()}/m · Obj ${diag.heroBenchmark.objDmgPerMinBenchmark}/m`
-                )}
-              </span>
-            </div>
+            </p>
           </div>
 
           <MatchRadarChart match={match} diag={diag} recentAvgRadar={recentAvgRadar} />
@@ -1166,8 +1103,8 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-sm font-bold text-white leading-tight">
                   {tx(
-                    `6指標の詳細診断（${diag.heroRole.roleShortLabel}基準）`,
-                    `Detailed 6-Metric Diagnosis (${formatRoleShort(diag.heroRole.role, diag.heroRole.roleShortLabel)} Benchmark)`
+                    '6指標の詳細診断',
+                    'Detailed 6-Metric Diagnosis'
                   )}
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">

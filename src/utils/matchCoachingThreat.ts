@@ -16,6 +16,7 @@ export type ThreatVerdict = 'handled' | 'build' | 'position' | 'both' | 'unclear
 
 export interface ThreatPart {
   key: DamagePartKey;
+  /** Name to show. Skills start with their in-game number, 1 to 4 */
   label: string;
   damage: number;
   /** Share of this enemy's damage, 0 to 100 */
@@ -75,7 +76,7 @@ function partsOf(row: MatchDamageFrom, dealer: MatchRecord | undefined, lang: La
       const name = lang === 'ja' ? ability?.nameJa : ability?.nameEn;
       return {
         key: slot as DamagePartKey,
-        label: name ? (lang === 'ja' ? `「${name}」` : name) : other.other[i],
+        label: name ? (lang === 'ja' ? `${slot}番「${name}」` : `Skill ${slot} “${name}”`) : other.other[i],
         damage,
         pct,
         icon: guide && `${ABILITY_IMAGE_BASE}${guide.icon}`,
