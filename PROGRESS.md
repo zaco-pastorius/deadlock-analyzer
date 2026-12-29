@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 診断のコーチング内容のパターンを増やす
 - 担当: Claude（スレッド「コーチング内容のパターンを増やす」）
-- 状態: 実装中（まとめ・自分の動き・チームに、試合で実際に起きたことから出す助言を追加する）
-- 触るファイル: `src/utils/matchCoaching.ts`（新規）、`src/utils/matchCoaching.test.ts`（新規）、`src/components/MatchCoachingCards.tsx`（新規）、`src/components/DiagnosisPanel.tsx`、`src/utils/deadlockApi.ts`、`src/types/deadlock.ts`、`CLAUDE.md`
+- 状態: 確認待ち（PR #9。試合で実際に起きたことから出す助言を追加）
+- 触るファイル: `src/utils/matchCoaching.ts`（新規）、`src/utils/matchCoaching.test.ts`（新規）、`src/components/MatchCoachingCards.tsx`（新規）、`src/components/DiagnosisPanel.tsx`、`src/utils/deadlockApi.ts`、`src/utils/objectives.ts`、`src/types/deadlock.ts`、`scripts/check-match-coaching.ts`（新規）、`vite.config.ts`、`CLAUDE.md`
 - ブランチ: `claude/project-thread-70i1aq`
-- 次の一手: 実戦データで表示の偏りを確かめ、PR を出す
-- 更新: 2026-12-29 14:45 JST
+- 次の一手: ZACO さんの確認後に PR #9 をマージする
+- 更新: 2026-12-29 14:52 JST
 
 ## 待ち
 
