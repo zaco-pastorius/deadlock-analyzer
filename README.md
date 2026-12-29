@@ -1,4 +1,4 @@
-# Deadlock Match Analyzer
+# Deadlock analyzer
 
 Free, bilingual (English / Japanese) post-game analytics tool and Windows desktop app for Valve's **Deadlock**.
 
@@ -33,10 +33,10 @@ Free, bilingual (English / Japanese) post-game analytics tool and Windows deskto
 ### Download & Install
 1. Download the latest Windows installer (`.exe` NSIS or `.msi`) from [GitHub Releases](https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest) or https://dlaz.win/guide#guide-desktop-app.
 2. Run the installer (`currentUser` install mode; no administrator privileges required).
-3. Launch **Deadlock Analyzer** from the Start Menu or Desktop shortcut.
+3. Launch **Deadlock analyzer** from the Start Menu or Desktop shortcut.
 
 ### Uninstall
-- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **Deadlock Analyzer**, and click **Uninstall**.
+- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **Deadlock analyzer**, and click **Uninstall**.
 
 ---
 
@@ -80,7 +80,7 @@ Full policy: https://dlaz.win/privacy.html?lang=en
 
 ## 日本語概要
 
-『Deadlock』向けの無料戦績・試合後振り返りアナライザー（Web版 & Windows デスクトップアプリ版）です。
+「Deadlock analyzer」は、『Deadlock』向けの無料の戦績・試合後振り返りツール（Web版 & Windows デスクトップアプリ版）です。
 
 - **サイト:** https://dlaz.win
 - **Windowsアプリ版（.exe）ダウンロード・解説:** https://dlaz.win/guide#guide-desktop-app

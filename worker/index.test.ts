@@ -506,12 +506,12 @@ test('rewriteHtmlForSeo rewrites title, canonical, hreflang, and OGP per route a
 
   const guideJa = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/guide'));
   assert.match(guideJa, /<html lang="ja"/);
-  assert.match(guideJa, /<title>Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ/);
+  assert.match(guideJa, /<title>Deadlock analyzer の使い方・分析指標ガイド＆FAQ/);
   assert.match(guideJa, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide" \/>/);
 
   const guideEn = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/guide?lang=en'));
   assert.match(guideEn, /<html lang="en"/);
-  assert.match(guideEn, /<title>Deadlock Match Analyzer User Guide, Metrics &amp; FAQ/);
+  assert.match(guideEn, /<title>Deadlock analyzer User Guide, Metrics &amp; FAQ/);
   assert.match(guideEn, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide\?lang=en" \/>/);
 
   const brokerJa = rewriteHtmlForSeo(INDEX_HTML, new URL('https://dlaz.win/items?sub=broker'));
@@ -547,7 +547,7 @@ test('worker rewrites HTML responses for /meta, /items, /macro, /guide', async (
   const guideRes = await worker.fetch(new Request('https://dlaz.win/guide'), env);
   const guideBody = await guideRes.text();
   assert.equal(guideRes.status, 200);
-  assert.match(guideBody, /Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ/);
+  assert.match(guideBody, /Deadlock analyzer の使い方・分析指標ガイド＆FAQ/);
   assert.match(guideBody, /<link rel="canonical" href="https:\/\/dlaz\.win\/guide" \/>/);
 });
 

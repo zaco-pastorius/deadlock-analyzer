@@ -1667,7 +1667,7 @@ export default function App() {
       ? String(matchesRef.current[0].matchId)
       : undefined;
     void sendDesktopNotification(
-      tx('Deadlock Analyzer 通知テスト', 'Deadlock Analyzer Alert Test'),
+      tx('Deadlock analyzer 通知テスト', 'Deadlock analyzer Alert Test'),
       sampleMatchId
         ? tx(
             'クリックすると最新の試合診断が開きます！',
@@ -2113,13 +2113,13 @@ export default function App() {
               <div className="flex items-center gap-2 min-w-0 shrink-0">
                 <img
                   src="/icons/icon-192.png?v=3"
-                  alt="DLAZ"
+                  alt=""
                   width={30}
                   height={30}
                   className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-dl-amber/40 shadow-sm shrink-0 select-none"
                 />
                 <h1 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-                  {tx('Deadlock 戦績アナライザー', 'Deadlock Match Analyzer')}
+                  Deadlock analyzer
                 </h1>
               </div>
 
