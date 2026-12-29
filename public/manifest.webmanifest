@@ -1,6 +1,6 @@
 {
-  "name": "Deadlock Analyzer",
-  "short_name": "Deadlock Analyzer",
+  "name": "DLAZ - Deadlock Analyzer",
+  "short_name": "DLAZ",
   "description": "Deadlock match analysis dashboard with 5-axis radar, 9+3 Flex slot tracker, 12-player scoreboard, and AI coaching prompt generator.",
   "start_url": "/",
   "display": "standalone",

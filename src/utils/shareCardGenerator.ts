@@ -578,7 +578,7 @@ export async function generateMatchShareCard(params: {
   // 5. Footer Watermark
   ctx.font = `600 12px ${FONT_MONO}`;
   ctx.fillStyle = '#64748b';
-  ctx.fillText(`Deadlock Analyzer  ·  ${siteHost}`, 40, 634);
+  ctx.fillText(`DLAZ - Deadlock Analyzer  ·  ${siteHost}`, 40, 634);
   ctx.textAlign = 'right';
   ctx.fillText(isEn ? 'Generated for X / Discord Share' : 'X / Discord シェア用診断カード', 1160, 634);
 
@@ -1106,7 +1106,7 @@ export async function generateSpotlightShareCard(params: {
   // 5. Footer Watermark
   ctx.font = `600 12px ${FONT_MONO}`;
   ctx.fillStyle = '#64748b';
-  ctx.fillText(`Deadlock Analyzer  ·  ${siteHost}`, 40, 634);
+  ctx.fillText(`DLAZ - Deadlock Analyzer  ·  ${siteHost}`, 40, 634);
   ctx.textAlign = 'right';
   ctx.fillText(
     isEn ? 'Match Impact Spotlight Card for X / Discord' : '勝因・敗因＆抗戦スポットライト（X / Discord シェア用）',

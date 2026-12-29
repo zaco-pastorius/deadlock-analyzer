@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Deadlock Analyzer",
+        "title": "DLAZ - Deadlock Analyzer",
         "width": 1360,
         "height": 860,
         "minWidth": 420,

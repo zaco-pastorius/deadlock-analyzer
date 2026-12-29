@@ -1,4 +1,4 @@
-# CLAUDE.md — Deadlock Analyzer (`dlaz.win`)
+# CLAUDE.md — DLAZ - Deadlock Analyzer (`dlaz.win`)
 
 Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作業**するための共通ルール・引き継ぎファイルです。
 作業開始時は必ず `git pull --rebase origin main` を実行し、このファイルと `PROGRESS.md`（いま誰が何をしているか）を確認してください。
@@ -166,7 +166,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 
 ### 保留・次のアクション待ち
 - **MS Store `1.2.0.0` 審査通過待ち**: 通過後、`v1.3.0` 正式リリース（セクション 2-④ の手順）。
-- **名前は「Deadlock Analyzer」**（日英共通・D と A が大文字。ドメインは `dlaz.win` のまま）。ストアの掲載名と `src-tauri/msix/AppxManifest.xml` は Partner Center の予約名と一致が必要なため `DLAZ - Match Analyzer for Deadlock` のまま。変えるときは、審査通過後に新しい名前を予約してから揃える。`tauri.conf.json` の `productName` は大文字小文字も変えない（MSI の upgrade code が変わり、旧版と二重に入る）。
+- **名前は「DLAZ - Deadlock Analyzer」**（日英共通。文章の中は「Deadlock Analyzer」、狭い場所は「DLAZ」でよい。ドメインは `dlaz.win` のまま）。ストアの掲載名と `src-tauri/msix/AppxManifest.xml` は Partner Center の予約名と一致が必要なため `DLAZ - Match Analyzer for Deadlock` のまま。変えるときは、審査通過後に新しい名前を予約してから揃える。`tauri.conf.json` の `productName` は大文字小文字も変えない（MSI の upgrade code が変わり、旧版と二重に入る）。
 - プレビュー版デスクトップアプリで上記 `ac39f1c`〜`cd8bdb0` の修正を確認する場合は、`Build Preview Installer (Artifact Only)` を手動実行。
 
 ---

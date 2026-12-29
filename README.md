@@ -1,4 +1,4 @@
-# Deadlock Analyzer
+# DLAZ - Deadlock Analyzer
 
 Free, bilingual (English / Japanese) post-game analytics tool and Windows desktop app for Valve's **Deadlock**.
 
@@ -80,7 +80,7 @@ Full policy: https://dlaz.win/privacy.html?lang=en
 
 ## 日本語概要
 
-「Deadlock Analyzer」は、『Deadlock』向けの無料の戦績・試合後振り返りツール（Web版 & Windows デスクトップアプリ版）です。
+「DLAZ - Deadlock Analyzer」は、『Deadlock』向けの無料の戦績・試合後振り返りツール（Web版 & Windows デスクトップアプリ版）です。
 
 - **サイト:** https://dlaz.win
 - **Windowsアプリ版（.exe）ダウンロード・解説:** https://dlaz.win/guide#guide-desktop-app
