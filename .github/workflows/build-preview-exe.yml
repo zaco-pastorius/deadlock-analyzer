@@ -8,6 +8,11 @@ on:
         required: false
         default: '1.3.0'
         type: string
+      upgrade_test:
+        description: 'Also build the .msi and test upgrading from the published v1.2.0'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -103,3 +108,12 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           retention-days: 14
           if-no-files-found: error
+
+      - name: Build .msi for the upgrade test
+        if: ${{ inputs.upgrade_test }}
+        run: npx --yes @tauri-apps/cli@2 build --bundles msi
+
+      - name: Test upgrading from v1.2.0
+        if: ${{ inputs.upgrade_test }}
+        shell: pwsh
+        run: ./scripts/test-windows-upgrade.ps1
