@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### 規約に触れそうな所を直す
+- 担当: Claude（スレッド「規約に触れそうな所を直す」）
+- 状態: 実装中（ストア版では GitHub からの更新案内とインストーラーへの導線を止める。プライバシーポリシーと VAC の表記を実態に合わせる）
+- 触るファイル: `src-tauri/src/updater.rs`、`src-tauri/src/lib.rs`、`src-tauri/msix/AppxManifest.xml`、`src/App.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src/utils/useStoreInstall.ts`、`src/components/{DesktopControlBar,DesktopAppSection,GuideArticleSection,SiteFooter,OverlayApp}.tsx`、`public/privacy.html`、`README.md`、`.github/workflows/release-desktop.yml`（文面のみ）、`CLAUDE.md`
+- ブランチ: `claude/project-thread-3t99lj`
+- 次の一手: 検証して `main` へ反映する
+- 更新: 2026-12-29 21:58 JST
+
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
