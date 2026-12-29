@@ -138,6 +138,7 @@ export function parseInternalAnnouncementRoute(linkUrl: string): {
     const path = parsed.pathname.replace(/\/+$/, '') || '/';
     let page: AppPage = 'analyzer';
     if (path === '/meta') page = 'meta';
+    else if (path === '/heroes') page = 'heroes';
     else if (path === '/items') page = 'items';
     else if (path === '/macro') page = 'macro';
     else if (path === '/guide') page = 'guide';

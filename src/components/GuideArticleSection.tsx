@@ -439,7 +439,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {tx(
                     '使用ヒーローのコミュニティ統計ベンチマークと比較し、キャリー・フロントライン・サポートなど役割に応じた貢献度を評価します。試合データを構造化した AI コーチング用プロンプトをワンクリックで生成できるため、振り返りの言語化もスムーズです。',
-                    'Benchmarks your stats against community averages for your specific hero and role (Gun Carry, Frontline, Support, etc.), and builds a structured AI coaching prompt ready to paste into your favorite AI assistant.'
+                    'Benchmarks your stats against community averages for your specific hero and role (M1 Carry, Frontline, Support, etc.), and builds a structured AI coaching prompt ready to paste into your favorite AI assistant.'
                   )}
                 </p>
               </div>

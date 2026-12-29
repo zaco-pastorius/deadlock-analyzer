@@ -1346,7 +1346,7 @@ const BROKER_POWER_RATINGS: Record<string, BrokerPowerRating> = {
   },
   upgrade_return_to_sender: {
     powerTier: 'S',
-    pickReasonJa: 'パリィ／近接中に銃弾80%反射。敵の銃キャリーを1人で詰ませられる最強メタ枠。',
+    pickReasonJa: 'パリィ／近接中に銃弾80%反射。敵のM1キャリーを1人で詰ませられる最強メタ枠。',
     pickReasonEn: 'Reflects 80% of bullet damage during parry/melee, shutting down fed gun carries.',
   },
   upgrade_gift_exchange: {
@@ -1423,7 +1423,7 @@ const BROKER_POWER_RATINGS: Record<string, BrokerPowerRating> = {
   },
   upgrade_static_sweater: {
     powerTier: 'S+',
-    pickReasonJa: '銃で撃たれるだけで自動200ダメ＋2.5秒ディスアーム（CD12秒）。銃キャリー絶対殺す枠。',
+    pickReasonJa: '銃で撃たれるだけで自動200ダメ＋2.5秒ディスアーム（CD12秒）。M1キャリー絶対殺す枠。',
     pickReasonEn: 'Automatic 200 dmg and 2.5s disarm against gun fire shuts down weapon carries cold.',
   },
   upgrade_white_elephant: {
@@ -1530,7 +1530,7 @@ const BROKER_POWER_RATINGS: Record<string, BrokerPowerRating> = {
   },
   upgrade_santas_suit: {
     powerTier: 'S',
-    pickReasonJa: 'CD25秒で4秒スピリット完全無効＆CC耐性。前衛タンクが持つと本当に落ちなくなる。',
+    pickReasonJa: 'CD25秒で4秒スピリット完全無効＆CC耐性。フロントライナーが持つと本当に落ちなくなる。',
     pickReasonEn: '4s Spirit immunity on a short 25s CD makes frontline tanks nearly unkillable.',
   },
   upgrade_deep_freeze_rounds: {

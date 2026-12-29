@@ -79,7 +79,7 @@ test('Paige (no headshot) excludes Crippling Headshot from recommendations', () 
   assert.ok(res.excludedCount > 0);
 });
 
-test('spirit support vs gun carry receive role-tailored counters and exclude poor fits', () => {
+test('spirit support vs M1 carry receive role-tailored counters and exclude poor fits', () => {
   const healEnemies = [6, 87, 4, 1]; // Abrams, Nurse Harrow, Lady Geist, Infernus
 
   const hazeRes = computeOverlayCounterRecommendations({

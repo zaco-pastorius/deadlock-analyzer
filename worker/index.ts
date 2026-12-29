@@ -2,9 +2,10 @@
 // Static assets are served through the ASSETS binding; /api/* and SPA routes run the Worker first.
 
 import {
-  ROUTE_SEO_MAP,
   buildPageUrl,
+  getRouteSeo,
   normalizePathname,
+  resolveHeroFromPath,
   resolvePageFromLocation,
   resolvePageFromPath,
   type SeoLang,
@@ -41,7 +42,7 @@ export interface Env {
 
 export const ALLOWED_EVENTS = new Set([
   'pageview', 'load_sample', 'api_fetch', 'manual_submit', 'share_card',
-  'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_items', 'view_macro', 'view_guide', 'award_request', 'lang_switch',
+  'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_heroes', 'view_items', 'view_macro', 'view_guide', 'award_request', 'lang_switch',
   'desktop_download',
 ]);
 
@@ -219,7 +220,8 @@ export function rewriteHtmlForSeo(html: string, url: URL): string {
   const page = resolvePageFromLocation(url.pathname, url.search);
   const lang: SeoLang = url.searchParams.get('lang')?.toLowerCase() === 'en' ? 'en' : 'ja';
   const isBrokerSub = page === 'items' && url.searchParams.get('sub')?.toLowerCase() === 'broker';
-  const baseMeta = ROUTE_SEO_MAP[page][lang];
+  const hero = resolveHeroFromPath(url.pathname);
+  const baseMeta = getRouteSeo(page, lang, hero);
   const meta = isBrokerSub
     ? lang === 'en'
       ? {
@@ -245,9 +247,9 @@ export function rewriteHtmlForSeo(html: string, url: URL): string {
             '2026年クリスマスアプデで登場した全67種の0ソウル無料アイテムを、解放時間（7/14/21/28分）・カテゴリ・効果・注意点・FAQ付きで解説しています。',
         }
     : baseMeta;
-  const canonicalBase = buildPageUrl(page, lang);
-  const jaBase = buildPageUrl(page, 'ja');
-  const enBase = buildPageUrl(page, 'en');
+  const canonicalBase = buildPageUrl(page, lang, hero);
+  const jaBase = buildPageUrl(page, 'ja', hero);
+  const enBase = buildPageUrl(page, 'en', hero);
   const appendSub = (u: string) => {
     if (!isBrokerSub) return u;
     const parsed = new URL(u);

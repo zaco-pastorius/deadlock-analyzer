@@ -14,38 +14,38 @@ export const HERO_ROLE_DEFINITIONS: Record<
   Omit<HeroRoleProfile, 'role' | 'siegeCapability' | 'siegeCapabilityLabel' | 'combatStyle' | 'combatStyleLabel'>
 > = {
   gun_carry: {
-    roleLabel: '武器キャリー (Gun Carry)',
-    roleShortLabel: '武器キャリー',
+    roleLabel: 'M1キャリー (M1 Carry)',
+    roleShortLabel: 'M1キャリー',
     roleDescription: '中盤以降の持続銃撃DPSと対物圧力で試合を畳む主砲ロール',
     focusMetrics: ['ソウル分速 (装備差)', '対人DPS・キル変換', '対オブジェクト削り'],
   },
   objective_pusher: {
-    roleLabel: '対物・スプリットプッシャー',
-    roleShortLabel: '対物プッシャー',
+    roleLabel: 'スプリットプッシャー (Split Pusher)',
+    roleShortLabel: 'スプリットプッシャー',
     roleDescription: 'ウェーブ処理とGuardian/Walker破壊でマップ主導権を広げるロール',
     focusMetrics: ['対オブジェクトDmg', 'ソウル分速・レーン処理', 'デス抑制 (逃げ判断)'],
   },
   spirit_burst: {
-    roleLabel: 'スピリット集団戦火力 (Spirit AoE)',
-    roleShortLabel: 'スピリット火力',
+    roleLabel: 'スピリットニューカー・キャリー (Spirit Nuker / Carry)',
+    roleShortLabel: 'スピリットニューカー・キャリー',
     roleDescription: 'スキル倍率と範囲ダメージ・ウルト回転で集団戦を制圧するロール',
     focusMetrics: ['対ヒーローDmg/分', '集団戦K+A関与', 'スキル命中・クールダウン管理'],
   },
   frontline_bruiser: {
-    roleLabel: '前衛ファイター・タンク (Frontline)',
-    roleShortLabel: '前衛ファイター',
+    roleLabel: 'フロントライナー・タンク (Frontliner)',
+    roleShortLabel: 'フロントライナー',
     roleDescription: '前線でヘイトとダメージを受け止め、近接圧とCCで味方の火力時間を作るロール',
     focusMetrics: ['被ダメ軽減・生存粘り', '集団戦K+A関与', '前線維持・対物参加'],
   },
   assassin_pick: {
-    roleLabel: '遊撃・ピックアサシン (Pick / Ganker)',
-    roleShortLabel: 'ピック・遊撃',
+    roleLabel: 'アサシン・ピック (Assassin / Pick)',
+    roleShortLabel: 'アサシン・ピック',
     roleDescription: '孤立ターゲットの素早いキルや遠距離狙撃で人数有利を作るロール',
     focusMetrics: ['キル変換・KDA', 'デス抑制 (深追い回避)', 'ローム・ソウル維持'],
   },
   support_initiator: {
-    roleLabel: '支援・CC起点 (Support / Initiator)',
-    roleShortLabel: '支援・起点',
+    roleLabel: 'サポート・イニシエーター (Support / Initiator)',
+    roleShortLabel: 'サポート・イニシ',
     roleDescription: '回復・シールド・決定的なCCや範囲ウルトで味方キャリーを勝たせるロール',
     focusMetrics: ['アシスト/K+A関与', '回復・味方保護', '低デス維持・オーブ牽制'],
   },
@@ -101,15 +101,15 @@ export const BUILTIN_HERO_ROLE_BY_ID: Record<number, HeroRoleKey> = {
 export const BUILTIN_HERO_SECONDARY_ROLES_BY_ID: Partial<Record<number, HeroRoleKey[]>> = {
   1: ['spirit_burst'], // Infernus (Gun / Spirit DOT hybrid)
   2: ['spirit_burst', 'gun_carry'], // Seven (Pusher / Spirit & Gun late carry)
-  3: ['gun_carry'], // Vindicta (Marksman sniper gun carry)
+  3: ['gun_carry'], // Vindicta (Marksman sniper M1 carry)
   4: ['frontline_bruiser'], // Lady Geist (Spirit / Drain frontline)
-  7: ['gun_carry', 'assassin_pick'], // Wraith (Pusher / Marksman gun carry)
+  7: ['gun_carry', 'assassin_pick'], // Wraith (Pusher / Marksman M1 carry)
   8: ['spirit_burst', 'gun_carry'], // McGinnis (Turret pusher / Gun or Spirit)
   10: ['gun_carry', 'support_initiator'], // Paradox (Swap pick / Marksman gun)
   11: ['spirit_burst'], // Dynamo
   12: ['spirit_burst'], // Kelvin
-  13: ['gun_carry'], // Haze (Assassin / Core gun carry)
-  14: ['gun_carry'], // Holliday (Crackshot marksman gun carry)
+  13: ['gun_carry'], // Haze (Assassin / Core M1 carry)
+  14: ['gun_carry'], // Holliday (Crackshot marksman M1 carry)
   15: ['spirit_burst', 'frontline_bruiser'], // Bebop
   16: ['frontline_bruiser', 'spirit_burst'], // Calico
   17: ['spirit_burst', 'gun_carry'], // Grey Talon
@@ -122,7 +122,7 @@ export const BUILTIN_HERO_SECONDARY_ROLES_BY_ID: Partial<Record<number, HeroRole
   35: ['spirit_burst'], // Viscous
   50: ['assassin_pick'], // Pocket
   52: ['objective_pusher'], // Mirage (Gun carry / Split pressure)
-  58: ['gun_carry', 'assassin_pick'], // Vyper (Pusher / High-ROF gun carry)
+  58: ['gun_carry', 'assassin_pick'], // Vyper (Pusher / High-ROF M1 carry)
   60: ['support_initiator'], // Sinclair
   63: ['spirit_burst', 'gun_carry'], // Mina
   64: ['gun_carry'], // Drifter (Stalker / Weapon carry)

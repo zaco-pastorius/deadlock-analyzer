@@ -38,6 +38,816 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://dlaz.win/heroes</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/warden</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/warden" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/warden?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/warden" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/warden?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/warden" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/warden?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/warden" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/nurse-harrow</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/nurse-harrow" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/nurse-harrow?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/nurse-harrow" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/nurse-harrow?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/nurse-harrow" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/nurse-harrow?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/nurse-harrow" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/infernus</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/infernus" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/infernus?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/infernus" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/infernus?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/infernus" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/infernus?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/infernus" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/seven</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/seven" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/seven?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/seven" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/seven?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/seven" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/seven?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/seven" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/vindicta</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/vindicta" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/vindicta?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/vindicta" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/vindicta?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/vindicta" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/vindicta?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/vindicta" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/lady-geist</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/lady-geist" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/lady-geist?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/lady-geist" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/lady-geist?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/lady-geist" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/lady-geist?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/lady-geist" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/abrams</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/abrams" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/abrams?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/abrams" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/abrams?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/abrams" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/abrams?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/abrams" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/wraith</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/wraith" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/wraith?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/wraith" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/wraith?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/wraith" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/wraith?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/wraith" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mcginnis</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mcginnis" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mcginnis?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mcginnis" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mcginnis?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mcginnis" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mcginnis?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mcginnis" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/paradox</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/paradox" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/paradox?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/paradox" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/paradox?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/paradox" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/paradox?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/paradox" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/dynamo</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/dynamo" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/dynamo?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/dynamo" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/dynamo?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/dynamo" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/dynamo?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/dynamo" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/kelvin</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/kelvin" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/kelvin?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/kelvin" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/kelvin?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/kelvin" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/kelvin?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/kelvin" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/haze</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/haze" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/haze?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/haze" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/haze?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/haze" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/haze?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/haze" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/holliday</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/holliday" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/holliday?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/holliday" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/holliday?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/holliday" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/holliday?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/holliday" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/bebop</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/bebop" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/bebop?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/bebop" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/bebop?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/bebop" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/bebop?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/bebop" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/calico</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/calico" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/calico?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/calico" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/calico?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/calico" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/calico?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/calico" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/grey-talon</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/grey-talon" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/grey-talon?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/grey-talon" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/grey-talon?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/grey-talon" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/grey-talon?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/grey-talon" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mo-krill</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mo-krill" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mo-krill?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mo-krill" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mo-krill?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mo-krill" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mo-krill?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mo-krill" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/shiv</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/shiv" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/shiv?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/shiv" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/shiv?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/shiv" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/shiv?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/shiv" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/ivy</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/ivy" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/ivy?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/ivy" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/ivy?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/ivy" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/ivy?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/ivy" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/yamato</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/yamato" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/yamato?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/yamato" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/yamato?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/yamato" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/yamato?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/yamato" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/lash</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/lash" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/lash?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/lash" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/lash?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/lash" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/lash?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/lash" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/viscous</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/viscous" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/viscous?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/viscous" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/viscous?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/viscous" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/viscous?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/viscous" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/pocket</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/pocket" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/pocket?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/pocket" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/pocket?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/pocket" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/pocket?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/pocket" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mirage</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mirage" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mirage?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mirage" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mirage?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mirage" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mirage?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mirage" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/vyper</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/vyper" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/vyper?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/vyper" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/vyper?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/vyper" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/vyper?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/vyper" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/sinclair</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/sinclair" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/sinclair?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/sinclair" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/sinclair?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/sinclair" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/sinclair?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/sinclair" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mina</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mina" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mina?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mina" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/mina?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/mina" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/mina?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/mina" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/drifter</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/drifter" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/drifter?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/drifter" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/drifter?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/drifter" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/drifter?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/drifter" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/venator</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/venator" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/venator?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/venator" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/venator?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/venator" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/venator?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/venator" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/victor</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/victor" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/victor?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/victor" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/victor?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/victor" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/victor?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/victor" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/paige</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/paige" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/paige?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/paige" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/paige?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/paige" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/paige?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/paige" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/the-doorman</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/the-doorman" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/the-doorman?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/the-doorman" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/the-doorman?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/the-doorman" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/the-doorman?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/the-doorman" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/billy</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/billy" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/billy?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/billy" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/billy?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/billy" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/billy?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/billy" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/graves</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/graves" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/graves?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/graves" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/graves?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/graves" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/graves?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/graves" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/apollo</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/apollo" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/apollo?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/apollo" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/apollo?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/apollo" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/apollo?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/apollo" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/deadman-danny</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/deadman-danny" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/deadman-danny?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/deadman-danny" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/deadman-danny?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/deadman-danny" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/deadman-danny?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/deadman-danny" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/rem</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/rem" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/rem?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/rem" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/rem?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/rem" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/rem?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/rem" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/silver</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/silver" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/silver?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/silver" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/silver?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/silver" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/silver?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/silver" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/celeste</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/celeste" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/celeste?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/celeste" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/celeste?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/celeste" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/celeste?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/celeste" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/rat-king</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/rat-king" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/rat-king?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/rat-king" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/rat-king?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/rat-king" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/rat-king?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/rat-king" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/solomon</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/solomon" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/solomon?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/solomon" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/solomon?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/solomon" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/solomon?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/solomon" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/violet</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/violet" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/violet?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/violet" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/violet?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/violet" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/violet?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/violet" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/baba</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/baba" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/baba?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/baba" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://dlaz.win/heroes/baba?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/heroes/baba" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/heroes/baba?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dlaz.win/heroes/baba" />
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://dlaz.win/items</loc>
     <xhtml:link rel="alternate" hreflang="ja" href="https://dlaz.win/items" />
     <xhtml:link rel="alternate" hreflang="en" href="https://dlaz.win/items?lang=en" />

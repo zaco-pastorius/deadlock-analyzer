@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 162 / 162 pass）
+# 2. 単体テスト全件（現在 173 / 173 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -128,12 +128,18 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
     - `GET /api/download/desktop`, `POST /api/desktop-download`, `GET /api/admin/desktop-downloads`: デスクトップ DL 計測・GitHub API 累計集計
     - `POST /api/award-requests`, `GET/PATCH/DELETE /api/admin/award-requests`: 称号・勲章応募管理
     - `GET /api/announcements`（CORS 対応・デスクトップ自動同期）, `GET/POST/PATCH/DELETE /api/admin/announcements`: D1 ライブお知らせ
-    - `/meta`, `/items`, `/macro`, `/guide` 等のエッジ SEO HTML リライト
+    - `/meta`, `/heroes/*`, `/items` 等のエッジ SEO HTML リライト
   - `src/utils/announcements.ts`, `src/components/HomeAnnouncementsBar.tsx`
   - `src/admin/AdminDashboard.tsx`: `/admin`（利用状況 / デスクトップDL / お知らせ管理 / 称号・勲章リクエスト）
   - `src/admin/TrafficInsights.tsx`, `src/utils/trafficSource.ts`: 流入元ごとの行動・段階ごとの割合・目印付きリンク（`utm_source` / `utm_campaign`、`events` の `src` / `camp` 列）。サービス名のまとめ方は `SOURCE_RULES` に足す
   - `src/admin/SearchLog.tsx`: 検索された内容の表示
   - `src/components/InstagramFollowButton.tsx`: 公式 Instagram フォローボタン共通部品
+- **ヒーロー解説（`/heroes`、`/heroes/haze` など）**
+  - `src/components/HeroGuideView.tsx`: 一覧と個別ページ（3タブ）。判定と文章は `src/utils/heroGuide.ts`
+  - `src/data/heroGuideText.ts`: 強み・弱み・立ち回り（手書き・日英）。スキルが変わったら見直す
+  - `src/data/heroGuideSkills.ts`: 4スキルの初心者向け説明とアイコン（手書き・日英・ゲームと同じ1〜4の順）。日本語スキル名の正本は `heroAbilityProfiles.ts` の `nameJa` で、ゲーム内の公式表記に合わせる
+  - `src/data/heroGuideStats.ts`: 実戦データ（自動生成・手で編集しない）。大型パッチの約2週間後に `npx tsx scripts/generate-hero-guide-stats.ts` で作り直す
+  - `src/data/heroRoleTags.ts`: 解説と Tier 表のロール（M1キャリーなど12種・手書き。スピリットは瞬間火力＝ニューカー、継続・範囲＝キャリー）。診断の採点は別の `HeroRoleKey` を使う
 - **その他コンテンツ**
   - `src/components/HeroMetaTierView.tsx`
   - `src/components/ItemEncyclopediaView.tsx`

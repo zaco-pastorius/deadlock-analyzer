@@ -97,10 +97,10 @@ interface OverlayCounterCatalogEntry {
 }
 
 const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
-  gun_carry: 'Gun Carry',
-  objective_pusher: 'Pusher',
-  spirit_burst: 'Spirit Burst',
-  frontline_bruiser: 'Frontline',
+  gun_carry: 'M1 Carry',
+  objective_pusher: 'Split Pusher',
+  spirit_burst: 'Spirit Nuker / Carry',
+  frontline_bruiser: 'Frontliner',
   assassin_pick: 'Assassin',
   support_initiator: 'Support',
 };
@@ -110,12 +110,12 @@ const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
  * and ENEMY_THREAT_RULES in deadlockLogic.ts.
  */
 export const HERO_THREAT_TAGS_BY_ID: Record<number, HeroThreatTag[]> = {
-  1: ['weapon', 'spirit', 'heal'], // Infernus (burn/sustain/gun carry)
+  1: ['weapon', 'spirit', 'heal'], // Infernus (burn/sustain/M1 carry)
   2: ['spirit', 'cc', 'air_channel'], // Seven (stun/ult channel)
   3: ['weapon', 'air_channel'], // Vindicta (flight sniper)
   4: ['heal', 'spirit'], // Lady Geist (life drain/spirit burst)
   6: ['heal', 'cc', 'weapon', 'melee', 'tank'], // Abrams (sustain bruiser/charge CC/melee)
-  7: ['weapon', 'cc', 'dive'], // Wraith (gun carry/teleport/telekinesis ult)
+  7: ['weapon', 'cc', 'dive'], // Wraith (M1 carry/teleport/telekinesis ult)
   8: ['heal', 'weapon', 'spirit', 'tank'], // McGinnis (heal aura/turrets/gun/tanky)
   10: ['cc', 'spirit', 'weapon'], // Paradox (swap CC/burst)
   11: ['cc', 'heal', 'spirit', 'tank', 'air_channel'], // Dynamo (Black Hole/heal/tank)
