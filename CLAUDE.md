@@ -138,7 +138,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/components/HeroGuideView.tsx`: 一覧と個別ページ（3タブ）。判定と文章は `src/utils/heroGuide.ts`
   - `src/data/heroGuideText.ts`: 強み・弱み・立ち回り（手書き・日英）。スキルが変わったら見直す
   - `src/data/heroGuideStats.ts`: 実戦データ（自動生成・手で編集しない）。大型パッチの約2週間後に `npx tsx scripts/generate-hero-guide-stats.ts` で作り直す
-  - `src/data/heroRoleTags.ts`: 解説と Tier 表のロール（M1キャリーなど13種・手書き。スピリットは瞬間火力＝ニューカー、継続・範囲＝キャリー）。診断の採点は別の `HeroRoleKey` を使う
+  - `src/data/heroRoleTags.ts`: 解説と Tier 表のロール（M1キャリーなど12種・手書き。スピリットは瞬間火力＝ニューカー、継続・範囲＝キャリー）。診断の採点は別の `HeroRoleKey` を使う
 - **その他コンテンツ**
   - `src/components/HeroMetaTierView.tsx`
   - `src/components/ItemEncyclopediaView.tsx`

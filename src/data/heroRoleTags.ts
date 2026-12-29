@@ -11,7 +11,6 @@ export type HeroRoleTag =
   | 'tank'
   | 'brawler'
   | 'assassin'
-  | 'diver'
   | 'initiator'
   | 'pick'
   | 'support'
@@ -67,13 +66,6 @@ export const HERO_ROLE_TAGS: { key: HeroRoleTag; ja: string; en: string; descJa:
     en: 'Assassin',
     descJa: '1人でいる敵や弱った敵を不意打ちで倒す',
     descEn: 'Ambushes enemies who are alone or weakened',
-  },
-  {
-    key: 'diver',
-    ja: 'ダイバー',
-    en: 'Diver',
-    descJa: '素早く飛び込み、後ろにいる敵を直接狙う',
-    descEn: 'Jumps in fast and goes straight for the back line',
   },
   {
     key: 'initiator',
@@ -132,10 +124,10 @@ const TAGS_BY_HERO_ID: Record<number, HeroRoleTag[]> = {
   19: ['brawler', 'assassin'], // Shiv
   20: ['support', 'm1_carry'], // Ivy
   25: ['tank', 'm1_carry'], // Warden
-  27: ['brawler', 'diver', 'spirit_nuker'], // Yamato
+  27: ['brawler', 'assassin', 'spirit_nuker'], // Yamato
   31: ['initiator', 'spirit_nuker'], // Lash
   35: ['support', 'brawler'], // Viscous
-  50: ['spirit_nuker', 'diver'], // Pocket
+  50: ['spirit_nuker', 'assassin'], // Pocket
   52: ['m1_carry', 'spirit_carry'], // Mirage
   58: ['m1_carry', 'assassin'], // Vyper
   60: ['disruptor', 'spirit_nuker'], // Sinclair
@@ -147,8 +139,8 @@ const TAGS_BY_HERO_ID: Record<number, HeroRoleTag[]> = {
   69: ['disruptor', 'pick'], // The Doorman
   72: ['brawler', 'initiator'], // Billy
   76: ['m1_carry', 'split_pusher'], // Graves
-  77: ['diver', 'spirit_nuker'], // Apollo
-  78: ['spirit_nuker', 'diver'], // Deadman Danny
+  77: ['assassin', 'spirit_nuker'], // Apollo
+  78: ['spirit_nuker', 'initiator'], // Deadman Danny
   79: ['support'], // Rem
   80: ['m1_carry', 'brawler'], // Silver
   81: ['spirit_carry'], // Celeste
