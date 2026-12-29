@@ -82,7 +82,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
       objectiveDamage: 4200,
       healing: 18500,
       items: [
-        { name: 'ディヴァイン・ケブラー (Divine Kevlar)', slot: 'spirit', cost: 6400, buyTimeS: 1560, sold: false },
+        { name: 'ディバイナーズケブラー (Diviner\'s Kevlar)', slot: 'spirit', cost: 6400, buyTimeS: 1560, sold: false },
         { name: 'レスキュービーム (Rescue Beam)', slot: 'vitality', cost: 3200, buyTimeS: 920, sold: false },
         { name: 'ヒーリングブースター (Healing Booster)', slot: 'vitality', cost: 1600, buyTimeS: 540, sold: false },
         { name: 'クイックシルバーリロード (Quicksilver Reload)', slot: 'spirit', cost: 1600, buyTimeS: 420, sold: false },
@@ -126,7 +126,7 @@ export function createSampleMatches(nowMs: number = Date.now()): MatchRecord[] {
       healing: 8200,
       items: [
         { name: 'リコシェ (Ricochet)', slot: 'weapon', cost: 6400, buyTimeS: 1820, sold: false },
-        { name: 'ヴァンピリックバースト (Vampiric Burst)', slot: 'weapon', cost: 6400, buyTimeS: 2180, sold: false },
+        { name: 'ヴァンパイアバースト (Vampiric Burst)', slot: 'weapon', cost: 6400, buyTimeS: 2180, sold: false },
         { name: 'アンストッパブル (Unstoppable)', slot: 'vitality', cost: 6400, buyTimeS: 2410, sold: false },
         { name: 'ワープストーン (Warp Stone)', slot: 'weapon', cost: 3200, buyTimeS: 1090, sold: false },
       ],

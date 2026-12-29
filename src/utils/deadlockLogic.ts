@@ -607,7 +607,7 @@ function getRoleSoulTips(role: HeroRoleKey): { sTip: string; aTip: string; bTip:
       return {
         sTip: '高いファーム速度をそのままサイドプレッシャーに還元できています。敵が複数で寄る動きを見せたら即別レーンへ展開しましょう。',
         aTip: 'ウェーブ処理後に手前のジャングル1箇所と敵側の木箱を挟むだけで、スプリット圧を保ちながら分速を一段引き上げられます。',
-        bTip: 'プッシャー枠はウェーブ管理が生命線です。Monster Roundsや機動力枠で素早くウェーブを押し切り、余った時間で中立を回しましょう。',
+        bTip: 'プッシャー枠はウェーブ管理が生命線です。モンスターラウンドや機動力枠で素早くウェーブを押し切り、余った時間で中立を回しましょう。',
       };
     case 'spirit_burst':
       return {
@@ -629,9 +629,9 @@ function getRoleSoulTips(role: HeroRoleKey): { sTip: string; aTip: string; bTip:
       };
     case 'support_initiator':
       return {
-        sTip: '味方にレーンを譲りつつも必要な支援装備を最速で揃えられています。経済リードをRescue BeamやCC拡張へ繋げましょう。',
+        sTip: '味方にレーンを譲りつつも必要な支援装備を最速で揃えられています。経済リードをレスキュービームやCC拡張へ繋げましょう。',
         aTip: '味方キャリーとウェーブを分け合う時間帯は、マップ移動中の壺・木箱回収とアシスト関与で不足分を補うと装備が遅れません。',
-        bTip: '支援枠でもコアの3,200装備（Rescue Beam/Knockdown等）が遅れると集団戦に影響します。ウェーブ処理とアシスト関与の回数を増やしましょう。',
+        bTip: '支援枠でもコアの3,200装備（レスキュービーム/ノックダウン等）が遅れると集団戦に影響します。ウェーブ処理とアシスト関与の回数を増やしましょう。',
       };
   }
 }
@@ -642,37 +642,37 @@ function getRoleSurvTips(role: HeroRoleKey): { sTip: string; aTip: string; bTip:
       return {
         sTip: '前線で圧力を出しながらデスを極限まで抑えられています。この粘り強さがあれば味方の後衛が自由に火力を出し切れます。',
         aTip: '前衛の役割上ヘイトは集まりますが、敵の反撃CCが見えた瞬間に「引く一呼吸」を作れるとさらに盤面維持力が上がります。',
-        bTip: '味方が寄る前に1人で突出しすぎています。Metal Skin / Fortitude / Warp Stone等の耐え・離脱枠を早め、味方の射線が通る位置で戦いましょう。',
+        bTip: '味方が寄る前に1人で突出しすぎています。メタルスキン / フォルティチュード / ワープストーン等の耐え・離脱枠を早め、味方の射線が通る位置で戦いましょう。',
       };
     case 'assassin_pick':
       return {
         sTip: 'キルを絡めながら一切隙を見せない完璧な生存管理です。高い賞金を渡さずプレッシャーを掛け続けられました。',
         aTip: '仕掛けた後の離脱ルート（壁・ジップライン・ブリンク先）をエントリー前に1つ決めておくと終盤の交換デスを減らせます。',
-        bTip: '孤立狙いの飛び込み後に逃げ切れていません。Majestic Leap / Warp Stone / Veil Walker等の脱出手段か、敵人数確認後の仕掛けを徹底しましょう。',
+        bTip: '孤立狙いの飛び込み後に逃げ切れていません。マジェスティックリープ / ワープストーン / ベールウォーカー等の脱出手段か、敵人数確認後の仕掛けを徹底しましょう。',
       };
     case 'support_initiator':
       return {
         sTip: 'ほぼ落ちずに味方を支え続けた理想的なポジショニングです。常に生存して2回目・3回目のスキル回転を通せています。',
         aTip: '前衛の1歩後ろを維持し、自分が真っ先に落とされない距離感を守るだけで味方の生存率も同時に上がります。',
-        bTip: '支援役が最初に落ちるとチーム全体が崩壊します。Debuff RemoverやRescue Beamを自分の自衛にも使い、視界外への単独移動を控えましょう。',
+        bTip: '支援役が最初に落ちるとチーム全体が崩壊します。ディスペルマジックやレスキュービームを自分の自衛にも使い、視界外への単独移動を控えましょう。',
       };
     case 'objective_pusher':
       return {
         sTip: '深くプッシュしながら完璧な引き際でデスを回避できています。相手を振り回しつつ一度も捕まらない理想の展開です。',
         aTip: '敵がミニマップから2人消えたタイミングで即ブリンク・ジップライン離脱する基準を作ると、プッシュ死をさらに減らせます。',
-        bTip: 'タワー削りに夢中になって囲まれるデスが多めです。プッシュ中の敵人数チェックを徹底し、移動・離脱枠（Fleetfoot / Warp Stone）を用意しましょう。',
+        bTip: 'タワー削りに夢中になって囲まれるデスが多めです。プッシュ中の敵人数チェックを徹底し、移動・離脱枠（フリートフット / ワープストーン）を用意しましょう。',
       };
     case 'spirit_burst':
       return {
         sTip: '高火力を出しつつ被弾位置を徹底管理できています。スキルを撃ち切った後の引き際が極めて的確です。',
         aTip: 'スキル一式を吐いた直後のCD中は必ずカバー裏へ下がるリズムを意識すると、終盤のキャッチ死が激減します。',
-        bTip: 'スキルを当てに行く際に前へ出すぎて返り討ちに遭っています。Greater ExpansionやEthereal Shift/Counterspellで射程と自衛を確保しましょう。',
+        bTip: 'スキルを当てに行く際に前へ出すぎて返り討ちに遭っています。グレーターエクスパンダーやエーテリアルシフト/カウンタースペルで射程と自衛を確保しましょう。',
       };
     case 'gun_carry':
       return {
         sTip: 'キャリーとして最高水準の生存率です。一度もリズムを崩さず終盤まで最高火力を維持できました。',
         aTip: '敵のエンゲージ役（Lash/Dynamo/Mo&Krill等）の位置が見えてから前に出て射撃を始めるだけで、勝率がさらに安定します。',
-        bTip: '銃を撃ち続ける意識が強く引き際が遅れています。相手CCに対するDebuff Remover / Unstoppableや、立ち位置のリセットを最優先してください。',
+        bTip: '銃を撃ち続ける意識が強く引き際が遅れています。相手CCに対するディスペルマジック / アンストッパブルや、立ち位置のリセットを最優先してください。',
       };
   }
 }
@@ -1148,7 +1148,7 @@ export function evaluateMatch(
       ],
       actionChecklist: [
         '中央レーンでの意味のない睨み合いを10秒で切り上げ、サイドの押し込みウェーブを回収する',
-        'Monster Roundsや機動力枠を活用してウェーブ処理時間を半分に短縮する',
+        'モンスターラウンドや機動力枠を活用してウェーブ処理時間を半分に短縮する',
       ],
     };
     gapScores.push({
@@ -1327,7 +1327,7 @@ export function evaluateMatch(
       ],
       actionChecklist: [
         '敵2人以上がミニマップから消えた状態で単独の深押しをしない',
-        '2つ目の3,200装備までに防御または脱出用アイテム（Warp Stone / Debuff Remover等）を1枠組む',
+        '2つ目の3,200装備までに防御または脱出用アイテム（ワープストーン / ディスペルマジック等）を1枠組む',
       ],
     };
     gapScores.push({
@@ -1384,7 +1384,7 @@ export function evaluateMatch(
       ],
       actionChecklist: [
         'まずは「戦闘の最初に入らない・敵がスキルを吐いたのを見てから2手目で入る」へ徹底修正する',
-        '対面の主要ダメージ源に合わせた防具(Bullet/Spirit Armor・Counterspell・Debuff Remover)を最優先で積む',
+        '対面の主要ダメージ源に合わせた防具(Bullet/Spirit Armor・カウンタースペル・ディスペルマジック)を最優先で積む',
         'ミニマップに敵が2人以下しか映っていない時は自陣側へ戻るルールを徹底する',
       ],
     };
@@ -1468,7 +1468,7 @@ export function evaluateMatch(
         ? `${heroShortName}平均(${dmgBench.toLocaleString()}/分)を上回る分速 ${heroDmgPerMin.toLocaleString()} Dmgを出せていますが、キル(${m.kills})が平均期待値(${expectedKillsByHero.toFixed(1)})より控えめで削り切りが課題です。`
         : `${heroShortName}平均(${dmgBench.toLocaleString()}/分)比 ${dmgPctNote} の分速 ${heroDmgPerMin.toLocaleString()} Dmg（計 ${m.playerDamage.toLocaleString()} / 1死あたり ${dmgPerDeath.toLocaleString()}）で十分な戦闘圧を発揮できています。`,
       coachingTip: lowKillConversion
-        ? 'HPを削った敵を逃がさないよう、Slowing Hex / Knockdown / Warp Stone 等のキャッチ手段を1つ加えるとキル直結率が上がります。'
+        ? 'HPを削った敵を逃がさないよう、スロウヘックス / ノックダウン / ワープストーン 等のキャッチ手段を1つ加えるとキル直結率が上がります。'
         : heroRole.role === 'spirit_burst'
           ? '高いスキル火力をさらに活かすため、集団戦では敵の後衛キャリー複数に範囲スキル・ウルトを重ねるタイミングを待ちましょう。'
           : heroRole.role === 'frontline_bruiser'
@@ -1483,7 +1483,7 @@ export function evaluateMatch(
       ],
       actionChecklist: lowKillConversion
         ? [
-            '減速・足止め(Slowing Hex / Knockdown等)を1枠組み込み、ミリ残りの敵を確実に仕留める',
+            '減速・足止め(スロウヘックス / ノックダウン等)を1枠組み込み、ミリ残りの敵を確実に仕留める',
             '味方と同じターゲットにフォーカスを合わせてキル発生→即オブジェクト変換を狙う',
           ]
         : [
@@ -1508,9 +1508,9 @@ export function evaluateMatch(
       coachingTip: tradedTooMuch
         ? '1度の突撃で落ちて相打ちにするより、生き残って2回目のスキル/マガジン回転を撃つ立ち回りに変えると集団戦勝率が劇的に上がります。'
         : heroRole.role === 'spirit_burst'
-          ? 'スピリット枠のコア（Improved Spirit / Surge of Power等）が揃った直後の集団戦参加を早めると与ダメが跳ね上がります。'
+          ? 'スピリット枠のコア（グレータースピリット / パワーサージ等）が揃った直後の集団戦参加を早めると与ダメが跳ね上がります。'
           : heroRole.role === 'assassin_pick'
-            ? '前衛を正面から削る時間を減らし、Veil Walkerや高台ルートから敵の後衛へ先に仕掛ける回数を増やしましょう。'
+            ? '前衛を正面から削る時間を減らし、ベールウォーカーや高台ルートから敵の後衛へ先に仕掛ける回数を増やしましょう。'
             : heroRole.role === 'support_initiator'
               ? '味方への回復・CC連携と並行し、スキルの合間に通常射撃・ポークを差し込むだけでも与ダメ貢献が底上げされます。'
               : '前衛だけ撃ち続ける時間を減らし、立ち位置を調整して敵の中核ヒーローへ射線を通す時間を増やしましょう。',
@@ -1797,7 +1797,7 @@ export function evaluateMatch(
       ],
       actionChecklist: [
         '人数有利を作った直後はジャングルへ帰る前に必ず最寄りタワーを1ウェーブ分削る',
-        '3,200装備以降のシージではMonster Roundsや連射系バフのタイミングで一気に割り切る',
+        '3,200装備以降のシージではモンスターラウンドや連射系バフのタイミングで一気に割り切る',
       ],
     };
   } else if (isConstrainedDisadvantageObj) {
@@ -2152,7 +2152,7 @@ export function evaluateMatch(
         ],
         actionChecklist: diedInLane
           ? [
-              '800回復アイテム(Extra Regen / Healing Rite / Restorative Shot等)を初手〜2手目に固定する',
+              '800回復アイテム(エクストラリジェネ / ヒーリングリチュアル / ヒーリングショット等)を初手〜2手目に固定する',
               'ウェーブが敵タワー前まで押されている時だけ中立へ寄り、自陣に押し込まれている時はレーンを離れない',
             ]
           : [
@@ -2767,7 +2767,7 @@ export function evaluateMatch(
         isSevereOverFarming || isModerateOverFarming
           ? `ファーム籠もり脱却・即合流ルール：分速${spm.toLocaleString()}の経済力を実戦還元(${soulConversionPct}%)へ回すため、3,200/6,400完成直後は中立を打ち切って30秒以内に集団戦かWalker圧へ参加する。`
           : survCard.level === 'C' || survCard.level === 'D' || dpm10 > 1.98
-            ? `デス上限管理（目標 試合${targetDeathCap}死以下 / ${Math.min(1.6, deathBench * 0.85).toFixed(2)}/10分以下）：敵が2人見えたら逆サイドを押し、見失ったら即下がる。2つ目の3,200枠までに防御/離脱枠(Warp Stone等)を入れる。`
+            ? `デス上限管理（目標 試合${targetDeathCap}死以下 / ${Math.min(1.6, deathBench * 0.85).toFixed(2)}/10分以下）：敵が2人見えたら逆サイドを押し、見失ったら即下がる。2つ目の3,200枠までに防御/離脱枠(ワープストーン等)を入れる。`
             : postureKey === 'disadvantage_disciplined'
               ? `劣勢下の安全ポーク・スキル回転：低デス規律（${m.deaths}死）はそのまま維持し、自陣タワー前でのスキルポークと敵の移動スキル消費後に合わせたウルト起点だけで火力関与を底上げする。`
               : soulRatio < 0.92
@@ -2846,7 +2846,7 @@ const KNOWN_MANUAL_ITEM_HINTS: {
   { pattern: /refresher|boundless spirit|divine kevlar|echo shard|escalating exposure|curse|ethereal shift|scourge|arctic blast|magic carpet|mercurial magnum|focus lens|spirit burn/i, slot: 'spirit', cost: 6400 },
   // Common Tier 3 (3200)
   { pattern: /tesla|weighted shots|pristine emblem|burst fire|sharpshooter|titanic magazine|heroic aura|cultist|shadow weave|point blank|alchemical fire|express shot|headhunter|toxic bullets|hollow point/i, slot: 'weapon', cost: 3200 },
-  { pattern: /veil walker|fortitude|rescue beam|debuff remover|metal skin|majestic leap|warp stone|superior stamina|counterspell|trophy collector|lifestrike|fury trance/i, slot: 'vitality', cost: 3200 },
+  { pattern: /veil walker|fortitude|rescue beam|debuff remover|dispel magic|metal skin|majestic leap|warp stone|superior stamina|stamina mastery|counterspell|trophy collector|lifestrike|fury trance/i, slot: 'vitality', cost: 3200 },
   { pattern: /surge of power|superior cooldown|improved spirit|knockdown|silence wave|decay|rapid recharge|torment pulse|tankbuster|tank buster|disarming hex/i, slot: 'spirit', cost: 3200 },
   // Common Tier 2 (1600)
   { pattern: /opening rounds|kinetic dash|fleetfoot|active reload|backstabber|long range|melee charge|slowing bullets|split shot/i, slot: 'weapon', cost: 1600 },
@@ -2859,7 +2859,7 @@ const KNOWN_MANUAL_ITEM_HINTS: {
 ];
 
 const DEFENSE_COUNTER_PATTERN =
-  /debuff|unstoppable|ethereal|reactive barrier|divine barrier|divine kevlar|metal skin|return fire|spellbreaker|counterspell|plated armor|colossus|leech|rescue beam|veil walker|fortitude|guardian ward|enchanter|healing|lifesteal|juggernaut|siphon|witchmail|ディバイン|アンストッパブル|デバフリムーバー|メタルスキン|レスキュービーム|ベールウォーカー|フォルティチュード|スペルブレイカー|カウンタースペル|ウィッチメイル/i;
+  /debuff|unstoppable|ethereal|reactive barrier|divine barrier|divine kevlar|metal skin|return fire|spellbreaker|counterspell|plated armor|colossus|leech|rescue beam|veil walker|fortitude|guardian ward|enchanter|healing|lifesteal|juggernaut|siphon|witchmail|ディバイン|アンストッパブル|デバフリムーバー|ディスペルマジック|メタルスキン|レスキュービーム|ベールウォーカー|フォルティチュード|スペルブレイカー|カウンタースペル|ウィッチメイル/i;
 
 const ANTIHEAL_CONTROL_PATTERN =
   /healbane|toxic|decay|inhibitor|slowing hex|knockdown|curse|silence|phantom strike|withering|mystic slow|capacitor|focus lens|cold front|suppressor|scourge|arctic blast|disarming hex|spirit burn|crippling headshot|ヒールベイン|トキシック|ディケイ|インヒビター|スロウヘックス|ノックダウン|カース|サイレンス|キャパシタ|ディスアーム|スピリットバーン/i;
@@ -2868,7 +2868,7 @@ const MOBILITY_PATTERN =
   /warp stone|majestic leap|kinetic dash|fleetfoot|stamina|enduring speed|sprint boots|shadow weave|magic carpet|arcane surge|veil walker|ワープストーン|マジェスティック|キネティック|フリートフット|スタミナ|ウィングブーツ|マジックカーペット/i;
 
 const ACTIVE_FALLBACK_PATTERN =
-  /unstoppable|refresher|curse|knockdown|debuff remover|metal skin|rescue beam|majestic leap|warp stone|fleetfoot|ethereal shift|return fire|phantom strike|slowing hex|cold front|silence wave|silence glyph|healing rite|divine barrier|guardian ward|shadow weave|magic carpet|capacitor|echo shard|alchemical fire|cultist|heroic aura|vampiric burst|decay|withering whip|focus lens|disarming hex/i;
+  /unstoppable|refresher|curse|knockdown|debuff remover|dispel magic|metal skin|rescue beam|majestic leap|warp stone|fleetfoot|ethereal shift|return fire|phantom strike|slowing hex|cold front|silence wave|silence glyph|healing rite|divine barrier|guardian ward|shadow weave|magic carpet|capacitor|echo shard|alchemical fire|cultist|heroic aura|vampiric burst|decay|withering whip|focus lens|disarming hex/i;
 
 function normalizeSlotType(rawSlot: string | undefined): 'weapon' | 'vitality' | 'spirit' | 'other' {
   const s = (rawSlot || '').toLowerCase();
@@ -3488,13 +3488,13 @@ export function evaluateItemBuild(
       insights.push({
         kind: 'warn',
         title: 'デス数に対してバイタリティ(耐久)投資が不足',
-        detail: `10分あたり ${diag.dpm10.toFixed(2)} デス（計${m.deaths}デス）に対し、耐久枠の比重が ${Math.round(vPct)}% と低めです。火力枠を1つ遅らせてでも Reactive Barrier / Fortitude / Debuff Remover 等を組み込むと安定します。`,
+        detail: `10分あたり ${diag.dpm10.toFixed(2)} デス（計${m.deaths}デス）に対し、耐久枠の比重が ${Math.round(vPct)}% と低めです。火力枠を1つ遅らせてでも リアクティブバリア / フォルティチュード / ディスペルマジック 等を組み込むと安定します。`,
       });
     } else if (!hasDefenseOrCounter) {
       insights.push({
         kind: 'tip',
         title: '自衛・対策(カウンター)枠の追加余地あり',
-        detail: `${m.deaths}デスを抑制するため、敵のCCやバーストに合わせた Debuff Remover / Metal Skin / Return Fire / Spellbreaker 等の対策枠を検討しましょう。`,
+        detail: `${m.deaths}デスを抑制するため、敵のCCやバーストに合わせた ディスペルマジック / メタルスキン / リターンファイア / スペルブレイカー 等の対策枠を検討しましょう。`,
       });
     }
   } else if (hasDefenseOrCounter && diag.dpm10 <= 1.6) {
@@ -3508,14 +3508,14 @@ export function evaluateItemBuild(
   if (mins >= 35 && m.souls >= 38000 && tierCounts.t4 === 0 && knownSpend > 0) {
     const buildHeroId = resolveBuiltinHeroId(m.heroId, m.hero);
     const t4Examples = diag.isSupportProfile
-      ? 'Unstoppable / Divine Kevlar / Refresher / Rescue Beam等'
+      ? 'アンストッパブル / ディバイナーズケブラー / リフレッシャー / レスキュービーム等'
       : sPct >= 42
-        ? 'Boundless Spirit / Escalating Exposure / Refresher / Unstoppable等'
+        ? 'バウンドレススピリット / エクスポージャー / リフレッシャー / アンストッパブル等'
         : wPct >= 42
           ? buildHeroId !== null && NO_HEADSHOT_HERO_IDS.has(buildHeroId)
-            ? 'Unstoppable / Leech / Frenzy / Glass Cannon等'
-            : 'Unstoppable / Leech / Crippling Headshot / Glass Cannon等'
-          : 'Unstoppable / Leech / Boundless Spirit / Spellbreaker等';
+            ? 'アンストッパブル / ライフドレイン / フレンジー / グラスキャノン等'
+            : 'アンストッパブル / ライフドレイン / クリップリングショット / グラスキャノン等'
+          : 'アンストッパブル / ライフドレイン / バウンドレススピリット / スペルブレイカー等';
     insights.push({
       kind: 'warn',
       title: '35分超え・高ソウル帯で Tier 4 (6,400) が0個',
@@ -3541,7 +3541,7 @@ export function evaluateItemBuild(
     insights.push({
       kind: 'tip',
       title: 'アクティブアイテム未採用（状況打開枠）',
-      detail: `25分以上の試合でアクティブ装備が0個です。Knockdown・Slowing Hex・Warp Stone・Rescue Beam 等を1〜2枠持つとキル確定率と生存率が大きく伸びます。`,
+      detail: `25分以上の試合でアクティブ装備が0個です。ノックダウン・スロウヘックス・ワープストーン・レスキュービーム 等を1〜2枠持つとキル確定率と生存率が大きく伸びます。`,
     });
   } else if (hasAntiHealOrControl && hasMobility) {
     insights.push({
@@ -3553,7 +3553,7 @@ export function evaluateItemBuild(
     insights.push({
       kind: 'tip',
       title: '相手回復・キャッチ対策枠の検討',
-      detail: `現在の最終ビルドに回復阻害・CC系（Healbane / Decay / Knockdown / Slowing Hex等）が見当たりません。敵のサステインや逃げ性能が高い対面では優先採用が有効です。`,
+      detail: `現在の最終ビルドに回復阻害・CC系（ヒールベイン / ディケイ / ノックダウン / スロウヘックス等）が見当たりません。敵のサステインや逃げ性能が高い対面では優先採用が有効です。`,
     });
   }
 
@@ -3713,7 +3713,7 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     rationale:
       '非戦闘時限定ではなく戦闘中も移動速度+2.0m/s＆スロウ耐性25%が有効になり、被弾中や追い性能の低下を防げる',
   },
-  'スーペリアスタミナ (Superior Stamina)': {
+  'スタミナマスタリー (Stamina Mastery)': {
     cost: 3200,
     category: 'vitality',
     rationale:
@@ -3725,11 +3725,11 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     rationale:
       '11mブリンク移動＋6秒間の弾耐性+30%を併せ持ち、立ち位置ミスや強引なエンゲージから生還できる',
   },
-  'デバフリムーバー (Debuff Remover)': {
+  'ディスペルマジック (Dispel Magic)': {
     cost: 3200,
     category: 'vitality',
     rationale:
-      '状態異常耐性+25%を維持したまま、発動で阻害・スタン系を除く各種デバフを即時解除＋回復でき、終盤のCC死を防ぐ',
+      'スピリット耐性+10%を得たうえ、発動で阻害・スタン系を除く各種デバフを即時解除＋回復でき、終盤のCC死を防ぐ',
   },
   'アンストッパブル (Unstoppable)': {
     cost: 6400,
@@ -3749,7 +3749,7 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     rationale:
       'HP+130に加え、通常弾30%＆弾追加効果(Proc)50%の確率無効化で、敵M1キャリーに対する最高の防壁になる',
   },
-  'ディヴァイン・ケブラー (Divine Kevlar)': {
+  'ディバイナーズケブラー (Diviner\'s Kevlar)': {
     cost: 6400,
     category: 'vitality',
     rationale:
@@ -3791,7 +3791,7 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     rationale:
       'スピリット力+18に加えHP+75・スプリント+1m・リジェネ+1.5が付き、純粋な係数強化の繋ぎとして安定する',
   },
-  'スーペリアクールダウン (Superior Cooldown)': {
+  'クールダウンブースト (Superior Cooldown)': {
     cost: 3200,
     category: 'spirit',
     rationale:
@@ -3866,7 +3866,7 @@ export const LATE_GAME_CATEGORY_PRINCIPLES: CategoryScalingPrinciple[] = [
     category: 'weapon',
     title: 'ガン系 (Weapon) の入れ替え根拠と注意点',
     whyScale:
-      'Deadlockは12枠上限に加え、Weapon投資額に応じて基礎武器ダメージ%ボーナスが階段状に伸びます。800〜1,600枠はコスパ最強ですが上限が低く、終盤は「跳弾(Ricochet)」「耐性-16%＆阻害(Crippling Headshot)」「+85%倍率＆キルスタック(Glass Cannon)」のような乗算枠へ圧縮するほど1枠あたりのDPSが跳ね上がります。',
+      'Deadlockは12枠上限に加え、Weapon投資額に応じて基礎武器ダメージ%ボーナスが階段状に伸びます。800〜1,600枠はコスパ最強ですが上限が低く、終盤は「跳弾(リコシェ)」「耐性-16%＆阻害(クリップリングショット)」「+85%倍率＆キルスタック(グラスキャノン)」のような乗算枠へ圧縮するほど1枠あたりのDPSが跳ね上がります。',
     sellCaution:
       '拡張マガジン(+30%〜+100%弾数)やハイスピード/オープニングラウンド(+45〜+60%弾速)・ラピッドラウンド(+9%連射)を代替なしに売ると、リロード回数増や遠距離の弾当て感低下で実戦火力が落ちる落とし穴があります。',
     keepOrUpgradeTip:
@@ -3876,17 +3876,17 @@ export const LATE_GAME_CATEGORY_PRINCIPLES: CategoryScalingPrinciple[] = [
     category: 'vitality',
     title: 'バイタル系 (Vitality) の入れ替え根拠と注意点',
     whyScale:
-      '終盤は敵の火力とスキルバーストが指数関数的に伸びるため、序盤の固定値(+210 HP や 300バリア、+2.5リジェネ)では一撃で溶けます。3,200〜6,400枠の「割合回復(Fortitude / Leech)」「割合カット・弾無効化(Spellbreaker / Plated Armor)」「CC無効(Unstoppable)」へ切り替えることで実質耐久が何倍にもなります。',
+      '終盤は敵の火力とスキルバーストが指数関数的に伸びるため、序盤の固定値(+210 HP や 300バリア、+2.5リジェネ)では一撃で溶けます。3,200〜6,400枠の「割合回復(フォルティチュード / ライフドレイン)」「割合カット・弾無効化(スペルブレイカー / プレートアーマー)」「CC無効(アンストッパブル)」へ切り替えることで実質耐久が何倍にもなります。',
     sellCaution:
       'スプリントブーツ(+2.0m/s非戦闘移動)・エクストラスタミナ(+1枠)・ヒールベイン(回復阻害-35%)を別種の耐久枠へ替えると、「合流が遅れる」「回避回数が足りない」「敵の回復が止まらない」といった別軸の負け筋が生まれます。',
     keepOrUpgradeTip:
-      '機動力は「ウィングブーツ / ワープストーン / スーペリアスタミナ」、CC耐性は「デバフリムーバー / アンストッパブル」、回復阻害は「インヒビター / ディケイ」へ役割を引き継いでから枠を空けましょう。',
+      '機動力は「ウィングブーツ / ワープストーン / スタミナマスタリー」、CC耐性は「ディスペルマジック / アンストッパブル」、回復阻害は「インヒビター / ディケイ」へ役割を引き継いでから枠を空けましょう。',
   },
   {
     category: 'spirit',
     title: 'スピリット系 (Spirit) の入れ替え根拠と注意点',
     whyScale:
-      'エクストラスピリット(+10)やミスティックバースト(+40固定)などの固定値ボーナスは、終盤の高HP・スピリット耐性持ちに対して影響力が急減します。全体割合強化(+15%のBoundless Spirit)、現在HP7.5%割合ダメ(Tankbuster)、耐性低下最大+54%(Escalating Exposure)、スキル2連発(Echo Shard / Refresher)へ入れ替えると集団戦の決着力が別次元になります。',
+      'エクストラスピリット(+10)やミスティックバースト(+40固定)などの固定値ボーナスは、終盤の高HP・スピリット耐性持ちに対して影響力が急減します。全体割合強化(+15%のバウンドレススピリット)、現在HP7.5%割合ダメ(タンクバスター)、耐性低下最大+54%(エクスポージャー)、スキル2連発(エコーシャード / リフレッシャー)へ入れ替えると集団戦の決着力が別次元になります。',
     sellCaution:
       'エクストラチャージ(+1チャージ)やミスティックエクスパンダー(射程・範囲+20%)は数字上の火力以上に「スキルが回る・届く」根幹を支えているため、汎用火力枠へ無造作に替えるとコンボ自体が成立しなくなることがあります。',
     keepOrUpgradeTip:
@@ -3926,7 +3926,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     reason:
       '序盤の固定値HP・リジェネ枠(800ソウル)。終盤のバースト火力帯では固定値回復が間に合わないため、割合回復や高耐久＋軽減効果のある上位耐久装備へ入れ替える方が生存率が伸びます。',
     tradeoff:
-      '売却すると「最大HP+210(Extra Health)」や序盤の即時HP回復が抜けるため、攻撃系アイテムに替えると瞬間耐久が下がる点に注意が必要です。',
+      '売却すると「最大HP+210(エクストラヘルス)」や序盤の即時HP回復が抜けるため、攻撃系アイテムに替えると瞬間耐久が下がる点に注意が必要です。',
     upgrades: ['フォルティチュード (Fortitude)', 'ライフドレイン (Leech)', 'ベールウォーカー (Veil Walker)'],
     optionRationales: {
       'フォルティチュード (Fortitude)':
@@ -3940,9 +3940,9 @@ const LATE_GAME_REPLACEMENT_RULES: {
     category: 'vitality',
     priority: 'high',
     reason:
-      '序中盤のソウル獲得・スタック補助枠。フルビルド帯では余剰ソウルの価値が下がり、特にGolden Goose Eggは与ダメ-12%のペナルティもあるため決戦装備へ入れ替えるのが必須級です。',
+      '序中盤のソウル獲得・スタック補助枠。フルビルド帯では余剰ソウルの価値が下がり、特にガチョウの黄金の卵は与ダメ-12%のペナルティもあるため決戦装備へ入れ替えるのが必須級です。',
     tradeoff:
-      'Trophy Collector売却時はスタック済みのスプリント速度やスキル範囲(+最大12%)が消え、金策能力も止まります（装備完成前なら維持推奨）。',
+      'トロフィーコレクター売却時はスタック済みのスプリント速度やスキル範囲(+最大12%)が消え、金策能力も止まります（装備完成前なら維持推奨）。',
     upgrades: ['アンストッパブル (Unstoppable)', 'バウンドレススピリット (Boundless Spirit)', 'リフレッシャー (Refresher)'],
   },
   {
@@ -3990,12 +3990,12 @@ const LATE_GAME_REPLACEMENT_RULES: {
       '800ソウルの移動・スタミナ補助枠。非戦闘時の徒歩速度だけでは集団戦中の回避が追いつかないため、戦闘中も効く機動力上位装備へ更新する価値が高いです。',
     tradeoff:
       '代替の移動装備を持たずに売ると「スプリント+2.0m/s」や「スタミナ+1」が失われ、味方への合流遅れや範囲スキル回避失敗に繋がります。',
-    upgrades: ['ウィングブーツ (Enduring Speed)', 'スーペリアスタミナ (Superior Stamina)', 'ワープストーン (Warp Stone)'],
+    upgrades: ['ウィングブーツ (Enduring Speed)', 'スタミナマスタリー (Stamina Mastery)', 'ワープストーン (Warp Stone)'],
     optionRationales: {
       'ウィングブーツ (Enduring Speed)':
         '非戦闘時のみだった移動+2.0m/sが戦闘中も常時発動になり、スロウ耐性25%も付くため機動力を落とさず格上げできる',
-      'スーペリアスタミナ (Superior Stamina)':
-        'Extra Staminaの直系強化。空中ジャンプ・ダッシュ上限と回復速度を大きく伸ばし、三次元的な離脱・追跡力を保てる',
+      'スタミナマスタリー (Stamina Mastery)':
+        'エクストラスタミナの直系強化。空中ジャンプ・ダッシュ上限と回復速度を大きく伸ばし、三次元的な離脱・追跡力を保てる',
     },
   },
   {
@@ -4009,7 +4009,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     upgrades: ['ポイントブランク (Point Blank)', 'フレンジー (Frenzy)', 'グラスキャノン (Glass Cannon)'],
     optionRationales: {
       'ポイントブランク (Point Blank)':
-        'Close Quartersの完全上位版。近距離ダメ+20%→+50%・近接耐性+20%→+30%へ引き上げつつ、敵への20%スロウとHP+75まで獲得できる',
+        'クローズクォーターの完全上位版。近距離ダメ+20%→+50%・近接耐性+20%→+30%へ引き上げつつ、敵への20%スロウとHP+75まで獲得できる',
     },
   },
   {
@@ -4027,7 +4027,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     ],
     optionRationales: {
       'ヘッドハンター (Headhunter)':
-        'Headshot Boosterの上位互換。HS追加ダメ+45→+75に伸び、さらにHS毎のHP4%回復＆移動バフで序盤の良さをそのまま拡大できる',
+        'ヘッドショットブースターの上位互換。HS追加ダメ+45→+75に伸び、さらにHS毎のHP4%回復＆移動バフで序盤の良さをそのまま拡大できる',
     },
   },
   {
@@ -4045,7 +4045,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     ],
     optionRationales: {
       'シャープシューター (Sharpshooter)':
-        'High-Velocity Roundsの弾速+45%を上回る「弾速+60%」を備え、遠距離戦の当て感を維持・向上させつつ長距離ダメ+60%を得られる',
+        'ハイスピードラウンドの弾速+45%を上回る「弾速+60%」を備え、遠距離戦の当て感を維持・向上させつつ長距離ダメ+60%を得られる',
     },
   },
   {
@@ -4096,7 +4096,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     upgrades: ['シャープシューター (Sharpshooter)', 'グラスキャノン (Glass Cannon)', 'リコシェ (Ricochet)'],
     optionRationales: {
       'シャープシューター (Sharpshooter)':
-        'Long Rangeの直系進化。15m以遠ダメ+40%→+60%、射程+8%→+18%、さらに弾速+60%が追加され遠距離性能が大幅に向上する',
+        'ロングレンジの直系進化。15m以遠ダメ+40%→+60%、射程+8%→+18%、さらに弾速+60%が追加され遠距離性能が大幅に向上する',
     },
   },
   {
@@ -4106,13 +4106,13 @@ const LATE_GAME_REPLACEMENT_RULES: {
     reason:
       '序中盤のテンポ取りに優れる1,600武器枠。終盤に12枠が埋まり切る展開では、恒常的な基礎倍率・拡散・吸血・耐久を併せ持つ6,400の決戦装備へ入れ替えると集団戦の安定感が増します。',
     tradeoff:
-      '手放すと「ダッシュジャンプ後連射+25%＆+6弾(Kinetic Dash)」や「リロード後吸血+16%＆連射+25%(Active Reload)」の瞬間ブーストが失われます。',
+      '手放すと「ダッシュジャンプ後連射+25%＆+6弾(キネティックダッシュ)」や「リロード後吸血+16%＆連射+25%(アクティブリロード)」の瞬間ブーストが失われます。',
     upgrades: ['フレンジー (Frenzy)', 'ヴァンパイアバースト (Vampiric Burst)', 'グラスキャノン (Glass Cannon)'],
     optionRationales: {
       'フレンジー (Frenzy)':
-        'Kinetic Dash / Active Reloadが担っていた連射・移動・吸血の役割を、HP+160付きの上位スペックで丸ごと代替できる',
+        'キネティックダッシュ / アクティブリロードが担っていた連射・移動・吸血の役割を、HP+160付きの上位スペックで丸ごと代替できる',
       'ヴァンパイアバースト (Vampiric Burst)':
-        'Active Reloadのような瞬間連射(+34%)＆吸血(+75%)に加え、+75%即時リロードで撃ち合いの弾切れまで防げる',
+        'アクティブリロードのような瞬間連射(+34%)＆吸血(+75%)に加え、+75%即時リロードで撃ち合いの弾切れまで防げる',
     },
   },
   {
@@ -4122,7 +4122,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     reason:
       '小規模戦やローミングで輝く1,600武器枠。12枠すべてが埋まる終盤の総力戦では、単体効果よりも基礎倍率・跳弾拡散・集団戦デバフを持つ6,400枠へ差し替える方が決定力が高まります。',
     tradeoff:
-      '手放すと「移動+1.5m＆近接時弾耐性-6%(Stalker)」や「命中時スロウ / 追加スピリット弾(Mystic Shot)」といった序中盤のピックオフ補助が消えます。',
+      '手放すと「移動+1.5m＆近接時弾耐性-6%(ストーカー)」や「命中時スロウ / 追加スピリット弾(ミスティックショット)」といった序中盤のピックオフ補助が消えます。',
     upgrades: ['グラスキャノン (Glass Cannon)', 'リコシェ (Ricochet)', 'クリップリングショット (Crippling Headshot)'],
   },
   {
@@ -4136,7 +4136,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     upgrades: ['ラピッドリチャージ (Rapid Recharge)', 'リフレッシャー (Refresher)', 'エコーシャード (Echo Shard)'],
     optionRationales: {
       'ラピッドリチャージ (Rapid Recharge)':
-        'Extra Chargeの直系進化。チャージ+1→+2＆チャージ間CD-30%・CD短縮14%となり、スキル回転の良さを維持したまま格上げできる',
+        'エクストラチャージの直系進化。チャージ+1→+2＆チャージ間CD-30%・CD短縮14%となり、スキル回転の良さを維持したまま格上げできる',
     },
   },
   {
@@ -4150,7 +4150,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     upgrades: ['グレーターエクスパンダー (Greater Expansion)', 'ワープストーン (Warp Stone)', 'バウンドレススピリット (Boundless Spirit)'],
     optionRationales: {
       'グレーターエクスパンダー (Greater Expansion)':
-        'Mystic Expansionの射程・範囲+20%を+30%へそのまま拡大しつつスピリット耐性+10%を追加できる直系進化',
+        'ミスティックエクスパンダーの射程・範囲+20%を+30%へそのまま拡大しつつスピリット耐性+10%を追加できる直系進化',
     },
   },
   {
@@ -4164,7 +4164,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     upgrades: ['タンクバスター (Tankbuster)', 'エクスポージャー (Escalating Exposure)', 'バウンドレススピリット (Boundless Spirit)'],
     optionRationales: {
       'タンクバスター (Tankbuster)':
-        'Mystic Burstの直系進化。固定+40ダメから対象現在HP7.5%の割合ダメへ化けるため、終盤の高HPタンクにもスキルがしっかり刺さる',
+        'ミスティックバーストの直系進化。固定+40ダメから対象現在HP7.5%の割合ダメへ化けるため、終盤の高HPタンクにもスキルがしっかり刺さる',
     },
   },
   {
@@ -4174,7 +4174,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     reason:
       '800〜1,600帯の初期スピリット・デバフ枠。終盤は敵のHPとスピリット耐性が増えるため、固定値ボーナスや序盤デバフを残すより、全体乗算(+15%)や割合耐性低下へ切り替える方が火力が伸びます。',
     tradeoff:
-      '売却すると「スピリット力+10〜+18」や「Rusted Barrelの弾耐性-8%＆連射低下32% / Spirit Strikeのスピリット耐性-6%」が消え、純防具へ替えるとスキル係数が落ちます。',
+      '売却すると「スピリット力+10〜+18」や「コロッシブバレルの弾耐性-8%＆連射低下32% / スピリットストライクのスピリット耐性-6%」が消え、純防具へ替えるとスキル係数が落ちます。',
     upgrades: [
       'バウンドレススピリット (Boundless Spirit)',
       'エクスポージャー (Escalating Exposure)',
@@ -4182,7 +4182,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     ],
     optionRationales: {
       'バウンドレススピリット (Boundless Spirit)':
-        'Extra/Improved Spiritの上位着地点。スピリット+30に加え全スピリット力+15%の乗算が効き、HP+75＆リジェネで終盤の安定感も増す',
+        'エクストラ／グレータースピリットの上位着地点。スピリット+30に加え全スピリット力+15%の乗算が効き、HP+75＆リジェネで終盤の安定感も増す',
     },
   },
   {
@@ -4193,9 +4193,9 @@ const LATE_GAME_REPLACEMENT_RULES: {
       '1,600帯の状態異常耐性枠。終盤の集団戦はCC1回で即死するため、パッシブ耐性だけでなくデバフ自体を能動解除できる「デバフリムーバー」や完全CC無効の「アンストッパブル」へ更新する価値が極めて高いです。',
     tradeoff:
       '攻撃枠へ入れ替える形で売却すると「状態異常持続-25%・HP+90」が消え、拘束スキルを受けた瞬間に落とされやすくなります。',
-    upgrades: ['デバフリムーバー (Debuff Remover)', 'アンストッパブル (Unstoppable)'],
+    upgrades: ['ディスペルマジック (Dispel Magic)', 'アンストッパブル (Unstoppable)'],
     optionRationales: {
-      'デバフリムーバー (Debuff Remover)':
+      'ディスペルマジック (Dispel Magic)':
         '状態異常耐性+25%をそのまま引き継いだ直系進化。発動によるデバフ解除＆回復が付くため純粋な上位互換になる',
     },
   },
@@ -4207,7 +4207,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
       '1,600帯の序中盤向け防御・バリア枠。終盤の2,000〜3,000超えバースト前では300前後の固定バリアは一瞬で割られるため、割合軽減・確率無効・高耐性を持つ6,400防具へ置き換えるべき枠です。',
     tradeoff:
       '火力枠へ差し替えると「300〜325シールドや単体耐性+15〜18%」がなくなり、不意のフォーカスで即死リスクが跳ね上がります。',
-    upgrades: ['スペルブレイカー (Spellbreaker)', 'プレートアーマー (Plated Armor)', 'ディヴァイン・ケブラー (Divine Kevlar)'],
+    upgrades: ['スペルブレイカー (Spellbreaker)', 'プレートアーマー (Plated Armor)', 'ディバイナーズケブラー (Diviner\'s Kevlar)'],
   },
   {
     pattern: /healbane|ヒールベイン/i,
@@ -4216,13 +4216,13 @@ const LATE_GAME_REPLACEMENT_RULES: {
     reason:
       '1,600帯の回復阻害枠。回復対策としては優秀ですが、12枠が埋まる終盤戦では阻害率を上げつつ敵火力ダウンや耐久まで1枠にまとめられる「インヒビター」や「ディケイ」へ差し替えると枠効率が跳ね上がります。',
     tradeoff:
-      '単なる吸血(Leech)や純火力枠へ替えると「敵への回復阻害(-35%)」が完全に抜けてしまい、終盤のサステイン系ヒーローを削り切れなくなる落とし穴があります。',
+      '単なる吸血(ライフドレイン)や純火力枠へ替えると「敵への回復阻害(-35%)」が完全に抜けてしまい、終盤のサステイン系ヒーローを削り切れなくなる落とし穴があります。',
     upgrades: ['インヒビター (Inhibitor)', 'ディケイ (Decay)', 'ライフドレイン (Leech)'],
     optionRationales: {
       'インヒビター (Inhibitor)':
-        'Healbaneから回復阻害(-35%→-40%)を引き継ぎつつ敵の与ダメ-30%・HP+150・武器ダメ+10%まで付与できる最強の対回復枠',
+        'ヒールベインから回復阻害(-35%→-40%)を引き継ぎつつ敵の与ダメ-30%・HP+150・武器ダメ+10%まで付与できる最強の対回復枠',
       'ディケイ (Decay)':
-        'Healbaneの回復阻害を-55%へ強化して遠距離から即付与でき、相手の現在HP割合削りまで加えられる',
+        'ヒールベインの回復阻害を-55%へ強化して遠距離から即付与でき、相手の現在HP割合削りまで加えられる',
     },
   },
   {
@@ -4236,7 +4236,7 @@ const LATE_GAME_REPLACEMENT_RULES: {
     upgrades: ['ライフドレイン (Leech)', 'ヴァンパイアバースト (Vampiric Burst)', 'フォルティチュード (Fortitude)'],
     optionRationales: {
       'ライフドレイン (Leech)':
-        'Bullet/Spirit Lifesteal(15%)を銃＆スキル両方30%吸血へ倍増させ、HP+180・武器ダメ+12%・スピリット+12まで1枠に圧縮できる',
+        'バレット／スピリットライフスティール(15%)を銃＆スキル両方30%吸血へ倍増させ、HP+180・武器ダメ+12%・スピリット+12まで1枠に圧縮できる',
     },
   },
 ];
@@ -4257,8 +4257,8 @@ const NO_LIGHTNING_SCROLL_HERO_IDS = new Set([12]); // Kelvin
 // Heroes confirmed unable to buy Ricochet in shop (subset also enforced by RICOCHET_SUITABLE_HERO_IDS)
 const NO_RICOCHET_HERO_IDS = new Set([67, 76, 78]); // Paige, Graves, Deadman Danny
 
-const HEADSHOT_ITEM_PATTERN = /headshot booster|weakening headshot|headhunter|crippling headshot|ヘッドショットブースター|ウィークニングヘッドショット|ヘッドハンター|クリップリングショット/i;
-const CHARGE_ITEM_PATTERN = /extra charge|rapid recharge|recharging rush|エクストラチャージ|ラピッドリチャージ|リチャージングラッシュ/i;
+const HEADSHOT_ITEM_PATTERN = /headshot booster|weakening headshot|headhunter|crippling headshot|ヘッドショットブースター|イグゾーストヘッドショット|ヘッドハンター|クリップリングショット/i;
+const CHARGE_ITEM_PATTERN = /extra charge|rapid recharge|recharging rush|エクストラチャージ|ラピッドリチャージ|リチャージラッシュ/i;
 const LIGHTNING_SCROLL_PATTERN = /lightning scroll|ライトニングスクロール/i;
 const RICOCHET_ITEM_PATTERN = /ricochet|リコシェ/i;
 
@@ -4468,7 +4468,7 @@ function buildLateGameReplacements(ctx: {
   if (diag.dpm10 > 2.0 || m.deaths >= 6 || !hasDefenseOrCounter) {
     contextualEntries.push(
       {
-        name: 'デバフリムーバー (Debuff Remover)',
+        name: 'ディスペルマジック (Dispel Magic)',
         contextRationale: `この試合は10分あたり${diag.dpm10.toFixed(2)}デス(計${m.deaths}デス)。CCや継続デバフを即時解除して生存率を引き上げる対策枠として最有力です。`,
       },
       {
@@ -4524,7 +4524,7 @@ function buildLateGameReplacements(ctx: {
         contextRationale: '機動力枠が不足しているため、ブリンク移動と弾耐性+30%を同時に確保して立ち位置の柔軟性を高められます。',
       },
       {
-        name: 'スーペリアスタミナ (Superior Stamina)',
+        name: 'スタミナマスタリー (Stamina Mastery)',
         contextRationale: '機動力枠の補強として、空中機動とスタミナ回転を伸ばし、終盤のフォーカス回避力を引き上げます。',
       }
     );
@@ -4537,7 +4537,7 @@ function buildLateGameReplacements(ctx: {
         contextRationale: '支援ヒーロー適性が高く、遠距離から味方を割合20%回復＆引き寄せ救出できるため集団戦の逆転力が増します。',
       },
       {
-        name: 'ディヴァイン・ケブラー (Divine Kevlar)',
+        name: 'ディバイナーズケブラー (Diviner\'s Kevlar)',
         contextRationale: '支援・ウルト軸の立ち回りに噛み合い、ウルト発動中の自己防衛バリアを確保して最後まで盤面に残れます。',
       },
       {
@@ -4545,7 +4545,7 @@ function buildLateGameReplacements(ctx: {
         contextRationale: '決定力の高い支援ウルトを1回の集団戦で2連発できるため、終盤戦の勝敗に直結します。',
       },
       {
-        name: 'スーペリアクールダウン (Superior Cooldown)',
+        name: 'クールダウンブースト (Superior Cooldown)',
         contextRationale: '支援・CCスキルの回転率を引き上げ、終盤の集団戦で味方保護と起点作りの回数を増やせます。',
       }
     );
@@ -4564,7 +4564,7 @@ function buildLateGameReplacements(ctx: {
         contextRationale: `スピリット軸（比重${Math.round(sPct)}%）の敵耐性対策として、最大+54%の魔法被ダメ増加スタックで長期戦でも火力が落ちません。`,
       },
       {
-        name: 'スーペリアクールダウン (Superior Cooldown)',
+        name: 'クールダウンブースト (Superior Cooldown)',
         contextRationale: '主力スキルや移動スキルの回転率を大幅に改善し、集団戦での継続プレッシャーを高められます。',
       },
       {
@@ -4600,7 +4600,7 @@ function buildLateGameReplacements(ctx: {
           contextRationale: '終盤の高HP相手に対して割合スピリットダメージが刺さり、単発・爆発系スキルとの噛み合いが良好です。',
         },
         {
-          name: 'スーペリアクールダウン (Superior Cooldown)',
+          name: 'クールダウンブースト (Superior Cooldown)',
           contextRationale: '機動・マーク・範囲バーストの回転率を上げて、ハイブリッド運用の手数不足を解消します。',
         },
         {
@@ -4672,7 +4672,7 @@ function buildLateGameReplacements(ctx: {
 
   const fallbackHighTierPool = [
     'アンストッパブル (Unstoppable)',
-    'デバフリムーバー (Debuff Remover)',
+    'ディスペルマジック (Dispel Magic)',
     'ライフドレイン (Leech)',
     'スペルブレイカー (Spellbreaker)',
     'ワープストーン (Warp Stone)',
@@ -5828,8 +5828,8 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
       },
       {
         itemId: 3491236900,
-        name: 'プレイテッドアーマー (Plated Armor)',
-        ownedMatch: /plated armor|プレイテッド/i,
+        name: 'プレートアーマー (Plated Armor)',
+        ownedMatch: /plated armor|プレートアーマー/i,
         cost: 6400,
         category: 'vitality',
         reason: '通常射撃のダメージと追加オンヒット効果を確率で無効化・大幅軽減し、銃ビルド全般への最終防具になる',
@@ -5841,7 +5841,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
         ownedMatch: /capacitor|コンデンサー/i,
         cost: 6400,
         category: 'weapon',
-        reason: '武器枠を伸ばしつつ敵のFrenzy/強化バフと機動力を剥がせるため、ガンキャリー同士の撃ち合い主導権を奪える',
+        reason: '武器枠を伸ばしつつ敵のフレンジー/強化バフと機動力を剥がせるため、ガンキャリー同士の撃ち合い主導権を奪える',
         roleWeights: { gun_carry: 30, objective_pusher: 26, assassin_pick: 22, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
       },
       {
@@ -5934,8 +5934,8 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
     heroPattern: /dynamo|lash|mo & krill|warden|wraith|abrams|seven|haze|ダイナモ|ラッシュ|モー&クリル|ウォーデン|レイス/i,
     counters: [
       {
-        name: 'デバフリムーバー (Debuff Remover)',
-        ownedMatch: /debuff remover|デバフリムーバー/i,
+        name: 'ディスペルマジック (Dispel Magic)',
+        ownedMatch: /dispel magic|debuff remover|ディスペルマジック|デバフリムーバー/i,
         cost: 3200,
         category: 'vitality',
         reason: 'スタン以外の拘束・スロウ・沈黙・継続ダメージを即解除しつつ移動速度を上げられるコスパ最高の自衛枠',
@@ -5996,7 +5996,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
       },
       {
         itemId: 1813726886,
-        name: 'スローヘックス (Slowing Hex)',
+        name: 'スロウヘックス (Slowing Hex)',
         ownedMatch: /slowing hex|スロウヘックス/i,
         cost: 1600,
         category: 'spirit',
@@ -6027,7 +6027,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
         ownedMatch: /curse|cursed relic|呪いの遺物|カース/i,
         cost: 6400,
         category: 'spirit',
-        reason: 'スキル・アイテム・移動すべてを封じるため、Warp Stoneや無敵枠で逃げるキャリーを逃がさず落とせる',
+        reason: 'スキル・アイテム・移動すべてを封じるため、ワープストーンや無敵枠で逃げるキャリーを逃がさず落とせる',
         roleWeights: { spirit_burst: 24, assassin_pick: 24, support_initiator: 22, frontline_bruiser: 16, objective_pusher: 14, gun_carry: 10 },
       },
     ],

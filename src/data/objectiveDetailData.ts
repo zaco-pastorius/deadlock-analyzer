@@ -66,7 +66,7 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
     bonus: { ja: '取った瞬間に弾が満タンになる', en: 'Reloads your gun on pickup' },
     bestFor: { ja: '銃で戦うキャリー', en: 'Gun carries' },
     comparison: {
-      ja: '5:00の時点で、連射速度が Rapid Rounds（800ソウル、+9%）より高い。',
+      ja: '5:00の時点で、連射速度がラピッドラウンド（800ソウル、+9%）より高い。',
       en: 'At 5:00 it already beats Rapid Rounds (800 souls, +9% Fire Rate).',
     },
     useIt: {
@@ -84,7 +84,7 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
     ],
     bestFor: { ja: 'スキルで戦うヒーロー', en: 'Spirit damage heroes' },
     comparison: {
-      ja: '5:00の時点で、Extra Spirit（800ソウル、+10）の1.5個分。',
+      ja: '5:00の時点で、エクストラスピリット（800ソウル、+10）の1.5個分。',
       en: 'At 5:00 it is worth 1.5 Extra Spirits (800 souls, +10 each).',
     },
     useIt: {
@@ -104,7 +104,7 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
     ],
     bestFor: { ja: 'ガンク役・壺の運び役', en: 'Gankers and Urn runners' },
     comparison: {
-      ja: '5:00の時点で、スタミナが Extra Stamina（800ソウル、+1）の2個分。',
+      ja: '5:00の時点で、スタミナがエクストラスタミナ（800ソウル、+1）の2個分。',
       en: 'At 5:00 its Stamina matches two Extra Staminas (800 souls, +1 each).',
     },
     useIt: {
@@ -122,7 +122,7 @@ export const BRIDGE_BUFFS: BridgeBuffSpec[] = [
     ],
     bestFor: { ja: '前に出る役', en: 'Frontliners' },
     comparison: {
-      ja: '5:00の時点で、Extra Health（800ソウル、HP +210）とほぼ同じ。',
+      ja: '5:00の時点で、エクストラヘルス（800ソウル、HP +210）とほぼ同じ。',
       en: 'At 5:00 it roughly equals an Extra Health (800 souls, +210 Health).',
     },
     useIt: {
@@ -544,7 +544,7 @@ export const PERMANENT_BUFF_SOURCES: { source: LocalizedText; amount: LocalizedT
 ];
 
 export const PERMANENT_BUFF_EXPLAINER: LocalizedText = {
-  ja: '倒されても試合の最後まで消えない、小さな強化のこと。下の10種類からランダムに4つ入る（同じ種類が重なることもある）。800ソウルの Extra Spirit がスピリット+10なので、1つずつは小さいが、像や壺で何度も集めると差になる。',
+  ja: '倒されても試合の最後まで消えない、小さな強化のこと。下の10種類からランダムに4つ入る（同じ種類が重なることもある）。800ソウルのエクストラスピリットがスピリット+10なので、1つずつは小さいが、像や壺で何度も集めると差になる。',
   en: 'Small upgrades that last the whole match, even after you die. You get 4 at random from the 10 kinds below (repeats possible). An 800-soul Extra Spirit gives +10 Spirit Power, so each one is small, but they add up over repeated statues and Urns.',
 };
 

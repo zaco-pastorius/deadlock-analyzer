@@ -2278,7 +2278,7 @@ test('buildLateGameReplacements respects hero suitability, build axis, and death
   const dannySpiritAllReps = dannySpiritEval.lateGameReplacements.flatMap((r) => r.replacements);
   assert.ok(
     dannySpiritAllReps.some((rep) =>
-      /Boundless Spirit|Tankbuster|Superior Cooldown|Debuff Remover|Unstoppable/.test(rep)
+      /Boundless Spirit|Tankbuster|Superior Cooldown|Dispel Magic|Unstoppable/.test(rep)
     ),
     `Expected Spirit/Survival upgrades for Spirit Danny, got: ${dannySpiritAllReps.join(', ')}`
   );
@@ -2381,8 +2381,25 @@ test('buildLateGameReplacements respects hero suitability, build axis, and death
   }
   const hazeHighDeathAllReps = hazeHighDeathEval.lateGameReplacements.flatMap((r) => r.replacements);
   assert.ok(
-    hazeHighDeathAllReps.some((rep) => /Debuff Remover|Unstoppable|Spellbreaker|Plated Armor/.test(rep)),
+    hazeHighDeathAllReps.some((rep) => /Dispel Magic|Unstoppable|Spellbreaker|Plated Armor/.test(rep)),
     'High-death Gun Haze should receive survival recommendations'
+  );
+
+  // 6. Items already bought must not come back as recommendations under a retired name
+  const hazeWithDispel = evaluateItemBuild(
+    baseLateMatch({
+      ...hazeHighDeath,
+      items: [
+        ...hazeGun.items.slice(0, 8),
+        { name: 'ディスペルマジック (Dispel Magic)', enName: 'Dispel Magic', slot: 'vitality', tier: 3, cost: 3200, sold: false },
+      ],
+    })
+  );
+  assert.ok(
+    !hazeWithDispel.lateGameReplacements
+      .flatMap((r) => r.replacements)
+      .some((rep) => /Dispel Magic|Debuff Remover/.test(rep)),
+    'Owned Dispel Magic must not be recommended again'
   );
 });
 
