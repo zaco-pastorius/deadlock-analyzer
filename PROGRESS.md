@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### アイテム名の表記ゆれを直す
+- 担当: Claude（スレッド「アイテム名の表記ゆれを直す」）
+- 状態: 実装中（日本語の説明文に混ざった英語名・旧名を、ゲームの公式日本語名にそろえる）
+- 触るファイル: `src/utils/{itemGuide,deadlockLogic}.ts`、`src/utils/overlayCounter.ts`（日本語名の文字だけ）、`src/data/{sampleMatches,objectiveDetailData,itemNamesJa}.ts`、`src/components/{ManualMatchForm,GuideArticleSection,ItemEncyclopediaView}.tsx`、関連テスト
+- ブランチ: `claude/project-thread-s74a66`
+- 次の一手: 検証して PR を出す
+- 更新: 2026-12-30 01:07 JST
+
 ### 買ったアイテムを画面から自動で読む（オーバーレイ第2段階）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
 - 状態: 調査中（左下の自分のアイテム枠と TAB の自分の列のどちらが正確に読めるかを、実画面で測る。自信がない時は消さない。第3段階の入れ替え候補はその後）
