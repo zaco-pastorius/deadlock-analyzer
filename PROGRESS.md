@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### オーバーレイのカウンターを小さい窓に分ける（第1段階）
+- 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
+- 状態: 実装中（カウンター専用のミニ窓、クリックで購入済みを消す・戻す・次の試合でリセット。第2段階の自動読み取りと第3段階の入れ替え候補は、テスト版の確認後）
+- 触るファイル: `src/components/{OverlayApp,CounterMiniApp,DesktopControlBar}.tsx`、`src/utils/{desktopBridge,overlayCounter,overlayMini}.ts`、`src/main.tsx`、`src-tauri/src/{lib,capture}.rs`、`src-tauri/tauri.conf.json`、`src-tauri/capabilities/default.json`（バージョンは触らない）
+- ブランチ: `claude/project-thread-3qkx12`
+- 次の一手: PR を出し、テスト版で ZACO さんに確認してもらう
+- 更新: 2026-12-30 00:30 JST
+
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
 - 状態: 確認待ち（TABを開いたら F8 なしでビルド解析する機能を追加して push 済み。試合開始時の自動表示は ZACO さんが動作確認済み）
