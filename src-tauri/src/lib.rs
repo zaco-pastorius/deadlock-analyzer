@@ -543,7 +543,7 @@ pub fn run() {
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Deadlock 戦績アナライザー")
+                .tooltip("DLAZ - Deadlock Analyzer")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => reveal_main_window(app),
