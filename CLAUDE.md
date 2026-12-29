@@ -160,7 +160,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 
 ### 完了済みの直近変更
 - `ac39f1c`: 全44ヒーローのスキル・詠唱中断（純粋 knockup / silence / sleep 除外）・条件付き CC（`conditional: true`）の精査と修正、図鑑 UI バッジ追加
-- `c457b6a`: D1 のライブお知らせ機能（初回自動シード、管理画面、期限・配信対象切替、デスクトップ自動同期）
+- `c457b6a`: D1 のライブお知らせ機能（初回自動シード、管理画面、期限・配信対象、デスクトップ自動同期）
 - HUD スキャナー精度改善: 上部バーの位置・大きさ（80〜120%）の自動補正 `estimateHudAlignment`、顔絵3種（通常 / `_critical` / `_gloat`）照合、不明瞭時のみ最大3コマの多数決 `combineHudScans`、僅差は確定せず「?」表示、弱い誤固定の自動訂正。1920×1080 の実画面18枚（5試合・両チーム側・開始前・TAB 6枚）で顔絵の位置 `PORTRAIT_*` を合わせ、216枠のヒーローと敵36列のアイテム数がすべて正解。系統は投資バー、優勢は投資バーの合計で判定（`readTabColumn`）。キャプチャ範囲は6段目まで入るよう 640×260 に拡大（`capture.rs` と `hudScanner.ts` で揃える）。**ほかの解像度の実画面は未検証**
 - オーバーレイの試合切り替え: 同じ試合かどうかは両チームの枠ごとの一致・矛盾で判定（`isSameMatchAsRoster`、前の試合と同じヒーローがいても切り替わる）。Deadlock が最前面のとき Rust が0.75秒ごとに `overlay-auto-tick` を送り、新しい試合が見えたら構成を固定して1試合に1回だけ自動表示（`handleAutoTick`、設定 `DESKTOP_OVERLAY_AUTO_SHOW_KEY` で OFF 可）。最前面の判定はプロセス名一覧だけを使い、ゲームのプロセスは開かない
 - TAB の自動ビルド解析: 同じ `overlay-auto-tick` で画面に TAB の表が出たかを `isTabScoreboardOpen` で調べ、開いたら F8 なしで解析（キー入力は読まない。`DESKTOP_OVERLAY_AUTO_TAB_KEY` で OFF 可）。オーバーレイに隠れた敵の列は `coveredX` で除外
