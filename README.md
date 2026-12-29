@@ -69,12 +69,13 @@ Multi-factor authentication (MFA) is required for all team members on both GitHu
 ### Privacy Policy
 Full policy: https://dlaz.win/privacy.html?lang=en
 
-> This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+> This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exception is the "Show on Discord" setting described below.
 
 - **No desktop telemetry:** Anonymous web usage analytics are completely disabled inside the Windows desktop executable.
 - **Local Steam detection only:** Steam's `config/loginusers.vdf` is read locally solely to populate Steam Account IDs in the UI and is never uploaded to any server operated by this project.
 - **Public API queries only:** Match lookups, item dictionaries, and hero statistics (including optional 90-second auto-watch) communicate directly with the public community Deadlock API (`https://api.deadlock-api.com` and `https://assets.deadlock-api.com`).
 - **Optional release update checks:** The desktop app checks `https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest` for newer versions and, when approved by the user (or when the opt-in Auto-update toggle is enabled), downloads SHA-256 verified installers solely from `https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/`.
+- **Discord activity (on by default):** While "Show on Discord" is on, the app tells the Discord client running on the same PC that it is in use and when it was started. Discord may show this to other users, depending on your Discord settings. Clear the checkbox at the top of the app to stop it. No match data or Steam account details are shared.
 
 ---
 

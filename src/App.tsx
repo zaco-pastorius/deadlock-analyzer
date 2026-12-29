@@ -286,11 +286,11 @@ export default function App() {
     }
   });
   const [discordActivityEnabled, setDiscordActivityEnabled] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') return true;
     try {
-      return window.localStorage.getItem(DESKTOP_DISCORD_ACTIVITY_KEY) === '1';
+      return window.localStorage.getItem(DESKTOP_DISCORD_ACTIVITY_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus>('idle');
