@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### Discordのアクティビティにアイコンを出す
+- 担当: Claude（スレッド「Discordの表示にアイコンを出す」）
+- 状態: 実装中（デスクトップ版から Discord に登録済みアプリとして伝える。設定でオン・オフ、最初はオフ）
+- 触るファイル: `src-tauri/src/discord.rs`（新規）、`src-tauri/src/lib.rs`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src/components/DesktopControlBar.tsx`、`src/App.tsx`、`public/privacy.html`、`CLAUDE.md`
+- ブランチ: `claude/project-thread-1a6tl7`
+- 次の一手: テスト版で ZACO さんが Discord の表示を確認してから反映する
+- 更新: 2026-12-29 21:25 JST
+
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
