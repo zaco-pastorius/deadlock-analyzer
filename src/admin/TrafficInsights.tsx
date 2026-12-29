@@ -46,7 +46,7 @@ function CountsTable({ head, rows, empty }: { head: string; rows: ({ key: string
         <tbody>
           {rows.map((r) => (
             <tr key={r.key} className="border-t border-dl-border">
-              <td className="py-1.5 break-words min-w-24">
+              <td className="py-1.5 break-words min-w-20">
                 {r.name}
                 {r.note && <span className="block text-slate-400">{r.note}</span>}
               </td>
