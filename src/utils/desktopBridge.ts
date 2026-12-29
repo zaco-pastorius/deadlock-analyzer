@@ -15,6 +15,7 @@ export const DESKTOP_APP_VERSION = '1.2.0';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
+export const DESKTOP_DISCORD_ACTIVITY_KEY = 'deadlock_desktop_discord_activity_v1';
 export const DESKTOP_OVERLAY_OPACITY_KEY = 'deadlock_overlay_opacity_v1';
 export const DESKTOP_OVERLAY_SIZE_KEY = 'deadlock_overlay_size_v1';
 export const DESKTOP_OVERLAY_TOGGLE_KEY = 'deadlock_overlay_toggle_hotkey_v1';
@@ -119,6 +120,16 @@ export async function setDesktopMinimizeToTray(enabled: boolean): Promise<boolea
     return await invoke<boolean>('set_minimize_to_tray', { enabled });
   } catch {
     return enabled;
+  }
+}
+
+/** Shows or clears the DLAZ activity in the Discord client running on this PC. */
+export async function setDiscordActivity(enabled: boolean): Promise<void> {
+  if (!isTauriDesktop()) return;
+  try {
+    await invoke('set_discord_activity', { enabled });
+  } catch {
+    // ignore
   }
 }
 

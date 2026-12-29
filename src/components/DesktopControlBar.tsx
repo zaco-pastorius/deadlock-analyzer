@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   Keyboard,
+  Gamepad2,
   Layers,
   Lock,
   Monitor,
@@ -46,6 +47,7 @@ interface DesktopControlBarProps {
   autoWatchEnabled: boolean;
   minimizeToTray: boolean;
   autoUpdateEnabled: boolean;
+  discordActivityEnabled: boolean;
   updateStatus: DesktopUpdateStatus;
   availableUpdate: DesktopUpdateInfo | null;
   updateProgress: UpdateDownloadProgress | null;
@@ -66,6 +68,7 @@ interface DesktopControlBarProps {
   onToggleAutoWatch: (enabled: boolean) => void;
   onToggleMinimizeToTray: (enabled: boolean) => void;
   onToggleAutoUpdate: (enabled: boolean) => void;
+  onToggleDiscordActivity: (enabled: boolean) => void;
   onCheckForUpdate: () => void;
   onInstallUpdate: () => void;
   onCheckLatestNow: () => void;
@@ -85,6 +88,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   autoWatchEnabled,
   minimizeToTray,
   autoUpdateEnabled,
+  discordActivityEnabled,
   updateStatus,
   availableUpdate,
   updateProgress,
@@ -101,6 +105,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   onToggleAutoWatch,
   onToggleMinimizeToTray,
   onToggleAutoUpdate,
+  onToggleDiscordActivity,
   onCheckForUpdate,
   onInstallUpdate,
   onCheckLatestNow,
@@ -571,6 +576,17 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             />
             <Download className="w-3 h-3 text-emerald-300 shrink-0" />
             <span>{tx('自動アップデート', 'Auto-update')}</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap">
+            <input
+              id="toggle-desktop-discord"
+              type="checkbox"
+              checked={discordActivityEnabled}
+              onChange={(e) => onToggleDiscordActivity(e.target.checked)}
+              className="accent-dl-spirit w-3.5 h-3.5 cursor-pointer"
+            />
+            <Gamepad2 className="w-3 h-3 text-dl-spirit shrink-0" />
+            <span>{tx('Discordに利用中と表示', 'Show on Discord')}</span>
           </label>
         </div>
       </div>

@@ -122,7 +122,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。デスクトップ版専用で、本番 Web の `/overlay` と `?overlay=1` はトップページになる（UI 確認は `npm run dev` で可）。
   - `src/utils/hudScanner.ts`: 上部HUD 6v6認識・Pass 1A/1B 自キャラ枠検出（長髪/コーナー対応 & キルストリーク分離）・味方6人 `allySlots` 保持・ダウン中シルエット形状判別 & 自己修復構成ロック・TAB ビルド解析
   - `src/utils/desktopBridge.ts`, `src/utils/desktopUpdate.ts`, `src/components/DesktopControlBar.tsx`
-  - `src-tauri/src/{lib,main,steam,updater,overlay,capture}.rs`, `src-tauri/tauri.conf.json`
+  - `src-tauri/src/{lib,main,steam,updater,overlay,capture,discord}.rs`（`discord` は利用中表示、初期オン）, `src-tauri/tauri.conf.json`
 - **ライブお知らせ & 管理画面 & Cloudflare Worker**
   - `worker/index.ts`:
     - `POST /api/collect`: 匿名 PV / イベント解析（Cookie 不使用、生 IP 非保存）

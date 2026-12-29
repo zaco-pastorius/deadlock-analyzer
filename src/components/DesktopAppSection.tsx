@@ -449,8 +449,8 @@ export const DesktopAppSection: React.FC = () => {
         </p>
         <p className="text-[11.5px] text-slate-400 leading-relaxed">
           {tx(
-            'デスクトップアプリ版では利用統計・テレメトリの送信を完全に無効化しており、公開コミュニティ Deadlock API（api.deadlock-api.com / assets.deadlock-api.com）以外への外部送信は行いません。Steam の loginusers.vdf もローカル参照のみです。',
-            'Desktop builds completely disable usage analytics/telemetry and only query the public community Deadlock API (api.deadlock-api.com / assets.deadlock-api.com). Steam’s loginusers.vdf is read locally and never uploaded.'
+            'デスクトップアプリ版では利用統計・テレメトリの送信を完全に無効化しており、公開コミュニティ Deadlock API（api.deadlock-api.com / assets.deadlock-api.com）以外への外部送信は行いません（更新の確認と、「Discordに利用中と表示」（初期設定はオン）で Discord へ伝える利用状況を除く）。Steam の loginusers.vdf もローカル参照のみです。',
+            'Desktop builds completely disable usage analytics/telemetry and only query the public community Deadlock API (api.deadlock-api.com / assets.deadlock-api.com), apart from update checks and the "Show on Discord" status (on by default). Steam’s loginusers.vdf is read locally and never uploaded.'
           )}
         </p>
       </div>
