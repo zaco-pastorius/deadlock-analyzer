@@ -1,7 +1,8 @@
 /**
  * Role names shown on the hero guide and the tier list, in the words Deadlock players use.
  * Assigned by hand from each kit; a test checks the M1 and spirit tags against real purchases.
- * The match analysis scores with its own `HeroRoleKey`, so changing a tag here does not change scores.
+ * The match analysis scores with its own `HeroRoleKey`, so changing a tag here does not change scores,
+ * only the role name in its text (`getMainRole`).
  */
 export type HeroRoleTag =
   | 'm1_carry'
@@ -158,4 +159,10 @@ export function getHeroRoleTags(heroId: number): HeroRoleTag[] {
 export function formatHeroRoleTag(tag: HeroRoleTag, isEn: boolean): string {
   const def = HERO_ROLE_TAGS.find((d) => d.key === tag)!;
   return isEn ? def.en : def.ja;
+}
+
+/** The first role of a hero, as a name and what it does. Undefined for a hero without tags yet. */
+export function getMainRole(heroId: number | null, isEn: boolean): { name: string; desc: string } | undefined {
+  const def = HERO_ROLE_TAGS.find((d) => heroId !== null && d.key === getHeroRoleTags(heroId)[0]);
+  return def && { name: isEn ? def.en : def.ja, desc: isEn ? def.descEn : def.descJa };
 }

@@ -4,6 +4,7 @@ import type {
   MatchEvaluation,
   MatchRecord,
 } from '../types/deadlock';
+import { getMainRole } from '../data/heroRoleTags';
 import { formatDurationMMSS } from './deadlockLogic';
 import {
   computeMatchRadar,
@@ -144,7 +145,9 @@ export async function generateMatchShareCard(params: {
   const isEn = lang === 'en';
   const isWin = match.result === 'Win';
   const heroName = formatHeroNameForLang(match.hero, lang);
-  const roleLabel = formatRoleShortForLang(diag.heroRole.role, lang, diag.heroRole.roleShortLabel);
+  const roleLabel =
+    getMainRole(match.heroId, isEn)?.name ??
+    formatRoleShortForLang(diag.heroRole.role, lang, diag.heroRole.roleShortLabel);
 
   // 1. Background gradient
   const bg = ctx.createLinearGradient(0, 0, 1200, 675);

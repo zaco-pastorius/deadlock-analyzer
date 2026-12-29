@@ -22,6 +22,8 @@ interface DiagnosisScoreboardTabProps {
   isLoadingRoster: boolean;
   onLoadMatchRoster: (matchId: string, preferredAccountId?: string | null) => void;
   onSelectParticipant?: (matchId: string, accountId: string) => void;
+  /** Without 12-player data, both parts show the load prompt */
+  part: 'lane' | 'scores';
 }
 
 interface LaneTimelinePoint {
@@ -60,6 +62,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
   isLoadingRoster,
   onLoadMatchRoster,
   onSelectParticipant,
+  part,
 }) => {
   const { tx, isEn, formatHeroName } = useI18n();
 
@@ -307,7 +310,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
   return (
     <div id="diag-scoreboard-tab" className="space-y-4">
       {/* 1. Auto-Identified Lane Matchup Diagnosis */}
-      {laneMatchup && (
+      {part === 'lane' && laneMatchup && (
         <div
           id="diag-lane-matchup-card"
           className="rounded-xl bg-dl-card border border-dl-spirit/35 p-3.5 sm:p-4 space-y-3"
@@ -429,7 +432,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
       )}
 
       {/* 2. Team A vs Team B 12-Player Scoreboard */}
-      <div className="space-y-3">
+      {part === 'scores' && <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 font-bold text-white">
             <Users className="w-4 h-4 text-dl-spirit" />
@@ -455,7 +458,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
           teams.teamB,
           teams.teamB[0]?.result === 'Win'
         )}
-      </div>
+      </div>}
     </div>
   );
 };

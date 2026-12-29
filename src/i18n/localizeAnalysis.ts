@@ -23,6 +23,7 @@ import type {
   TeamCompositionAnalysis,
   TeamCompositionTeamProfile,
 } from '../types/deadlock';
+import { getMainRole } from '../data/heroRoleTags';
 import { formatSecondsMMSS, type CategoryScalingPrinciple } from '../utils/deadlockLogic';
 import {
   formatHeroNameForLang,
@@ -81,6 +82,12 @@ const ROLE_FOCUS_EN: Record<HeroRoleKey, string[]> = {
   frontline_bruiser: ['Survivability & mitigation', 'Frontline K+A presence', 'Objective tanking'],
   assassin_pick: ['Pick conversion & KDA', 'Avoid over-chasing deaths', 'Roam soul efficiency'],
   support_initiator: ['Assists / K+A participation', 'Healing & ally saves', 'Low deaths & lane orbs'],
+};
+
+const TOWER_NOTE_EN: Record<HeroSiegeCapability, string> = {
+  high: 'This hero takes towers fast. Attack one right away when you outnumber the enemy or they are far away.',
+  medium: 'This hero is average at taking towers. Attack them with teammates or together with your wave.',
+  low: 'This hero is slow at taking towers alone. Start fights or protect teammates to create the chance.',
 };
 
 const SIEGE_CAP_EN: Record<HeroSiegeCapability, string> = {
@@ -429,6 +436,8 @@ export function localizeMatchEvaluation(
     const rank: Record<DiagnosticGradeLevel, number> = { S: 5, A: 4, B: 3, C: 2, D: 1 };
     return rank[a.level] - rank[b.level];
   })[0];
+  const mainRole = getMainRole(match.heroId, true);
+  const roleShort = mainRole?.name ?? formatRoleShortForLang(roleKey, 'en');
   const strongCards = localizedCards.filter((c) => c.level === 'S' || c.level === 'A');
 
   return {
@@ -436,8 +445,8 @@ export function localizeMatchEvaluation(
     heroRole: {
       ...diag.heroRole,
       roleLabel: formatRoleFullForLang(roleKey, 'en'),
-      roleShortLabel: formatRoleShortForLang(roleKey, 'en'),
-      roleDescription: ROLE_DESC_EN[roleKey],
+      roleShortLabel: roleShort,
+      roleDescription: mainRole?.desc ?? ROLE_DESC_EN[roleKey],
       focusMetrics: ROLE_FOCUS_EN[roleKey],
       siegeCapabilityLabel: SIEGE_CAP_EN[diag.heroRole.siegeCapability],
       combatStyleLabel: COMBAT_STYLE_EN[diag.heroRole.combatStyle],
@@ -448,13 +457,13 @@ export function localizeMatchEvaluation(
       environmentSummary: envEn.summary,
       postureLabel: postureEn.label,
       postureBadge: postureEn.badge,
-      heroCapabilityNote: SIEGE_CAP_EN[diag.heroRole.siegeCapability],
-      tradeoffSummary: `Survival discipline ${diag.situationalAxis.survivalScore} vs Risk aggression ${diag.situationalAxis.aggressionRiskScore} · ${Math.round(diag.situationalAxis.dmgPerDeathRatio * 100)}% dmg/death ratio`,
+      heroCapabilityNote: TOWER_NOTE_EN[diag.heroRole.siegeCapability],
+      tradeoffSummary: `You died ${diag.dpm10.toFixed(1)} times per 10 minutes and dealt ${Math.round(diag.situationalAxis.dmgPerDeathRatio * 100)}% of the damage per death we expect from this hero.`,
       tacticalAdvice: postureEn.advice,
     },
     cards: localizedCards,
     coachingSummary: {
-      headline: `${heroShort} (${formatRoleShortForLang(roleKey, 'en')}) — ${match.result === 'Win' ? 'Victory' : 'Defeat'} Review`,
+      headline: `${heroShort} (${roleShort}) — ${match.result === 'Win' ? 'Victory' : 'Defeat'} Review`,
       primaryBottleneck: `${weakestCard.title} (${weakestCard.grade}): ${weakestCard.metricSummary}`,
       strengths: strongCards.map((c) => `${c.title} (${c.grade})`),
       winningConditionFocus: postureEn.advice,
