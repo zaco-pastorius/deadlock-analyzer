@@ -8,10 +8,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### アイテム名の表記ゆれを直す
 - 担当: Claude（スレッド「アイテム名の表記ゆれを直す」）
-- 状態: 実装中（日本語の説明文に混ざった英語名・旧名を、ゲームの公式日本語名にそろえる）
+- 状態: 確認待ち（PR #15。日本語の説明文に混ざった英語名・旧名を、ゲームの公式日本語名にそろえた）
 - 触るファイル: `src/utils/{itemGuide,deadlockLogic}.ts`、`src/utils/overlayCounter.ts`（日本語名の文字だけ）、`src/data/{sampleMatches,objectiveDetailData,itemNamesJa}.ts`、`src/components/{ManualMatchForm,GuideArticleSection,ItemEncyclopediaView}.tsx`、関連テスト
 - ブランチ: `claude/project-thread-s74a66`
-- 次の一手: 検証して PR を出す
+- 次の一手: ZACO さんの OK が出たら PR #15 をマージする
 - 更新: 2026-12-30 01:07 JST
 
 ### 買ったアイテムを画面から自動で読む（オーバーレイ第2段階）
