@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### ヒーロー解説ページ（`/heroes`）を作る
 - 担当: Claude（スレッド「キャラ解説ページを作る」）
-- 状態: 確認待ち（PR #7。型チェック・テスト・ビルド通過）
-- 触るファイル: `src/components/HeroGuideView.tsx`（新規）、`src/data/heroGuide*.ts`（新規）、`scripts/generate-hero-guide-stats.ts`（新規）、`src/App.tsx`、`src/seo/routes.ts`、`src/utils/analytics.ts`、`src/admin/{AdminDashboard,TrafficInsights}.tsx`、`src/components/HeroMetaTierView.tsx`、`worker/index.ts`、`worker/index.test.ts`、`public/sitemap.xml`、`index.html`、`vite.config.ts`、`wrangler.jsonc`、`CLAUDE.md`
+- 状態: 確認待ち（PR #7。ロール名を「M1キャリー」などに変更。型チェック・テスト・ビルド通過）
+- 触るファイル: `src/components/HeroGuideView.tsx`（新規）、`src/data/heroGuide*.ts`（新規）、`scripts/generate-hero-guide-stats.ts`（新規）、`src/App.tsx`、`src/seo/routes.ts`、`src/utils/analytics.ts`、`src/admin/{AdminDashboard,TrafficInsights}.tsx`、`src/components/HeroMetaTierView.tsx`、`worker/index.ts`、`worker/index.test.ts`、`public/sitemap.xml`、`index.html`、`vite.config.ts`、`src/data/{heroRoleTags,heroProfiles,brokerHolidayItems}.ts`、`src/utils/{deadlockLogic,itemGuide,overlayCounter,overlayMatchups,heroCareerInsights}.ts`、`src/components/{HeroMatchupEncyclopediaView,GuideArticleSection}.tsx`、`src/i18n/index.tsx`、`src/types/deadlock.ts`（いずれもロール名のみ）、`wrangler.jsonc`、`CLAUDE.md`
 - ブランチ: `claude/project-thread-24e27o`
 - 次の一手: ZACO さんが確認して PR #7 をマージする
-- 更新: 2026-12-29 11:30 JST
+- 更新: 2026-12-29 12:29 JST
 
 ## 待ち
 
