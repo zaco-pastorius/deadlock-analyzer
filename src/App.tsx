@@ -131,7 +131,7 @@ import { TrendChartAndHeroTable } from './components/TrendChartAndHeroTable';
 import { GuideArticleSection } from './components/GuideArticleSection';
 import { InstagramFollowButton } from './components/InstagramFollowButton';
 import { SiteFooter } from './components/SiteFooter';
-import { trackEvent } from './utils/analytics';
+import { trackEvent, trackSearch } from './utils/analytics';
 import {
   clearMatchGoals,
   judgeMatch,
@@ -716,7 +716,8 @@ export default function App() {
   const handleFetchAccountHistory = async (
     rawAccId: string,
     limit: number,
-    knownPersonaName?: string | null
+    knownPersonaName?: string | null,
+    fromSearch = false
   ) => {
     trackEvent('api_fetch', lang);
     const trimmedInput = rawAccId.trim();
@@ -758,6 +759,7 @@ export default function App() {
         const candidates = await searchSteamPlayersByName(trimmedInput, { limit: 50 });
         setIsSearchingPlayers(false);
         if (candidates.length === 0) {
+          if (fromSearch) trackSearch('name', trimmedInput, false);
           const msg = tx(
             `「${trimmedInput}」に一致する Steam プレイヤーが見つかりませんでした。別の表記や Steam ID でお試しください。`,
             `No Steam players matched "${trimmedInput}". Try a different name or numeric Steam ID.`
@@ -866,6 +868,7 @@ export default function App() {
       ]);
 
       const finalPersonaName = resolvedPersonaName || profileMap[result.accountId] || profileMap[accId] || null;
+      if (fromSearch) trackSearch('player', accId, true, finalPersonaName ?? '');
       if (careerFetchSeqRef.current === careerSeq) {
         setCareerHeroStats(fetchedCareerRows);
         setCareerPlayerLabel(finalPersonaName || `ID: ${result.accountId}`);
@@ -921,6 +924,7 @@ export default function App() {
         )
       );
     } catch (err) {
+      if (fromSearch) trackSearch('player', accId, false, resolvedPersonaName ?? '');
       const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
       setApiStatus({
         type: 'error',
@@ -940,7 +944,7 @@ export default function App() {
     setPlayerCandidates([]);
     setPlayerSearchNote(null);
     setAccountId(cand.accountId);
-    void handleFetchAccountHistory(cand.accountId, limit, cand.personaName);
+    void handleFetchAccountHistory(cand.accountId, limit, cand.personaName, true);
   };
 
   const handleFetchPlayerProfile = (targetAccountId: string, personaName?: string | null) => {
@@ -953,7 +957,7 @@ export default function App() {
     }
   };
 
-  const handleFetchSingleMatch = async (matchId: string, rawAccId: string) => {
+  const handleFetchSingleMatch = async (matchId: string, rawAccId: string, fromSearch = false) => {
     trackEvent('api_fetch', lang);
     const parsedMatch = normalizeMatchId(matchId);
     if (!parsedMatch.valid) {
@@ -1012,6 +1016,7 @@ export default function App() {
         orderIndex: maxOrder + 10,
       });
 
+      if (fromSearch) trackSearch('match', cleanMatchId, true);
       saveItemCache(updatedItemMap);
       setItemMap(updatedItemMap);
 
@@ -1060,6 +1065,7 @@ export default function App() {
         )
       );
     } catch (err) {
+      if (fromSearch) trackSearch('match', cleanMatchId, false);
       const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
       setApiStatus({
         type: 'error',
@@ -2577,8 +2583,8 @@ export default function App() {
               }}
               apiStatus={apiStatus}
               onSyncDictionaries={() => void handleSyncDictionaries(true)}
-              onFetchAccountHistory={(id, lim) => void handleFetchAccountHistory(id, lim)}
-              onFetchSingleMatch={(mid, aid) => void handleFetchSingleMatch(mid, aid)}
+              onFetchAccountHistory={(id, lim) => void handleFetchAccountHistory(id, lim, null, true)}
+              onFetchSingleMatch={(mid, aid) => void handleFetchSingleMatch(mid, aid, true)}
               onAddManualMatch={handleAddManualMatch}
               isTauri={isDesktop}
               onAutoDetectSteam={() =>

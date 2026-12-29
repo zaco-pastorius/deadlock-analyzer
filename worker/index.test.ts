@@ -444,6 +444,45 @@ test('admin stats: tagged links, behaviour by source, funnel and previous period
   assert.deepEqual(s.traffic.campaigns.map((c: any) => [c.source, c.campaign, c.visitors]), [['Instagram', 'reel1', 1]]);
 });
 
+test('search log: daily counts without visitor data, validation, 30-day limit and admin lists', async () => {
+  const { db, env } = sqliteEnv();
+  const send = async (body: unknown, h: Record<string, string> = {}) =>
+    (await worker.fetch(new Request('https://x.test/api/collect-search', {
+      method: 'POST', body: JSON.stringify(body), headers: { 'cf-connecting-ip': '9.8.7.6', 'user-agent': 'UA-secret', ...h },
+    }), env)).status;
+  assert.equal(await send({ k: 'player', q: '123', n: 'ザコ', ok: true }), 204);
+  assert.equal(await send({ k: 'player', q: '123', n: '', ok: false }), 204);
+  assert.equal(await send({ k: 'match', q: '555', ok: true }), 204);
+  assert.equal(await send({ k: 'name', q: 'だれか', ok: false }), 204);
+  assert.equal(await send({ k: 'match', q: '777', ok: true }, { dnt: '1' }), 204);
+  for (const bad of [{ k: 'player', q: 'abc' }, { k: 'match', q: '' }, { k: 'name', q: 'me@example.com' }, { k: 'name', q: 'https://a.b/c' }, { k: 'other', q: '1' }]) {
+    assert.equal(await send(bad), 400, JSON.stringify(bad));
+  }
+  const cols = db.prepare("SELECT name FROM pragma_table_info('search_daily')").all().map((c) => c.name);
+  assert.deepEqual(cols, ['day', 'kind', 'query', 'label', 'n', 'failed']);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM events').get()?.n, 0);
+
+  const dayAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const insert = db.prepare("INSERT INTO search_daily (day, kind, query, n) VALUES (?, 'match', '555', 4)");
+  insert.run(dayAgo(29));
+  insert.run(dayAgo(30));
+  const res = await worker.fetch(
+    new Request('https://x.test/api/admin/stats?days=90', { headers: { authorization: 'Bearer secret-token' } }), env);
+  const { searches } = (await res.json()) as any;
+  assert.deepEqual(searches.players, [{ kind: 'player', query: '123', label: 'ザコ', n: 2, failed: 1 }]);
+  assert.deepEqual(searches.matches.map((m: any) => [m.query, m.n]), [['555', 5]]);
+  assert.deepEqual(searches.names.map((m: any) => m.query), ['だれか']);
+  assert.equal(db.prepare('SELECT MIN(day) AS d FROM search_daily').get()?.d, dayAgo(29), 'older rows are deleted');
+
+  // A flood of new queries stops at the daily cap, while known ones still count
+  db.exec(`WITH RECURSIVE i(x) AS (SELECT 1000 UNION ALL SELECT x + 1 FROM i WHERE x < 4000)
+    INSERT INTO search_daily (day, kind, query, n) SELECT '${dayAgo(0)}', 'match', x, 1 FROM i`);
+  await send({ k: 'match', q: '99999', ok: true });
+  await send({ k: 'match', q: '555', ok: true });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM search_daily WHERE query = '99999'").get()?.n, 0);
+  assert.equal(db.prepare("SELECT n FROM search_daily WHERE query = '555' AND day = ?").get(dayAgo(0))?.n, 2);
+});
+
 test('admin route sets x-robots-tag noindex header', async () => {
   const { env } = fakeEnv();
   const res = await worker.fetch(new Request('https://dlaz.win/admin'), env);
