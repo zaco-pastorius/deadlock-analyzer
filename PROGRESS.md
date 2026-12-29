@@ -22,13 +22,13 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### サイトとアプリの名前を「Deadlock analyzer」にする
+### サイトとアプリの名前を「DLAZ - Deadlock Analyzer」にする
 - 担当: Claude（スレッド「サイトとアプリの名前を変える」）
-- 状態: 実装中（表示名だけの変更。ドメイン・バージョン・ストア用の `AppxManifest.xml` は変えない）
-- 触るファイル: `index.html`、`src/seo/routes.ts`、`src/App.tsx`（ヘッダー名と通知名）、`src/components/{SiteFooter,GuideArticleSection}.tsx`、`src/utils/shareCardGenerator.ts`、`worker/index.ts`、`worker/index.test.ts`、`server.ts`、`metadata.json`、`public/{contact,disclaimer,privacy}.html`、`public/manifest.webmanifest`、`public/og-image.png`、`src-tauri/tauri.conf.json`、`README.md`、`CLAUDE.md`、`.github/workflows/release-desktop.yml`
+- 状態: 検証中（インストール名も変え、旧版から二重にならず更新できるかを Windows のビルド環境で確認中。ドメイン・バージョン・ストア用の `AppxManifest.xml` は変えない）
+- 触るファイル: `index.html`、`src/seo/routes.ts`、`src/App.tsx`（ヘッダー名と通知名）、`src/components/{SiteFooter,GuideArticleSection}.tsx`、`src/utils/shareCardGenerator.ts`、`worker/index.ts`、`worker/index.test.ts`、`server.ts`、`metadata.json`、`public/{contact,disclaimer,privacy}.html`、`public/manifest.webmanifest`、`public/og-image.png`、`src-tauri/tauri.conf.json`、`src-tauri/windows/installer-hooks.nsh`、`scripts/test-windows-upgrade.ps1`、`.github/workflows/build-preview-exe.yml`、`README.md`、`CLAUDE.md`、`.github/workflows/release-desktop.yml`
 - ブランチ: `claude/project-thread-esqxtv`
-- 次の一手: 検証して PR を作る
-- 更新: 2026-12-29 20:27 JST
+- 次の一手: PR #11 を ZACO さんの確認後に反映する
+- 更新: 2026-12-29 20:41 JST
 
 ## 待ち
 
