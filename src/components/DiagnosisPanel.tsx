@@ -148,6 +148,15 @@ function getGradeBadgeClasses(level: DiagnosticGradeLevel): string {
   }
 }
 
+function getGradeTextClass(level: DiagnosticGradeLevel): string {
+  return getGradeBadgeClasses(level).split(' ')[0];
+}
+
+/** "B (経済差に注意)" -> "経済差に注意". English grades ("Grade B") have no comment. */
+function getGradeComment(grade: string): string | null {
+  return grade.match(/^[SABCD]\s*\((.+)\)$/)?.[1] ?? null;
+}
+
 function getSlotDotClass(slot: BuildTimelineItem['slot']): string {
   switch (slot) {
     case 'weapon':
@@ -1188,7 +1197,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               })}
             </div>
 
-            {diag.cards.slice(activeMetricIndex, activeMetricIndex + 1).map((c) => (
+            {diag.cards.slice(activeMetricIndex, activeMetricIndex + 1).map((c) => {
+              const gradeComment = getGradeComment(c.grade);
+              return (
               <div
                 key={c.title}
                 id="metric-panel"
@@ -1197,11 +1208,21 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 className="pt-3 border-t border-dl-border space-y-2.5"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white">{c.title}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}>
-                      {c.grade}
+                  <div className="flex items-center gap-3">
+                    <span
+                      id="metric-grade"
+                      className={`h-12 w-12 rounded-lg border-2 flex items-center justify-center text-3xl leading-none font-extrabold shrink-0 ${getGradeBadgeClasses(c.level)}`}
+                    >
+                      {c.level}
                     </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">{c.title}</div>
+                      {gradeComment && (
+                        <div className={`mt-0.5 text-base font-bold leading-snug ${getGradeTextClass(c.level)}`}>
+                          {gradeComment}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="text-[11px] font-mono tabular-nums text-dl-amber">
                     {c.metricSummary}
@@ -1274,7 +1295,8 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
