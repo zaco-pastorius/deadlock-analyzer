@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### 管理画面で検索された内容を見られるようにする
+- 担当: Claude（スレッド「アクセス元を管理画面で調べる」）
+- 状態: 実装中（記録する範囲は ZACO さんの返事待ち）
+- 触るファイル: `worker/index.ts`、`worker/index.test.ts`、`src/App.tsx`、`src/admin/`、`src/utils/analytics.ts`、`public/privacy.html`、`CLAUDE.md`
+- ブランチ: `claude/project-thread-6lyuaz`
+- 次の一手: PR を出して ZACO さんが確認する
+- 更新: 2026-12-29 10:39 JST
+
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
