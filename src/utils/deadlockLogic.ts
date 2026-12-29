@@ -5050,7 +5050,7 @@ function buildTeamCompositionStats(
   if (roleCounts.support_initiator > 0) roleLabels.push(`サポート・イニシ${roleCounts.support_initiator}`);
   if (roleCounts.gun_carry > 0) roleLabels.push(`M1キャリー${roleCounts.gun_carry}`);
   if (roleCounts.objective_pusher > 0) roleLabels.push(`プッシャー${roleCounts.objective_pusher}`);
-  if (roleCounts.spirit_burst > 0) roleLabels.push(`スピリットキャリー${roleCounts.spirit_burst}`);
+  if (roleCounts.spirit_burst > 0) roleLabels.push(`スピリット${roleCounts.spirit_burst}`);
   if (roleCounts.assassin_pick > 0) roleLabels.push(`アサシン${roleCounts.assassin_pick}`);
 
   const strengths: string[] = [];

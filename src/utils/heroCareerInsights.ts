@@ -17,7 +17,7 @@ export type InsightLang = 'ja' | 'en';
 const ROLE_LABELS_EN: Record<HeroRoleKey, { label: string; short: string }> = {
   gun_carry: { label: 'M1 Carry / Sustained DPS', short: 'M1 Carry' },
   objective_pusher: { label: 'Split Pusher / Siege', short: 'Split Pusher' },
-  spirit_burst: { label: 'Spirit Carry / Control', short: 'Spirit Carry' },
+  spirit_burst: { label: 'Spirit Nuker / Carry / Control', short: 'Spirit Nuker / Carry' },
   frontline_bruiser: { label: 'Frontline / Bruiser', short: 'Frontliner' },
   assassin_pick: { label: 'Assassin / Pickmaker', short: 'Assassin' },
   support_initiator: { label: 'Support / Initiator', short: 'Support / Init' },

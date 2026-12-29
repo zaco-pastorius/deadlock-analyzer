@@ -27,7 +27,7 @@ const HERO_JA_TO_EN: Record<string, string> = Object.fromEntries(
 const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
   gun_carry: 'M1 Carry',
   objective_pusher: 'Split Pusher',
-  spirit_burst: 'Spirit Carry',
+  spirit_burst: 'Spirit Nuker / Carry',
   frontline_bruiser: 'Frontliner',
   assassin_pick: 'Assassin / Pick',
   support_initiator: 'Support / Init',
@@ -36,7 +36,7 @@ const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
 const ROLE_FULL_EN: Record<HeroRoleKey, string> = {
   gun_carry: 'M1 Carry (Sustained DPS)',
   objective_pusher: 'Split Pusher (Siege / Lane)',
-  spirit_burst: 'Spirit Carry (Ability Damage)',
+  spirit_burst: 'Spirit Nuker / Carry (Ability Damage)',
   frontline_bruiser: 'Frontline Bruiser / Tank',
   assassin_pick: 'Assassin / Pickmaker',
   support_initiator: 'Support / Initiator',

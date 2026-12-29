@@ -26,8 +26,8 @@ export const HERO_ROLE_DEFINITIONS: Record<
     focusMetrics: ['対オブジェクトDmg', 'ソウル分速・レーン処理', 'デス抑制 (逃げ判断)'],
   },
   spirit_burst: {
-    roleLabel: 'スピリットキャリー (Spirit Carry)',
-    roleShortLabel: 'スピリットキャリー',
+    roleLabel: 'スピリットニューカー・キャリー (Spirit Nuker / Carry)',
+    roleShortLabel: 'スピリットニューカー・キャリー',
     roleDescription: 'スキル倍率と範囲ダメージ・ウルト回転で集団戦を制圧するロール',
     focusMetrics: ['対ヒーローDmg/分', '集団戦K+A関与', 'スキル命中・クールダウン管理'],
   },

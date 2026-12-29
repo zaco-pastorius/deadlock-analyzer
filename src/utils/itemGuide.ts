@@ -793,7 +793,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'extra spirit': {
     tags: ['ファーム・序盤', 'バースト火力'],
     buyTiming: '初手〜序盤 (0〜8分)',
-    targetRoles: 'スピリットキャリー / サポート全般',
+    targetRoles: 'スピリットニューカー / スピリットキャリー / サポート全般',
     commentary: '800ソウルでスピリットパワー+10を手軽に確保し、序盤のスキルダメージ・回復量・ウェーブ処理力を底上げする基本枠。上位のImproved Spirit等へ進化する。',
     adoptionReason: '【高採用】全アイテム採用率1位（約48%）。現パッチではM1キャリーですら800〜4,800のスピリット投資が強く、Improved→Boundlessへ腐らず伸びるため圧倒的人気。',
   },
@@ -972,7 +972,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   decay: {
     tags: ['アクティブ', '回復阻害', 'バースト火力'],
     buyTiming: '中盤〜終盤の対回復メタ (12〜24分)',
-    targetRoles: 'スピリットキャリー / サポート / 前衛補助',
+    targetRoles: 'スピリットニューカー / スピリットキャリー / サポート / 前衛補助',
     commentary: '長時間の回復阻害-55%と毎秒最大HP割合ダメージを押し付け、回復特化ファイターやサステイン構成を完全に機能不全にする。',
     adoptionReason: '【低採用】回復阻害ならパッシブで手軽に効くHealbane(1,600 / 26%)やToxic Bullets(13%)が圧倒的に選ばれやすく、アクティブ枠を使うDecayは1.7%に抑えられている。',
   },
@@ -1309,7 +1309,7 @@ export function deriveItemGuideMeta(params: {
           : '耐久を補いたい全ロール・フロントライナー'
         : tags.has('味方支援')
           ? 'サポート・CC起点 / 範囲スピリット役'
-          : 'スピリットキャリー / スキル主軸ヒーロー';
+          : 'スピリットニューカー / スピリットキャリー / スキル主軸ヒーロー';
 
   if (curated) {
     return {

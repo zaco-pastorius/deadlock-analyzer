@@ -103,7 +103,7 @@ test('each hero has its own address and page metadata', () => {
   assert.equal(resolvePageFromPath('/heroes'), 'heroes');
 });
 
-test('every hero has role tags, and the carry tags match what players buy', () => {
+test('every hero has role tags, and the M1 and spirit tags match what players buy', () => {
   for (const h of BUILTIN_HEROES) {
     const tags = getHeroRoleTags(h.id);
     assert.ok(tags.length >= 1 && tags.length <= 3 && new Set(tags).size === tags.length, h.en);
@@ -113,6 +113,6 @@ test('every hero has role tags, and the carry tags match what players buy', () =
     const spirit = share(['spirit', 'vitality_spirit']);
     const both = share(['weapon_spirit']);
     if (tags.includes('m1_carry')) assert.ok(weapon + both >= spirit, `${h.en}: buys spirit, tagged M1 carry`);
-    if (tags.includes('spirit_carry')) assert.ok(spirit + both >= weapon, `${h.en}: buys weapon, tagged spirit carry`);
+    if (tags.includes('spirit_nuker') || tags.includes('spirit_carry')) assert.ok(spirit + both >= weapon, `${h.en}: buys weapon, tagged as a spirit hero`);
   }
 });
