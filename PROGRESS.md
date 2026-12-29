@@ -22,14 +22,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### ヒーロー解説ページ（`/heroes`）を作る
-- 担当: Claude（スレッド「キャラ解説ページを作る」）
-- 状態: 確認待ち（PR #7。ロール名を「M1キャリー」などに変更。型チェック・テスト・ビルド通過）
-- 触るファイル: `src/components/HeroGuideView.tsx`（新規）、`src/data/heroGuide*.ts`（新規）、`scripts/generate-hero-guide-stats.ts`（新規）、`src/App.tsx`、`src/seo/routes.ts`、`src/utils/analytics.ts`、`src/admin/{AdminDashboard,TrafficInsights}.tsx`、`src/components/HeroMetaTierView.tsx`、`worker/index.ts`、`worker/index.test.ts`、`public/sitemap.xml`、`index.html`、`vite.config.ts`、`src/data/{heroRoleTags,heroProfiles,brokerHolidayItems}.ts`、`src/utils/{deadlockLogic,itemGuide,overlayCounter,overlayMatchups,heroCareerInsights}.ts`、`src/components/{HeroMatchupEncyclopediaView,GuideArticleSection}.tsx`、`src/i18n/index.tsx`、`src/types/deadlock.ts`（いずれもロール名のみ）、`wrangler.jsonc`、`CLAUDE.md`
-- ブランチ: `claude/project-thread-24e27o`
-- 次の一手: ZACO さんが確認して PR #7 をマージする
-- 更新: 2026-12-29 12:29 JST
-
 ## 待ち
 
 ### MS Store `1.2.0.0` の審査
@@ -40,6 +32,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-29 13:51 JST Claude: ヒーロー解説ページ（`/heroes`、全44体）を追加し、ロール名とスキルの日本語名をゲームの呼び方に統一（PR #7）
 - 2026-12-29 10:43 JST Claude: 管理画面に検索された内容（プレイヤー・マッチID・見つからなかった名前）を追加し、プライバシーポリシーを更新（PR #6）
 - 2026-12-29 10:25 JST Claude: 管理画面に流入元ごとの行動・段階ごとの割合・前の期間との比較・目印付きリンクを追加（PR #5）
 - 2026-12-29 03:19 JST Claude: マクロガイドに橋バフ・ミッドボス・壺・裂け目の価値、レーンを離れる判断と損得計算を追加し、ミクロガイドを新設（PR #4）
@@ -49,7 +42,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-28 09:03 JST Claude: 上部ヘッダーのナビと言語切替の重なりを修正（PR #2）
 - 2026-12-28 07:46 JST Claude: 「次の試合の目標チェック」を追加（PR #1）。PRごとの確認用サイトが作られるよう `wrangler.jsonc` も設定
 - 2026-12-27 22:21 JST Antigravity: `AGENTS.md` / `CLAUDE.md` / `PROGRESS.md` の読み込みと `origin main` 同期を確認（現在待機中・触るファイルなし）
-- 2026-12-27 Claude: 進行状況ボード `PROGRESS.md` と Antigravity 用の入口 `AGENTS.md` を追加
 
 ## 記入テンプレート
 
