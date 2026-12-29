@@ -59,30 +59,214 @@ const API_BASE =
   'https://api.deadlock-api.com';
 const LEGACY_ASSETS_BASE = 'https://assets.deadlock-api.com';
 
+export type DeadlockApiErrorCode =
+  | 'invalid_match_id'
+  | 'invalid_account_id'
+  | 'match_not_found'
+  | 'match_stats_missing'
+  | 'account_matches_empty'
+  | 'network_error'
+  | 'timeout'
+  | 'rate_limited'
+  | 'server_error'
+  | 'http_error';
+
+export class DeadlockApiError extends Error {
+  readonly code: DeadlockApiErrorCode;
+  readonly status?: number;
+  readonly matchId?: string;
+
+  constructor(
+    code: DeadlockApiErrorCode,
+    message: string,
+    options?: { status?: number; matchId?: string; cause?: unknown }
+  ) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
+    this.name = 'DeadlockApiError';
+    this.code = code;
+    this.status = options?.status;
+    this.matchId = options?.matchId;
+  }
+}
+
+export function isDeadlockApiConnectivityError(err: unknown): boolean {
+  if (err instanceof DeadlockApiError) {
+    return (
+      err.code === 'network_error' ||
+      err.code === 'timeout' ||
+      err.code === 'rate_limited' ||
+      err.code === 'server_error'
+    );
+  }
+  if (err instanceof TypeError) return true;
+  if (err instanceof Error) {
+    if (err.name === 'AbortError') return true;
+    if (/failed to fetch|networkerror|load failed/i.test(err.message)) return true;
+  }
+  return false;
+}
+
+const JAPANESE_CHAR_RE = /[\u3040-\u30ff\u4e00-\u9faf]/;
+
+export function formatDeadlockApiError(err: unknown, lang: 'ja' | 'en'): string {
+  const isEn = lang === 'en';
+  if (err instanceof DeadlockApiError) {
+    switch (err.code) {
+      case 'invalid_match_id':
+        return isEn
+          ? 'Please enter a numeric Match ID (e.g. 152981296).'
+          : '数値形式の Match ID（例: 152981296）を入力してください。';
+      case 'invalid_account_id':
+        return isEn
+          ? 'Invalid Steam Account ID format.'
+          : 'Steam Account ID の形式が正しくありません。';
+      case 'match_not_found':
+        return isEn
+          ? err.matchId
+            ? `Match ID ${err.matchId} was not found. Please check that the ID is correct.`
+            : 'Match was not found. Please check that the Match ID is correct.'
+          : err.matchId
+            ? `Match ID: ${err.matchId} が見つかりませんでした。IDに間違いがないかご確認ください。`
+            : '試合が見つかりませんでした。Match ID に間違いがないかご確認ください。';
+      case 'match_stats_missing':
+        return isEn
+          ? 'Player stats were not found for this match.'
+          : 'この試合のプレイヤー統計データが見つかりませんでした。';
+      case 'account_matches_empty':
+        return isEn
+          ? 'No match history was found for this account (the profile may be private or the ID may be incorrect).'
+          : '取得できた試合履歴が0件でした（プロフィール非公開またはID相違の可能性があります）。';
+      case 'network_error':
+        return isEn
+          ? 'Could not connect to the Deadlock API. Check your internet connection or try again shortly.'
+          : 'Deadlock API に接続できませんでした。インターネット接続や API の障害状況を確認して、時間をおいて再試行してください。';
+      case 'timeout':
+        return isEn
+          ? 'The request to the Deadlock API timed out. Please try again shortly.'
+          : 'Deadlock API からの応答がタイムアウトしました。時間をおいて再試行してください。';
+      case 'rate_limited':
+        return isEn
+          ? 'The Deadlock API is temporarily rate-limiting requests (HTTP 429). Please wait a moment and try again.'
+          : 'Deadlock API のアクセス制限（HTTP 429）に達しました。少し待ってから再試行してください。';
+      case 'server_error':
+        return isEn
+          ? err.status
+            ? `The Deadlock API returned a server error (HTTP ${err.status}). Please try again later.`
+            : 'The Deadlock API returned an invalid response. Please try again later.'
+          : err.status
+            ? `Deadlock API 側でサーバーエラーが発生しました（HTTP ${err.status}）。時間をおいて再試行してください。`
+            : 'Deadlock API から正しい応答を受け取れませんでした。時間をおいて再試行してください。';
+      case 'http_error':
+        return isEn
+          ? err.status
+            ? `The Deadlock API returned an error (HTTP ${err.status}).`
+            : 'The Deadlock API returned an unexpected HTTP error.'
+          : err.status
+            ? `Deadlock API からエラー応答を受け取りました（HTTP ${err.status}）。`
+            : 'Deadlock API からエラー応答を受け取りました。';
+    }
+  }
+
+  if (err instanceof TypeError) {
+    return isEn
+      ? 'Could not connect to the Deadlock API. Check your internet connection or try again shortly.'
+      : 'Deadlock API に接続できませんでした。インターネット接続や API の障害状況を確認して、時間をおいて再試行してください。';
+  }
+
+  if (err instanceof Error) {
+    if (err.name === 'AbortError') {
+      return isEn
+        ? 'The request to the Deadlock API timed out. Please try again shortly.'
+        : 'Deadlock API からの応答がタイムアウトしました。時間をおいて再試行してください。';
+    }
+    if (/failed to fetch|networkerror|load failed/i.test(err.message)) {
+      return isEn
+        ? 'Could not connect to the Deadlock API. Check your internet connection or try again shortly.'
+        : 'Deadlock API に接続できませんでした。インターネット接続や API の障害状況を確認して、時間をおいて再試行してください。';
+    }
+    const trimmed = err.message.trim();
+    if (trimmed) {
+      if (isEn && JAPANESE_CHAR_RE.test(trimmed)) {
+        return 'An unexpected error occurred while contacting the API.';
+      }
+      return trimmed;
+    }
+  }
+
+  return isEn
+    ? 'An unexpected error occurred while contacting the API.'
+    : 'APIとの通信中に不明なエラーが発生しました。';
+}
+
+function classifyHttpStatusError(status: number): DeadlockApiError {
+  if (status === 429) {
+    return new DeadlockApiError('rate_limited', `HTTP ${status}`, { status });
+  }
+  if (status >= 500) {
+    return new DeadlockApiError('server_error', `HTTP ${status}`, { status });
+  }
+  return new DeadlockApiError('http_error', `HTTP ${status}`, { status });
+}
+
 async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 15000): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      throw classifyHttpStatusError(res.status);
     }
     return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof DeadlockApiError) {
+      throw err;
+    }
+    if (timedOut || (err as Error)?.name === 'AbortError') {
+      throw new DeadlockApiError('timeout', 'Request timed out', { cause: err });
+    }
+    if (err instanceof SyntaxError) {
+      throw new DeadlockApiError('server_error', 'Invalid API response', { cause: err });
+    }
+    throw new DeadlockApiError('network_error', 'Could not reach the Deadlock API', { cause: err });
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function fetchFirstAvailable<T>(urls: string[], timeoutMs = 15000): Promise<T | null> {
+async function fetchFirstAvailableDetailed<T>(
+  urls: string[],
+  timeoutMs = 15000
+): Promise<{ data: T | null; errors: DeadlockApiError[] }> {
+  const errors: DeadlockApiError[] = [];
   for (const url of urls) {
     try {
       const data = await fetchJsonWithTimeout<T>(url, timeoutMs);
-      if (data) return data;
-    } catch {
-      // try next URL
+      if (data) return { data, errors };
+    } catch (err) {
+      const apiErr =
+        err instanceof DeadlockApiError
+          ? err
+          : new DeadlockApiError('network_error', 'Could not reach the Deadlock API', { cause: err });
+      errors.push(apiErr);
+      if (
+        apiErr.code === 'network_error' ||
+        apiErr.code === 'timeout' ||
+        apiErr.code === 'rate_limited'
+      ) {
+        break;
+      }
     }
   }
-  return null;
+  return { data: null, errors };
+}
+
+async function fetchFirstAvailable<T>(urls: string[], timeoutMs = 15000): Promise<T | null> {
+  const { data } = await fetchFirstAvailableDetailed<T>(urls, timeoutMs);
+  return data;
 }
 
 interface RawHeroAsset {
@@ -941,19 +1125,27 @@ export async function fetchAccountMatchesFromApi(params: {
   const { limit, existingMatches, onProgress } = params;
   const parsedAccount = normalizeSteamAccountId(params.accountId);
   if (!parsedAccount.valid) {
-    throw new Error(parsedAccount.error || 'Steam Account ID の形式が正しくありません。');
+    throw new DeadlockApiError('invalid_account_id', 'Invalid Steam Account ID format.');
   }
   const canonicalAccountId = parsedAccount.accountId;
   let { heroMap, itemMap } = params;
 
   onProgress?.(`Steam ID (${canonicalAccountId}) の対戦履歴を取得中...`);
-  const history = await fetchJsonWithTimeout<MatchHistoryRow[]>(
-    `${API_BASE}/v1/players/${canonicalAccountId}/match-history`,
-    15000
-  );
+  let history: MatchHistoryRow[];
+  try {
+    history = await fetchJsonWithTimeout<MatchHistoryRow[]>(
+      `${API_BASE}/v1/players/${canonicalAccountId}/match-history`,
+      15000
+    );
+  } catch (err) {
+    if (err instanceof DeadlockApiError && err.code === 'http_error' && err.status === 404) {
+      throw new DeadlockApiError('account_matches_empty', 'No match history found.');
+    }
+    throw err;
+  }
 
   if (!Array.isArray(history) || history.length === 0) {
-    throw new Error('取得できた試合履歴が0件でした（プロフィール非公開またはID相違の可能性があります）。');
+    throw new DeadlockApiError('account_matches_empty', 'No match history found.');
   }
 
   // Prefer the canonical account_id returned by the API if present
@@ -1229,7 +1421,11 @@ export async function searchSteamPlayersByName(
       externalSignal.addEventListener('abort', abortFromExternal, { once: true });
     }
   }
-  const timer = setTimeout(() => controller.abort(), 12000);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 12000);
 
   try {
     const url =
@@ -1240,7 +1436,7 @@ export async function searchSteamPlayersByName(
       return [];
     }
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      throw classifyHttpStatusError(res.status);
     }
     const rows = (await res.json()) as RawSteamSearchProfile[];
     if (!Array.isArray(rows) || rows.length === 0) return [];
@@ -1257,6 +1453,20 @@ export async function searchSteamPlayersByName(
       }));
 
     return rankSteamSearchCandidates(mapped, query);
+  } catch (err) {
+    if (externalSignal?.aborted) {
+      throw err;
+    }
+    if (err instanceof DeadlockApiError) {
+      throw err;
+    }
+    if (timedOut || (err as Error)?.name === 'AbortError') {
+      throw new DeadlockApiError('timeout', 'Request timed out', { cause: err });
+    }
+    if (err instanceof SyntaxError) {
+      throw new DeadlockApiError('server_error', 'Invalid API response', { cause: err });
+    }
+    throw new DeadlockApiError('network_error', 'Could not reach the Deadlock API', { cause: err });
   } finally {
     clearTimeout(timer);
     if (externalSignal) {
@@ -1282,7 +1492,7 @@ export async function fetchSingleMatchFromApi(params: {
 
   const parsedMatch = normalizeMatchId(matchId);
   if (!parsedMatch.valid) {
-    throw new Error(parsedMatch.error || '数値形式の Match ID を入力してください。');
+    throw new DeadlockApiError('invalid_match_id', 'Please enter a numeric Match ID.');
   }
   const cleanMatchId = parsedMatch.matchId;
 
@@ -1294,7 +1504,7 @@ export async function fetchSingleMatchFromApi(params: {
     }
   }
 
-  const meta = await fetchFirstAvailable<MatchMetadataPayload>(
+  const { data: meta, errors } = await fetchFirstAvailableDetailed<MatchMetadataPayload>(
     [
       `${API_BASE}/v1/matches/${cleanMatchId}/metadata`,
       `${API_BASE}/v1/matches/${cleanMatchId}/metadata?is_custom=true`,
@@ -1302,13 +1512,30 @@ export async function fetchSingleMatchFromApi(params: {
     15000
   );
   if (!meta) {
-    throw new Error(`Match ID: ${cleanMatchId} のメタデータが見つかりませんでした。`);
+    const networkErr = errors.find((e) => e.code === 'network_error');
+    if (networkErr) throw networkErr;
+    const timeoutErr = errors.find((e) => e.code === 'timeout');
+    if (timeoutErr) throw timeoutErr;
+    const rateLimitErr = errors.find((e) => e.code === 'rate_limited');
+    if (rateLimitErr) throw rateLimitErr;
+    const serverErr = errors.find((e) => e.code === 'server_error');
+    if (serverErr) throw serverErr;
+    const lastHttpError = errors.find((e) => e.code === 'http_error');
+    throw new DeadlockApiError(
+      'match_not_found',
+      `Match ID ${cleanMatchId} was not found.`,
+      { matchId: cleanMatchId, status: lastHttpError?.status }
+    );
   }
 
   const info = meta.match_info || meta;
   const players = info?.players || [];
   if (players.length === 0) {
-    throw new Error('プレイヤー統計データが見つかりませんでした。');
+    throw new DeadlockApiError(
+      'match_stats_missing',
+      'Player stats were not found for this match.',
+      { matchId: cleanMatchId }
+    );
   }
 
   // Gather missing shop items across all players so switching between players in scoreboard is instant
