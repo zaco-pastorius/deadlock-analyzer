@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 「敵6人の内訳」を見てすぐ分かる図にする
 - 担当: Claude（スレッド「コーチング内容のパターンを増やす」）
-- 状態: 確認待ち（PR #10。内訳の図を常に表示、スキル番号を追加、「自動パフォーマンス診断」の箱を見出しと1行に短縮）
-- 触るファイル: `src/components/MatchThreatCard.tsx`、`src/components/DiagnosisPanel.tsx`、`src/utils/matchCoachingThreat.ts`、`src/utils/deadlockLogic.ts`、`src/utils/shareCardGenerator.ts`、`src/i18n/localizeAnalysis.ts`、`src/data/heroRoleTags.ts`
+- 状態: 確認待ち（PR #10。内訳の図を常に表示、スキル番号を追加、「自分の動き」タブを「詳細分析」に変えて3つの切り替え式に）
+- 触るファイル: `src/components/MatchThreatCard.tsx`、`src/components/DiagnosisPanel.tsx`、`src/utils/matchCoachingThreat.ts`、`src/utils/deadlockLogic.ts`、`src/utils/shareCardGenerator.ts`、`src/i18n/localizeAnalysis.ts`、`src/data/heroRoleTags.ts`、`src/components/MatchDetailSections.tsx`、`src/components/MatchCoachingCards.tsx`、`src/components/GuideArticleSection.tsx`、`src/utils/matchCoaching.ts`、`CLAUDE.md`
 - ブランチ: `claude/project-thread-70i1aq`
 - 次の一手: PR のプレビューを ZACO さんに確認してもらう
-- 更新: 2026-12-29 17:47 JST
+- 更新: 2026-12-29 18:28 JST
 
 ## 待ち
 
