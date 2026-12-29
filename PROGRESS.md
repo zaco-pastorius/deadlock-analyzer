@@ -41,10 +41,15 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-28 07:46 JST Claude: 「次の試合の目標チェック」を追加（PR #1）。PRごとの確認用サイトが作られるよう `wrangler.jsonc` も設定
 - 2026-12-27 22:21 JST Antigravity: `AGENTS.md` / `CLAUDE.md` / `PROGRESS.md` の読み込みと `origin main` 同期を確認（現在待機中・触るファイルなし）
 - 2026-12-27 Claude: 進行状況ボード `PROGRESS.md` と Antigravity 用の入口 `AGENTS.md` を追加
-- 担当: Antigravity または Claude（スレッド名）
 
 ## 記入テンプレート
 
 ```markdown
 ### 作業名
+- 担当: Antigravity または Claude（スレッド名）
+- 状態: 調査中 / 実装中 / 検証中 / 確認待ち（ひとこと説明）
+- 触るファイル: `path/to/file.ts`
+- ブランチ: `main` またはブランチ名
+- 次の一手: 次にすること
+- 更新: YYYY-MM-DD HH:MM JST
 ```
