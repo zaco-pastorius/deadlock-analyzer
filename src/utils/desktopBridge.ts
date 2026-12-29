@@ -23,6 +23,7 @@ export const DESKTOP_OVERLAY_LOCK_KEY = 'deadlock_overlay_lock_hotkey_v1';
 export const DESKTOP_OVERLAY_SCAN_KEY = 'deadlock_overlay_scan_hotkey_v1';
 export const DESKTOP_OVERLAY_AUTO_SHOW_KEY = 'deadlock_overlay_auto_show_v1';
 export const DESKTOP_OVERLAY_AUTO_TAB_KEY = 'deadlock_overlay_auto_tab_v1';
+export const DESKTOP_OVERLAY_AUTO_ITEMS_KEY = 'deadlock_overlay_auto_items_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 export const DESKTOP_OVERLAY_LINEUP_FOLD_KEY = 'deadlock_overlay_lineup_fold_v1';
@@ -365,6 +366,21 @@ export async function captureHudIfInGame(): Promise<CapturedHudStrip | null> {
   return await invoke<CapturedHudStrip | null>('capture_hud_if_in_game');
 }
 
+export interface CapturedItemSlots {
+  width: number;
+  height: number;
+  rgbaBase64: string;
+}
+
+/**
+ * Captures the player's own item slots. Returns null unless Deadlock is in front, or when one of
+ * our windows covers the slots and cannot be left out of the picture.
+ */
+export async function captureItemSlotsIfInGame(): Promise<CapturedItemSlots | null> {
+  if (!isTauriDesktop()) return null;
+  return await invoke<CapturedItemSlots | null>('capture_item_slots_if_in_game');
+}
+
 /** Shows the overlay while leaving keyboard and mouse focus on the game. */
 export async function showOverlayWithoutFocus(): Promise<void> {
   if (!isTauriDesktop()) return;
@@ -385,7 +401,8 @@ export async function listenOverlayAutoTick(handler: () => void): Promise<() => 
 
 type OverlayAutoSettingKey =
   | typeof DESKTOP_OVERLAY_AUTO_SHOW_KEY
-  | typeof DESKTOP_OVERLAY_AUTO_TAB_KEY;
+  | typeof DESKTOP_OVERLAY_AUTO_TAB_KEY
+  | typeof DESKTOP_OVERLAY_AUTO_ITEMS_KEY;
 
 /** Automatic overlay features are on unless the user turned them off. */
 export function loadOverlayAutoSetting(key: OverlayAutoSettingKey): boolean {

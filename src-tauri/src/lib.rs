@@ -252,6 +252,19 @@ fn covered_columns(app: &AppHandle, label: &str, crop: &capture::CropRect) -> Op
         .filter(|&range| capture::reaches_scoreboard(range))
 }
 
+/// True as well when the window's place cannot be read, so it is treated as being in the way.
+fn window_overlaps(app: &AppHandle, label: &str, crop: &capture::CropRect) -> bool {
+    let Some(win) = app.get_webview_window(label) else {
+        return false;
+    };
+    match (win.outer_position(), win.outer_size()) {
+        (Ok(pos), Ok(size)) => {
+            capture::covered_canonical_x(crop, pos.x, pos.y, size.width, size.height).is_some()
+        }
+        _ => true,
+    }
+}
+
 fn windows_over_hud(app: &AppHandle) -> Vec<&'static str> {
     let crop = capture::active_hud_crop();
     visible_overlay_windows(&read_overlay_state(app))
@@ -448,6 +461,31 @@ async fn capture_hud_if_in_game(app: AppHandle) -> Result<Option<capture::Captur
     Ok(Some(strip))
 }
 
+/// The player's own item slots. None when one of our windows covers them and Windows cannot leave
+/// it out of the picture, so the overlay's own icons are never taken for bought items.
+#[tauri::command]
+async fn capture_item_slots_if_in_game(
+    app: AppHandle,
+) -> Result<Option<capture::CapturedItemSlots>, String> {
+    if !capture::is_deadlock_foreground() {
+        return Ok(None);
+    }
+    let crop = capture::active_item_slots_crop();
+    let covering: Vec<&'static str> = visible_overlay_windows(&read_overlay_state(&app))
+        .into_iter()
+        .filter(|label| window_overlaps(&app, label, &crop))
+        .collect();
+    let handles = window_handles(&app, &covering);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(_excluded) = capture::ExcludedFromCapture::new(&handles) else {
+            return Ok(None);
+        };
+        capture::capture_item_slots().map(Some)
+    })
+    .await
+    .map_err(|e| format!("Capture task failed: {e}"))?
+}
+
 /// Shows the overlay and hands focus straight back if Windows gave it to one of its windows,
 /// so an automatic popup never interrupts the player's input.
 #[tauri::command]
@@ -620,6 +658,7 @@ pub fn run() {
             set_overlay_shortcuts,
             capture_hud_top_strip,
             capture_hud_if_in_game,
+            capture_item_slots_if_in_game,
             show_overlay_without_focus,
             fetch_deadlock_asset_data_url,
             reset_overlay_position,

@@ -47,24 +47,58 @@ export function parseMiniPayload(raw: string | null): CounterMiniPayload | null 
   }
 }
 
-export function serializePurchased(names: readonly string[], now = Date.now()): string {
-  return JSON.stringify({ names, updatedAt: now });
+export interface PurchasedMarks {
+  /** English names of the items bought in this match. */
+  names: string[];
+  /** Items the player put back by hand; the automatic reading leaves these alone. */
+  restored: string[];
 }
 
-export function parsePurchased(raw: string | null, now = Date.now()): string[] {
-  if (!raw) return [];
+const NO_MARKS: PurchasedMarks = { names: [], restored: [] };
+
+export function serializePurchased(marks: PurchasedMarks, now = Date.now()): string {
+  return JSON.stringify({ ...marks, updatedAt: now });
+}
+
+export function parsePurchased(raw: string | null, now = Date.now()): PurchasedMarks {
+  if (!raw) return NO_MARKS;
   try {
-    const parsed = JSON.parse(raw) as { names?: unknown; updatedAt?: unknown } | null;
-    if (!parsed || !Array.isArray(parsed.names) || typeof parsed.updatedAt !== 'number') return [];
-    if (now - parsed.updatedAt > PURCHASED_TTL_MS) return [];
-    return parsed.names.filter((name): name is string => typeof name === 'string');
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || !Array.isArray(parsed.names) || typeof parsed.updatedAt !== 'number') {
+      return NO_MARKS;
+    }
+    if (now - parsed.updatedAt > PURCHASED_TTL_MS) return NO_MARKS;
+    const strings = (list: unknown) =>
+      Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
+    return { names: strings(parsed.names), restored: strings(parsed.restored) };
   } catch {
-    return [];
+    return NO_MARKS;
   }
 }
 
-export function togglePurchasedName(names: readonly string[], enName: string): string[] {
-  return names.includes(enName) ? names.filter((name) => name !== enName) : [...names, enName];
+export function togglePurchasedName(marks: PurchasedMarks, enName: string): PurchasedMarks {
+  return marks.names.includes(enName)
+    ? {
+        names: marks.names.filter((name) => name !== enName),
+        restored: [...marks.restored, enName],
+      }
+    : {
+        names: [...marks.names, enName],
+        restored: marks.restored.filter((name) => name !== enName),
+      };
+}
+
+/** Marks items read from the screen. Returns the same object when nothing is new. */
+export function addReadItems(marks: PurchasedMarks, enNames: readonly string[]): PurchasedMarks {
+  const added = enNames.filter(
+    (name) => !marks.names.includes(name) && !marks.restored.includes(name)
+  );
+  return added.length > 0 ? { ...marks, names: [...marks.names, ...added] } : marks;
+}
+
+/** Puts every item back by hand. */
+export function restoreAll(marks: PurchasedMarks): PurchasedMarks {
+  return { names: [], restored: [...new Set([...marks.restored, ...marks.names])] };
 }
 
 /** A value kept in step across the app's windows, starting from what was last stored. */
@@ -86,23 +120,32 @@ export function useCounterMiniStage(): [CounterMiniStage, (stage: CounterMiniSta
   return [parseMiniStage(raw), publish];
 }
 
-/** Items the player marked as bought in this match (English names), shared by both windows. */
+/** Items bought in this match, marked by hand or read from the screen, shared by both windows. */
 export function usePurchasedItems() {
-  const [purchased, setPurchased] = useState<string[]>(() =>
+  const [marks, setMarks] = useState<PurchasedMarks>(() =>
     parsePurchased(readSharedValue(PURCHASED_KEY))
   );
-  useEffect(
-    () => subscribeSharedValue(PURCHASED_KEY, (raw) => setPurchased(parsePurchased(raw))),
-    []
-  );
-  const save = useCallback((names: string[]) => {
-    setPurchased(names);
-    publishSharedValue(PURCHASED_KEY, serializePurchased(names));
+  useEffect(() => subscribeSharedValue(PURCHASED_KEY, (raw) => setMarks(parsePurchased(raw))), []);
+  // Starts from the stored marks, because the other window may have changed them a moment ago
+  const change = useCallback((update: (current: PurchasedMarks) => PurchasedMarks) => {
+    const current = parsePurchased(readSharedValue(PURCHASED_KEY));
+    const next = update(current);
+    if (next === current) return;
+    setMarks(next);
+    publishSharedValue(PURCHASED_KEY, serializePurchased(next));
   }, []);
-  const togglePurchased = useCallback(
-    (enName: string) => save(togglePurchasedName(purchased, enName)),
-    [purchased, save]
-  );
-  const resetPurchased = useCallback(() => save([]), [save]);
-  return { purchased, togglePurchased, resetPurchased };
+  return {
+    purchased: marks.names,
+    togglePurchased: useCallback(
+      (enName: string) => change((current) => togglePurchasedName(current, enName)),
+      [change]
+    ),
+    addPurchasedFromScreen: useCallback(
+      (enNames: readonly string[]) => change((current) => addReadItems(current, enNames)),
+      [change]
+    ),
+    restoreAllPurchased: useCallback(() => change(restoreAll), [change]),
+    /** Clears everything for a new match. */
+    resetPurchased: useCallback(() => change(() => ({ ...NO_MARKS })), [change]),
+  };
 }
