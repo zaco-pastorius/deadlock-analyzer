@@ -1,0 +1,47 @@
+name: tmp capture exclusion test
+on:
+  push:
+    branches: [claude/project-thread-3qkx12]
+    paths: ['.github/workflows/tmp-capture-test.yml']
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - shell: powershell
+        run: |
+          $src = @'
+          using System; using System.Drawing; using System.Windows.Forms; using System.Runtime.InteropServices; using System.Diagnostics; using System.Threading;
+          public class T {
+            [DllImport("user32.dll", SetLastError=true)] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+            [DllImport("dwmapi.dll")] static extern int DwmFlush();
+            [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+            [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr d);
+            [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr d,int x,int y,int w,int h,IntPtr s,int sx,int sy,int rop);
+            static string Px(bool blt){ var b=new Bitmap(40,40); using(var g=Graphics.FromImage(b)){ var d=g.GetHdc(); var s=GetDC(IntPtr.Zero); BitBlt(d,0,0,40,40,s,250,250,blt?0x40CC0020:0x00CC0020); ReleaseDC(IntPtr.Zero,s); g.ReleaseHdc(d);} var c=b.GetPixel(20,20); return c.R+","+c.G+","+c.B; }
+            static void Pump(int ms){ var w=Stopwatch.StartNew(); while(w.ElapsedMilliseconds<ms){Application.DoEvents(); Thread.Sleep(5);} }
+            static Form F(Color c,int x,int y,int w,int h,double op){ var f=new Form{BackColor=c,FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,Location=new Point(x,y),Size=new Size(w,h),TopMost=true,ShowInTaskbar=false,Opacity=op}; f.Show(); return f; }
+            public static void Run(){
+              Console.WriteLine("OS "+Environment.OSVersion.Version);
+              var g=F(Color.Lime,100,100,500,500,1); Pump(300);
+              foreach (var op in new double[]{1,0.9}) {
+                var o=F(Color.Red,200,200,200,200,op); Pump(400);
+                Console.WriteLine("opacity "+op+" normal="+Px(false)+" captureblt="+Px(true));
+                for(int i=0;i<6;i++){
+                  var w=Stopwatch.StartNew(); bool ok=SetWindowDisplayAffinity(o.Handle,0x11); int e=Marshal.GetLastWin32Error();
+                  string imm=Px(false); double t0=w.Elapsed.TotalMilliseconds; DwmFlush(); double t1=w.Elapsed.TotalMilliseconds; string f1=Px(false); DwmFlush(); string f2=Px(false); double t2=w.Elapsed.TotalMilliseconds; Thread.Sleep(30); string f3=Px(true);
+                  bool ok2=SetWindowDisplayAffinity(o.Handle,0); Pump(100);
+                  Console.WriteLine("  set="+ok+" err="+e+" immediate="+imm+"@"+t0.ToString("F1")+" flush1="+f1+"@"+t1.ToString("F1")+" flush2="+f2+"@"+t2.ToString("F1")+" later="+f3+" restored="+ok2+" "+Px(false));
+                }
+                // from another thread, as the app does
+                string r=""; var th=new Thread(()=>{ bool ok=SetWindowDisplayAffinity(o.Handle2(),0x11); DwmFlush(); DwmFlush(); r="other thread set="+ok+" "+Px(false); SetWindowDisplayAffinity(o.Handle2(),0); });
+                H=o.Handle; th.Start(); while(th.IsAlive) Application.DoEvents(); Console.WriteLine("  "+r);
+                o.Close(); Pump(100);
+              }
+            }
+            public static IntPtr H;
+          }
+          public static class X { public static IntPtr Handle2(this Form f){ return T.H; } }
+          '@
+          Add-Type -TypeDefinition $src -ReferencedAssemblies System.Windows.Forms,System.Drawing
+          [T]::Run()
