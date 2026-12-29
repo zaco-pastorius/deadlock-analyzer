@@ -166,8 +166,7 @@ const OVERLAY_MATCH_CHECK_TICKS_IN_MENU = 8;
 const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
 /** The first frame can still be fading in, so TAB is read a few times each time it opens. */
 const OVERLAY_TAB_READS_PER_OPEN = 3;
-/** About every two seconds. */
-const OVERLAY_OWN_ITEMS_TICKS = 3;
+const OVERLAY_OWN_ITEMS_TICKS = 2;
 
 function loadPersistedLockedRoster(): LockedMatchRoster | null {
   try {
@@ -1329,9 +1328,11 @@ export default function OverlayApp() {
     );
     // A new match may have been found while the icons were loading
     if (match !== knownMatchRef.current) return;
-    const { state, bought, sold } = addOwnItemsRead(ownItemsRef.current, read);
+    // Items change hands quickly in the shop, so it is watched on every tick
+    if (read.isShopOpen) ticksToOwnItemsRef.current = 0;
+    const { state, owned, changed } = addOwnItemsRead(ownItemsRef.current, read);
     ownItemsRef.current = state;
-    if (bought.length > 0 || sold.length > 0) updatePurchasedFromScreen(bought, sold);
+    if (owned.length > 0 || changed.length > 0) updatePurchasedFromScreen(owned, changed);
   }, [updatePurchasedFromScreen, autoItems]);
 
   // Runs while Deadlock is in front. Locks the roster and shows the overlay once per new match

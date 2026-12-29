@@ -27,12 +27,18 @@ function emptySlots(): Uint8Array {
 }
 
 /** Draws an item the way the game does: a 54-pixel icon with a coloured top right corner. */
-function drawItem(rgba: Uint8Array, slot: number, name: string, hiddenRows = 0): void {
+function drawItem(
+  rgba: Uint8Array,
+  slot: number,
+  name: string,
+  hiddenRows = 0,
+  barTop = 50
+): void {
   const signature = ITEM_ICON_SIGNATURES.find((s) => s[0] === name);
   assert.ok(signature, name);
   const pixels = Buffer.from(signature[2], 'base64');
   const left = 10 + (slot % 6) * 62;
-  const top = 10 + Math.floor(slot / 6) * 62;
+  const top = barTop + Math.floor(slot / 6) * 62;
   for (let y = hiddenRows; y < 54; y += 1) {
     for (let x = 0; x < 54; x += 1) {
       const from =
@@ -46,9 +52,13 @@ function drawItem(rgba: Uint8Array, slot: number, name: string, hiddenRows = 0):
 test('every item icon is read back as itself', () => {
   for (let start = 0; start < ITEM_ICON_SIGNATURES.length; start += 12) {
     const names = ITEM_ICON_SIGNATURES.slice(start, start + 12).map((s) => s[0]);
-    const rgba = emptySlots();
-    names.forEach((name, slot) => drawItem(rgba, slot, name));
-    assert.deepEqual(readOwnItems(rgba, width, height, templates).names, names);
+    for (const isShopOpen of [false, true]) {
+      const rgba = emptySlots();
+      names.forEach((name, slot) => drawItem(rgba, slot, name, 0, isShopOpen ? 10 : 50));
+      const read = readOwnItems(rgba, width, height, templates);
+      assert.deepEqual(read.names, names);
+      assert.equal(read.isShopOpen, isShopOpen);
+    }
   }
 });
 
@@ -66,7 +76,7 @@ test('the slots are cut out of a full screenshot at the right place', () => {
   screen[(946 * 1920 + 26) * 4] = 200;
   const slots = cropItemSlots(screen, 1920, 1080);
   assert.equal(slots?.length, width * height * 4);
-  assert.equal(slots?.[(10 * width + 10) * 4], 200);
+  assert.equal(slots?.[(50 * width + 10) * 4], 200);
 });
 
 test('every recommended counter has an icon to recognise', () => {
@@ -79,6 +89,7 @@ const seen = (names: string[], extra: Partial<SlotsRead> = {}): SlotsRead => ({
   components: [],
   traces: [],
   isBarVisible: true,
+  isShopOpen: false,
   ...extra,
 });
 
@@ -86,15 +97,15 @@ const seen = (names: string[], extra: Partial<SlotsRead> = {}): SlotsRead => ({
 function player() {
   let state = NO_OWN_ITEMS;
   return (read: SlotsRead, times = 1) => {
-    const bought = new Set<string>();
-    const sold: string[] = [];
+    const owned = new Set<string>();
+    const changed: string[] = [];
     for (let i = 0; i < times; i += 1) {
       const result = addOwnItemsRead(state, read);
       state = result.state;
-      result.bought.forEach((name) => bought.add(name));
-      sold.push(...result.sold);
+      result.owned.forEach((name) => owned.add(name));
+      changed.push(...result.changed);
     }
-    return { bought: [...bought], sold };
+    return { owned: [...owned].sort(), changed: changed.sort() };
   };
 }
 
@@ -103,7 +114,7 @@ test('the bar counts as visible when empty slots or items can be made out', () =
   assert.equal(readOwnItems(rgba, width, height, templates).isBarVisible, false);
   for (let slot = 0; slot < 12; slot += 1) {
     const left = 10 + (slot % 6) * 62;
-    const top = 10 + Math.floor(slot / 6) * 62;
+    const top = 50 + Math.floor(slot / 6) * 62;
     for (let y = top; y < top + 54; y += 1) {
       for (let x = left; x < left + 54; x += 1) {
         const at = (y * width + x) * 4;
@@ -114,47 +125,57 @@ test('the bar counts as visible when empty slots or items can be made out', () =
   assert.equal(readOwnItems(rgba, width, height, templates).isBarVisible, true);
 });
 
-test('an item counts after two reads in a row', () => {
+test('an item counts after two reads in a row, even while another one flickers', () => {
   const read = player();
-  assert.deepEqual(read(seen(['Healbane'])).bought, []);
-  assert.deepEqual(read(seen(['Extra Regen'])).bought, []);
-  assert.deepEqual(read(seen(['Extra Regen'])).bought, ['Extra Regen']);
+  assert.deepEqual(read(seen(['Healbane'])).owned, []);
+  assert.deepEqual(read(seen(['Extra Regen'])).owned, []);
+  assert.deepEqual(read(seen(['Extra Regen', 'Grit'])).owned, ['Extra Regen']);
+  assert.deepEqual(read(seen(['Extra Regen'])).changed, []);
 });
 
 test('a sold item is reported once, and again when bought back and sold', () => {
   const read = player();
   read(seen(['Healbane']), 2);
-  assert.deepEqual(read(seen([])).sold, []);
-  assert.deepEqual(read(seen([]), 5).sold, ['Healbane']);
-  assert.deepEqual(read(seen(['Healbane']), 2).bought, ['Healbane']);
-  assert.deepEqual(read(seen([]), 5).sold, ['Healbane']);
+  assert.deepEqual(read(seen([])).changed, []);
+  assert.deepEqual(read(seen([]), 5).changed, ['Healbane']);
+  assert.deepEqual(read(seen(['Healbane']), 5).changed, ['Healbane']);
+  assert.deepEqual(read(seen([]), 5).changed, ['Healbane']);
 
   read(seen(['Healbane', 'Grit', 'Leech']), 2);
-  assert.deepEqual(read(seen(['Grit', 'Leech']), 5).sold, ['Healbane']);
+  assert.deepEqual(read(seen(['Grit', 'Leech']), 5).changed, ['Healbane']);
+});
+
+test('the shop shows a sale at once and is believed even when everything changed', () => {
+  const read = player();
+  const shop = { isShopOpen: true };
+  read(seen(['Healbane', 'Grit', 'Leech']), 2);
+  assert.deepEqual(read(seen(['Grit', 'Leech'], shop)).changed, ['Healbane']);
+  assert.deepEqual(read(seen(['Healbane', 'Grit', 'Leech'], shop), 2).changed, ['Healbane']);
+  const result = read(seen(['Metal Skin', 'Decay'], shop), 2);
+  assert.deepEqual(result.owned, ['Decay', 'Metal Skin']);
+  assert.deepEqual(result.changed, ['Decay', 'Grit', 'Healbane', 'Leech', 'Metal Skin']);
 });
 
 test('an item that is hidden, greyed out or used up is not reported as sold', () => {
   const read = player();
   read(seen(['Extra Spirit', 'Cold Front', 'Grit']), 2);
-  assert.deepEqual(read(seen([], { isBarVisible: false }), 20).sold, []);
-  assert.deepEqual(read(seen(['Extra Spirit', 'Grit'], { traces: ['Cold Front'] }), 20).sold, []);
+  assert.deepEqual(read(seen([], { isBarVisible: false }), 20).changed, []);
+  assert.deepEqual(read(seen(['Extra Spirit', 'Grit'], { traces: ['Cold Front'] }), 20).changed, []);
 
   const rgba = emptySlots();
   ['Improved Spirit', 'Cold Front', 'Grit'].forEach((name, slot) => drawItem(rgba, slot, name));
   const upgraded = readOwnItems(rgba, width, height, templates);
   assert.deepEqual(upgraded.components, ['Extra Spirit']);
-  const result = read(upgraded, 5);
-  assert.deepEqual(result.sold, []);
-  assert.ok(result.bought.includes('Improved Spirit'));
+  assert.deepEqual(read(upgraded, 5).changed, ['Improved Spirit']);
 });
 
 test("a teammate's items shown while dead are held back", () => {
   const read = player();
-  const own = ['Healbane', 'Extra Regen', 'Extra Stamina'];
-  const teammate = ['Metal Skin', 'Extra Regen', 'Grit', 'Leech'];
-  assert.deepEqual(read(seen(own), 2).bought, own);
-  assert.deepEqual(read(seen(teammate), 20), { bought: [], sold: [] });
-  assert.deepEqual(read(seen([...own, 'Toxic Bullets']), 3).bought, [...own, 'Toxic Bullets']);
+  const own = ['Extra Regen', 'Extra Stamina', 'Healbane'];
+  const teammate = ['Extra Regen', 'Grit', 'Leech', 'Metal Skin'];
+  assert.deepEqual(read(seen(own), 2).owned, own);
+  assert.deepEqual(read(seen(teammate), 20), { owned: [], changed: [] });
+  assert.deepEqual(read(seen([...own, 'Decay']), 3).owned, ['Decay', ...own]);
   // A lasting difference means the known items were wrong
-  assert.deepEqual(read(seen(teammate), 60).bought, teammate);
+  assert.deepEqual(read(seen(teammate), 60).owned, teammate);
 });

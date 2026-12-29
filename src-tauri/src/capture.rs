@@ -30,9 +30,9 @@ pub struct CapturedHudStrip {
 /// The player's own item slots, in pixels of a 1080-pixel-tall screen. Keep in step with
 /// `SLOT_AREA` in src/utils/itemScanner.ts.
 pub const ITEM_SLOTS_W: u32 = 384;
-pub const ITEM_SLOTS_H: u32 = 136;
+pub const ITEM_SLOTS_H: u32 = 176;
 const ITEM_SLOTS_LEFT: f64 = 16.0;
-const ITEM_SLOTS_BOTTOM: f64 = 144.0;
+const ITEM_SLOTS_BOTTOM: f64 = 184.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(not(test_standalone), derive(Serialize))]
@@ -747,11 +747,11 @@ mod tests {
     fn places_item_slots_at_the_bottom_left() {
         assert_eq!(
             compute_item_slots_rect(0, 0, 1920, 1080),
-            CropRect { x: 16, y: 936, width: 384, height: 136 }
+            CropRect { x: 16, y: 896, width: 384, height: 176 }
         );
         assert_eq!(
             compute_item_slots_rect(-2560, 100, 2560, 1440),
-            CropRect { x: -2560 + 21, y: 100 + 1440 - 192, width: 512, height: 181 }
+            CropRect { x: -2560 + 21, y: 100 + 1440 - 245, width: 512, height: 235 }
         );
     }
 

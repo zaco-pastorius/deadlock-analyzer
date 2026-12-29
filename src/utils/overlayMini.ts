@@ -96,11 +96,20 @@ export function addReadItems(marks: PurchasedMarks, enNames: readonly string[]):
   return added.length > 0 ? { ...marks, names: [...marks.names, ...added] } : marks;
 }
 
-/** Forgets sold items, so they are suggested again and marked again when bought back. */
-export function removeSoldItems(marks: PurchasedMarks, enNames: readonly string[]): PurchasedMarks {
-  const keep = (name: string) => !enNames.includes(name);
-  if (marks.names.every(keep) && marks.restored.every(keep)) return marks;
-  return { names: marks.names.filter(keep), restored: marks.restored.filter(keep) };
+/**
+ * Takes over what the screen shows. Items just bought or sold start afresh, so one put back by
+ * hand is marked again when it is bought again.
+ */
+export function applyScreenItems(
+  marks: PurchasedMarks,
+  owned: readonly string[],
+  changed: readonly string[] = []
+): PurchasedMarks {
+  const isSold = (name: string) => changed.includes(name) && !owned.includes(name);
+  const names = marks.names.filter((name) => !isSold(name));
+  const restored = marks.restored.filter((name) => !changed.includes(name));
+  const isSame = names.length === marks.names.length && restored.length === marks.restored.length;
+  return addReadItems(isSame ? marks : { names, restored }, owned);
 }
 
 /** Puts every item back by hand. */
@@ -148,8 +157,8 @@ export function usePurchasedItems() {
       [change]
     ),
     updatePurchasedFromScreen: useCallback(
-      (bought: readonly string[], sold: readonly string[] = []) =>
-        change((current) => addReadItems(removeSoldItems(current, sold), bought)),
+      (owned: readonly string[], changed: readonly string[] = []) =>
+        change((current) => applyScreenItems(current, owned, changed)),
       [change]
     ),
     restoreAllPurchased: useCallback(() => change(restoreAll), [change]),

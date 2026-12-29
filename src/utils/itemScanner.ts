@@ -3,8 +3,10 @@
 export const ICON_SIZE = 16;
 
 /** The captured area and the slots inside it, in pixels of a 1080-pixel-tall screen. */
-export const SLOT_AREA = { x: 16, bottom: 144, width: 384, height: 136 };
-const SLOT = { x: 10, y: 10, size: 54, pitch: 62, columns: 6, rows: 2 };
+export const SLOT_AREA = { x: 16, bottom: 184, width: 384, height: 176 };
+/** Top of the slots in the area. The game moves them up by 40 pixels while the shop is open. */
+const SLOT_TOP = { match: 50, shop: 10 };
+const SLOT = { x: 10, size: 54, pitch: 62, columns: 6, rows: 2 };
 
 /** Real icons score 0.98 or more on the sample screens; anything else stays below 0.89. */
 const MIN_SCORE = 0.94;
@@ -18,7 +20,7 @@ const MIN_TRACE_SCORE = 0.6;
 /** Empty slots are slightly brighter than the gaps around them, on all four sides. */
 const EMPTY_EDGE = { min: 1, max: 35 };
 const MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR = 6;
-/** How many reads in a row must miss an item before it counts as sold. */
+/** How many reads in a row must miss an item before it counts as sold outside the shop. */
 const READS_TO_SELL = 2;
 
 /** How many reads in a row may disagree with the known items before they are believed. */
@@ -41,6 +43,8 @@ export interface SlotsRead {
   traces: string[];
   /** False when something such as a menu may cover the slots. */
   isBarVisible: boolean;
+  /** The shop always shows the player's own items, never a teammate's. */
+  isShopOpen: boolean;
 }
 
 /** Averages an area of the image down to ICON_SIZE x ICON_SIZE RGB values. */
@@ -216,6 +220,28 @@ function readSlot(
   return { name: isClear ? templates[best].name : null, traces };
 }
 
+function readBar(
+  rgba: Uint8Array,
+  width: number,
+  top: number,
+  templates: IconTemplate[]
+): { names: Set<string>; traces: Set<string>; emptySlots: number } {
+  const names = new Set<string>();
+  const traces = new Set<string>();
+  let emptySlots = 0;
+  for (let row = 0; row < SLOT.rows; row += 1) {
+    for (let col = 0; col < SLOT.columns; col += 1) {
+      const x = SLOT.x + col * SLOT.pitch;
+      const y = top + row * SLOT.pitch;
+      const slot = readSlot(rgba, width, x, y, templates);
+      if (slot.name) names.add(slot.name);
+      else if (looksEmpty(rgba, width, x, y)) emptySlots += 1;
+      else slot.traces.forEach((name) => traces.add(name));
+    }
+  }
+  return { names, traces, emptySlots };
+}
+
 /** Reads a SLOT_AREA image. */
 export function readOwnItems(
   rgba: Uint8Array,
@@ -224,26 +250,21 @@ export function readOwnItems(
   templates: IconTemplate[]
 ): SlotsRead {
   if (width !== SLOT_AREA.width || height !== SLOT_AREA.height || templates.length === 0) {
-    return { names: [], components: [], traces: [], isBarVisible: false };
+    return { names: [], components: [], traces: [], isBarVisible: false, isShopOpen: false };
   }
-  const names = new Set<string>();
-  const traces = new Set<string>();
-  let emptySlots = 0;
-  for (let row = 0; row < SLOT.rows; row += 1) {
-    for (let col = 0; col < SLOT.columns; col += 1) {
-      const x = SLOT.x + col * SLOT.pitch;
-      const y = SLOT.y + row * SLOT.pitch;
-      const slot = readSlot(rgba, width, x, y, templates);
-      if (slot.name) names.add(slot.name);
-      else if (looksEmpty(rgba, width, x, y)) emptySlots += 1;
-      else slot.traces.forEach((name) => traces.add(name));
-    }
-  }
+  const inMatch = readBar(rgba, width, SLOT_TOP.match, templates);
+  const inShop = readBar(rgba, width, SLOT_TOP.shop, templates);
+  const isShopBetter =
+    inShop.names.size > inMatch.names.size ||
+    (inShop.names.size === inMatch.names.size && inShop.emptySlots > inMatch.emptySlots);
+  const { names, traces, emptySlots } = isShopBetter ? inShop : inMatch;
+  const isBarVisible = names.size > 0 || emptySlots >= MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR;
   return {
     names: [...names],
     components: templates.filter((t) => names.has(t.name)).flatMap((t) => t.components),
     traces: [...traces],
-    isBarVisible: names.size > 0 || emptySlots >= MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR,
+    isBarVisible,
+    isShopOpen: isShopBetter && isBarVisible,
   };
 }
 
@@ -275,45 +296,40 @@ export const NO_OWN_ITEMS: OwnItemsState = {
 };
 
 /**
- * Takes in one read. Items count once two reads in a row show the same set. While dead, the game
- * may show a teammate instead, so a read that lacks most of the known items is held back, unless
- * it shows nothing else. Items gone from a visible bar were sold, or used up for a bigger item.
+ * Takes in one read. An item counts once two reads in a row show it. While dead, the game may show
+ * a teammate instead, so a read that lacks most of the known items is held back, unless it shows
+ * nothing else or the shop is open. Items gone from a visible bar were sold, or used up for a
+ * bigger item. `owned` is what the player has, `changed` what was just bought or sold.
  */
 export function addOwnItemsRead(
   state: OwnItemsState,
   read: SlotsRead
-): { state: OwnItemsState; bought: string[]; sold: string[] } {
+): { state: OwnItemsState; owned: string[]; changed: string[] } {
   const { names } = read;
-  const isStable =
-    names.length === state.previousRead.length &&
-    names.every((name) => state.previousRead.includes(name));
-  const hasOnlyKnown = names.every((name) => state.known.includes(name));
-  const shared = names.filter((name) => state.known.includes(name)).length;
   const next: OwnItemsState = { ...state, previousRead: names, missing: {} };
-
-  if (!hasOnlyKnown && shared * 2 < state.known.length) {
-    if (!isStable) return { state: next, bought: [], sold: [] };
-    if (state.disagreeingReads < DISAGREEING_READS_LIMIT) {
-      next.disagreeingReads += 1;
-      return { state: next, bought: [], sold: [] };
-    }
-    return { state: { ...next, known: names, disagreeingReads: 0 }, bought: names, sold: [] };
+  const shared = names.filter((name) => state.known.includes(name)).length;
+  const mayBeTeammate =
+    !read.isShopOpen && shared < names.length && shared * 2 < state.known.length;
+  if (mayBeTeammate && state.disagreeingReads < DISAGREEING_READS_LIMIT) {
+    next.disagreeingReads += 1;
+    return { state: next, owned: [], changed: [] };
   }
 
-  const bought = isStable ? names : [];
-  const sold: string[] = [];
+  const owned = names.filter((name) => state.previousRead.includes(name));
+  const changed = owned.filter((name) => !state.known.includes(name));
   const kept = state.known.filter((name) => {
     if (names.includes(name)) return true;
     if (!read.isBarVisible || read.traces.includes(name)) return true;
     const reads = (state.missing[name] ?? 0) + 1;
-    if (reads < READS_TO_SELL) {
+    if (!read.isShopOpen && reads < READS_TO_SELL) {
       next.missing[name] = reads;
       return true;
     }
-    if (!read.components.includes(name)) sold.push(name);
+    if (!read.components.includes(name)) changed.push(name);
     return false;
   });
-  next.known = [...new Set([...kept, ...bought])];
-  if (names.length > 0) next.disagreeingReads = 0;
-  return { state: next, bought, sold };
+  next.known = [...new Set([...kept, ...owned])];
+  // Kept while a long disagreement is being settled, which takes more than one read
+  if (!mayBeTeammate && names.length > 0) next.disagreeingReads = 0;
+  return { state: next, owned, changed };
 }
