@@ -121,6 +121,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   const updateSizeLabel = availableUpdate ? formatMb(availableUpdate.assetSize) : '';
 
   const [showHotkeySettings, setShowHotkeySettings] = useState(false);
+  const isOverlayShown = overlayState.visible || overlayState.counterVisible;
   const [toggleDraft, setToggleDraft] = useState(overlayState.toggleShortcut);
   const [lockDraft, setLockDraft] = useState(overlayState.lockShortcut);
   const [scanDraft, setScanDraft] = useState(overlayState.scanShortcut);
@@ -206,14 +207,14 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             type="button"
             onClick={onToggleOverlay}
             className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-              overlayState.visible
+              isOverlayShown
                 ? 'bg-dl-amber border-dl-amber text-black hover:bg-dl-amberLight'
                 : 'bg-dl-card border-dl-border text-slate-200 hover:border-dl-amber hover:text-dl-amberLight'
             }`}
           >
             <Layers className="w-3 h-3 shrink-0" />
             <span>
-              {overlayState.visible
+              {isOverlayShown
                 ? tx('オーバーレイ表示中', 'Overlay On')
                 : tx('オーバーレイ', 'Overlay')}
             </span>

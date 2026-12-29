@@ -1397,20 +1397,20 @@ export function isTabScoreboardOpen(
 /**
  * Detects whether the TAB scoreboard overlay is open and extracts per-enemy live build lean,
  * item slot count, and fed threat multiplier from the 640x260 canonical strip.
- * Enemy columns inside `coveredX` (canonical pixels) are left out.
+ * Enemy columns inside any `coveredX` range (canonical pixels) are left out.
  */
 export function analyzeTabScoreboard(
   stripRgba: Uint8Array,
   width = HUD_CANON_W,
   height = HUD_CANON_H,
   enemyHeroIdsBySlot?: (number | null)[],
-  coveredX?: [number, number] | null
+  coveredX?: [number, number][] | null
 ): TabScoreboardAnalysis {
   const slots = HUD_RIGHT_CENTERS.map((center, slotIndex) => ({ center, slotIndex })).filter(
     ({ center }) =>
-      !coveredX ||
-      center + TAB_COLUMN_HALF_W <= coveredX[0] ||
-      center - TAB_COLUMN_HALF_W >= coveredX[1]
+      !coveredX?.some(
+        ([from, to]) => center + TAB_COLUMN_HALF_W > from && center - TAB_COLUMN_HALF_W < to
+      )
   );
   if (slots.length === 0 || !hasTabScoreboardRows(stripRgba, width, height)) {
     return { tabOpen: false, inferredStage: 'early', enemySignals: [] };
@@ -1488,8 +1488,8 @@ export function matchHudPortraits(params: {
   minConfidence?: number;
   /** Reuse the alignment found on an earlier frame of the same scan. */
   alignment?: HudAlignment;
-  /** Horizontal range hidden behind our own overlay, in canonical pixels. */
-  coveredX?: [number, number] | null;
+  /** Horizontal ranges hidden behind our own windows, in canonical pixels. */
+  coveredX?: [number, number][] | null;
 }): HudScanResult {
   const {
     stripRgba: rawStripRgba,

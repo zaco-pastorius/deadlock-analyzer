@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -7,19 +8,18 @@ import {
   Keyboard,
   Lock,
   Pencil,
+  PictureInPicture2,
   Pin,
   RotateCcw,
   ScanLine,
   Search,
   Settings,
-  Shield,
   SlidersHorizontal,
-  Sparkles,
-  Swords,
   Unlock,
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { ItemAvatar } from './ItemAvatar';
 import { InstagramFollowButton } from './InstagramFollowButton';
 import type { HeroItemStatsSnapshot, ItemDictionaryEntry } from '../types/deadlock';
 import {
@@ -28,6 +28,7 @@ import {
 } from '../utils/deadlockApi';
 import {
   DEFAULT_OVERLAY_LOCK_SHORTCUT,
+  DEFAULT_OVERLAY_SIZE,
   DEFAULT_OVERLAY_SCAN_SHORTCUT,
   DEFAULT_OVERLAY_STATE,
   DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
@@ -36,6 +37,7 @@ import {
   DESKTOP_OVERLAY_LOCK_KEY,
   DESKTOP_OVERLAY_OPACITY_KEY,
   DESKTOP_OVERLAY_PINNED_KEY,
+  DESKTOP_OVERLAY_POSITION_KEY,
   DESKTOP_OVERLAY_SCAN_KEY,
   DESKTOP_OVERLAY_AUTO_SHOW_KEY,
   DESKTOP_OVERLAY_AUTO_TAB_KEY,
@@ -50,6 +52,7 @@ import {
   getOverlaySnapshot,
   getOverlayState,
   isTauriDesktop,
+  keepWindowPosition,
   listenOverlayAutoTick,
   listenOverlayScanHud,
   listenOverlaySnapshotUpdated,
@@ -57,12 +60,17 @@ import {
   loadOverlayLineupFold,
   loadOverlaySizePreference,
   resetOverlayPosition,
+  restorePanelOpen,
   saveOverlayLineupFold,
   saveOverlaySizePreference,
+  savePanelOpen,
+  toggleOverlayVisible,
   setOverlayClickThrough,
   setOverlayShortcuts,
   loadOverlayAutoSetting,
   saveOverlayAutoSetting,
+  publishSharedValue,
+  setCounterVisible,
   setOverlayVisible,
   showOverlayWithoutFocus,
   setOverlayWindowSize,
@@ -103,12 +111,21 @@ import {
 } from '../utils/hudScanner';
 import {
   computeOverlayCounterRecommendations,
+  describeCounterItems,
+  pickNextCounterItems,
   resolveOverlayHeroList,
   type OverlayGameStage,
   type OverlayHeroOption,
   type OverlayItemStage,
   type OverlayThreatFilter,
 } from '../utils/overlayCounter';
+import {
+  COUNTER_MINI_ITEM_LIMIT,
+  COUNTER_MINI_KEY,
+  useCounterMiniStage,
+  usePurchasedItems,
+  type CounterMiniPayload,
+} from '../utils/overlayMini';
 import { computeHeroMatchups } from '../utils/overlayMatchups';
 import {
   OVERLAY_SNAPSHOT_STORAGE_KEY,
@@ -229,55 +246,6 @@ function HeroAvatar({
       className={`${sizeClass} ${FALLBACK_COLORS[Math.abs(heroId) % FALLBACK_COLORS.length]} ${textClass} rounded-md flex items-center justify-center font-bold text-white shrink-0 border border-white/10`}
     >
       {heroInitials(nameEn)}
-    </span>
-  );
-}
-
-function ItemAvatar({
-  name,
-  category,
-  imageUrl,
-}: {
-  name: string;
-  category: 'weapon' | 'vitality' | 'spirit';
-  imageUrl?: string;
-}) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [imageUrl]);
-
-  const toneClass =
-    category === 'weapon'
-      ? 'border-dl-weapon/60 bg-dl-weapon/15 text-dl-weapon'
-      : category === 'spirit'
-        ? 'border-dl-spirit/60 bg-dl-spirit/15 text-dl-spirit'
-        : 'border-dl-vitality/60 bg-dl-vitality/15 text-dl-vitality';
-
-  if (imageUrl && !failed) {
-    return (
-      <img
-        src={imageUrl}
-        alt={name}
-        loading="lazy"
-        onError={() => setFailed(true)}
-        className={`w-9 h-9 rounded-md object-cover shrink-0 border ${toneClass}`}
-      />
-    );
-  }
-
-  return (
-    <span
-      className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${toneClass}`}
-    >
-      {category === 'weapon' ? (
-        <Swords className="w-4 h-4" />
-      ) : category === 'spirit' ? (
-        <Sparkles className="w-4 h-4" />
-      ) : (
-        <Shield className="w-4 h-4" />
-      )}
     </span>
   );
 }
@@ -420,7 +388,7 @@ export default function OverlayApp() {
   );
   const [lanePairOverride, setLanePairOverride] = useState<0 | 1 | 2 | null>(null);
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number }>(() => {
-    return loadOverlaySizePreference() || { ...OVERLAY_SIZE_PRESETS.md };
+    return loadOverlaySizePreference() || { ...DEFAULT_OVERLAY_SIZE };
   });
   const [heroViewMode, setHeroViewMode] = useState<'icon' | 'name'>('icon');
   const [searchQuery, setSearchQuery] = useState('');
@@ -428,8 +396,13 @@ export default function OverlayApp() {
 
   // Lineup section (your hero, enemies, scan, threat meter) folded into one row of icons
   const [lineupFolded, setLineupFolded] = useState(() => loadOverlayLineupFold() !== null);
+  // Written down once, so a first resize does not turn the folded default into an open lineup
+  useEffect(() => saveOverlayLineupFold(loadOverlayLineupFold()), []);
   const lineupRef = useRef<HTMLDivElement>(null);
   const openLineupHeightRef = useRef<number | null>(null);
+
+  const { purchased, togglePurchased, resetPurchased } = usePurchasedItems();
+  const [miniStage, setMiniStage] = useCounterMiniStage();
 
   useEffect(() => {
     savePersistedLockedRoster(lockedRoster);
@@ -506,16 +479,20 @@ export default function OverlayApp() {
     let unlistenSnap: (() => void) | null = null;
 
     if (isDesktop) {
-      void getOverlayState().then((st) => {
-        if (!disposed) setOverlayState(st);
-      });
+      void restorePanelOpen()
+        .then(getOverlayState)
+        .then((st) => {
+          if (!disposed) setOverlayState(st);
+        });
       void getOverlaySnapshot().then((raw) => {
         if (disposed) return;
         const parsed = parseSnapshotJson(raw);
         if (parsed) setSnapshot(parsed);
       });
       void listenOverlayStateChanged((st) => {
-        if (!disposed) setOverlayState(st);
+        if (disposed) return;
+        setOverlayState(st);
+        savePanelOpen(st.panelOpen);
       }).then((fn) => {
         if (disposed) fn();
         else unlistenState = fn;
@@ -604,19 +581,29 @@ export default function OverlayApp() {
   // Restore saved desktop window size on mount & persist user drag resizes
   useEffect(() => {
     if (!isDesktop) return;
-    const saved = loadOverlaySizePreference();
-    if (saved) {
-      void setOverlayWindowSize(saved.width, saved.height);
-    }
+    const size = loadOverlaySizePreference();
+    let stopKeepingPosition: (() => void) | null = null;
+    let disposed = false;
+    // The default position depends on the window's width
+    void (size ? setOverlayWindowSize(size.width, size.height) : Promise.resolve()).then(() => {
+      if (!disposed) stopKeepingPosition = keepWindowPosition(DESKTOP_OVERLAY_POSITION_KEY);
+    });
     let timer: number | null = null;
+    let lastSize = `${window.innerWidth}x${window.innerHeight}`;
     const onResize = () => {
       if (timer !== null) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        // Showing the window can fire this without any change; the default size is not a choice
+        const nextSize = `${window.innerWidth}x${window.innerHeight}`;
+        if (nextSize === lastSize) return;
+        lastSize = nextSize;
         saveOverlaySizePreference(window.innerWidth, window.innerHeight);
       }, 200);
     };
     window.addEventListener('resize', onResize);
     return () => {
+      disposed = true;
+      stopKeepingPosition?.();
       window.removeEventListener('resize', onResize);
       if (timer !== null) window.clearTimeout(timer);
     };
@@ -668,10 +655,12 @@ export default function OverlayApp() {
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
+        ownedItemNames: purchased,
         lang,
         limit: gameStage === 'all' ? 9 : 6,
       }),
     [
+      purchased,
       selfHeroId,
       activeTargetIds,
       threatFilter,
@@ -683,6 +672,72 @@ export default function OverlayApp() {
       lang,
     ]
   );
+
+  const purchasedItems = useMemo(
+    () => describeCounterItems(purchased, lang, itemMap),
+    [purchased, lang, itemMap]
+  );
+
+  // This window does the scanning, so it also works out what the small counter window shows
+  const miniPayloadJson = useMemo(() => {
+    const stage = miniStage === 'auto' ? (tabScanMeta?.inferredStage ?? 'early') : miniStage;
+    const payload: CounterMiniPayload = {
+      stage,
+      hasEnemies: activeTargetIds.length > 0,
+      focusNames: focusedEnemyIds.flatMap((id) => {
+        const hero = heroById.get(id);
+        return hero ? [isEn ? hero.en : hero.ja] : [];
+      }),
+      notice:
+        scanStatus?.kind === 'warn' || scanStatus?.kind === 'err'
+          ? scanStatus.text
+          : activeTargetIds.length > 0 && selfHeroId === null
+            ? tx('自キャラが未設定です', 'Your hero is not set')
+            : null,
+      items: pickNextCounterItems({
+        selfHeroId,
+        enemyHeroIds: activeTargetIds,
+        enemyBuildSignals,
+        itemMap,
+        heroItemStats: selfHeroStats,
+        heroMap,
+        ownedItemNames: purchased,
+        lang,
+        stage,
+        limit: COUNTER_MINI_ITEM_LIMIT,
+      }).map(({ enName, name, category, imageUrl, cost, purposeLabel }) => ({
+        enName,
+        name,
+        category,
+        imageUrl,
+        cost,
+        purposeLabel,
+      })),
+      purchased: purchasedItems,
+    };
+    return JSON.stringify(payload);
+  }, [
+    miniStage,
+    tabScanMeta?.inferredStage,
+    activeTargetIds,
+    focusedEnemyIds,
+    heroById,
+    isEn,
+    scanStatus,
+    selfHeroId,
+    tx,
+    enemyBuildSignals,
+    itemMap,
+    selfHeroStats,
+    heroMap,
+    purchased,
+    purchasedItems,
+    lang,
+  ]);
+
+  useEffect(() => {
+    publishSharedValue(COUNTER_MINI_KEY, miniPayloadJson);
+  }, [miniPayloadJson]);
 
   const matchupSummary = useMemo(
     () =>
@@ -925,6 +980,11 @@ export default function OverlayApp() {
         }
       }
 
+      const previousMatch = knownMatchRef.current;
+      if (!previousMatch || !isSameMatchAsRoster(previousMatch, result)) {
+        resetPurchased();
+        setMiniStage('auto');
+      }
       knownMatchRef.current = nextRoster;
       setLockedRoster(nextRoster);
       setLanePairOverride(null);
@@ -1007,7 +1067,17 @@ export default function OverlayApp() {
         });
       }
     },
-    [enemyMode, lanePairOverride, lockedRoster, selfHeroId, tabScanKeyEn, tabScanKeyJa, tx]
+    [
+      enemyMode,
+      lanePairOverride,
+      lockedRoster,
+      resetPurchased,
+      selfHeroId,
+      setMiniStage,
+      tabScanKeyEn,
+      tabScanKeyJa,
+      tx,
+    ]
   );
 
   const applyHudScanFromStrip = useCallback(
@@ -1135,8 +1205,8 @@ export default function OverlayApp() {
       await applyHudScanFromStrip(rgba, strip.width, strip.height, async () =>
         decodeBase64ToBytes((await captureHudTopStrip()).rgbaBase64)
       );
-      if (!overlayState.visible) {
-        void setOverlayVisible(true);
+      if (!overlayState.visible && !overlayState.counterVisible) {
+        void toggleOverlayVisible();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1148,7 +1218,7 @@ export default function OverlayApp() {
       isScanningRef.current = false;
       setIsScanning(false);
     }
-  }, [analyzeImageBlob, applyHudScanFromStrip, isDesktop, overlayState.visible, tx]);
+  }, [analyzeImageBlob, applyHudScanFromStrip, isDesktop, overlayState.counterVisible, overlayState.visible, tx]);
 
   const handleScreenshotFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1507,11 +1577,7 @@ export default function OverlayApp() {
 
   const handleOpacityChange = useCallback((nextVal: number) => {
     setOpacity(nextVal);
-    try {
-      window.localStorage.setItem(DESKTOP_OVERLAY_OPACITY_KEY, String(nextVal));
-    } catch {
-      // ignore
-    }
+    publishSharedValue(DESKTOP_OVERLAY_OPACITY_KEY, String(nextVal));
   }, []);
 
   const handleToggleLock = useCallback(() => {
@@ -1933,6 +1999,19 @@ export default function OverlayApp() {
               ) : (
                 <Unlock className="w-3.5 h-3.5" />
               )}
+            </button>
+            <button
+              type="button"
+              title={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
+              aria-pressed={overlayState.counterVisible}
+              onClick={() => void setCounterVisible(!overlayState.counterVisible)}
+              className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
+                overlayState.counterVisible
+                  ? 'text-dl-amberLight'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <PictureInPicture2 className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -2943,6 +3022,35 @@ export default function OverlayApp() {
                 })}
               </div>
 
+              {purchasedItems.length > 0 && (
+                <div className="flex items-center gap-1 mb-1 shrink-0">
+                  <span className="text-[10px] text-slate-400 whitespace-nowrap shrink-0">
+                    {tx(`購入済み ${purchasedItems.length}件`, `Bought ${purchasedItems.length}`)}
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-wrap gap-1">
+                    {purchasedItems.map((item) => (
+                      <button
+                        key={item.enName}
+                        type="button"
+                        onClick={() => togglePurchased(item.enName)}
+                        title={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
+                        aria-label={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
+                        className="rounded-md opacity-60 hover:opacity-100 cursor-pointer transition"
+                      >
+                        <ItemAvatar {...item} sizeClass="w-5 h-5" />
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetPurchased}
+                    className="text-[10px] text-slate-400 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {tx('全部戻す', 'Put all back')}
+                  </button>
+                </div>
+              )}
+
               <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
                 {selectedEnemyIds.length === 0 ? (
                   <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 leading-relaxed">
@@ -3050,6 +3158,18 @@ export default function OverlayApp() {
                                   <span className="font-mono tabular-nums text-[10px] text-dl-amberLight">
                                     {item.cost.toLocaleString()}
                                   </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => togglePurchased(item.enName)}
+                                    title={tx('購入済みにして消す', 'Mark as bought and hide')}
+                                    aria-label={tx(
+                                      `${item.name} を購入済みにする`,
+                                      `Mark ${item.name} as bought`
+                                    )}
+                                    className="p-0.5 rounded border border-dl-border bg-dl-card text-slate-400 hover:text-dl-vitality hover:border-dl-vitality/60 cursor-pointer transition"
+                                  >
+                                    <Check className="w-3 h-3" />
+                                  </button>
                                 </div>
                               </div>
                               <div className="flex items-center gap-1 mt-0.5 flex-wrap">

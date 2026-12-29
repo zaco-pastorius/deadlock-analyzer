@@ -9,7 +9,12 @@ pub const DEFAULT_SCAN_SHORTCUT: &str = "F8";
 #[cfg_attr(not(test_standalone), derive(Serialize))]
 #[cfg_attr(not(test_standalone), serde(rename_all = "camelCase"))]
 pub struct OverlayStatePayload {
+    /// The large panel: lineup, matchups, stats and settings.
     pub visible: bool,
+    /// The small window that only lists the next counter items.
+    pub counter_visible: bool,
+    /// Whether the panel comes up together with the counter window. Follows the user's last choice.
+    pub panel_open: bool,
     pub click_through: bool,
     pub toggle_shortcut: String,
     pub lock_shortcut: String,
@@ -21,6 +26,8 @@ impl Default for OverlayStatePayload {
     fn default() -> Self {
         Self {
             visible: false,
+            counter_visible: false,
+            panel_open: true,
             click_through: false,
             toggle_shortcut: DEFAULT_TOGGLE_SHORTCUT.to_string(),
             lock_shortcut: DEFAULT_LOCK_SHORTCUT.to_string(),
@@ -28,6 +35,39 @@ impl Default for OverlayStatePayload {
             shortcuts_error: None,
         }
     }
+}
+
+/// Default spot of the counter window in physical pixels. On a 1920x1080 screen this is the empty
+/// band on the left between the kill feed (ends near y 360) and the souls counter (from y 780).
+pub fn default_counter_position(monitor_pos: (i32, i32), monitor_size: (u32, u32)) -> (i32, i32) {
+    (
+        monitor_pos.0 + (monitor_size.0 as f64 * 0.0125).round() as i32,
+        monitor_pos.1 + (monitor_size.1 as f64 * 0.46).round() as i32,
+    )
+}
+
+/// Default spot of the panel: against the right edge, above the minimap (from y 645 on 1920x1080).
+/// At its default width it also stays clear of the TAB scoreboard columns.
+pub fn default_panel_position(
+    monitor_pos: (i32, i32),
+    monitor_size: (u32, u32),
+    panel_width: u32,
+) -> (i32, i32) {
+    let margin = (monitor_size.0 as f64 * 0.00625).round() as i32;
+    (
+        monitor_pos.0 + (monitor_size.0 as i32 - panel_width as i32 - margin).max(0),
+        monitor_pos.1 + (monitor_size.1 as f64 * 0.12).round() as i32,
+    )
+}
+
+/// Whether a window placed here still has enough of its title bar on this monitor to be dragged.
+pub fn is_reachable_on_monitor(
+    window_pos: (i32, i32),
+    monitor_pos: (i32, i32),
+    monitor_size: (u32, u32),
+) -> bool {
+    let (dx, dy) = (window_pos.0 - monitor_pos.0, window_pos.1 - monitor_pos.1);
+    dx >= -120 && dx <= monitor_size.0 as i32 - 60 && dy >= 0 && dy <= monitor_size.1 as i32 - 30
 }
 
 fn canonical_modifier(token: &str) -> Option<(usize, &'static str)> {
@@ -208,6 +248,30 @@ mod tests {
         assert_eq!(normalize_shortcut("option+shift+KeyL").unwrap(), "Alt+Shift+L");
         assert_eq!(normalize_shortcut("  F7  ").unwrap(), "F7");
         assert_eq!(normalize_shortcut("cmdorctrl+numpad1").unwrap(), "CommandOrControl+Numpad1");
+    }
+
+    #[test]
+    fn places_counter_window_in_the_free_band() {
+        assert_eq!(default_counter_position((0, 0), (1920, 1080)), (24, 497));
+        assert_eq!(default_counter_position((1920, 0), (2560, 1440)), (1952, 662));
+    }
+
+    #[test]
+    fn places_panel_beside_the_scoreboard() {
+        assert_eq!(default_panel_position((0, 0), (1920, 1080), 316), (1592, 130));
+        assert_eq!(default_panel_position((-1920, 0), (1920, 1080), 316), (-328, 130));
+        assert_eq!(default_panel_position((0, 0), (800, 600), 900), (0, 72));
+    }
+
+    #[test]
+    fn rejects_saved_spots_outside_the_monitor() {
+        let on = |x, y| is_reachable_on_monitor((x, y), (0, 0), (1920, 1080));
+        assert!(on(24, 497));
+        assert!(on(-40, 0));
+        assert!(!on(-200, 497));
+        assert!(!on(1900, 497));
+        assert!(!on(24, 1070));
+        assert!(!on(24, -10));
     }
 
     #[test]

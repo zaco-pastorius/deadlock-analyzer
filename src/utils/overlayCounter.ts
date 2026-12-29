@@ -56,6 +56,8 @@ export interface OverlayCounterItem {
   stage: OverlayItemStage;
   category: 'weapon' | 'vitality' | 'spirit';
   typeLabel: string;
+  /** What the item is for against this lineup, in a word or two (e.g. "Anti-heal"). */
+  purposeLabel: string;
   reason: string;
   score: number;
   matchedEnemyNames: string[];
@@ -95,6 +97,17 @@ interface OverlayCounterCatalogEntry {
   reasonEn: string;
   isFirstBuy?: boolean;
 }
+
+const THREAT_PURPOSE_LABELS: Record<HeroThreatTag, { ja: string; en: string }> = {
+  heal: { ja: '回復対策', en: 'Anti-heal' },
+  cc: { ja: 'CC対策', en: 'Anti-CC' },
+  spirit: { ja: 'スピリット対策', en: 'Anti-spirit' },
+  weapon: { ja: '銃対策', en: 'Anti-gun' },
+  melee: { ja: '近接対策', en: 'Anti-melee' },
+  tank: { ja: 'タンク対策', en: 'Anti-tank' },
+  air_channel: { ja: '空中・詠唱対策', en: 'Anti-air/channel' },
+  dive: { ja: '飛び込み対策', en: 'Anti-dive' },
+};
 
 const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
   gun_carry: 'M1 Carry',
@@ -1161,6 +1174,8 @@ export function computeOverlayCounterRecommendations(params: {
   itemMap?: Record<string, ItemDictionaryEntry> | null;
   heroItemStats?: HeroItemStatsSnapshot | null;
   heroMap?: Record<number, string> | null;
+  /** English names of items the player already bought; they are left out and the next ones move up. */
+  ownedItemNames?: readonly string[];
   lang: 'ja' | 'en';
   limit?: number;
 }): OverlayCounterResult {
@@ -1173,6 +1188,7 @@ export function computeOverlayCounterRecommendations(params: {
     itemMap,
     heroItemStats,
     heroMap,
+    ownedItemNames = [],
     lang,
     limit = 6,
   } = params;
@@ -1216,6 +1232,7 @@ export function computeOverlayCounterRecommendations(params: {
   const scored: OverlayCounterItem[] = [];
 
   for (const entry of OVERLAY_COUNTER_CATALOG) {
+    if (ownedItemNames.includes(entry.enName)) continue;
     const activeTags = allowedTags
       ? entry.tags.filter((tag) => allowedTags.includes(tag))
       : entry.tags;
@@ -1252,6 +1269,7 @@ export function computeOverlayCounterRecommendations(params: {
     let threat = 0;
     let boostedByTab = false;
     const matchedEnemyNames: string[] = [];
+    const threatByTag = new Map<HeroThreatTag, number>();
     for (const enemyId of uniqueEnemies) {
       const sig = enemyBuildSignals?.[enemyId];
       const mult = sig ? sig.threatMultiplier : 1.0;
@@ -1267,9 +1285,12 @@ export function computeOverlayCounterRecommendations(params: {
       threat += fromKit + fromBuild;
       if (fromBuild > 0 || mult > 1.0) boostedByTab = true;
       matchedEnemyNames.push(heroNameMap.get(enemyId) || `#${enemyId}`);
+      const answered = activeTags.find((tag) => enemyTags.includes(tag)) ?? activeTags[0];
+      threatByTag.set(answered, (threatByTag.get(answered) ?? 0) + fromKit + fromBuild);
     }
     if (threat <= 0) continue;
 
+    const purposeTag = [...threatByTag].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
     const score = Math.round(threat * 100 * selfFit * (entry.isFirstBuy ? 1.1 : 1));
 
     scored.push({
@@ -1281,6 +1302,7 @@ export function computeOverlayCounterRecommendations(params: {
       stage,
       category: entry.category,
       typeLabel: lang === 'en' ? entry.typeEn : entry.typeJa,
+      purposeLabel: THREAT_PURPOSE_LABELS[purposeTag][lang],
       reason: lang === 'en' ? entry.reasonEn : entry.reasonJa,
       score,
       matchedEnemyNames,
@@ -1354,4 +1376,58 @@ export function computeOverlayCounterRecommendations(params: {
     selfRoleLabel,
     dangerMeter,
   };
+}
+
+const STAGE_ORDER: OverlayItemStage[] = ['early', 'mid', 'late'];
+
+/**
+ * The few items to buy next, for the small counter window. Starts with the current stage, and once
+ * those run out continues with later stages, then earlier ones.
+ */
+export function pickNextCounterItems(
+  params: Omit<
+    Parameters<typeof computeOverlayCounterRecommendations>[0],
+    'gameStage' | 'threatFilter'
+  > & { stage: OverlayItemStage; limit: number }
+): OverlayCounterItem[] {
+  const { stage, limit, ...rest } = params;
+  const from = STAGE_ORDER.indexOf(stage);
+  const stages = [...STAGE_ORDER.slice(from), ...STAGE_ORDER.slice(0, from).reverse()];
+  const picked: OverlayCounterItem[] = [];
+  for (const gameStage of stages) {
+    if (picked.length >= limit) break;
+    picked.push(
+      ...computeOverlayCounterRecommendations({
+        ...rest,
+        gameStage,
+        limit: limit - picked.length,
+      }).recommendations
+    );
+  }
+  return picked;
+}
+
+export type CounterItemSummary = Pick<
+  OverlayCounterItem,
+  'enName' | 'name' | 'category' | 'imageUrl'
+>;
+
+/** Name and icon of catalog items, in the order given. Unknown names are dropped. */
+export function describeCounterItems(
+  enNames: readonly string[],
+  lang: 'ja' | 'en',
+  itemMap?: Record<string, ItemDictionaryEntry> | null
+): CounterItemSummary[] {
+  return enNames.flatMap((enName) => {
+    const entry = OVERLAY_COUNTER_CATALOG.find((e) => e.enName === enName);
+    if (!entry) return [];
+    return [
+      {
+        enName,
+        name: lang === 'en' ? entry.enName : entry.jaName,
+        category: entry.category,
+        imageUrl: resolveItemImageUrl(entry, itemMap),
+      },
+    ];
+  });
 }

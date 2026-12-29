@@ -399,7 +399,7 @@ test('matchHudPortraits detects open TAB scoreboard, build lean, and fed enemies
   assert.equal(isTabScoreboardOpen(closed, HUD_CANON_W, HUD_CANON_H, none), false);
 
   // Columns behind our own overlay are left out instead of being misread
-  const covered = matchHudPortraits({ stripRgba: strip, templates: [], coveredX: [540, 640] });
+  const covered = matchHudPortraits({ stripRgba: strip, templates: [], coveredX: [[0, 60], [540, 640]] });
   assert.deepEqual(covered.tabAnalysis?.enemySignals.map((e) => e.slotIndex), [0, 1, 2, 3]);
 });
 
