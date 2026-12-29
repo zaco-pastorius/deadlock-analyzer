@@ -72,10 +72,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="text-sm font-bold text-white">
-                {tx(
-                  'Deadlock 戦績・試合後振り返りアナライザー',
-                  'Deadlock Match Analyzer & Post-Game Review'
-                )}
+                DLAZ - Deadlock Analyzer
               </p>
               <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
                 {tx(
@@ -145,9 +142,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
               Data powered by community Deadlock API (api.deadlock-api.com). Not affiliated with or endorsed by Valve Corporation.
             </p>
             <p>
-              {lang === 'en'
-                ? '© 2026 Deadlock Match Analyzer'
-                : '© 2026 Deadlock 戦績・試合後振り返りアナライザー'}
+              © 2026 DLAZ - Deadlock Analyzer
             </p>
           </div>
         </div>
@@ -201,7 +196,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                 isEn ? (
                   <>
                     <p>
-                      Deadlock Match Analyzer (&ldquo;this site&rdquo;) respects your privacy and is committed to protecting personal information.
+                      DLAZ - Deadlock Analyzer (&ldquo;this site&rdquo;) respects your privacy and is committed to protecting personal information.
                     </p>
                     <section className="space-y-1.5">
                       <h3 className="text-sm font-bold text-white">1. Advertising (Google AdSense & Third-Party Vendors)</h3>
@@ -262,7 +257,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                 ) : (
                   <>
                     <p>
-                      「Deadlock 戦績・試合後振り返りアナライザー」（以下、「当サイト」）は、利用者のプライバシーを尊重し、個人情報の保護に努めます。
+                      「DLAZ - Deadlock Analyzer」（以下、「当サイト」）は、利用者のプライバシーを尊重し、個人情報の保護に努めます。
                     </p>
                     <section className="space-y-1.5">
                       <h3 className="text-sm font-bold text-white">1. 広告の配信について（Google AdSense 等）</h3>
@@ -330,7 +325,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                 isEn ? (
                   <>
                     <p>
-                      For bug reports, feature suggestions, copyright or trademark notices, or advertising inquiries regarding Deadlock Match Analyzer, please contact us via email below.
+                      For bug reports, feature suggestions, copyright or trademark notices, or advertising inquiries regarding DLAZ - Deadlock Analyzer, please contact us via email below.
                     </p>
                     <div className="rounded-xl bg-dl-card border border-dl-border p-4 space-y-2.5">
                       <h3 className="text-sm font-bold text-white">Contact via Email</h3>
@@ -339,7 +334,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                       </p>
                       <div className="pt-1 flex flex-wrap gap-2">
                         <a
-                          href="mailto:support@dlaz.win?subject=%5BDeadlock%20Match%20Analyzer%5D%20Inquiry"
+                          href="mailto:support@dlaz.win?subject=%5BDeadlock%20Analyzer%5D%20Inquiry"
                           className="px-3.5 py-2 rounded-lg bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition inline-flex items-center gap-1.5"
                         >
                           <Mail className="w-3.5 h-3.5" />
@@ -365,7 +360,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                 ) : (
                   <>
                     <p>
-                      当サイト「Deadlock 戦績・試合後振り返りアナライザー」に関する不具合報告、機能改善のご要望、著作権・権利表記に関するご連絡、広告掲載等のお問い合わせは、以下の窓口よりご連絡ください。
+                      当サイト「DLAZ - Deadlock Analyzer」に関する不具合報告、機能改善のご要望、著作権・権利表記に関するご連絡、広告掲載等のお問い合わせは、以下の窓口よりご連絡ください。
                     </p>
                     <div className="rounded-xl bg-dl-card border border-dl-border p-4 space-y-2.5">
                       <h3 className="text-sm font-bold text-white">メールでのお問い合わせ</h3>
@@ -374,7 +369,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                       </p>
                       <div className="pt-1 flex flex-wrap gap-2">
                         <a
-                          href="mailto:support@dlaz.win?subject=%5BDeadlock%E6%88%A6%E7%B8%BE%E3%82%A2%E3%83%8A%E3%83%A9%E3%82%A4%E3%82%B6%E3%83%BC%5D%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"
+                          href="mailto:support@dlaz.win?subject=%5BDeadlock%20Analyzer%5D%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"
                           className="px-3.5 py-2 rounded-lg bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition inline-flex items-center gap-1.5"
                         >
                           <Mail className="w-3.5 h-3.5" />
@@ -408,7 +403,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                         1. Unofficial Fan Tool (Not Affiliated with Valve Corporation)
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-200">
-                        Deadlock Match Analyzer is an <strong>unofficial, fan-made community tool</strong> and is not affiliated with, endorsed, sponsored, or approved by Valve Corporation or its affiliates.
+                        DLAZ - Deadlock Analyzer is an <strong>unofficial, fan-made community tool</strong> and is not affiliated with, endorsed, sponsored, or approved by Valve Corporation or its affiliates.
                       </p>
                       <p className="text-xs text-slate-300">
                         Deadlock, Steam, hero names, item names, icons, and all related game assets and trademarks are the property of Valve Corporation or their respective owners. Rights holders may contact us anytime for prompt removal or modification.
@@ -440,7 +435,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp }) => {
                         1. 非公式ファンツールであることの明示（Valve 社とは無関係）
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-200">
-                        当サイト「Deadlock 戦績・試合後振り返りアナライザー」は、<strong>Valve Corporation およびその関連会社とは一切関係のない、個人・有志による非公式のファン制作ツール</strong>です。
+                        当サイト「DLAZ - Deadlock Analyzer」は、<strong>Valve Corporation およびその関連会社とは一切関係のない、個人・有志による非公式のファン制作ツール</strong>です。
                       </p>
                       <p className="text-xs text-slate-300">
                         『Deadlock』、Steam、およびゲーム内に登場するヒーロー名・アイテム名・アイコン画像・その他一切の知的財産に関する著作権および商標権は、Valve Corporation または各権利所有者に帰属します。権利所有者様からの削除・修正等のご要請があった場合は、お問い合わせ窓口よりご連絡いただければ速やかに対応いたします。

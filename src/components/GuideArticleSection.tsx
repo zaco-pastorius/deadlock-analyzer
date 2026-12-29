@@ -79,14 +79,14 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
             className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-snug"
           >
             {tx(
-              'Deadlock 戦績アナライザーの使い方と試合振り返りの完全ガイド',
-              'Complete Guide to Deadlock Match Analyzer & Post-Game Review'
+              'Deadlock Analyzer の使い方と試合振り返りの完全ガイド',
+              'Complete Guide to Deadlock Analyzer & Post-Game Review'
             )}
           </h2>
           <p className="mt-3 text-sm text-slate-300 leading-relaxed max-w-4xl">
             {tx(
-              '「Deadlock 戦績・試合後振り返りアナライザー」は、Valve の 6vs6 ヒーローシューター × MOBA タイトル『Deadlock』の試合データを直感的に可視化し、次の試合で勝率を上げるための改善ポイントを整理する無料分析ツールです。アカウント登録やログインは不要で、プレイヤー名・Steam ID・Match ID を入力するだけで最新順の戦績集計、全12人スコアボード、日英対応のビルド購入順タイムライン、敵構成へのカウンター診断、さらに AI コーチング用プロンプトの自動生成まで一気に行えます。',
-              'Deadlock Match Analyzer is a free post-game analytics tool built for Valve’s 6v6 hero shooter MOBA, Deadlock. No account registration or Steam login is required: simply enter a player name, Steam ID, or Match ID to view recent match trends, full 12-player scoreboards, purchase-order build timelines, enemy composition counter diagnostics, and one-click AI coaching prompts.'
+              '「DLAZ - Deadlock Analyzer」は、Valve の 6vs6 ヒーローシューター × MOBA タイトル『Deadlock』の試合データを直感的に可視化し、次の試合で勝率を上げるための改善ポイントを整理する無料分析ツールです。アカウント登録やログインは不要で、プレイヤー名・Steam ID・Match ID を入力するだけで最新順の戦績集計、全12人スコアボード、日英対応のビルド購入順タイムライン、敵構成へのカウンター診断、さらに AI コーチング用プロンプトの自動生成まで一気に行えます。',
+              'DLAZ - Deadlock Analyzer is a free post-game analytics tool built for Valve’s 6v6 hero shooter MOBA, Deadlock. No account registration or Steam login is required: simply enter a player name, Steam ID, or Match ID to view recent match trends, full 12-player scoreboards, purchase-order build timelines, enemy composition counter diagnostics, and one-click AI coaching prompts.'
             )}
           </p>
 

@@ -39,9 +39,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Deadlock Analyzer Desktop v__VERSION__'
+          releaseName: 'DLAZ - Deadlock Analyzer Desktop v__VERSION__'
           releaseBody: |
-            ## Deadlock Analyzer Windows Desktop App (v__VERSION__)
+            ## DLAZ - Deadlock Analyzer Windows Desktop App (v__VERSION__)
 
             ### 主な機能 / Key Features
             - **Steam ID 自動検出（コピペ不要） / Zero-Copy Steam ID Auto-Detection**

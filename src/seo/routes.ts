@@ -32,24 +32,24 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     page: 'analyzer',
     path: '/',
     ja: {
-      title: 'Deadlock 戦績・試合後振り返りアナライザー | 無料診断ツール',
+      title: 'DLAZ - Deadlock Analyzer | Deadlockの戦績・試合振り返り 無料診断ツール',
       description:
         'Deadlockの戦績を自動集計し、6指標診断・5軸レーダー・基本9枠+Flex3枠・全12人スコアボード・ヒーロー別通算傾向・AIコーチングプロンプトを生成する無料分析ツール。',
-      ogTitle: 'Deadlock 戦績・試合後振り返りアナライザー | Deadlock Match Analyzer',
+      ogTitle: 'DLAZ - Deadlock Analyzer | Deadlockの戦績・試合振り返り 無料診断ツール',
       ogDescription:
         'Deadlockの試合戦績を自動集計。6指標診断・基本9枠+Flex3枠・全12人スコアボード・共有カード画像・AIコーチング対応の無料ツール。',
-      noscriptHeading: 'Deadlock 戦績・試合後振り返りアナライザー',
+      noscriptHeading: 'DLAZ - Deadlock Analyzer',
       noscriptSummary:
         'Deadlockの試合戦績を最新順で自動集計し、勝率・KDA・ソウル効率・オブジェクト関与・全12人スコアボード・ビルド購入順タイムライン・AIコーチング用プロンプト生成を行う無料ファンツールです。',
     },
     en: {
-      title: 'Deadlock Match Analyzer & Post-Game Review | Free Stats Tool',
+      title: 'DLAZ - Deadlock Analyzer | Free Deadlock Match Stats & Post-Game Review',
       description:
         'Free Deadlock match tracker and post-game analyzer with 5-axis radar, 9+3 Flex slot build timeline, 12-player scoreboard, career hero insights, and AI coaching prompts.',
-      ogTitle: 'Deadlock Match Analyzer & Post-Game Review',
+      ogTitle: 'DLAZ - Deadlock Analyzer | Free Deadlock Match Stats & Post-Game Review',
       ogDescription:
         '5-Axis Match Radar, 9+3 Flex Slot Build Tracker, 12-Player Scoreboard, Shareable Diagnosis Cards, and AI Coaching Prompts for Deadlock.',
-      noscriptHeading: 'Deadlock Match Analyzer & Post-Game Review',
+      noscriptHeading: 'DLAZ - Deadlock Analyzer',
       noscriptSummary:
         'Analyze your Deadlock matches with automated KPI tracking, 12-player scoreboards, build timelines, career hero insights, and AI coaching prompts.',
     },
@@ -58,7 +58,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     page: 'meta',
     path: '/meta',
     ja: {
-      title: 'Deadlock ヒーローTier表・勝率＆統計メタ一覧 | Deadlock Match Analyzer',
+      title: 'Deadlock ヒーローTier表・勝率＆統計メタ一覧 | DLAZ - Deadlock Analyzer',
       description:
         'Deadlockの全ヒーロー勝率・ピック率・ランク帯別Tier表（S〜D）とロール別統計メタを最新APIデータで一覧比較。現環境で強いキャラ・カウンター傾向が一目で分かります。',
       ogTitle: 'Deadlock ヒーローTier表・勝率＆統計メタ一覧',
@@ -69,7 +69,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
         'Deadlockの最新API統計データをもとに、全ヒーローの勝率・ピック率・ランク帯別Tier評価（S〜D）とロール別の強みを比較できるメタ分析ページです。',
     },
     en: {
-      title: 'Deadlock Hero Tier List & Win Rate Meta Stats | Deadlock Match Analyzer',
+      title: 'Deadlock Hero Tier List & Win Rate Meta Stats | DLAZ - Deadlock Analyzer',
       description:
         'Up-to-date Deadlock hero tier list (S to D), win rates, pick rates, and role benchmarks filtered by rank bracket using live community API statistics.',
       ogTitle: 'Deadlock Hero Tier List & Win Rate Meta Stats',
@@ -84,7 +84,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     page: 'heroes',
     path: '/heroes',
     ja: {
-      title: 'Deadlock 全ヒーロー解説・強みと立ち回り・ビルド別勝率 | Deadlock Match Analyzer',
+      title: 'Deadlock 全ヒーロー解説・強みと立ち回り・ビルド別勝率 | DLAZ - Deadlock Analyzer',
       description:
         'Deadlock全44ヒーローの強み・弱み・立ち回りを初心者向けに解説。強い時間帯、4,800ソウルで強くなるタイミング、ビルド別の勝率、スキル順、相性を実戦データで確認できます。',
       ogTitle: 'Deadlock 全ヒーロー解説・強みと立ち回り・ビルド別勝率',
@@ -95,7 +95,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
         'Deadlock全44ヒーローの強み・弱み・立ち回り・強い時間帯・ビルド別勝率・スキル順・相性をまとめた解説ページです。',
     },
     en: {
-      title: 'Deadlock Hero Guides: Strengths, Power Spikes & Build Win Rates | Deadlock Match Analyzer',
+      title: 'Deadlock Hero Guides: Strengths, Power Spikes & Build Win Rates | DLAZ - Deadlock Analyzer',
       description:
         'Beginner-friendly guides to all 44 Deadlock heroes: strengths, weaknesses, how to play, strongest phase, 4,800-soul spikes, win rate by build, skill order, and matchups from real matches.',
       ogTitle: 'Deadlock Hero Guides: Strengths, Power Spikes & Build Win Rates',
@@ -110,7 +110,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     page: 'items',
     path: '/items',
     ja: {
-      title: 'Deadlock 全アイテム解説・効果＆ビルド図鑑 | Deadlock Match Analyzer',
+      title: 'Deadlock 全アイテム解説・効果＆ビルド図鑑 | DLAZ - Deadlock Analyzer',
       description:
         'Deadlockの全アイテム（武器・バイタリティ・スピリット）を価格帯・用途タグ（回復阻害・CC・防御・アクティブ等）で検索できる日英対応アイテム解説＆ビルド図鑑。',
       ogTitle: 'Deadlock 全アイテム解説・効果＆ビルド図鑑',
@@ -121,7 +121,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
         'Deadlockの武器・バイタリティ・スピリット全アイテムの効果、価格帯、用途タグ、買い時・カウンター解説を一覧検索できる日英対応データベースです。',
     },
     en: {
-      title: 'Deadlock Item Encyclopedia & Build Guide | Deadlock Match Analyzer',
+      title: 'Deadlock Item Encyclopedia & Build Guide | DLAZ - Deadlock Analyzer',
       description:
         'Searchable Deadlock item encyclopedia covering Weapon, Vitality, and Spirit items by cost tier, purpose tags (anti-heal, CC, resist, active), and buy timing tips.',
       ogTitle: 'Deadlock Item Encyclopedia & Build Guide',
@@ -136,7 +136,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     page: 'macro',
     path: '/macro',
     ja: {
-      title: 'Deadlock マクロ・4800スパイク＆時間軸ガイド | Deadlock Match Analyzer',
+      title: 'Deadlock マクロ・4800スパイク＆時間軸ガイド | DLAZ - Deadlock Analyzer',
       description:
         'Deadlockの4800ソウル投資スパイク、Walker破壊とFlexスロット解放、橋バフ4種の効果、Midボス・裂け目・ソウル壺の攻略に加え、ラストヒットやパリィなどのミクロも解説する実践ガイド。',
       ogTitle: 'Deadlock マクロ・4800スパイク＆時間軸ガイド',
@@ -147,7 +147,7 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
         'Deadlockのレーン戦から4800ソウル投資スパイク、Walker破壊によるFlexスロット解放、ソウル壺（Soul Urn）、Midボス（Rejuvenator）までを時間軸で整理した実践マクロガイドです。',
     },
     en: {
-      title: 'Deadlock Macro, 4.8k Spike & Objective Timeline Guide | Deadlock Match Analyzer',
+      title: 'Deadlock Macro, 4.8k Spike & Objective Timeline Guide | DLAZ - Deadlock Analyzer',
       description:
         'Practical Deadlock guide covering the 4,800 soul spike, Walker & Flex slots, all four bridge buffs, Mid Boss, Unstable Rift and Soul Urn, plus micro basics like last hits and parries.',
       ogTitle: 'Deadlock Macro, 4.8k Spike & Objective Timeline Guide',
@@ -162,26 +162,26 @@ export const ROUTE_SEO_MAP: Record<AppPage, RouteSeoMeta> = {
     page: 'guide',
     path: '/guide',
     ja: {
-      title: 'Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ | Deadlock Match Analyzer',
+      title: 'Deadlock Analyzer の使い方・分析指標ガイド＆FAQ | DLAZ',
       description:
-        'Deadlock戦績アナライザーの基本的な使い方、4大KPI・6指標診断・称号＆勲章の見方、試合振り返りのコツとよくある質問（FAQ）をまとめた完全ガイド。',
-      ogTitle: 'Deadlock 戦績アナライザーの使い方・分析指標ガイド＆FAQ',
+        'Deadlock Analyzer の基本的な使い方、4大KPI・6指標診断・称号＆勲章の見方、試合振り返りのコツとよくある質問（FAQ）をまとめた完全ガイド。',
+      ogTitle: 'Deadlock Analyzer の使い方・分析指標ガイド＆FAQ',
       ogDescription:
         'プレイヤー名・Steam ID・Match IDからの戦績取得手順、診断項目の見方、振り返りのコツとFAQを分かりやすく解説。',
-      noscriptHeading: 'Deadlock 戦績アナライザーの使い方＆FAQ',
+      noscriptHeading: 'Deadlock Analyzer の使い方＆FAQ',
       noscriptSummary:
-        'Deadlock戦績アナライザーの基本操作、4大KPI・6指標の見方、試合振り返りのコツとFAQガイドです。',
+        'Deadlock Analyzer の基本操作、4大KPI・6指標の見方、試合振り返りのコツとFAQガイドです。',
     },
     en: {
-      title: 'Deadlock Match Analyzer User Guide, Metrics & FAQ | Deadlock Match Analyzer',
+      title: 'Deadlock Analyzer User Guide, Metrics & FAQ | DLAZ',
       description:
-        'Complete guide to Deadlock Match Analyzer: how to fetch matches by Steam name/ID or Match ID, understand KPIs & medals, review matches effectively, and FAQ.',
-      ogTitle: 'Deadlock Match Analyzer User Guide, Metrics & FAQ',
+        'Complete guide to Deadlock Analyzer: how to fetch matches by Steam name/ID or Match ID, understand KPIs & medals, review matches effectively, and FAQ.',
+      ogTitle: 'Deadlock Analyzer User Guide, Metrics & FAQ',
       ogDescription:
         'Step-by-step guide to fetching matches, reading 6-metric diagnostics, reviewing games, and common FAQs.',
-      noscriptHeading: 'Deadlock Match Analyzer User Guide & FAQ',
+      noscriptHeading: 'Deadlock Analyzer User Guide & FAQ',
       noscriptSummary:
-        'How to use Deadlock Match Analyzer, interpret KPIs and match diagnostics, and frequently asked questions.',
+        'How to use Deadlock Analyzer, interpret KPIs and match diagnostics, and frequently asked questions.',
     },
   },
 };
@@ -220,7 +220,7 @@ export function getRouteSeo(page: AppPage, lang: SeoLang, hero?: HeroDefinition 
     const ogTitle = `${hero.en} Guide: How to Play, Power Spikes & Builds (Deadlock)`;
     const summary = `How to play ${hero.en} in Deadlock: strengths, weaknesses, strongest phase, 4,800-soul spike, win rate by build, skill order, and matchups from real matches.`;
     return {
-      title: `${ogTitle} | Deadlock Match Analyzer`,
+      title: `${ogTitle} | DLAZ - Deadlock Analyzer`,
       description: summary,
       ogTitle,
       ogDescription: summary,
@@ -231,7 +231,7 @@ export function getRouteSeo(page: AppPage, lang: SeoLang, hero?: HeroDefinition 
   const ogTitle = `${hero.ja}（${hero.en}）の使い方・強い時間帯・ビルド別勝率【Deadlock】`;
   const summary = `Deadlockのヒーロー「${hero.ja}（${hero.en}）」の強み・弱み・立ち回り、強い時間帯、4,800ソウルのタイミング、ビルド別の勝率、スキル順、相性を実戦データで解説。`;
   return {
-    title: `${ogTitle} | Deadlock Match Analyzer`,
+    title: `${ogTitle} | DLAZ - Deadlock Analyzer`,
     description: summary,
     ogTitle,
     ogDescription: summary,
