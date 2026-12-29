@@ -152,6 +152,7 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
     ).sort((a, b) => (isEn ? a.en.localeCompare(b.en, 'en') : a.ja.localeCompare(b.ja, 'ja')));
   }, [query, role, easyOnly, isEn]);
 
+  const roleInfo = HERO_ROLE_TAGS.find((r) => r.key === role);
   const chip = (active: boolean) =>
     `px-2.5 py-1.5 rounded-lg border text-xs transition cursor-pointer ${
       active
@@ -194,6 +195,12 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
             {tx('やさしいヒーローだけ', 'Easy heroes only')}
           </button>
         </div>
+        {roleInfo && (
+          <p className="text-xs text-slate-300 leading-relaxed">
+            <span className="font-bold text-dl-amberLight">{tx(roleInfo.ja, roleInfo.en)}</span>
+            {tx(`: ${roleInfo.descJa}`, `: ${roleInfo.descEn}`)}
+          </p>
+        )}
       </div>
 
       {heroes.length === 0 && (
