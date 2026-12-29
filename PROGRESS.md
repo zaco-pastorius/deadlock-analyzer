@@ -16,11 +16,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 買ったアイテムを画面から自動で読む（オーバーレイ第2段階）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
-- 状態: 調査中（左下の自分のアイテム枠と TAB の自分の列のどちらが正確に読めるかを、実画面で測る。自信がない時は消さない。第3段階の入れ替え候補はその後）
-- 触るファイル: `src/utils/{itemScanner,hudScanner,overlayMini,overlayCounter,desktopBridge}.ts`、`src/components/OverlayApp.tsx`、`src-tauri/src/{lib,capture}.rs`（バージョンは触らない）
+- 状態: 確認待ち（PR #16。左下の自分のアイテム枠を読む方式。ZACO さんがテスト版で確認後に取り込む）
+- 触るファイル: `src/utils/{itemScanner,overlayMini,desktopBridge}.ts`、`src/data/itemIconSignatures.ts`、`scripts/generate-item-icon-signatures.ts`、`src/components/OverlayApp.tsx`、`src-tauri/src/{lib,capture}.rs`、`vite.config.ts`、`CLAUDE.md`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: 実画面での精度を出し、PR とテスト版を作る
-- 更新: 2026-12-30 01:08 JST
+- 次の一手: テスト版の結果を受けて取り込み、第3段階（入れ替え候補）へ
+- 更新: 2026-12-30 01:20 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
