@@ -1,4 +1,11 @@
-import type { BuildItem, MatchEvaluation, MatchItemEntry, MatchRecord } from '../types/deadlock';
+import type {
+  BuildItem,
+  MatchDeathEvent,
+  MatchEvaluation,
+  MatchItemEntry,
+  MatchObjectiveEvent,
+  MatchRecord,
+} from '../types/deadlock';
 import { isBrokerHolidayItem } from '../data/brokerHolidayItems';
 
 /** Number of always-available item slots. */
@@ -77,6 +84,57 @@ export function extractObjectiveFieldsFromMetadata(
     ownGuardiansLost: own.filter((o) => GUARDIAN_IDS.has(o.id)).length,
     objectiveSource: 'api',
   };
+}
+
+const OBJECTIVE_ID_TO_LANE: Record<number, number> = { 1: 1, 3: 4, 4: 6, 5: 1, 7: 4, 8: 6 };
+
+/** Guardians, Walkers and Mid Bosses in the order they fell, for both teams. */
+export function extractObjectiveEvents(
+  objectives: Record<string, unknown>[] | undefined | null,
+  midBoss: Record<string, unknown>[] | undefined | null
+): MatchObjectiveEvent[] {
+  const events: MatchObjectiveEvent[] = [];
+  for (const o of Array.isArray(objectives) ? objectives : []) {
+    const id = Number(o?.team_objective_id);
+    const team = normTeam(o?.team);
+    const timeS = Number(o?.destroyed_time_s);
+    const kind = GUARDIAN_IDS.has(id) ? 'guardian' : WALKER_IDS.has(id) ? 'walker' : null;
+    if (kind && team !== null && timeS > 0) {
+      events.push({ timeS, kind, team, lane: OBJECTIVE_ID_TO_LANE[id] ?? null });
+    }
+  }
+  for (const b of Array.isArray(midBoss) ? midBoss : []) {
+    const team = normTeam(b?.team_claimed);
+    const timeS = Number(b?.destroyed_time_s);
+    if (team !== null && timeS > 0) events.push({ timeS, kind: 'midboss', team, lane: null });
+  }
+  return events.sort((a, b) => a.timeS - b.timeS);
+}
+
+/** Team 0's base lies toward negative y, team 1's toward positive y. */
+export function extractDeathEvents(
+  player: Record<string, unknown> | undefined | null,
+  players: Record<string, unknown>[] | undefined | null
+): MatchDeathEvent[] | undefined {
+  if (!Array.isArray(player?.death_details)) return undefined;
+  const team = normTeam(player.team ?? player.player_team);
+  return (player.death_details as Record<string, unknown>[])
+    .map((d) => {
+      const killer = (players ?? []).find(
+        (p) => p?.player_slot != null && Number(p.player_slot) === Number(d?.killer_player_slot)
+      );
+      const isEnemy = killer && normTeam(killer.team ?? killer.player_team) !== team;
+      const pos = d?.death_pos as { y?: unknown } | null | undefined;
+      const y = typeof pos?.y === 'number' ? pos.y : null;
+      return {
+        timeS: Number(d?.game_time_s) || 0,
+        respawnS: Number(d?.death_duration_s) || 0,
+        killerHeroId: isEnemy ? Number(killer.hero_id) || null : null,
+        enemySideDepth: y === null || team === null ? null : Math.round(team === 0 ? y : -y),
+      };
+    })
+    .filter((d) => d.timeS > 0)
+    .sort((a, b) => a.timeS - b.timeS);
 }
 
 // ---------------------------------------------------------------------------

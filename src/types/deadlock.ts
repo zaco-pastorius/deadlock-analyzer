@@ -67,6 +67,30 @@ export interface MatchTimeSnapshot {
   goldNeutralCreepOrbs?: number;
   goldPlayer?: number;
   goldDenied?: number;
+  /** Souls from the Urn and Rifts */
+  goldTreasure?: number;
+  /** Souls dropped by dying */
+  goldDeathLoss?: number;
+  /** Souls from crates and statues */
+  goldBreakable?: number;
+}
+
+export interface MatchDeathEvent {
+  timeS: number;
+  respawnS: number;
+  /** null when a tower, troopers or the map got the kill */
+  killerHeroId: number | null;
+  /** Distance past the middle of the map toward the enemy base (negative = own side) */
+  enemySideDepth: number | null;
+}
+
+/** A structure or Mid Boss that fell. `team` owned the structure, or claimed the Mid Boss. */
+export interface MatchObjectiveEvent {
+  timeS: number;
+  kind: 'guardian' | 'walker' | 'midboss';
+  team: 0 | 1;
+  /** Same numbering as `assignedLane` */
+  lane: number | null;
 }
 
 export interface MatchRecord {
@@ -78,6 +102,9 @@ export interface MatchRecord {
   assignedLane?: number | null;
   firstGuardianFallSec?: number | null;
   timelineSnapshots?: MatchTimeSnapshot[];
+  /** Oldest first. Missing on records saved before this was collected. */
+  deathEvents?: MatchDeathEvent[];
+  objectiveEvents?: MatchObjectiveEvent[];
   /** Where this record came from (used for slot-layout defaults / badges). */
   source?: 'api' | 'manual' | 'sample';
   /** Enemy Walkers (Tier-2 structures) destroyed by the player's team (0-3). Each unlocks one Flex slot. */
