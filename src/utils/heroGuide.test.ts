@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { HERO_ABILITY_PROFILES } from '../data/heroAbilityProfiles';
 import { HERO_GUIDE_ITEMS, HERO_GUIDE_STATS } from '../data/heroGuideStats';
 import { HERO_GUIDE_TEXT } from '../data/heroGuideText';
+import { getHeroRoleTags } from '../data/heroRoleTags';
 import { BUILTIN_HEROES } from '../data/heroes';
 import { buildPageUrl, getRouteSeo, heroSlug, resolveHeroFromPath, resolvePageFromPath } from '../seo/routes';
 import {
@@ -100,4 +101,18 @@ test('each hero has its own address and page metadata', () => {
   assert.equal(buildPageUrl('heroes', 'en', BUILTIN_HEROES.find((h) => h.id === 18)), 'https://dlaz.win/heroes/mo-krill?lang=en');
   assert.equal(resolvePageFromPath('/heroes/nobody'), null);
   assert.equal(resolvePageFromPath('/heroes'), 'heroes');
+});
+
+test('every hero has role tags, and the carry tags match what players buy', () => {
+  for (const h of BUILTIN_HEROES) {
+    const tags = getHeroRoleTags(h.id);
+    assert.ok(tags.length >= 1 && tags.length <= 3 && new Set(tags).size === tags.length, h.en);
+    const share = (styles: string[]) =>
+      HERO_GUIDE_STATS[h.id].builds.filter((b) => styles.includes(b.style)).reduce((sum, b) => sum + b.sharePct, 0);
+    const weapon = share(['weapon', 'weapon_vitality']);
+    const spirit = share(['spirit', 'vitality_spirit']);
+    const both = share(['weapon_spirit']);
+    if (tags.includes('m1_carry')) assert.ok(weapon + both >= spirit, `${h.en}: buys spirit, tagged M1 carry`);
+    if (tags.includes('spirit_carry')) assert.ok(spirit + both >= weapon, `${h.en}: buys weapon, tagged spirit carry`);
+  }
 });

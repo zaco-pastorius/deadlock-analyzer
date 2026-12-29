@@ -142,7 +142,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'weakening headshot': {
     tags: ['回復阻害', 'バースト火力'],
     buyTiming: '序盤〜中盤 (6〜15分)',
-    targetRoles: 'HS精度の高い銃キャリー / Crippling Headshot予定枠',
+    targetRoles: 'HS精度の高いM1キャリー / Crippling Headshot予定枠',
     commentary: 'ヘッドショットでスピリット耐性を下げられる武器T2。終盤はCrippling Headshotへ進化する。',
     adoptionReason: '【低採用】HS前提の条件が厳しく、1,600帯では即効性の高いOpening RoundsやSwift Striker、Titanic Magazineが優先されやすいため。',
   },
@@ -156,7 +156,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'intensifying magazine': {
     tags: ['持続DPS'],
     buyTiming: '中盤 (7〜16分)',
-    targetRoles: '連続射撃できる持続銃キャリー (McGinnis / Vyper / Haze)',
+    targetRoles: '連続射撃できる持続M1キャリー (McGinnis / Vyper / Haze)',
     commentary: '撃ち続けるほど武器ダメージが段階的に伸びるマガジン枠。',
     adoptionReason: '【低採用】最大火力まで撃ち続ける時間が必要で、同じ1,600のTitanic MagazineやSwift Strikerのように即座にDPS・弾持ちを底上げできる枠に押され気味。',
   },
@@ -242,7 +242,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'toxic bullets': {
     tags: ['回復阻害', '持続DPS'],
     buyTiming: '中盤〜終盤の対回復メタ (12〜24分)',
-    targetRoles: '銃キャリー / 対物プッシャー',
+    targetRoles: 'M1キャリー / スプリットプッシャー',
     commentary: '武器枠から射撃で出血(最大HP割合ダメ)と回復阻害-55%を継続付与でき、自分のDPSを落とさず敵の吸血ファイターやヒーラーを止められる。',
     adoptionReason: '【標準〜高採用】現パッチはHealbane・Leech・Spirit Lifesteal等の回復ビルドが多いため、銃職から手軽に回復阻害-55%を撒ける本枠の価値が高い。',
   },
@@ -251,7 +251,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
     buyTiming: '中盤コア (10〜20分)',
     targetRoles: '連射キャリー (Haze / Vyper / Wraith / Warden)',
     commentary: '弾命中で発射速度と移動速度が跳ね上がり、中盤以降の継続DPS・追い性能・カイト性能を一気に引き上げる主力コア。',
-    adoptionReason: '【標準〜高採用】発動条件が弾を当てるだけと緩く、Swift Strikerとの2枠でWeapon 4.8kを最速完成できるため銃キャリーの主力コアになっている。',
+    adoptionReason: '【標準〜高採用】発動条件が弾を当てるだけと緩く、Swift Strikerとの2枠でWeapon 4.8kを最速完成できるためM1キャリーの主力コアになっている。',
   },
   sharpshooter: {
     tags: ['持続DPS', 'バースト火力'],
@@ -356,7 +356,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'glass cannon': {
     tags: ['持続DPS', 'バースト火力'],
     buyTiming: '終盤フィニッシュ (20分〜)',
-    targetRoles: '純武器キャリー全般',
+    targetRoles: '純M1キャリー全般',
     commentary: '最大HPは少し下がるが、破格の基礎武器ダメ倍率＋キル毎スタックにより終盤の単体・集団戦DPSを極限まで引き上げる最終火力枠。',
     adoptionReason: '【低採用】「最大HP低下＋デスでスタック減少」のリスクがスピリットバースト環境で重く、生存力の高いRicochet・Spiritual Overflow・Frenzyへ分散しているため（勝率は56%超）。',
   },
@@ -371,7 +371,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
     tags: ['持続DPS', 'バースト火力'],
     buyTiming: '終盤コア (20分〜)',
     targetRoles: '高連射ガンキャリー',
-    commentary: '確率で追加大ダメージ＆移動スロウが発生し、乗算スケーリングで終盤タンクすら削り切る武器キャリーの定番最終装備。',
+    commentary: '確率で追加大ダメージ＆移動スロウが発生し、乗算スケーリングで終盤タンクすら削り切るM1キャリーの定番最終装備。',
     adoptionReason: '【低採用】性能自体は勝率58%と最強格だが、6,400ソウルかつ中盤のRicochetや防御T4を優先するうちに試合が終わるケースが多いため採用率は約4.5%。',
   },
   'crippling headshot': {
@@ -384,14 +384,14 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   silencer: {
     tags: ['CC・妨害', '対スキル・状態異常', '持続DPS'],
     buyTiming: '終盤の対スキル構成メタ (20分〜)',
-    targetRoles: '銃キャリー / 対物プッシャー',
+    targetRoles: 'M1キャリー / スプリットプッシャー',
     commentary: '武器攻撃の蓄積で対象をサイレンス状態にし、スキルで逃げる・バーストを撃つ敵エースを銃撃だけで封殺できる。',
     adoptionReason: '【標準採用】現パッチのスピリット環境に対して「銃を撃つだけで敵を沈黙させる」価値が極めて高く、勝率58%超で武器T4の主力対策枠になっている。',
   },
   capacitor: {
     tags: ['アクティブ', 'CC・妨害', '対銃・物理防御'],
     buyTiming: '終盤メタ (20分〜)',
-    targetRoles: '銃キャリー / 対バフ枠',
+    targetRoles: 'M1キャリー / 対バフ枠',
     commentary: '敵の強化バフやシールドを剥がして高スロウを叩き込めるため、相手キャリーや高機動ダイバーとの1v1・キャッチで圧倒的に強い。',
     adoptionReason: '【標準採用】Tesla Bulletsからの直接進化ルートがあるため購入しやすく、バリアやバフを剥がす終盤の決戦兵器として安定して採用されている。',
   },
@@ -405,7 +405,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'armor piercer': {
     tags: ['持続DPS', 'バースト火力'],
     buyTiming: '終盤の対タンク・防具メタ (22分〜)',
-    targetRoles: '純銃キャリー',
+    targetRoles: '純M1キャリー',
     commentary: '強化弾が敵を貫通し弾耐性と回避を無視するため、Plated Armorや高弾耐性タンクを正面から撃ち抜ける。',
     adoptionReason: '【低採用（高勝率穴場）】敵が弾耐性やMetal Skinを固めて初めて刺さるメタ枠かつ6,400ソウルと高額なため採用率は1.8%と低いが、刺さった試合の勝率は56%超。',
   },
@@ -527,17 +527,17 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   },
   'return fire': {
     tags: ['アクティブ', '対銃・物理防御'],
-    buyTiming: '中盤の対銃キャリーメタ (10〜18分)',
-    targetRoles: '前衛ファイター / タンク',
+    buyTiming: '中盤の対M1キャリーメタ (10〜18分)',
+    targetRoles: 'フロントライナー / タンク',
     commentary: '1,600枠ながら発動中は受けた弾ダメージを反射するため、敵ガンキャリーのフォーカスを止められる。',
     adoptionReason: '【低採用】現パッチがスピリット火力寄りなうえ、貴重なアクティブ枠を使うわりに反射だけで耐久ステータスが薄いため採用率0.8%と低迷。',
   },
   'bullet lifesteal': {
     tags: ['回復・吸血'],
     buyTiming: '中盤 (8〜18分)',
-    targetRoles: '銃キャリー / 武器ファイター',
+    targetRoles: 'M1キャリー / 武器ファイター',
     commentary: '射撃のたびにHPを回復でき、中立ジャングル狩りや長引く撃ち合いでの継戦能力を安定させる。',
-    adoptionReason: '【標準採用】銃キャリーのジャングル維持には定番だが、スピリット主体のヒーローはSpirit Lifestealを選ぶため約12%に収まる。',
+    adoptionReason: '【標準採用】M1キャリーのジャングル維持には定番だが、スピリット主体のヒーローはSpirit Lifestealを選ぶため約12%に収まる。',
   },
   'restorative locket': {
     tags: ['アクティブ', '回復・吸血'],
@@ -556,7 +556,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'weapon shielding': {
     tags: ['対銃・物理防御'],
     buyTiming: '序盤〜中盤 (6〜16分)',
-    targetRoles: '対銃キャリーの後衛・中距離枠',
+    targetRoles: '対M1キャリーの後衛・中距離枠',
     commentary: '短時間に一定以上の武器ダメージを受けると自動バリアが発動する対銃T2パッシブ。',
     adoptionReason: '【低〜標準採用】同価格帯のBattle Vestが弾耐性＋発射速度＋HPで汎用的に強すぎるため、物理バリア限定のこちらは影に隠れがち。',
   },
@@ -602,14 +602,14 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
     buyTiming: '中盤コア (10〜20分)',
     targetRoles: '近接ファイター (Abrams / Billy / Calico / Yamato)',
     commentary: 'ヘビーメレー命中時に大回復＋スロウを発生させ、近接戦の主導権を握るT3防具。',
-    adoptionReason: '【標準採用】Melee Lifestealからの直接強化で前衛ファイターには鉄板だが、遠距離ヒーローは積まないため全体では約11%。',
+    adoptionReason: '【標準採用】Melee Lifestealからの直接強化でフロントライナーには鉄板だが、遠距離ヒーローは積まないため全体では約11%。',
   },
   'metal skin': {
     tags: ['アクティブ', '対銃・物理防御'],
     buyTiming: '中盤〜終盤の対銃メタ (14〜25分)',
     targetRoles: '前衛 / スピリット職 / 狙われやすい後衛',
     commentary: '発動中の弾丸ダメージを完全無効化する対ガンキャリー特化アクティブ。Hazeウルトや敵の集中砲火をやり過ごせる。',
-    adoptionReason: '【低採用】使用率2.7%・勝率40%前後と極端に低いのは、「敵の銃キャリーが既に大暴れして負けている劣勢試合」で緊急購入される比率が高いため＋アクティブ枠競合。',
+    adoptionReason: '【低採用】使用率2.7%・勝率40%前後と極端に低いのは、「敵のM1キャリーが既に大暴れして負けている劣勢試合」で緊急購入される比率が高いため＋アクティブ枠競合。',
   },
   'dispel magic': {
     tags: ['アクティブ', '対スキル・状態異常', '機動力・離脱'],
@@ -699,15 +699,15 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   },
   'plated armor': {
     tags: ['対銃・物理防御'],
-    buyTiming: '終盤の対銃キャリーメタ (20分〜)',
-    targetRoles: '前衛タンク / 対銃耐久が欲しいキャリー',
+    buyTiming: '終盤の対M1キャリーメタ (20分〜)',
+    targetRoles: 'フロントライナー / 対銃耐久が欲しいキャリー',
     commentary: '通常射撃ダメージと弾の追加効果(Proc)を確率で無効化・大幅軽減する対武器ビルド最終防具。',
-    adoptionReason: '【標準採用】対Haze・Infernus等のオンヒット銃キャリー対策として唯一無二だが、敵に純銃エースが育った試合向けのメタ防具（約5%）。',
+    adoptionReason: '【標準採用】対Haze・Infernus等のオンヒットM1キャリー対策として唯一無二だが、敵に純銃エースが育った試合向けのメタ防具（約5%）。',
   },
   inhibitor: {
     tags: ['回復阻害', '対銃・物理防御', '持続DPS'],
     buyTiming: '終盤コア (20分〜)',
-    targetRoles: '前衛ファイター / 継続射撃できるキャリー',
+    targetRoles: 'フロントライナー / 継続射撃できるキャリー',
     commentary: '弾命中で敵の回復-40%と与ダメ-30%を同時に押し付け、相手のエースを耐久ごと無力化する攻防両立の最終枠。',
     adoptionReason: '【低採用（高勝率穴場）】性能は勝率55.5%と非常に強力だが、6,400の高額防御枠でToxic BulletsやHealbaneと回復阻害枠を食い合うため採用は約2.8%に抑えられている。',
   },
@@ -736,7 +736,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
     tags: ['対銃・物理防御', '機動力・離脱'],
     buyTiming: '終盤メタ (20分〜)',
     targetRoles: '前線タンク / 張り付きファイター',
-    commentary: '高い移動速度とスロウ耐性に加え、周囲の敵の連射速度を大きく落とすため銃キャリーに対して非常に強力。',
+    commentary: '高い移動速度とスロウ耐性に加え、周囲の敵の連射速度を大きく落とすためM1キャリーに対して非常に強力。',
     adoptionReason: '【標準採用】Enduring Speed等から繋ぎやすく、アクティブ不要のパッシブで敵連射減速と機動力を持てるため勝率55%・約9%と安定人気。',
   },
   'siphon bullets': {
@@ -749,7 +749,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   witchmail: {
     tags: ['対スキル・状態異常', 'バースト火力'],
     buyTiming: '終盤メタ (20分〜)',
-    targetRoles: '前衛ファイター / スキルを撃ち合う近接枠',
+    targetRoles: 'フロントライナー / スキルを撃ち合う近接枠',
     commentary: 'スピリット被弾に応じたリターンと高い魔法耐久を持つT4バイタリティ防具。',
     adoptionReason: '【標準採用】スピリット火力が飛び交う現パッチで前衛が耐えつつ火力を返せる点が噛み合い、勝率56%超・約5.6%の採用を獲得している。',
   },
@@ -793,9 +793,9 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   'extra spirit': {
     tags: ['ファーム・序盤', 'バースト火力'],
     buyTiming: '初手〜序盤 (0〜8分)',
-    targetRoles: 'スピリット火力 / サポート全般',
+    targetRoles: 'スピリットキャリー / サポート全般',
     commentary: '800ソウルでスピリットパワー+10を手軽に確保し、序盤のスキルダメージ・回復量・ウェーブ処理力を底上げする基本枠。上位のImproved Spirit等へ進化する。',
-    adoptionReason: '【高採用】全アイテム採用率1位（約48%）。現パッチでは銃キャリーですら800〜4,800のスピリット投資が強く、Improved→Boundlessへ腐らず伸びるため圧倒的人気。',
+    adoptionReason: '【高採用】全アイテム採用率1位（約48%）。現パッチではM1キャリーですら800〜4,800のスピリット投資が強く、Improved→Boundlessへ腐らず伸びるため圧倒的人気。',
   },
   'extra charge': {
     tags: ['ファーム・序盤'],
@@ -894,7 +894,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
     tags: ['対銃・物理防御'],
     buyTiming: '序盤後半〜中盤 (7〜18分)',
     targetRoles: '範囲スキルを持つ支援・スピリット枠',
-    commentary: 'スキルを当てるだけで敵の連射速度を大幅に削り、敵銃キャリーの火力を低コストで抑え込める。',
+    commentary: 'スキルを当てるだけで敵の連射速度を大幅に削り、敵M1キャリーの火力を低コストで抑え込める。',
     adoptionReason: '【低〜標準採用】アクティブ不要で対銃デバフを撒ける良アイテムだが、1,600帯の紫はCompress Cooldown・Improved Spirit・Mystic Vulnerabilityが最優先され約4.5%。',
   },
   'mystic slow': {
@@ -972,7 +972,7 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
   decay: {
     tags: ['アクティブ', '回復阻害', 'バースト火力'],
     buyTiming: '中盤〜終盤の対回復メタ (12〜24分)',
-    targetRoles: 'スピリット火力 / サポート / 前衛補助',
+    targetRoles: 'スピリットキャリー / サポート / 前衛補助',
     commentary: '長時間の回復阻害-55%と毎秒最大HP割合ダメージを押し付け、回復特化ファイターやサステイン構成を完全に機能不全にする。',
     adoptionReason: '【低採用】回復阻害ならパッシブで手軽に効くHealbane(1,600 / 26%)やToxic Bullets(13%)が圧倒的に選ばれやすく、アクティブ枠を使うDecayは1.7%に抑えられている。',
   },
@@ -987,8 +987,8 @@ const CURATED_GUIDE_BY_EN_NAME: Record<string, CuratedGuideMeta> = {
     tags: ['アクティブ', 'CC・妨害', '対銃・物理防御'],
     buyTiming: '中盤〜終盤の対銃メタ (12〜24分)',
     targetRoles: 'サポート / スピリット職 / アサシン',
-    commentary: '敵の通常射撃を完全に封印しつつ弾耐性も下げるため、育った銃キャリーを無力化して味方を守れる。',
-    adoptionReason: '【低採用】使用率1.8%・勝率41%。3,200ソウル＋アクティブ枠を割くわりに敵がDispel Magic/Unstoppableで即解除できることと、育った銃キャリー相手の劣勢時に買われやすいため。',
+    commentary: '敵の通常射撃を完全に封印しつつ弾耐性も下げるため、育ったM1キャリーを無力化して味方を守れる。',
+    adoptionReason: '【低採用】使用率1.8%・勝率41%。3,200ソウル＋アクティブ枠を割くわりに敵がDispel Magic/Unstoppableで即解除できることと、育ったM1キャリー相手の劣勢時に買われやすいため。',
   },
   'surge of power': {
     tags: ['バースト火力', '持続DPS'],
@@ -1302,14 +1302,14 @@ export function deriveItemGuideMeta(params: {
 
   const defaultRoles =
     slot === 'weapon'
-      ? '銃キャリー / 対物プッシャー / 武器ファイター'
+      ? 'M1キャリー / スプリットプッシャー / 武器ファイター'
       : slot === 'vitality'
         ? tags.has('味方支援')
-          ? 'サポート / 前衛タンク'
-          : '耐久を補いたい全ロール・前衛ファイター'
+          ? 'サポート / フロントライナー'
+          : '耐久を補いたい全ロール・フロントライナー'
         : tags.has('味方支援')
           ? 'サポート・CC起点 / 範囲スピリット役'
-          : 'スピリット火力 / スキル主軸ヒーロー';
+          : 'スピリットキャリー / スキル主軸ヒーロー';
 
   if (curated) {
     return {
@@ -1334,7 +1334,7 @@ export function deriveItemGuideMeta(params: {
   } else if (tags.has('対スキル・状態異常')) {
     usageSentence = '敵のスキルバーストやCC拘束から生存ラインを守るのに有効です。';
   } else if (tags.has('対銃・物理防御')) {
-    usageSentence = '敵の武器キャリーや高DPS射撃を受け止める耐久枠として刺さります。';
+    usageSentence = '敵のM1キャリーや高DPS射撃を受け止める耐久枠として刺さります。';
   } else if (tags.has('CC・妨害')) {
     usageSentence = '敵の逃げスキルやチャネリングを止めてキルチャンスを作り出せます。';
   } else if (tags.has('機動力・離脱')) {
@@ -1598,7 +1598,7 @@ export const SPIKE_4800_PRESETS: Spike4800Preset[] = [
   {
     id: 'h-gun-vital-9600',
     category: 'hybrid',
-    title: '銃キャリー鉄板 9.6k（Weapon 4.8k ＋ Vitality 4.8k）',
+    title: 'M1キャリー鉄板 9.6k（Weapon 4.8k ＋ Vitality 4.8k）',
     patternLabel: '計 9,600 ソウル（4枠で2色4.8k）',
     totalSouls: 9600,
     targetHeroes: 'ヘイズ / レイス / ヴァイパー / ウォーデン',
@@ -1848,7 +1848,7 @@ export const SPIKE_4800_PRESETS_EN: Spike4800Preset[] = [
   {
     id: 'h-gun-vital-9600',
     category: 'hybrid',
-    title: 'Core Gun Carry 9.6k (Weapon 4.8k + Vitality 4.8k)',
+    title: 'Core M1 Carry 9.6k (Weapon 4.8k + Vitality 4.8k)',
     patternLabel: '9,600 Souls Total (Dual 4.8k in 4 Slots)',
     totalSouls: 9600,
     targetHeroes: 'Haze / Wraith / Vyper / Warden',

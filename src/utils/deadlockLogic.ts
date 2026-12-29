@@ -598,9 +598,9 @@ function getRoleSoulTips(role: HeroRoleKey): { sTip: string; aTip: string; bTip:
   switch (role) {
     case 'gun_carry':
       return {
-        sTip: '武器キャリーの強みである装備差が作れています。3,200/6,400枠の購入直前は単独キャッチを避け、ショップ更新直後に主導権を握りましょう。',
+        sTip: 'M1キャリーの強みである装備差が作れています。3,200/6,400枠の購入直前は単独キャッチを避け、ショップ更新直後に主導権を握りましょう。',
         aTip: 'キャリー帯で差を付けるには、10〜20分の交戦待機中に自陣Tier2キャンプと移動経路の木箱を確実に回収し分速+100の上積みを狙いましょう。',
-        bTip: '武器キャリーは装備完成が遅れると火力が伸びません。中央での目的ないにらみ合いを減らし、サイド押し→裏中立回収→合流を徹底してください。',
+        bTip: 'M1キャリーは装備完成が遅れると火力が伸びません。中央での目的ないにらみ合いを減らし、サイド押し→裏中立回収→合流を徹底してください。',
       };
     case 'objective_pusher':
       return {
@@ -3091,7 +3091,7 @@ export function evaluateItemBuild(
   } else if (diag.isSupportProfile && (vPct + sPct >= 65)) {
     archetype = '支援・耐久ハイブリッド型';
   } else if (wPct >= 48) {
-    archetype = vPct >= 28 ? '武器キャリー＆耐久型' : '純武器キャリー型';
+    archetype = vPct >= 28 ? 'M1キャリー＆耐久型' : '純M1キャリー型';
   } else if (sPct >= 48) {
     archetype = vPct >= 28 ? 'スピリット＆耐久型' : 'スピリットバースト型';
   } else if (vPct >= 46) {
@@ -3745,7 +3745,7 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     cost: 6400,
     category: 'vitality',
     rationale:
-      'HP+130に加え、通常弾30%＆弾追加効果(Proc)50%の確率無効化で、敵武器キャリーに対する最高の防壁になる',
+      'HP+130に加え、通常弾30%＆弾追加効果(Proc)50%の確率無効化で、敵M1キャリーに対する最高の防壁になる',
   },
   'ディヴァイン・ケブラー (Divine Kevlar)': {
     cost: 6400,
@@ -3769,7 +3769,7 @@ const REPLACEMENT_OPTION_CATALOG: Record<
     cost: 6400,
     category: 'vitality',
     rationale:
-      '移動+2.5m/s・リジェネ+15・スロウ耐性50%・近接耐性25%に加え、敵の連射速度-40%デバフで銃キャリーを無力化する',
+      '移動+2.5m/s・リジェネ+15・スロウ耐性50%・近接耐性25%に加え、敵の連射速度-40%デバフでM1キャリーを無力化する',
   },
   'レスキュービーム (Rescue Beam)': {
     cost: 3200,
@@ -4479,7 +4479,7 @@ function buildLateGameReplacements(ctx: {
       },
       {
         name: 'プレートアーマー (Plated Armor)',
-        contextRationale: `敵の武器キャリーによる終盤の弾ダメージを確率30%無効＆追加効果50%無効で抑え、集団戦の耐久を維持できます。`,
+        contextRationale: `敵のM1キャリーによる終盤の弾ダメージを確率30%無効＆追加効果50%無効で抑え、集団戦の耐久を維持できます。`,
       }
     );
   }
@@ -4636,7 +4636,7 @@ function buildLateGameReplacements(ctx: {
     contextualEntries.push(
       {
         name: 'クリップリングショット (Crippling Headshot)',
-        contextRationale: `武器キャリー軸において、HSで弾＆スピリット耐性-16%・回復阻害-40%を付与し硬い前線も溶かせるようになります。`,
+        contextRationale: `M1キャリー軸において、HSで弾＆スピリット耐性-16%・回復阻害-40%を付与し硬い前線も溶かせるようになります。`,
       },
       {
         name: 'グラスキャノン (Glass Cannon)',
@@ -5046,12 +5046,12 @@ function buildTeamCompositionStats(
   balanceScore = Math.max(25, Math.min(98, Math.round(balanceScore)));
 
   const roleLabels: string[] = [];
-  if (roleCounts.frontline_bruiser > 0) roleLabels.push(`前衛${roleCounts.frontline_bruiser}`);
-  if (roleCounts.support_initiator > 0) roleLabels.push(`支援起点${roleCounts.support_initiator}`);
-  if (roleCounts.gun_carry > 0) roleLabels.push(`武器キャリー${roleCounts.gun_carry}`);
-  if (roleCounts.objective_pusher > 0) roleLabels.push(`対物${roleCounts.objective_pusher}`);
-  if (roleCounts.spirit_burst > 0) roleLabels.push(`スピリット${roleCounts.spirit_burst}`);
-  if (roleCounts.assassin_pick > 0) roleLabels.push(`遊撃${roleCounts.assassin_pick}`);
+  if (roleCounts.frontline_bruiser > 0) roleLabels.push(`フロント${roleCounts.frontline_bruiser}`);
+  if (roleCounts.support_initiator > 0) roleLabels.push(`サポート・イニシ${roleCounts.support_initiator}`);
+  if (roleCounts.gun_carry > 0) roleLabels.push(`M1キャリー${roleCounts.gun_carry}`);
+  if (roleCounts.objective_pusher > 0) roleLabels.push(`プッシャー${roleCounts.objective_pusher}`);
+  if (roleCounts.spirit_burst > 0) roleLabels.push(`スピリットキャリー${roleCounts.spirit_burst}`);
+  if (roleCounts.assassin_pick > 0) roleLabels.push(`アサシン${roleCounts.assassin_pick}`);
 
   const strengths: string[] = [];
   const weaknesses: string[] = [];
@@ -5086,7 +5086,7 @@ function buildTeamCompositionStats(
   }
 
   if (roleCounts.frontline_bruiser === 0) {
-    weaknesses.push('前衛タンク不在で正面からの受け止めとエンゲージ耐性が低い');
+    weaknesses.push('フロントライナー不在で正面からの受け止めとエンゲージ耐性が低い');
   }
   if (roleCounts.support_initiator === 0) {
     weaknesses.push('範囲CC・味方保護の起点が薄く受け身の展開になりやすい');
@@ -5174,14 +5174,14 @@ function describePhaseReason(
       return `${favLabel}は遊撃/起点枠(${names || '序盤型'})が多く、0〜12分のロームと小規模戦で先行しやすい。`;
     }
     if (unfavCounts.gun_carry >= 2) {
-      return `${unfavLabel}に序盤スローな銃キャリー枠が多く、立ち上がりは${favLabel}がテンポを握りやすい。`;
+      return `${unfavLabel}に序盤スローなM1キャリー枠が多く、立ち上がりは${favLabel}がテンポを握りやすい。`;
     }
     return `${favLabel}のレーン維持・CS指標(${fav.avgLhPerMin.toFixed(1)}/分)と小規模戦力がやや上回る。`;
   }
 
   if (phaseKey === 'mid') {
     if (unfavCounts.frontline_bruiser === 0 && favCounts.frontline_bruiser >= 1) {
-      return `${favLabel}は前衛(${fav.frontHeroes.slice(0, 2).join('・')})が前線を作れる一方、${unfavLabel}は前衛タンク不在で中盤集団戦が苦しい。`;
+      return `${favLabel}は前衛(${fav.frontHeroes.slice(0, 2).join('・')})が前線を作れる一方、${unfavLabel}はフロントライナー不在で中盤集団戦が苦しい。`;
     }
     if (favCounts.frontline_bruiser >= 1 && favCounts.support_initiator >= 1) {
       return `${favLabel}は前衛＋起点CCの噛み合いが良く、Walker攻防・Mid-Boss周辺の集団戦で優位。`;
@@ -5749,7 +5749,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
         ownedMatch: /toxic bullets|トキシックバレット/i,
         cost: 3200,
         category: 'weapon',
-        reason: '武器枠から銃撃で出血＆回復阻害-55%を継続付与でき、銃キャリーの火力を落とさず回復を止められる',
+        reason: '武器枠から銃撃で出血＆回復阻害-55%を継続付与でき、M1キャリーの火力を落とさず回復を止められる',
         roleWeights: { gun_carry: 32, objective_pusher: 28, assassin_pick: 20, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
       },
       {
@@ -5801,7 +5801,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
   },
   {
     id: 'bullet_carry',
-    threatTitle: '敵チームの武器キャリー・高DPS銃撃脅威',
+    threatTitle: '敵チームのM1キャリー・高DPS銃撃脅威',
     itemPattern: /ricochet|glass cannon|frenzy|lucky shot|crippling headshot|burst fire|sharpshooter|tesla bullets|pristine emblem|weighted shots|silencer|spellslinger|armor piercer|リコシェ|グラスキャノン|フレンジー|ラッキーショット|バーストファイア/i,
     heroPattern: /haze|wraith|warden|infernus|vindicta|grey talon|vyper|mirage|ヘイズ|レイス|ウォーデン|ヴィンディクタ|ミラージュ/i,
     minEnemyDpm: 720,
@@ -5812,7 +5812,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
         ownedMatch: /metal skin|メタルスキン/i,
         cost: 3200,
         category: 'vitality',
-        reason: '発動中の弾丸ダメージを完全に無効化でき、敵武器キャリーのウルトやフォーカスをやり過ごせる',
+        reason: '発動中の弾丸ダメージを完全に無効化でき、敵M1キャリーのウルトやフォーカスをやり過ごせる',
         roleWeights: { frontline_bruiser: 28, spirit_burst: 20, support_initiator: 20, assassin_pick: 16, objective_pusher: 14, gun_carry: 12 },
       },
       {
@@ -5884,7 +5884,7 @@ const ENEMY_THREAT_RULES: EnemyThreatRule[] = [
         ownedMatch: /silencer|サイレンサー/i,
         cost: 6400,
         category: 'weapon',
-        reason: '武器枠を伸ばしながら敵のスキル発動とスピリット火力を封じ、銃キャリーがスキル職を先に落とし切れる',
+        reason: '武器枠を伸ばしながら敵のスキル発動とスピリット火力を封じ、M1キャリーがスキル職を先に落とし切れる',
         roleWeights: { gun_carry: 32, objective_pusher: 28, assassin_pick: 24, frontline_bruiser: 12, spirit_burst: 6, support_initiator: 6 },
       },
       {

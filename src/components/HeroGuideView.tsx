@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Clock, Hammer, Search, Swords, ThumbsDown, ThumbsUp, User } from 'lucide-react';
 import { getHeroAbilityProfile } from '../data/heroAbilityProfiles';
-import { getHeroAllRoles, HERO_ROLE_DEFINITIONS } from '../data/heroProfiles';
+import { formatHeroRoleTag, getHeroRoleTags, HERO_ROLE_TAGS, type HeroRoleTag } from '../data/heroRoleTags';
 import { HERO_GUIDE_ITEMS, HERO_GUIDE_PERIOD, HERO_GUIDE_STATS } from '../data/heroGuideStats';
 import { HERO_GUIDE_TEXT, type Bilingual } from '../data/heroGuideText';
 import { BUILTIN_HEROES, type HeroDefinition } from '../data/heroes';
 import { buildRelativePageUrl } from '../seo/routes';
 import { useI18n } from '../i18n';
-import type { HeroRoleKey, ItemDictionaryEntry } from '../types/deadlock';
+import type { ItemDictionaryEntry } from '../types/deadlock';
 import { lookupItemInCache } from '../utils/deadlockLogic';
 import {
   BUILD_SLOT_LABELS,
@@ -136,10 +136,10 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
   heroImageMap,
   onSelectHero,
 }) => {
-  const { isEn, tx, formatRoleShort } = useI18n();
+  const { isEn, tx } = useI18n();
   const t = (pair: Bilingual) => tx(pair[0], pair[1]);
   const [query, setQuery] = useState('');
-  const [role, setRole] = useState<HeroRoleKey | 'ALL'>('ALL');
+  const [role, setRole] = useState<HeroRoleTag | 'ALL'>('ALL');
   const [easyOnly, setEasyOnly] = useState(false);
 
   const heroes = useMemo(() => {
@@ -147,7 +147,7 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
     return BUILTIN_HEROES.filter(
       (h) =>
         (!q || h.ja.toLowerCase().includes(q) || h.en.toLowerCase().includes(q)) &&
-        (role === 'ALL' || getHeroAllRoles(h.id).includes(role)) &&
+        (role === 'ALL' || getHeroRoleTags(h.id).includes(role)) &&
         (!easyOnly || HERO_GUIDE_STATS[h.id].complexity === 1)
     ).sort((a, b) => (isEn ? a.en.localeCompare(b.en, 'en') : a.ja.localeCompare(b.ja, 'ja')));
   }, [query, role, easyOnly, isEn]);
@@ -183,11 +183,11 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
         </label>
         <div className="flex flex-wrap gap-1.5">
           <button type="button" aria-pressed={role === 'ALL'} onClick={() => setRole('ALL')} className={chip(role === 'ALL')}>
-            {tx('すべての役割', 'All roles')}
+            {tx('全ロール', 'All roles')}
           </button>
-          {(Object.keys(HERO_ROLE_DEFINITIONS) as HeroRoleKey[]).map((key) => (
+          {HERO_ROLE_TAGS.map(({ key }) => (
             <button key={key} type="button" aria-pressed={role === key} onClick={() => setRole(key)} className={chip(role === key)}>
-              {formatRoleShort(key, HERO_ROLE_DEFINITIONS[key].roleShortLabel)}
+              {formatHeroRoleTag(key, isEn)}
             </button>
           ))}
           <button type="button" aria-pressed={easyOnly} onClick={() => setEasyOnly((v) => !v)} className={chip(easyOnly)}>
@@ -215,6 +215,9 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
                 <HeroIcon heroId={h.id} heroName={isEn ? h.en : h.ja} heroImageMap={heroImageMap} size="lg" />
                 <span className="min-w-0 space-y-1">
                   <span className="block text-sm font-bold text-white">{isEn ? h.en : h.ja}</span>
+                  <span className="block text-[11px] text-dl-amberLight">
+                    {getHeroRoleTags(h.id).map((r) => formatHeroRoleTag(r, isEn)).join(' / ')}
+                  </span>
                   <span className="block text-xs text-slate-300 leading-relaxed">{tx(tagline[0], tagline[1])}</span>
                   <span className="block text-[11px] text-slate-400">
                     {tx('勝率', 'Win rate')} {stats.winPct}%{' ・ '}
@@ -238,7 +241,7 @@ const HeroGuideDetail: React.FC<HeroGuideViewProps & { hero: HeroDefinition }> =
   itemMap,
   onSelectHero,
 }) => {
-  const { lang, isEn, tx, formatItemName, formatRoleShort } = useI18n();
+  const { lang, isEn, tx, formatItemName } = useI18n();
   const [tab, setTab] = useState<GuideTab>('about');
 
   const stats = HERO_GUIDE_STATS[hero.id];
@@ -246,7 +249,7 @@ const HeroGuideDetail: React.FC<HeroGuideViewProps & { hero: HeroDefinition }> =
   const abilities = getHeroAbilityProfile(hero.id)?.abilities ?? [];
   const t = (pair: Bilingual) => tx(pair[0], pair[1]);
   const name = isEn ? hero.en : hero.ja;
-  const roles = getHeroAllRoles(hero.id);
+  const roles = getHeroRoleTags(hero.id);
   const timing = describeTiming(stats, lang);
   const betterBuild = getBetterBuild(stats.builds);
 
@@ -329,7 +332,7 @@ const HeroGuideDetail: React.FC<HeroGuideViewProps & { hero: HeroDefinition }> =
             </h1>
             <p className="text-sm text-dl-amberLight leading-relaxed">{t(text.tagline)}</p>
             <p className="text-xs text-slate-400">
-              {roles.map((r) => formatRoleShort(r, HERO_ROLE_DEFINITIONS[r].roleShortLabel)).join(' / ')}
+              {roles.map((r) => formatHeroRoleTag(r, isEn)).join(' / ')}
             </p>
           </div>
         </div>

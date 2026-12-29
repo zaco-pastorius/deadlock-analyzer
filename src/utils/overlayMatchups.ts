@@ -48,10 +48,10 @@ export interface OverlayMatchupSummary {
 }
 
 const ROLE_SHORT_EN: Record<HeroRoleKey, string> = {
-  gun_carry: 'Gun Carry',
-  objective_pusher: 'Pusher',
-  spirit_burst: 'Spirit Burst',
-  frontline_bruiser: 'Frontline',
+  gun_carry: 'M1 Carry',
+  objective_pusher: 'Split Pusher',
+  spirit_burst: 'Spirit Carry',
+  frontline_bruiser: 'Frontliner',
   assassin_pick: 'Assassin',
   support_initiator: 'Support',
 };

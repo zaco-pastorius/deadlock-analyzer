@@ -1,14 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, Flame, Loader2, Search, SlidersHorizontal, Sparkles, Swords } from 'lucide-react';
-import {
-  getHeroAllRoles,
-  getHeroRoleProfile,
-  HERO_ROLE_DEFINITIONS,
-} from '../data/heroProfiles';
+import { formatHeroRoleTag, getHeroRoleTags, HERO_ROLE_TAGS, type HeroRoleTag } from '../data/heroRoleTags';
 import type {
   HeroCommunityBenchmark,
   HeroMetaPopularItem,
-  HeroRoleKey,
   HeroTierRow,
   ItemDictionaryEntry,
   RankTierFilterKey,
@@ -42,14 +37,9 @@ const RANK_FILTER_OPTIONS: {
   { key: 'eternus_asc', label: 'Ascendant / Eternus', enLabel: 'Ascendant / Eternus', sub: '最上位帯', enSub: 'Top Tier' },
 ];
 
-const ROLE_OPTIONS: { key: HeroRoleKey | 'ALL'; label: string; enLabel: string }[] = [
+const ROLE_OPTIONS: { key: HeroRoleTag | 'ALL'; label: string; enLabel: string }[] = [
   { key: 'ALL', label: '全ロール', enLabel: 'All Roles' },
-  { key: 'gun_carry', label: '銃キャリー', enLabel: 'Gun Carry' },
-  { key: 'objective_pusher', label: '対物プッシュ', enLabel: 'Obj Pusher' },
-  { key: 'spirit_burst', label: 'スキルバースト', enLabel: 'Spirit Burst' },
-  { key: 'frontline_bruiser', label: '前衛タンク', enLabel: 'Frontline' },
-  { key: 'assassin_pick', label: 'アサシン/キャッチ', enLabel: 'Assassin / Pick' },
-  { key: 'support_initiator', label: 'サポート/起点', enLabel: 'Support / Init' },
+  ...HERO_ROLE_TAGS.map((r) => ({ key: r.key, label: r.ja, enLabel: r.en })),
 ];
 
 type SortKey = 'tier' | 'winRate' | 'pickRate' | 'spm' | 'heroDmg';
@@ -95,10 +85,10 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
   initialAllRankStats,
   onOpenHeroGuide,
 }) => {
-  const { tx, isEn, formatHeroName, formatItemName, formatRoleShort } = useI18n();
+  const { tx, isEn, formatHeroName, formatItemName } = useI18n();
   const [metaSubView, setMetaSubView] = useState<'tier' | 'matchup'>('tier');
   const [rankFilter, setRankFilter] = useState<RankTierFilterKey>('all');
-  const [roleFilter, setRoleFilter] = useState<HeroRoleKey | 'ALL'>('ALL');
+  const [roleFilter, setRoleFilter] = useState<HeroRoleTag | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('tier');
   const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -163,12 +153,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
 
     return entries.map((b) => {
       const heroName = resolveHeroName({ heroId: b.heroId }, heroMap);
-      const roleProfile = getHeroRoleProfile(b.heroId, heroName);
-      const roles = getHeroAllRoles(b.heroId, heroName);
-      const secondaryRoleShortLabels = roles
-        .slice(1)
-        .map((rk) => formatRoleShort(rk, HERO_ROLE_DEFINITIONS[rk]?.roleShortLabel))
-        .filter((v): v is string => Boolean(v));
+      const roles = getHeroRoleTags(b.heroId);
       const pickRatePct = Number(
         Math.min(99.9, Math.max(0.1, (b.matches / estimatedTotalMatches) * 100)).toFixed(1)
       );
@@ -178,10 +163,8 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
       return {
         heroId: b.heroId,
         heroName,
-        role: roleProfile.role,
         roles,
-        roleShortLabel: formatRoleShort(roleProfile.role, roleProfile.roleShortLabel),
-        secondaryRoleShortLabels,
+        roleLabels: roles.map((r) => formatHeroRoleTag(r, isEn)),
         tierRank,
         winRatePct: Number(b.winRatePct.toFixed(1)),
         pickRatePct,
@@ -196,21 +179,13 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
         imageUrl: heroImageMap[b.heroId],
       };
     });
-  }, [activeStatsMap, heroMap, heroImageMap, formatRoleShort]);
+  }, [activeStatsMap, heroMap, heroImageMap, isEn]);
 
   const roleCounts = useMemo(() => {
-    const counts: Record<HeroRoleKey | 'ALL', number> = {
-      ALL: allBaseRows.length,
-      gun_carry: 0,
-      objective_pusher: 0,
-      spirit_burst: 0,
-      frontline_bruiser: 0,
-      assassin_pick: 0,
-      support_initiator: 0,
-    };
+    const counts: Partial<Record<HeroRoleTag | 'ALL', number>> = { ALL: allBaseRows.length };
     for (const row of allBaseRows) {
       for (const r of row.roles) {
-        counts[r] += 1;
+        counts[r] = (counts[r] ?? 0) + 1;
       }
     }
     return counts;
@@ -589,13 +564,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                             <div className="min-w-0">
                               <div className="font-bold text-white truncate">{heroDisp}</div>
                               <div className="text-[10px] text-slate-400 truncate">
-                                <span className="text-slate-300">{row.roleShortLabel}</span>
-                                {row.secondaryRoleShortLabels.length > 0 && (
-                                  <span className="text-slate-500">
-                                    {' · '}
-                                    {row.secondaryRoleShortLabels.join(' / ')}
-                                  </span>
-                                )}
+                                {row.roleLabels.join(' / ')}
                               </div>
                             </div>
                           </div>

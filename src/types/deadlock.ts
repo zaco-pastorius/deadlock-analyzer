@@ -1,3 +1,4 @@
+import type { HeroRoleTag } from '../data/heroRoleTags';
 export type MatchResult = 'Win' | 'Loss';
 
 export type ItemSlotType = 'weapon' | 'vitality' | 'spirit' | '';
@@ -680,10 +681,8 @@ export type RankTierFilterKey = 'all' | 'low_mid' | 'oracle_plus' | 'phantom_plu
 export interface HeroTierRow {
   heroId: number;
   heroName: string;
-  role: HeroRoleKey;
-  roles: HeroRoleKey[];
-  roleShortLabel: string;
-  secondaryRoleShortLabels: string[];
+  roles: HeroRoleTag[];
+  roleLabels: string[];
   tierRank: 'S' | 'A' | 'B' | 'C';
   winRatePct: number;
   pickRatePct: number;

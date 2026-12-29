@@ -14,7 +14,7 @@ export interface HeroGuideText {
 
 export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   1: { // Infernus
-    tagline: ['燃やして追いかけ、逃がさない銃キャリー', 'A gun carry who sets targets on fire and runs them down'],
+    tagline: ['燃やして追いかけ、逃がさないM1キャリー', 'An M1 carry who sets targets on fire and runs them down'],
     strengths: [
       ['銃を当て続けるだけで「アフターバーン」が燃え、撃つのをやめた後もダメージが続く', 'Keep hitting shots and Afterburn keeps ticking even after you stop firing'],
       ['「フレイムダッシュ」が速く、追うのも逃げるのも得意', 'Flame Dash is fast enough to both chase and escape'],
@@ -99,7 +99,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     },
   },
   7: { // Wraith
-    tagline: ['1対1で相手を持ち上げて溶かす銃キャリー', 'A duelist gun carry who lifts one target and melts it'],
+    tagline: ['1対1で相手を持ち上げて溶かすM1キャリー', 'A duelist M1 carry who lifts one target and melts it'],
     strengths: [
       ['「テレキネシス」で1人を持ち上げ、逃げる前に撃ち切れる', 'Telekinesis lifts one enemy so you can unload before they run'],
       ['「フルオート」で連射が上がり、敵にもタワーにも火力が出る', 'Full Auto boosts fire rate against heroes and objectives alike'],
@@ -315,7 +315,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['相方とつながる距離を保ち、2人同時に撃って押し切る', 'Stay linked with your partner and shoot together'],
-      mid: ['銃の強い味方と一緒に動き、オブジェクトを速く壊す', 'Pair with a gun carry and take objectives fast'],
+      mid: ['銃の強い味方と一緒に動き、オブジェクトを速く壊す', 'Pair with an M1 carry and take objectives fast'],
       late: ['「ストーンフォーム」でキャリーを狙う敵を止める。攻めは味方を運んで上から', 'Stop divers with Stone Form, or drop your carry in from above'],
     },
   },
@@ -422,7 +422,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     },
   },
   58: { // Vyper
-    tagline: ['滑りながら撃ち続ける、近距離の銃キャリー', 'A close-range gun carry who shoots while sliding'],
+    tagline: ['滑りながら撃ち続ける、近距離のM1キャリー', 'A close-range M1 carry who shoots while sliding'],
     strengths: [
       ['「スリザー」で長く滑れ、撃ちながら避けられる', 'Slither gives long slides so you dodge while shooting'],
       ['「リーサルヴェノム」はHPの減った敵ほど痛い', 'Lethal Venom hurts more the lower the target is'],
@@ -536,7 +536,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['撃ち合いの直前に相方へ「プロットアーマー」。先に使うと無駄になる', 'Shield your partner right before a trade, not earlier'],
-      mid: ['銃の強い味方の後ろにつき、「ブックワーム」でウェーブも処理する', 'Follow your gun carry and clear waves with Bookwyrm'],
+      mid: ['銃の強い味方の後ろにつき、「ブックワーム」でウェーブも処理する', 'Follow your M1 carry and clear waves with Bookwyrm'],
       late: ['地図を見て、遠くの戦いにも「ラリイングチャージ」を撃つ。遠いほど強い', 'Watch the map and fire Rallying Charge at far fights; distance makes it stronger'],
     },
   },

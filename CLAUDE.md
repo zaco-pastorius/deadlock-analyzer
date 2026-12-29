@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 170 / 170 pass）
+# 2. 単体テスト全件（現在 171 / 171 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -138,6 +138,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/components/HeroGuideView.tsx`: 一覧と個別ページ（3タブ）。判定と文章は `src/utils/heroGuide.ts`
   - `src/data/heroGuideText.ts`: 強み・弱み・立ち回り（手書き・日英）。スキルが変わったら見直す
   - `src/data/heroGuideStats.ts`: 実戦データ（自動生成・手で編集しない）。大型パッチの約2週間後に `npx tsx scripts/generate-hero-guide-stats.ts` で作り直す
+  - `src/data/heroRoleTags.ts`: 解説と Tier 表のロール（M1キャリーなど7種・手書き）。診断の採点は別の `HeroRoleKey` を使う
 - **その他コンテンツ**
   - `src/components/HeroMetaTierView.tsx`
   - `src/components/ItemEncyclopediaView.tsx`

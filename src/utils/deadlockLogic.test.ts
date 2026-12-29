@@ -894,7 +894,7 @@ test('evaluateMatch adapts role profile, benchmarks, and coaching tips per hero 
   assert.equal(liveWraithDiag.heroBenchmark.isLiveApi, true);
   assert.equal(liveWraithDiag.heroBenchmark.spmBenchmark, 1200);
   const prompt = buildCoachingPrompt(base40Min, liveWraithDiag);
-  assert.ok(prompt.includes('想定ロール: 対物・スプリットプッシャー'));
+  assert.ok(prompt.includes('想定ロール: スプリットプッシャー (Split Pusher)'));
   assert.ok(prompt.includes('Deadlock API統計'));
 });
 
@@ -1246,7 +1246,7 @@ test('computeTeamCompositionAnalysis computes early/mid/late percentage shifts a
   assert.ok(early.lossTeamPct > early.winTeamPct, `expected early lossTeamPct > winTeamPct, got ${early.lossTeamPct} vs ${early.winTeamPct}`);
   assert.ok(late.winTeamPct > late.lossTeamPct, `expected late winTeamPct > lossTeamPct, got ${late.winTeamPct} vs ${late.lossTeamPct}`);
   assert.ok(analysis.overallHeadline.includes('時間帯で優劣が反転'));
-  assert.ok(analysis.lossTeamProfile.weaknesses.some((w) => w.includes('前衛タンク不在')));
+  assert.ok(analysis.lossTeamProfile.weaknesses.some((w) => w.includes('フロントライナー不在')));
   assert.ok(analysis.winTeamProfile.balanceScore > analysis.lossTeamProfile.balanceScore);
 });
 
