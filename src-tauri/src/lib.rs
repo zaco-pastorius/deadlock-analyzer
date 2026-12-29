@@ -11,7 +11,7 @@ use steam::DetectedSteamAccount;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, LogicalPosition, Manager, State, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, State, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
@@ -75,50 +75,113 @@ fn read_overlay_state(app: &AppHandle) -> OverlayStatePayload {
         .unwrap_or_else(|e| e.into_inner().clone())
 }
 
-fn apply_overlay_visible(app: &AppHandle, visible: bool) -> OverlayStatePayload {
-    let payload = {
-        let settings = app.state::<OverlaySettings>();
-        let mut guard = settings
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        guard.visible = visible;
-        guard.clone()
-    };
+const OVERLAY_WINDOW: &str = "overlay";
+const COUNTER_WINDOW: &str = "counter";
 
-    if let Some(win) = app.get_webview_window("overlay") {
-        if visible {
-            let _ = win.show();
-            let _ = win.set_always_on_top(true);
-            let _ = win.set_ignore_cursor_events(payload.click_through);
-        } else {
-            let _ = win.hide();
-        }
+/// Labels of the overlay windows that are currently meant to be on screen.
+fn visible_overlay_windows(state: &OverlayStatePayload) -> Vec<&'static str> {
+    [
+        (OVERLAY_WINDOW, state.visible),
+        (COUNTER_WINDOW, state.counter_visible),
+    ]
+    .into_iter()
+    .filter_map(|(label, visible)| visible.then_some(label))
+    .collect()
+}
+
+fn show_overlay_window(app: &AppHandle, label: &str, click_through: bool) {
+    if let Some(win) = app.get_webview_window(label) {
+        let _ = win.show();
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_ignore_cursor_events(click_through);
     }
+}
 
+fn hide_overlay_window(app: &AppHandle, label: &str) {
+    if let Some(win) = app.get_webview_window(label) {
+        let _ = win.hide();
+    }
+}
+
+fn update_overlay_state(
+    app: &AppHandle,
+    update: impl FnOnce(&mut OverlayStatePayload),
+) -> OverlayStatePayload {
+    let settings = app.state::<OverlaySettings>();
+    let mut guard = settings.state.lock().unwrap_or_else(|e| e.into_inner());
+    update(&mut guard);
+    guard.clone()
+}
+
+fn apply_overlay_visible(app: &AppHandle, visible: bool) -> OverlayStatePayload {
+    let payload = update_overlay_state(app, |state| state.visible = visible);
+    if visible {
+        show_overlay_window(app, OVERLAY_WINDOW, payload.click_through);
+    } else {
+        hide_overlay_window(app, OVERLAY_WINDOW);
+    }
     emit_overlay_state(app, &payload);
     payload
 }
 
-fn apply_overlay_click_through(app: &AppHandle, locked: bool) -> OverlayStatePayload {
-    let payload = {
-        let settings = app.state::<OverlaySettings>();
-        let mut guard = settings
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        guard.click_through = locked;
-        guard.clone()
-    };
+fn apply_counter_visible(app: &AppHandle, visible: bool) -> OverlayStatePayload {
+    let payload = update_overlay_state(app, |state| state.counter_visible = visible);
+    if visible {
+        show_overlay_window(app, COUNTER_WINDOW, payload.click_through);
+    } else {
+        hide_overlay_window(app, COUNTER_WINDOW);
+    }
+    emit_overlay_state(app, &payload);
+    payload
+}
 
-    if payload.visible {
-        if let Some(win) = app.get_webview_window("overlay") {
+/// Hides everything when any overlay window is up; otherwise brings back the small counter window.
+fn toggle_overlay(app: &AppHandle) -> OverlayStatePayload {
+    let current = read_overlay_state(app);
+    if current.visible || current.counter_visible {
+        apply_overlay_visible(app, false);
+        apply_counter_visible(app, false)
+    } else {
+        apply_counter_visible(app, true)
+    }
+}
+
+fn apply_overlay_click_through(app: &AppHandle, locked: bool) -> OverlayStatePayload {
+    let payload = update_overlay_state(app, |state| state.click_through = locked);
+    for label in visible_overlay_windows(&payload) {
+        if let Some(win) = app.get_webview_window(label) {
             let _ = win.set_ignore_cursor_events(locked);
         }
     }
-
     emit_overlay_state(app, &payload);
     payload
+}
+
+/// Puts the counter window at the saved spot when that is still on a monitor, and otherwise at the
+/// default spot: the left edge between the kill feed and the player's souls and item slots.
+fn place_counter(app: &AppHandle, saved: Option<(i32, i32)>) {
+    let Some(win) = app.get_webview_window(COUNTER_WINDOW) else {
+        return;
+    };
+    let on_screen = saved.filter(|&(x, y)| {
+        win.available_monitors().unwrap_or_default().iter().any(|m| {
+            overlay::is_reachable_on_monitor(
+                (x, y),
+                (m.position().x, m.position().y),
+                (m.size().width, m.size().height),
+            )
+        })
+    });
+    let target = on_screen.or_else(|| {
+        let monitor = win.primary_monitor().ok().flatten()?;
+        Some(overlay::default_counter_position(
+            (monitor.position().x, monitor.position().y),
+            (monitor.size().width, monitor.size().height),
+        ))
+    });
+    if let Some((x, y)) = target {
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+    }
 }
 
 fn apply_overlay_shortcuts(
@@ -137,8 +200,7 @@ fn apply_overlay_shortcuts(
             .global_shortcut()
             .on_shortcut(toggle.as_str(), move |app_handle, _shortcut, event| {
                 if event.state == ShortcutState::Pressed {
-                    let current = read_overlay_state(app_handle);
-                    let _ = apply_overlay_visible(app_handle, !current.visible);
+                    let _ = toggle_overlay(app_handle);
                 }
             });
         if let Err(err) = res {
@@ -231,9 +293,18 @@ fn set_overlay_visible(app: AppHandle, visible: bool) -> OverlayStatePayload {
 }
 
 #[tauri::command]
+fn set_counter_visible(app: AppHandle, visible: bool) -> OverlayStatePayload {
+    apply_counter_visible(&app, visible)
+}
+
+#[tauri::command]
+fn place_counter_window(app: AppHandle, x: Option<i32>, y: Option<i32>) {
+    place_counter(&app, x.zip(y));
+}
+
+#[tauri::command]
 fn toggle_overlay_visible(app: AppHandle) -> OverlayStatePayload {
-    let current = read_overlay_state(&app);
-    apply_overlay_visible(&app, !current.visible)
+    toggle_overlay(&app)
 }
 
 #[tauri::command]
@@ -255,9 +326,10 @@ fn set_overlay_shortcuts(
 #[tauri::command]
 async fn capture_hud_top_strip(app: AppHandle) -> Result<capture::CapturedHudStrip, String> {
     let prev = read_overlay_state(&app);
-    if prev.visible {
-        if let Some(win) = app.get_webview_window("overlay") {
-            let _ = win.hide();
+    let on_screen = visible_overlay_windows(&prev);
+    if !on_screen.is_empty() {
+        for label in &on_screen {
+            hide_overlay_window(&app, label);
         }
         std::thread::sleep(std::time::Duration::from_millis(35));
     }
@@ -266,12 +338,8 @@ async fn capture_hud_top_strip(app: AppHandle) -> Result<capture::CapturedHudStr
         .await
         .map_err(|e| format!("Capture task failed: {e}"))?;
 
-    if prev.visible {
-        if let Some(win) = app.get_webview_window("overlay") {
-            let _ = win.show();
-            let _ = win.set_always_on_top(true);
-            let _ = win.set_ignore_cursor_events(prev.click_through);
-        }
+    for label in &on_screen {
+        show_overlay_window(&app, label, prev.click_through);
     }
 
     result
@@ -290,12 +358,12 @@ async fn capture_hud_if_in_game(app: AppHandle) -> Result<Option<capture::Captur
     .map_err(|e| format!("Capture task failed: {e}"))??;
 
     Ok(strip.map(|mut strip| {
-        if read_overlay_state(&app).visible {
-            if let Some(win) = app.get_webview_window("overlay") {
+        for label in visible_overlay_windows(&read_overlay_state(&app)) {
+            if let Some(win) = app.get_webview_window(label) {
                 if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
-                    strip.covered_x = capture::covered_canonical_x(
+                    strip.covered_x.extend(capture::covered_canonical_x(
                         &strip.crop, pos.x, pos.y, size.width, size.height,
-                    );
+                    ));
                 }
             }
         }
@@ -303,20 +371,20 @@ async fn capture_hud_if_in_game(app: AppHandle) -> Result<Option<capture::Captur
     }))
 }
 
-/// Shows the overlay and hands focus straight back if Windows gave it to the overlay,
+/// Shows the counter window and hands focus straight back if Windows gave it to that window,
 /// so an automatic popup never interrupts the player's input.
 #[tauri::command]
 async fn show_overlay_without_focus(app: AppHandle) {
-    if read_overlay_state(&app).visible {
+    if read_overlay_state(&app).counter_visible {
         return;
     }
 
     #[cfg(target_os = "windows")]
     {
         let previous = capture::foreground_window();
-        apply_overlay_visible(&app, true);
+        apply_counter_visible(&app, true);
         let overlay = app
-            .get_webview_window("overlay")
+            .get_webview_window(COUNTER_WINDOW)
             .and_then(|win| win.hwnd().ok())
             .map(|hwnd| hwnd.0 as isize);
         let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -333,7 +401,7 @@ async fn show_overlay_without_focus(app: AppHandle) {
     }
 
     #[cfg(not(target_os = "windows"))]
-    apply_overlay_visible(&app, true);
+    apply_counter_visible(&app, true);
 }
 
 #[tauri::command]
@@ -348,7 +416,8 @@ fn reset_overlay_position(app: AppHandle) -> OverlayStatePayload {
     if let Some(win) = app.get_webview_window("overlay") {
         let _ = win.set_position(LogicalPosition::new(24.0, 48.0));
     }
-    apply_overlay_visible(&app, true)
+    place_counter(&app, None);
+    apply_counter_visible(&app, true)
 }
 
 #[tauri::command]
@@ -472,6 +541,8 @@ pub fn run() {
             get_overlay_state,
             set_overlay_visible,
             toggle_overlay_visible,
+            set_counter_visible,
+            place_counter_window,
             set_overlay_click_through,
             set_overlay_shortcuts,
             capture_hud_top_strip,
@@ -566,8 +637,7 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => reveal_main_window(app),
                     "toggle_overlay" => {
-                        let current = read_overlay_state(app);
-                        let _ = apply_overlay_visible(app, !current.visible);
+                        let _ = toggle_overlay(app);
                     }
                     "toggle_overlay_lock" => {
                         let current = read_overlay_state(app);
@@ -609,9 +679,12 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "overlay" {
+                if window.label() == OVERLAY_WINDOW {
                     api.prevent_close();
                     let _ = apply_overlay_visible(window.app_handle(), false);
+                } else if window.label() == COUNTER_WINDOW {
+                    api.prevent_close();
+                    let _ = apply_counter_visible(window.app_handle(), false);
                 } else if window.label() == "main" {
                     let settings = window.app_handle().state::<TraySettings>();
                     if settings.minimize_to_tray.load(Ordering::Relaxed) {

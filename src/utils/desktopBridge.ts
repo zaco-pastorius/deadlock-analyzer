@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 
 export interface DetectedSteamAccount {
@@ -27,6 +27,11 @@ export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1'
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 export const DESKTOP_OVERLAY_LINEUP_FOLD_KEY = 'deadlock_overlay_lineup_fold_v1';
 
+export const DESKTOP_COUNTER_POSITION_KEY = 'deadlock_counter_window_position_v1';
+
+/** Width of the small counter window; its height follows the content. */
+export const COUNTER_WINDOW_WIDTH = 236;
+
 export const OVERLAY_SIZE_PRESETS = {
   sm: { width: 328, height: 480 },
   md: { width: 392, height: 640 },
@@ -49,7 +54,10 @@ export const DEFAULT_OVERLAY_LOCK_SHORTCUT = 'Alt+Shift+L';
 export const DEFAULT_OVERLAY_SCAN_SHORTCUT = 'F8';
 
 export interface OverlayState {
+  /** The large panel: lineup, matchups, stats and settings. */
   visible: boolean;
+  /** The small window that only lists the next counter items. */
+  counterVisible: boolean;
   clickThrough: boolean;
   toggleShortcut: string;
   lockShortcut: string;
@@ -63,8 +71,8 @@ export interface CapturedHudStrip {
   monitorWidth: number;
   monitorHeight: number;
   rgbaBase64: string;
-  /** Canonical x range hidden behind the visible overlay, when it overlaps the strip. */
-  coveredX?: [number, number] | null;
+  /** Canonical x ranges hidden behind our own visible windows. */
+  coveredX?: [number, number][] | null;
 }
 
 export interface UpdateDownloadProgress {
@@ -251,6 +259,7 @@ export async function listenNotificationOpenMatch(
 
 export const DEFAULT_OVERLAY_STATE: OverlayState = {
   visible: false,
+  counterVisible: false,
   clickThrough: false,
   toggleShortcut: DEFAULT_OVERLAY_TOGGLE_SHORTCUT,
   lockShortcut: DEFAULT_OVERLAY_LOCK_SHORTCUT,
@@ -285,6 +294,16 @@ export async function setOverlayVisible(visible: boolean): Promise<OverlayState>
   }
 }
 
+export async function setCounterVisible(visible: boolean): Promise<OverlayState> {
+  if (!isTauriDesktop()) return { ...DEFAULT_OVERLAY_STATE, counterVisible: visible };
+  try {
+    return await invoke<OverlayState>('set_counter_visible', { visible });
+  } catch {
+    return DEFAULT_OVERLAY_STATE;
+  }
+}
+
+/** Hides both overlay windows if any is up; otherwise shows the small counter window. */
 export async function toggleOverlayVisible(): Promise<OverlayState> {
   if (!isTauriDesktop()) return DEFAULT_OVERLAY_STATE;
   try {
@@ -393,7 +412,106 @@ export async function listenOverlayScanHud(handler: () => void): Promise<() => v
   }
 }
 
+/** Moves the counter window to where the user last dragged it, or to its default spot. */
+export async function restoreCounterPosition(): Promise<void> {
+  if (!isTauriDesktop()) return;
+  let saved: { x?: unknown; y?: unknown } | null = null;
+  try {
+    saved = JSON.parse(window.localStorage.getItem(DESKTOP_COUNTER_POSITION_KEY) || 'null');
+  } catch {
+    // fall back to the default spot
+  }
+  try {
+    await invoke('place_counter_window', {
+      x: Number.isInteger(saved?.x) ? saved?.x : null,
+      y: Number.isInteger(saved?.y) ? saved?.y : null,
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/** Reports every move of the current window, in physical pixels. */
+export async function listenWindowMoved(
+  handler: (position: { x: number; y: number }) => void
+): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await getCurrentWindow().onMoved(({ payload }) => handler(payload));
+  } catch {
+    return () => {};
+  }
+}
+
+export async function setCounterWindowHeight(height: number): Promise<void> {
+  if (!isTauriDesktop()) return;
+  try {
+    await getCurrentWindow().setSize(new LogicalSize(COUNTER_WINDOW_WIDTH, Math.ceil(height)));
+  } catch {
+    // ignore if unsupported or denied
+  }
+}
+
+const OVERLAY_SHARED_EVENT = 'overlay-shared-value';
+
+/**
+ * Stores a value and hands it to the other app windows. The value travels with the event because
+ * another window's localStorage can still be a moment behind when the event arrives.
+ */
+export function publishSharedValue(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // ignore storage errors
+  }
+  if (isTauriDesktop()) void emit(OVERLAY_SHARED_EVENT, { key, value }).catch(() => {});
+}
+
+export function readSharedValue(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeSharedValue(key: string, handler: (value: string) => void): () => void {
+  // In the app the event below covers every window, so storage events are only for the browser preview
+  if (!isTauriDesktop()) {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key && e.newValue !== null) handler(e.newValue);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }
+  let disposed = false;
+  let unlisten: (() => void) | null = null;
+  void listen<{ key: string; value: string }>(OVERLAY_SHARED_EVENT, ({ payload }) => {
+    if (payload.key === key) handler(payload.value);
+  })
+    .then((fn) => {
+      if (disposed) {
+        fn();
+        return;
+      }
+      unlisten = fn;
+      // Catch up on anything published before the listener was ready
+      const current = readSharedValue(key);
+      if (current !== null) handler(current);
+    })
+    .catch(() => {});
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
+}
+
 export async function resetOverlayPosition(): Promise<OverlayState> {
+  try {
+    window.localStorage.removeItem(DESKTOP_COUNTER_POSITION_KEY);
+  } catch {
+    // ignore storage errors
+  }
   if (!isTauriDesktop()) return DEFAULT_OVERLAY_STATE;
   try {
     return await invoke<OverlayState>('reset_overlay_position');

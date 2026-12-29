@@ -21,8 +21,8 @@ pub struct CapturedHudStrip {
     pub monitor_width: u32,
     pub monitor_height: u32,
     pub rgba_base64: String,
-    /// Canonical x range hidden behind the visible overlay, when it overlaps the strip.
-    pub covered_x: Option<(i32, i32)>,
+    /// Canonical x ranges hidden behind our own visible windows, for those that overlap the strip.
+    pub covered_x: Vec<(i32, i32)>,
     #[cfg_attr(not(test_standalone), serde(skip))]
     pub crop: CropRect,
 }
@@ -508,7 +508,7 @@ mod win_impl {
             monitor_width: mon_w,
             monitor_height: mon_h,
             rgba_base64: encode_base64(&rgba),
-            covered_x: None,
+            covered_x: Vec::new(),
             crop,
         })
     }

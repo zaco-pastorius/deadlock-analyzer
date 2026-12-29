@@ -7,11 +7,13 @@ import './index.css';
 
 const AdminDashboard = lazy(() => import('./admin/AdminDashboard'));
 const OverlayApp = lazy(() => import('./components/OverlayApp'));
+const CounterMiniApp = lazy(() => import('./components/CounterMiniApp'));
 
 const pathname = location.pathname.replace(/\/+$/, '');
 const isAdmin = pathname === '/admin';
-const isOverlayUrl =
-  new URLSearchParams(location.search).get('overlay') === '1' || pathname === '/overlay';
+const overlayParam = new URLSearchParams(location.search).get('overlay');
+const isCounterMini = overlayParam === 'counter';
+const isOverlayUrl = overlayParam === '1' || isCounterMini || pathname === '/overlay';
 // The overlay ships only in the desktop app; `npm run dev` keeps it reachable for UI work
 const isOverlay = isOverlayUrl && (isTauriDesktop() || import.meta.env.DEV);
 
@@ -32,7 +34,7 @@ createRoot(document.getElementById('root')!).render(
       </Suspense>
     ) : isOverlay ? (
       <Suspense fallback={null}>
-        <OverlayApp />
+        {isCounterMini ? <CounterMiniApp /> : <OverlayApp />}
       </Suspense>
     ) : (
       <App />

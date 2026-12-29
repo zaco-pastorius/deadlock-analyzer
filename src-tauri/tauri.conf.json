@@ -39,6 +39,24 @@
         "shadow": false,
         "x": 24,
         "y": 48
+      },
+      {
+        "label": "counter",
+        "title": "DLAZ Counters",
+        "url": "index.html?overlay=counter",
+        "width": 236,
+        "height": 190,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "shadow": false,
+        "x": 24,
+        "y": 497
       }
     ],
     "security": {
