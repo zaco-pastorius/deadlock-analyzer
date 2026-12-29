@@ -5,6 +5,10 @@
 ; productName. App settings live in a folder named after the bundle identifier
 ; (win.dlaz.analyzer), so a new name does not touch them.
 
+; The language question is off in tauri.conf.json: its saved answer is stored under the
+; product name too, so every update from the old name would stop and ask again. The
+; installer follows the Windows language instead (English when it is not Japanese).
+
 !define DLAZ_OLD_NAME "Deadlock Analyzer"
 !define DLAZ_OLD_UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${DLAZ_OLD_NAME}"
 

@@ -25,7 +25,10 @@ function Check($what, $ok) {
 function Run($file, $arguments) {
   $p = Start-Process $file -ArgumentList $arguments -PassThru
   $null = $p.Handle # keeps the exit code readable
-  if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Timed out: $file $arguments" }
+  if (-not $p.WaitForExit(90000)) {
+    Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "        open window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
+    $p.Kill($true); throw "Timed out: $file $arguments"
+  }
   if ($p.ExitCode -notin 0, 3010) { throw "Exit code $($p.ExitCode): $file $arguments" }
 }
 function Entries {
@@ -65,6 +68,7 @@ function InstallOld($kind) {
   Check "v1.2.0 ($kind) is installed as '$old'" ($e.Count -eq 1 -and $e[0].DisplayName -eq $old)
   $title = StartApp (AppExe $e[0])
   Write-Host "        old window title: $title"
+  foreach ($i in 1..60) { if (Test-Path (Join-Path $data 'EBWebView')) { break }; Start-Sleep 1 }
   Check 'the old app made its settings folder' (Test-Path (Join-Path $data 'EBWebView'))
   Set-Content $marker 'kept'
   $script:profileCreated = (Get-Item (Join-Path $data 'EBWebView')).CreationTimeUtc
@@ -75,7 +79,7 @@ function CheckUpgraded {
   $e | ForEach-Object { Write-Host "        entry: $($_.DisplayName) $($_.DisplayVersion) $($_.InstallLocation)" }
   Check 'one entry in the installed apps list, with the new name' ($e.Count -eq 1 -and $e[0].DisplayName -eq $new)
   $s = @(Shortcuts)
-  $s | ForEach-Object { Write-Host "        shortcut: $($_.FullName)" }
+  $s | ForEach-Object { Write-Host "        shortcut: $($_.FullName) -> $((New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName).TargetPath)" }
   Check 'start menu and desktop shortcuts have the new name, none has the old one' (
     @($s | Where-Object BaseName -eq $new).Count -eq 2 -and @($s | Where-Object BaseName -eq $old).Count -eq 0)
   $shell = New-Object -ComObject WScript.Shell

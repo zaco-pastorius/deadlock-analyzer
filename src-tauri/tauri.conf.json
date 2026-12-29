@@ -57,12 +57,14 @@
     ],
     "windows": {
       "wix": {
-        "upgradeCode": "69b1845b-2415-5a57-9706-cb25a540cad7"
+        "upgradeCode": "69b1845b-2415-5a57-9706-cb25a540cad7",
+        "fragmentPaths": ["./windows/old-name.wxs"],
+        "componentRefs": ["DlazRemoveOldShortcuts"]
       },
       "nsis": {
         "installerHooks": "./windows/installer-hooks.nsh",
-        "languages": ["Japanese", "English"],
-        "displayLanguageSelector": true,
+        "languages": ["English", "Japanese"],
+        "displayLanguageSelector": false,
         "installMode": "currentUser"
       }
     }

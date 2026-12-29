@@ -166,7 +166,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 
 ### 保留・次のアクション待ち
 - **MS Store `1.2.0.0` 審査通過待ち**: 通過後、`v1.3.0` 正式リリース（セクション 2-④ の手順）。
-- **名前は「DLAZ - Deadlock Analyzer」**（日英共通。文中は「Deadlock Analyzer」、狭い場所は「DLAZ」）。ストアの掲載名と `src-tauri/msix/AppxManifest.xml` は Partner Center の予約名と一致が必要なため `DLAZ - Match Analyzer for Deadlock` のまま。変えるときは、審査通過後に新しい名前を予約してから揃える。旧名のインストールの引き継ぎは `src-tauri/windows/installer-hooks.nsh`（.exe）と `wix.upgradeCode`（.msi）。消すと二重に入る。
+- **名前は「DLAZ - Deadlock Analyzer」**（日英共通。文中は「Deadlock Analyzer」、狭い場所は「DLAZ」）。ストアの掲載名と `src-tauri/msix/AppxManifest.xml` は Partner Center の予約名と一致が必要なため `DLAZ - Match Analyzer for Deadlock` のまま。変えるときは、審査通過後に新しい名前を予約してから揃える。旧名のインストールの引き継ぎは `src-tauri/windows/` と `wix.upgradeCode`。消すと二重に入る（確認は③の `upgrade_test`）。
 - プレビュー版デスクトップアプリで上記 `ac39f1c`〜`cd8bdb0` の修正を確認する場合は、`Build Preview Installer (Artifact Only)` を手動実行。
 
 ---

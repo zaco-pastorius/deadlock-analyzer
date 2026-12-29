@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carries an .msi installation made under the old product name ("Deadlock Analyzer") over to the
+     new one. Tauri leaves shortcuts alone during an upgrade and only looks for the current name, so
+     the old shortcuts would stay behind and the desktop would not get a new one. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <Property Id="DLAZOLDDESKTOPSHORTCUT" Secure="yes">
+      <DirectorySearch Id="DlazOldDesktopSearch" Path="[DesktopFolder]" Depth="0">
+        <FileSearch Id="DlazOldDesktopFile" Name="Deadlock Analyzer.lnk" />
+      </DirectorySearch>
+    </Property>
+    <SetProperty Id="DESKTOPSHORTCUTEXISTS" Value="[DLAZOLDDESKTOPSHORTCUT]" After="AppSearch" Sequence="first">DLAZOLDDESKTOPSHORTCUT</SetProperty>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Directory Id="DlazOldProgramsFolder" Name="Deadlock Analyzer" />
+    </DirectoryRef>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="DlazRemoveOldShortcuts" Guid="*">
+        <RegistryValue Root="HKLM" Key="Software\dlaz\DLAZ - Deadlock Analyzer" Name="Old Shortcuts Removed" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFile Id="DlazOldDesktopShortcut" Directory="DesktopFolder" Name="Deadlock Analyzer.lnk" On="install" />
+        <RemoveFile Id="DlazOldStartMenuShortcut" Directory="DlazOldProgramsFolder" Name="Deadlock Analyzer.lnk" On="install" />
+        <RemoveFolder Id="DlazOldProgramsFolder" Directory="DlazOldProgramsFolder" On="install" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
