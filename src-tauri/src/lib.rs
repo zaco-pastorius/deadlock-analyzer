@@ -1,4 +1,5 @@
 mod capture;
+mod discord;
 mod overlay;
 mod steam;
 mod updater;
@@ -207,6 +208,11 @@ fn get_minimize_to_tray(state: State<'_, TraySettings>) -> bool {
 fn set_minimize_to_tray(enabled: bool, state: State<'_, TraySettings>) -> bool {
     state.minimize_to_tray.store(enabled, Ordering::Relaxed);
     enabled
+}
+
+#[tauri::command]
+fn set_discord_activity(enabled: bool, presence: State<'_, discord::DiscordPresence>) {
+    presence.set_enabled(enabled);
 }
 
 #[tauri::command]
@@ -448,10 +454,12 @@ pub fn run() {
         .manage(TraySettings::default())
         .manage(OverlaySettings::default())
         .manage(OverlaySnapshotStore::default())
+        .manage(discord::DiscordPresence::default())
         .invoke_handler(tauri::generate_handler![
             detect_steam_accounts,
             get_minimize_to_tray,
             set_minimize_to_tray,
+            set_discord_activity,
             show_main_window,
             get_overlay_state,
             set_overlay_visible,

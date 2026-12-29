@@ -56,6 +56,7 @@ import {
   DESKTOP_APP_VERSION,
   DESKTOP_AUTO_UPDATE_KEY,
   DESKTOP_AUTO_WATCH_KEY,
+  DESKTOP_DISCORD_ACTIVITY_KEY,
   DESKTOP_MINIMIZE_TO_TRAY_KEY,
   DESKTOP_OVERLAY_LOCK_KEY,
   DESKTOP_OVERLAY_SCAN_KEY,
@@ -73,6 +74,7 @@ import {
   resetOverlayPosition,
   sendDesktopNotification,
   setDesktopMinimizeToTray,
+  setDiscordActivity,
   setOverlayClickThrough,
   setOverlayShortcuts,
   syncOverlaySnapshot,
@@ -279,6 +281,14 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     try {
       return window.localStorage.getItem(DESKTOP_AUTO_UPDATE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [discordActivityEnabled, setDiscordActivityEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(DESKTOP_DISCORD_ACTIVITY_KEY) === '1';
     } catch {
       return false;
     }
@@ -1571,6 +1581,16 @@ export default function App() {
     void setDesktopMinimizeToTray(enabled);
   }, []);
 
+  const handleToggleDiscordActivity = useCallback((enabled: boolean) => {
+    setDiscordActivityEnabled(enabled);
+    try {
+      window.localStorage.setItem(DESKTOP_DISCORD_ACTIVITY_KEY, enabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    void setDiscordActivity(enabled);
+  }, []);
+
   const handleCheckLatestMatch = useCallback(
     async (opts?: { manual?: boolean }) => {
       const trimmed = accountIdRef.current.trim();
@@ -1956,6 +1976,7 @@ export default function App() {
   useEffect(() => {
     if (!isDesktop) return;
     void setDesktopMinimizeToTray(minimizeToTray);
+    void setDiscordActivity(discordActivityEnabled);
     void getDesktopAppVersion().then((ver) => {
       desktopAppVersionRef.current = ver;
       setDesktopAppVersion(ver);
@@ -2570,6 +2591,7 @@ export default function App() {
                 autoWatchEnabled={autoWatchEnabled}
                 minimizeToTray={minimizeToTray}
                 autoUpdateEnabled={autoUpdateEnabled}
+                discordActivityEnabled={discordActivityEnabled}
                 updateStatus={updateStatus}
                 availableUpdate={availableUpdate}
                 updateProgress={updateProgress}
@@ -2588,6 +2610,7 @@ export default function App() {
                 onToggleAutoWatch={handleToggleAutoWatch}
                 onToggleMinimizeToTray={handleToggleMinimizeToTray}
                 onToggleAutoUpdate={handleToggleAutoUpdate}
+                onToggleDiscordActivity={handleToggleDiscordActivity}
                 onCheckForUpdate={() => void handleCheckForDesktopUpdate({ manual: true })}
                 onInstallUpdate={() => void handleInstallDesktopUpdate(availableUpdate, { silent: false })}
                 onCheckLatestNow={() => void handleCheckLatestMatch({ manual: true })}
