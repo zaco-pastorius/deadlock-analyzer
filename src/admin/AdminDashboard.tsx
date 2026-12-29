@@ -9,6 +9,14 @@ import {
   type AnnouncementTarget,
 } from '../utils/announcements';
 import { HomeAnnouncementsBar } from '../components/HomeAnnouncementsBar';
+import type { TrafficInsights } from '../utils/trafficSource';
+import { ChangeBadge, TaggedLinkBuilder, TrafficInsightsPanel } from './TrafficInsights';
+
+interface PeriodTotals {
+  views: number;
+  visitors: number;
+  analyzed: number;
+}
 
 interface Stats {
   days: number;
@@ -19,6 +27,9 @@ interface Stats {
   devices: { k: string; n: number }[];
   refs: { k: string; n: number }[];
   countries: { k: string; n: number }[];
+  traffic: TrafficInsights;
+  totals: PeriodTotals;
+  previous: PeriodTotals | null;
 }
 
 interface GitHubReleaseAssetSummary {
@@ -757,12 +768,7 @@ export default function AdminDashboard() {
     [requests, statusFilter, categoryFilter]
   );
 
-  const totals = useMemo(() => {
-    if (!stats) return { views: 0, visitors: 0, avg: 0 };
-    const views = stats.daily.reduce((a, d) => a + d.views, 0);
-    const visitors = stats.daily.reduce((a, d) => a + d.visitors, 0);
-    return { views, visitors, avg: stats.daily.length ? Math.round(views / stats.daily.length) : 0 };
-  }, [stats]);
+  const avgDailyViews = stats?.daily.length ? Math.round(stats.totals.views / stats.daily.length) : 0;
   const maxDaily = Math.max(1, ...(stats?.daily.map((d) => d.views) ?? [1]));
   const maxDesktopDaily = Math.max(1, ...(desktopStats?.tracked.daily.map((d) => d.downloads) ?? [1]));
   const maxReleaseDownloads = Math.max(1, ...(desktopStats?.github.releases.map((r) => r.installerDownloads) ?? [1]));
@@ -924,15 +930,17 @@ export default function AdminDashboard() {
             {adminTab === 'analytics' ? (
               stats && (
                 <div id="admin-stats" className="space-y-5">
-                  <div className="grid grid-cols-3 gap-3">
-                    {[
-                      [tx('総PV', 'Total views'), totals.views],
-                      [tx('延べ訪問者(日次匿名)', 'Visitor-days (anon.)'), totals.visitors],
-                      [tx('1日平均PV', 'Avg views / day'), totals.avg],
-                    ].map(([l, v]) => (
-                      <div key={String(l)} className="bg-dl-panel border border-dl-border rounded-xl p-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {([
+                      [tx('総PV', 'Total views'), stats.totals.views, stats.previous?.views ?? null],
+                      [tx('延べ訪問者(日次匿名)', 'Visitor-days (anon.)'), stats.totals.visitors, stats.previous?.visitors ?? null],
+                      [tx('分析した人(日次匿名)', 'Analyzed (visitor-days)'), stats.totals.analyzed, stats.previous?.analyzed ?? null],
+                      [tx('1日平均PV', 'Avg views / day'), avgDailyViews],
+                    ] as [string, number, (number | null)?][]).map(([l, v, prev]) => (
+                      <div key={l} className="bg-dl-panel border border-dl-border rounded-xl p-4">
                         <div className="text-[11px] text-slate-400">{l}</div>
                         <div className="text-2xl font-bold text-dl-amber tabular-nums">{v}</div>
+                        {prev !== undefined && <ChangeBadge current={v} previous={prev} />}
                       </div>
                     ))}
                   </div>
@@ -955,6 +963,8 @@ export default function AdminDashboard() {
                       </div>
                     )}
                   </section>
+                  <TrafficInsightsPanel traffic={stats.traffic} empty={empty} />
+                  <TaggedLinkBuilder />
                   <div className="grid md:grid-cols-2 gap-4">
                     <section className="bg-dl-panel border border-dl-border rounded-xl p-4">
                       <h2 className="text-sm font-semibold mb-3">{tx('機能の利用状況', 'Feature usage')}</h2>
@@ -972,7 +982,7 @@ export default function AdminDashboard() {
                       <section className="bg-dl-panel border border-dl-border rounded-xl p-4"><h2 className="text-sm font-semibold mb-3">{tx('言語', 'Language')}</h2><Bars rows={stats.langs} empty={empty} showShare /></section>
                       <section className="bg-dl-panel border border-dl-border rounded-xl p-4"><h2 className="text-sm font-semibold mb-3">{tx('端末', 'Devices')}</h2><Bars rows={stats.devices} empty={empty} showShare /></section>
                     </div>
-                    <section className="bg-dl-panel border border-dl-border rounded-xl p-4"><h2 className="text-sm font-semibold mb-3">{tx('流入元', 'Referrers')}</h2><Bars rows={stats.refs} empty={empty} showShare /></section>
+                    <section className="bg-dl-panel border border-dl-border rounded-xl p-4"><h2 className="text-sm font-semibold mb-3">{tx('参照元サイト（PV）', 'Referring sites (views)')}</h2><Bars rows={stats.refs} empty={empty} showShare /></section>
                     <section className="bg-dl-panel border border-dl-border rounded-xl p-4">
                       <h2 className="text-sm font-semibold mb-3">{tx('国', 'Countries')}</h2>
                       <Bars rows={stats.countries} empty={empty} showShare formatKey={(k) => formatCountryLabel(k, isEn)} />
