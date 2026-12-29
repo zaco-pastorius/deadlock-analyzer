@@ -81,7 +81,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 161 / 161 pass）
+# 2. 単体テスト全件（現在 162 / 162 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -124,6 +124,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 - **ライブお知らせ & 管理画面 & Cloudflare Worker**
   - `worker/index.ts`:
     - `POST /api/collect`: 匿名 PV / イベント解析（Cookie 不使用、生 IP 非保存）
+    - `POST /api/collect-search`: 検索されたプレイヤー・マッチID・見つからなかった名前の日別回数（`search_daily`、30日で削除）。**検索した人の情報や時刻を足さない**（`public/privacy.html` での約束）
     - `GET /api/download/desktop`, `POST /api/desktop-download`, `GET /api/admin/desktop-downloads`: デスクトップ DL 計測・GitHub API 累計集計
     - `POST /api/award-requests`, `GET/PATCH/DELETE /api/admin/award-requests`: 称号・勲章応募管理
     - `GET /api/announcements`（CORS 対応・デスクトップ自動同期）, `GET/POST/PATCH/DELETE /api/admin/announcements`: D1 ライブお知らせ
@@ -131,6 +132,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/utils/announcements.ts`, `src/components/HomeAnnouncementsBar.tsx`
   - `src/admin/AdminDashboard.tsx`: `/admin`（利用状況 / デスクトップDL / お知らせ管理 / 称号・勲章リクエスト）
   - `src/admin/TrafficInsights.tsx`, `src/utils/trafficSource.ts`: 流入元ごとの行動・段階ごとの割合・目印付きリンク（`utm_source` / `utm_campaign`、`events` の `src` / `camp` 列）。サービス名のまとめ方は `SOURCE_RULES` に足す
+  - `src/admin/SearchLog.tsx`: 検索された内容の表示
   - `src/components/InstagramFollowButton.tsx`: 公式 Instagram フォローボタン共通部品
 - **その他コンテンツ**
   - `src/components/HeroMetaTierView.tsx`

@@ -148,6 +148,20 @@ const ANNOUNCEMENTS_SCHEMA = `CREATE TABLE IF NOT EXISTS announcements (
   updated_at INTEGER NOT NULL
 )`;
 const ANNOUNCEMENTS_INDEX = `CREATE INDEX IF NOT EXISTS idx_announcements_order ON announcements(published, pinned DESC, created_at DESC)`;
+// What was searched, as daily counts. Holds nothing about the visitor. WITHOUT ROWID so that rows keep no order of
+// arrival, which could be matched against the timestamps in events.
+const SEARCHES_SCHEMA = `CREATE TABLE IF NOT EXISTS search_daily (
+  day TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  query TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  n INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, kind, query)
+) WITHOUT ROWID`;
+// The privacy policy promises this limit
+const SEARCH_KEEP_DAYS = 30;
+const SEARCH_MAX_ROWS_PER_DAY = 3000;
 const initializedDbs = new WeakSet<D1DB>();
 const seededAnnouncementDbs = new WeakSet<D1DB>();
 
@@ -329,6 +343,7 @@ async function ensure(db: D1DB) {
   await db.exec(APP_META_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_INDEX);
+  await db.exec(SEARCHES_SCHEMA.replace(/\n\s*/g, ' '));
   initializedDbs.add(db);
 }
 
@@ -416,6 +431,65 @@ async function collect(req: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
+async function deleteOldSearches(db: D1DB, now: number): Promise<void> {
+  const firstKept = new Date(now - (SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  await db.prepare('DELETE FROM search_daily WHERE day < ?').bind(firstKept).run();
+}
+
+async function collectSearch(req: Request, env: Env): Promise<Response> {
+  if (!env.DB || req.headers.get('dnt') === '1') return new Response(null, { status: 204 });
+  let body: Record<string, unknown>;
+  try { body = JSON.parse(await req.text()); } catch { return new Response(null, { status: 400 }); }
+  const kind = body.k;
+  const query = cleanText(body.q, 40);
+  const validQuery =
+    kind === 'player' || kind === 'match' ? /^\d{1,12}$/.test(query)
+    // Something pasted by mistake, such as an email address or a URL, is not a player name
+    : kind === 'name' && query !== '' && !/\S@\S+\.\S|:\/\//.test(query);
+  if (!validQuery) return new Response(null, { status: 400 });
+  const label = kind === 'player' ? cleanText(body.n, 40) : '';
+  const failed = body.ok === true ? 0 : 1;
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  try {
+    await ensure(env.DB);
+    await env.DB.prepare(
+      `INSERT INTO search_daily (day, kind, query, label, n, failed)
+      SELECT ?1, ?2, ?3, ?4, 1, ?5
+      WHERE (SELECT COUNT(*) FROM search_daily WHERE day = ?1) < ?6
+        OR EXISTS (SELECT 1 FROM search_daily WHERE day = ?1 AND kind = ?2 AND query = ?3)
+      ON CONFLICT (day, kind, query) DO UPDATE SET
+        n = n + 1, failed = failed + excluded.failed,
+        label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
+    ).bind(day, kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY).run();
+    await deleteOldSearches(env.DB, now);
+  } catch { /* never surface analytics errors */ }
+  return new Response(null, { status: 204 });
+}
+
+const SEARCH_TOP_SQL = `SELECT kind, query, MAX(label) AS label, SUM(n) AS n, SUM(failed) AS failed
+FROM search_daily WHERE day >= ? AND kind = ? GROUP BY kind, query ORDER BY n DESC, query LIMIT 30`;
+
+interface SearchRow {
+  kind: 'player' | 'match' | 'name';
+  query: string;
+  label: string;
+  n: number;
+  failed: number;
+}
+
+async function searchStats(db: D1DB, since: string, now: number) {
+  await deleteOldSearches(db, now);
+  const list = async (kind: SearchRow['kind']) =>
+    (await db.prepare(SEARCH_TOP_SQL).bind(since, kind).all<SearchRow>()).results;
+  const totals = (await db
+    .prepare('SELECT kind, SUM(n) AS n, SUM(failed) AS failed FROM search_daily WHERE day >= ? GROUP BY kind')
+    .bind(since)
+    .all<{ kind: SearchRow['kind']; n: number; failed: number }>()).results;
+  const [players, matches, names] = await Promise.all([list('player'), list('match'), list('name')]);
+  return { keepDays: SEARCH_KEEP_DAYS, totals, players, matches, names };
+}
+
 // One row per source and tag. Each visitor (vid changes daily) counts once, under the first known source of the day.
 const TRAFFIC_SQL = `WITH base AS (
   SELECT vid, event, ts, COALESCE(NULLIF(src, ''), ref, '') AS source, COALESCE(camp, '') AS campaign
@@ -463,7 +537,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
   const since = new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
   await ensure(env.DB!);
   const q = async <T,>(sql: string) => (await env.DB!.prepare(sql).bind(since).all<T>()).results;
-  const [daily, events, langs, devices, refs, countries, traffic, current, previous] = await Promise.all([
+  const [daily, events, langs, devices, refs, countries, traffic, current, previous, searches] = await Promise.all([
     q<{ day: string; views: number; visitors: number }>(`SELECT day, COUNT(*) views, COUNT(DISTINCT vid) visitors FROM events WHERE event='pageview' AND day>=? GROUP BY day ORDER BY day`),
     q<{ event: string; n: number; visitors: number }>(`SELECT event, COUNT(*) n, COUNT(DISTINCT vid) visitors FROM events WHERE day>=? GROUP BY event ORDER BY n DESC`),
     q<{ k: string; n: number }>(`SELECT lang k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY lang ORDER BY n DESC`),
@@ -474,12 +548,14 @@ async function stats(req: Request, env: Env): Promise<Response> {
     periodTotals(env.DB!, days, now),
     // Up to the same time of day, so that a half-finished today is not compared with a full day
     periodTotals(env.DB!, days, now - days * 86400000),
+    searchStats(env.DB!, since, now),
   ]);
   return json({
     days, since, daily, events, langs, devices, refs, countries,
     traffic: summarizeTraffic(traffic),
     totals: current.totals,
     previous: previous.covered ? previous.totals : null,
+    searches,
   });
 }
 
@@ -1415,6 +1491,7 @@ export default {
       return listPublicAnnouncements(req, env);
     }
     if (pathname === '/api/collect' && req.method === 'POST') return collect(req, env);
+    if (pathname === '/api/collect-search' && req.method === 'POST') return collectSearch(req, env);
     if (pathname === '/api/desktop-download' && req.method === 'POST') return handleDesktopDownloadBeacon(req, env);
     if (pathname === '/api/download/desktop' && (req.method === 'GET' || req.method === 'HEAD')) {
       return handleDesktopDownloadRedirect(req, env);
