@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### ヒーロー解説ページ（`/heroes`）を作る
 - 担当: Claude（スレッド「キャラ解説ページを作る」）
-- 状態: 実装中（強み・強い時間帯・4,800スパイク・ビルド別勝率・立ち回り・相性・スキル順）
-- 触るファイル: `src/components/HeroGuideView.tsx`（新規）、`src/data/heroGuide*.ts`（新規）、`scripts/generate-hero-guide-stats.ts`（新規）、`src/App.tsx`、`src/seo/routes.ts`、`src/utils/analytics.ts`、`src/admin/{AdminDashboard,TrafficInsights}.tsx`、`src/components/HeroMetaTierView.tsx`、`worker/index.ts`、`worker/index.test.ts`、`public/sitemap.xml`、`index.html`、`CLAUDE.md`
+- 状態: 確認待ち（PR #7。型チェック・テスト・ビルド通過）
+- 触るファイル: `src/components/HeroGuideView.tsx`（新規）、`src/data/heroGuide*.ts`（新規）、`scripts/generate-hero-guide-stats.ts`（新規）、`src/App.tsx`、`src/seo/routes.ts`、`src/utils/analytics.ts`、`src/admin/{AdminDashboard,TrafficInsights}.tsx`、`src/components/HeroMetaTierView.tsx`、`worker/index.ts`、`worker/index.test.ts`、`public/sitemap.xml`、`index.html`、`vite.config.ts`、`wrangler.jsonc`、`CLAUDE.md`
 - ブランチ: `claude/project-thread-24e27o`
-- 次の一手: 集計データを作り、画面を実装して PR を出す
-- 更新: 2026-12-29 11:20 JST
+- 次の一手: ZACO さんが確認して PR #7 をマージする
+- 更新: 2026-12-29 11:30 JST
 
 ## 待ち
 
