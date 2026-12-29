@@ -45,7 +45,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 5. ストアの説明文に、オーバーレイ機能と非公式ツールであることを書くよう案内
 6. ストア版では GitHub の更新確認・`.exe` への導線を出さない（`is_store_install`、画面側は `useCanOfferInstaller`）。お知らせのリンクも同じ
 
-### ⑤ VAC 完全安全（絶対原則）
+### ⑤ ゲーム規約・安全性の絶対原則（メモリ読み取り等の禁止）
 - ゲームメモリ読み取り・DLL 注入・キー入力自動送信マクロは **絶対に実装しない**。
 - 許可される手段は「画面キャプチャ画像の解析」「公開 API 参照」「Steam ローカル設定 `loginusers.vdf` 読み取り」のみ。
 - 公開文面に「VAC 完全安全」と書かない（Valve の承認はない）。「メモリ読み取りをしない」などの事実だけを書く。
@@ -85,7 +85,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 192 / 192 pass）
+# 2. 単体テスト全件（現在 200 / 200 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -156,20 +156,16 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 
 ---
 
-## 6. 現在の状態・申し送り（2026-12-27 時点, commit `cd8bdb0` 以降）
+## 6. 現在の状態・申し送り（2026-12-29 時点）
 
 ### 完了済みの直近変更
-- `ac39f1c`: 全44ヒーローのスキル・詠唱中断（純粋 knockup / silence / sleep 除外）・条件付き CC（`conditional: true`）の精査と修正、図鑑 UI バッジ追加
-- `c457b6a`: D1 のライブお知らせ機能（初回自動シード、管理画面、期限・配信対象、デスクトップ自動同期）
-- HUD スキャナー精度改善: 上部バーの位置・大きさ（80〜120%）の自動補正 `estimateHudAlignment`、顔絵3種（通常 / `_critical` / `_gloat`）照合、不明瞭時のみ最大3コマの多数決 `combineHudScans`、僅差は確定せず「?」表示、弱い誤固定の自動訂正。1920×1080 の実画面18枚（5試合・両チーム側・開始前・TAB 6枚）で顔絵の位置 `PORTRAIT_*` を合わせ、216枠のヒーローと敵36列のアイテム数がすべて正解。系統は投資バー、優勢は投資バーの合計で判定（`readTabColumn`）。キャプチャ範囲は6段目まで入るよう 640×260 に拡大（`capture.rs` と `hudScanner.ts` で揃える）。**ほかの解像度の実画面は未検証**
-- オーバーレイの試合切り替え: 同じ試合かどうかは両チームの枠ごとの一致・矛盾で判定（`isSameMatchAsRoster`、前の試合と同じヒーローがいても切り替わる）。Deadlock が最前面のとき Rust が0.75秒ごとに `overlay-auto-tick` を送り、新しい試合が見えたら構成を固定して1試合に1回だけ自動表示（`handleAutoTick`、設定 `DESKTOP_OVERLAY_AUTO_SHOW_KEY` で OFF 可）。最前面の判定はプロセス名一覧だけを使い、ゲームのプロセスは開かない
-- TAB の自動ビルド解析: 同じ `overlay-auto-tick` で画面に TAB の表が出たかを `isTabScoreboardOpen` で調べ、開いたら F8 なしで解析（キー入力は読まない。`DESKTOP_OVERLAY_AUTO_TAB_KEY` で OFF 可）。オーバーレイに隠れた敵の列は `coveredX` で除外
-- 1試合の診断（`DiagnosisPanel.tsx`）を「まとめ・詳細分析・チーム・ビルド・敵対策」の5タブに整理。詳細分析は `MatchDetailSections.tsx`、チームは `MatchTeamSections.tsx`、ビルドと敵対策は同じファイル内で、上の大きなボタン（`SectionSwitch.tsx`）を使い中身を1つずつ表示。振り返りメモの欄は外したが、保存済みの `memo` は残り、コピーするプロンプトに入る
-- `cd8bdb0`: オーバーレイ HUD スキャナー修正（シヴ等の長髪キャラ自枠を左右上部コーナーで検出・味方キルストリーク干渉防止・味方6人 `allySlots` 保持・前試合の自キャラ残留防止・未確定時に黄色レーンを誤って「対面」表示しないよう修正）
+- **PR #1〜#12（`main` 反映済み）**: 次の試合の目標チェック、ヘッダー修正、1試合診断の5タブ・切り替え式整理（`SectionSwitch.tsx`）とコーチング・被ダメージ分析、マクロ/ミクロガイド充実、管理画面の流入元・検索ログ、ヒーロー解説（`/heroes`、全44体）、名称統一「DLAZ - Deadlock Analyzer」、Discord アクティビティ表示（アイコン対応）。詳細は `docs/HANDOFF.md`・`PROGRESS.md`。
+- **`baf57ae`（規約点検）**: ストア版（MSIX）の外部更新確認・`.exe` 導線を停止（`is_store_install`）、Discord 表示を初回確認（同意制）へ変更、`privacy.html` 更新、「VAC 完全安全」表記を撤去。
+- **HUD スキャン・オーバーレイ**: 顔絵3種照合・位置自動補正・多数決（1920×1080 実画面18枚で正解、**他解像度は未検証**）。キャプチャ範囲 `640×260` は `capture.rs` と `hudScanner.ts` で揃える。0.75秒ごとの `overlay-auto-tick` で試合開始自動表示・TAB 自動解析（キー入力は読まない）。
 
 ### 保留・次のアクション待ち
-- **MS Store `1.2.0.0` 審査通過待ち**: 通過後、`v1.3.0` 正式リリース（セクション 2-④ の手順）。
-- **名前は「DLAZ - Deadlock Analyzer」**（日英共通。文中は「Deadlock Analyzer」、狭い場所は「DLAZ」）。ストアの掲載名と `src-tauri/msix/AppxManifest.xml` は Partner Center の予約名と一致が必要なため `DLAZ - Match Analyzer for Deadlock` のまま。変えるときは、審査通過後に新しい名前を予約してから揃える。旧名のインストールの引き継ぎは `src-tauri/windows/` と `wix.upgradeCode`。消すと二重に入る（確認は③の `upgrade_test`）。
+- **MS Store `1.2.0.0` 審査通過待ち**: 通過後に `v1.3.0` リリース（セクション 2-④）。
+- **名前と旧版の引き継ぎ**: 表示名は「DLAZ - Deadlock Analyzer」（ストア掲載名・`src-tauri/msix/AppxManifest.xml` は予約名一致のため `DLAZ - Match Analyzer for Deadlock` 固定）。旧名からの更新引き継ぎは `src-tauri/windows/` と `wix.upgradeCode`（消すと二重に入る）。
 
 ---
 

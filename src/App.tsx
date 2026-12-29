@@ -45,6 +45,8 @@ import {
   fetchPlayerCareerHeroStatsFromApi,
   fetchSingleMatchFromApi,
   fetchSteamProfilesByIds,
+  formatDeadlockApiError,
+  isDeadlockApiConnectivityError,
   searchSteamPlayersByName,
   syncHeroDictionaryFromApi,
   syncHeroStatsFromApi,
@@ -827,10 +829,10 @@ export default function App() {
         }
       } catch (err) {
         setIsSearchingPlayers(false);
-        const msg = err instanceof Error ? err.message : tx('検索エラー', 'Search failed');
+        const msg = formatDeadlockApiError(err, lang);
         setApiStatus({
           type: 'error',
-          message: tx(`プレイヤー検索に失敗しました (${msg})。`, `Player search failed (${msg}).`),
+          message: tx(`プレイヤー検索に失敗しました。${msg}`, `Player search failed. ${msg}`),
         });
         showToast(tx('プレイヤー検索エラー', 'Player Search Error'), msg, true);
         return;
@@ -959,14 +961,13 @@ export default function App() {
         )
       );
     } catch (err) {
-      if (fromSearch) trackSearch('player', accId, false, resolvedPersonaName ?? '');
-      const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
+      if (fromSearch && !isDeadlockApiConnectivityError(err)) {
+        trackSearch('player', accId, false, resolvedPersonaName ?? '');
+      }
+      const msg = formatDeadlockApiError(err, lang);
       setApiStatus({
         type: 'error',
-        message: tx(
-          `APIからの取得に失敗しました (${msg})。時間をおいて再試行するか、サンプルデータをご利用ください。`,
-          `Failed to fetch from API (${msg}). Try again later or load sample data.`
-        ),
+        message: msg,
       });
       showToast(tx('API取得エラー', 'API Fetch Error'), msg, true);
     } finally {
@@ -1100,11 +1101,13 @@ export default function App() {
         )
       );
     } catch (err) {
-      if (fromSearch) trackSearch('match', cleanMatchId, false);
-      const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
+      if (fromSearch && !isDeadlockApiConnectivityError(err)) {
+        trackSearch('match', cleanMatchId, false);
+      }
+      const msg = formatDeadlockApiError(err, lang);
       setApiStatus({
         type: 'error',
-        message: tx(`試合メタデータの取得に失敗しました (${msg})。`, `Failed to fetch match metadata (${msg}).`),
+        message: msg,
       });
       showToast(tx('取得エラー', 'Fetch Error'), msg, true);
     } finally {
@@ -1162,7 +1165,7 @@ export default function App() {
           );
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : tx('不明なエラー', 'Unknown error');
+        const msg = formatDeadlockApiError(err, lang);
         if (!options?.silent) {
           showToast(tx('スコアボード取得エラー', 'Scoreboard Load Error'), msg, true);
         }
@@ -1170,7 +1173,7 @@ export default function App() {
         setIsLoadingRoster(false);
       }
     },
-    [heroMap, heroImageMap, itemMap, matches, showToast, tx]
+    [heroMap, heroImageMap, itemMap, lang, matches, showToast, tx]
   );
 
   const handleSelectMatchParticipant = (matchId: string, participantAccountId: string) => {

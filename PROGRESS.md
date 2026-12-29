@@ -22,13 +22,21 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### 品質点検1〜3の修正と資料の食い違い解消
+- 担当: Antigravity
+- 状態: 確認待ち（PR・確認用サイトとテスト版で実機確認待ち。`main` 未反映）
+- 触るファイル: `src-tauri/Cargo.toml`、`src-tauri/src/lib.rs`、`src/utils/deadlockApi.ts`、`src/utils/deadlockApi.test.ts`、`src/App.tsx`、`CLAUDE.md`、`docs/HANDOFF.md`、`PROGRESS.md`
+- ブランチ: `fix/single-instance-and-api-errors`
+- 次の一手: ZACO さんが確認用サイトとテスト版を確認し、OK をもらってから `main` にマージする
+- 更新: 2026-12-29 22:25 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
-- 担当: 未定（点検は Claude のスレッド「全体の品質を点検する」で完了）
-- 状態: ZACO さんの返事待ち。コードは未変更。一覧は `docs/HANDOFF.md` のセクション 5
-- 次の一手: 直すかどうかと担当が決まったら「進行中」へ登録する。1（二重起動）は規約の作業は `main` に反映済みなので、始めてよい
-- 更新: 2026-12-29 21:51 JST
+- 担当: Antigravity（1〜3は PR 対応中）、4〜5は未定
+- 状態: 1（二重起動防止）・2（英語エラーの日本語混入）・3（接続失敗と未検出の区別）はブランチ `fix/single-instance-and-api-errors` の PR で確認待ち。4（スマホ共有リンク位置）・5（スマホのアイテム図鑑の長さ）は未着手（ZACO さんの指示待ち）。一覧は `docs/HANDOFF.md` のセクション 5
+- 次の一手: 1〜3は PR の確認・マージ。4〜5は直すか決まったら着手する
+- 更新: 2026-12-29 22:25 JST
 
 ### MS Store `1.2.0.0` の審査
 - 担当: ZACO さん（審査結果の確認）
