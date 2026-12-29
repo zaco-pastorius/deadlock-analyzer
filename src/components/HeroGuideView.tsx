@@ -3,6 +3,7 @@ import { ArrowLeft, Clock, Hammer, Search, Swords, ThumbsDown, ThumbsUp, User } 
 import { getHeroAbilityProfile } from '../data/heroAbilityProfiles';
 import { formatHeroRoleTag, getHeroRoleTags, HERO_ROLE_TAGS, type HeroRoleTag } from '../data/heroRoleTags';
 import { HERO_GUIDE_ITEMS, HERO_GUIDE_PERIOD, HERO_GUIDE_STATS } from '../data/heroGuideStats';
+import { ABILITY_IMAGE_BASE, HERO_GUIDE_SKILLS } from '../data/heroGuideSkills';
 import { HERO_GUIDE_TEXT, type Bilingual } from '../data/heroGuideText';
 import { BUILTIN_HEROES, type HeroDefinition } from '../data/heroes';
 import { buildRelativePageUrl } from '../seo/routes';
@@ -39,7 +40,7 @@ type GuideTab = 'about' | 'builds' | 'matchups';
 const GUIDE_TABS = [
   { key: 'about', icon: User, ja: 'どんなキャラ', en: 'How to play' },
   { key: 'builds', icon: Hammer, ja: '強い時間とビルド', en: 'Timing & builds' },
-  { key: 'matchups', icon: Swords, ja: '相性とスキル', en: 'Matchups & skills' },
+  { key: 'matchups', icon: Swords, ja: '相性・スキル順', en: 'Matchups & skill order' },
 ] as const;
 
 const SLOT_TEXT = {
@@ -384,6 +385,38 @@ const HeroGuideDetail: React.FC<HeroGuideViewProps & { hero: HeroDefinition }> =
 
       {tab === 'about' && (
         <div className="space-y-4">
+          <Section
+            title={tx('4つのスキル', 'The 4 abilities')}
+            lead={tx('ゲーム画面と同じ1〜4の順番です。', 'In the same 1–4 order as in the game.')}
+          >
+            <ol className="grid md:grid-cols-2 gap-3">
+              {abilities.map((a) => {
+                const skill = HERO_GUIDE_SKILLS[hero.id][a.slot - 1];
+                return (
+                  <li key={a.slot} className="flex gap-3 rounded-lg bg-dl-card border border-dl-border p-3">
+                    <img
+                      src={ABILITY_IMAGE_BASE + skill.icon}
+                      alt=""
+                      width={48}
+                      height={48}
+                      loading="lazy"
+                      className="w-12 h-12 shrink-0 rounded-lg bg-dl-bg border border-dl-border p-1 object-contain"
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="text-sm font-bold text-white">
+                        <span className="mr-1.5 text-dl-amber font-mono">{a.slot}</span>
+                        {tx(a.nameJa, a.nameEn)}
+                        {a.slot === 4 && (
+                          <span className="ml-2 text-[11px] font-normal text-slate-400">{tx('ウルト', 'Ultimate')}</span>
+                        )}
+                      </h3>
+                      <p className="text-sm text-slate-200 leading-relaxed">{t(skill.text)}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </Section>
           <div className="grid md:grid-cols-2 gap-4">
             {(
               [
@@ -665,7 +698,6 @@ const HeroGuideDetail: React.FC<HeroGuideViewProps & { hero: HeroDefinition }> =
                       <span className="mr-1.5 text-dl-amber font-mono">{a.slot}</span>
                       {tx(a.nameJa, a.nameEn)}
                     </h3>
-                    <p className="text-xs text-slate-300 leading-relaxed">{tx(a.summaryJa, a.summaryEn)}</p>
                     {first && (
                       <p className="text-[11px] text-slate-400">
                         {tx(

@@ -27,7 +27,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     plan: {
       lane: ['少しずつ撃って燃やし、火が消える前にまた1発当てて燃焼を延ばす', 'Tag enemies to light them, then land another shot before the burn ends to extend it'],
       mid: ['「フレイムダッシュ」でウェーブを燃やしながら移動し、孤立した敵を追う', 'Burn waves with Flame Dash as you rotate, then chase anyone alone'],
-      late: ['先に「コンカッシブ・コンバスチョン」を使ってからダッシュで飛び込むと、爆発を当てやすい', 'Cast Concussive Combustion first, then dash in so the blast lands'],
+      late: ['先に「スタンバースト」を使ってからダッシュで飛び込むと、爆発を当てやすい', 'Cast Concussive Combustion first, then dash in so the blast lands'],
     },
   },
   2: { // Seven
@@ -84,7 +84,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   6: { // Abrams
     tagline: ['前に出て殴り合い、壁に押し付けて止めるタンク', 'A tank who brawls up front and pins enemies to walls'],
     strengths: [
-      ['「インファーナル・レジリエンス」で受けたダメージの一部を回復し、粘れる', 'Infernal Resilience heals back part of the damage you take'],
+      ['「ヘル・レジリエンス」で受けたダメージの一部を回復し、粘れる', 'Infernal Resilience heals back part of the damage you take'],
       ['「ショルダーチャージ」で壁に当てるとスタン。戦いのきっかけを作れる', 'Shoulder Charge stuns on a wall hit and starts fights'],
       ['「サイフォンライフ」で囲まれているときほど回復できる', 'Siphon Life heals more the more enemies surround you'],
     ],
@@ -94,7 +94,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['壁の近くにいる敵を狙って突進。近接攻撃とのセットで一気に減らす', 'Charge enemies standing near walls and follow with melee'],
-      mid: ['「サイズミックインパクト」で上から入り、味方が撃つ時間を作る', 'Drop in with Seismic Impact and buy your team time to shoot'],
+      mid: ['「サイズミック・インパクト」で上から入り、味方が撃つ時間を作る', 'Drop in with Seismic Impact and buy your team time to shoot'],
       late: ['敵のキャリーに張り付いて撃たせない。味方がついて来ているかを先に確認', 'Sit on the enemy carry, but check your team is following first'],
     },
   },
@@ -119,8 +119,8 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['タレットと壁で陣地を作り、そこで勝つ', 'Builds a fortress of turrets and walls and wins inside it'],
     strengths: [
       ['「ミニタレット」が代わりに撃ってくれるので、有利な場所を守りやすい', 'Mini Turrets shoot for you and hold good ground'],
-      ['「メディシナル・スペクター」で味方をまとめて回復できる', 'Medicinal Specter heals the whole group'],
-      ['「スペクトラルウォール」で敵チームを2つに分けられる', 'Spectral Wall splits the enemy team in two'],
+      ['「スペクターメディック」で味方をまとめて回復できる', 'Medicinal Specter heals the whole group'],
+      ['「スペクトラル・ウォール」で敵チームを2つに分けられる', 'Spectral Wall splits the enemy team in two'],
     ],
     weaknesses: [
       ['足が遅く、置いた陣地から離れると弱い', 'You are slow and weak away from your setup'],
@@ -135,16 +135,16 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   10: { // Paradox
     tagline: ['敵と位置を入れ替え、味方の真ん中へ連れてくる', 'Swaps places with an enemy and drops them into your team'],
     strengths: [
-      ['「パラドキシカル・スワップ」で遠くの1人を味方の中へ引きずり出せる', 'Paradoxical Swap pulls one distant enemy into your team'],
+      ['「パラドックススワップ」で遠くの1人を味方の中へ引きずり出せる', 'Paradoxical Swap pulls one distant enemy into your team'],
       ['「タイムウォール」が敵の弾を止め、味方の弾を強くする', 'Time Wall stops enemy bullets and strengthens yours'],
-      ['「キネティック・カービン」は止めて撃つ一撃で、遠くから先手を取れる', 'Kinetic Carbine freezes the target and lets you strike first from range'],
+      ['「キネティックカービン」は止めて撃つ一撃で、遠くから先手を取れる', 'Kinetic Carbine freezes the target and lets you strike first from range'],
     ],
     weaknesses: [
       ['スワップで自分も敵の中へ行くので、使う場所を間違えると自分が死ぬ', 'The swap puts you among enemies, so a bad one kills you'],
       ['スキルを当てる腕前が必要で、外すと火力が出ない', 'You need to land skillshots; misses leave you with little damage'],
     ],
     plan: {
-      lane: ['「キネティック・カービン」を溜めて当て、止まったところを撃つ', 'Charge Kinetic Carbine, land it and shoot while they are frozen'],
+      lane: ['「キネティックカービン」を溜めて当て、止まったところを撃つ', 'Charge Kinetic Carbine, land it and shoot while they are frozen'],
       mid: ['味方が近くにいるときにスワップ。1人減らしてからオブジェクトへ', 'Swap when teammates are close, then take an objective with the numbers'],
       late: ['「タイムウォール」で味方を守りながら、敵のキャリーをスワップで引き出す', 'Protect your team with Time Wall and swap out the enemy carry'],
     },
@@ -153,15 +153,15 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['ウルト1回で集団戦を決めるサポート', 'A support whose one ultimate can decide a team fight'],
     strengths: [
       ['「シンギュラリティ」で周りの敵をまとめて吸い寄せて止める', 'Singularity pulls in and stuns everyone around you'],
-      ['「リジュベネイティング・オーロラ」で味方ごと回復できる', 'Rejuvenating Aurora heals you and nearby allies'],
-      ['「クァンタム・エンタングルメント」で一瞬消えて、危険な技を避けられる', 'Quantum Entanglement makes you untargetable for a moment'],
+      ['「リジュビネ・オーロラ」で味方ごと回復できる', 'Rejuvenating Aurora heals you and nearby allies'],
+      ['「クアンタムブリンク」で一瞬消えて、危険な技を避けられる', 'Quantum Entanglement makes you untargetable for a moment'],
     ],
     weaknesses: [
       ['ウルトは詠唱中に止められると終わる', 'The ultimate ends if you are interrupted while channeling'],
       ['1人で敵を倒す力は低く、味方がついて来ないと活きない', 'You kill little alone and need teammates to follow up'],
     ],
     plan: {
-      lane: ['「キネティックパルス」で打ち上げ、相方と一緒に撃つ', 'Knock them up with Kinetic Pulse and shoot together with your partner'],
+      lane: ['「ストンプパルス」で打ち上げ、相方と一緒に撃つ', 'Knock them up with Kinetic Pulse and shoot together with your partner'],
       mid: ['味方と固まって動き、回復で戦える時間を延ばす', 'Stay with teammates and let your healing stretch every fight'],
       late: ['横や上から入って2人以上に「シンギュラリティ」。正面から歩かない', 'Enter from the side or above and catch two or more with Singularity'],
     },
@@ -239,7 +239,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     strengths: [
       ['「グルームボム」と「リーピングスラッシュ」で短時間に大きく削れる', 'Gloom Bombs and Leaping Slash deal heavy damage quickly'],
       ['「アヴァ」で速く動け、ミニマップにも映らない', 'Ava form is fast and hidden from the minimap'],
-      ['「リターン・トゥ・シャドウズ」で狙われなくなり、逃げ切れる', 'Return to Shadows makes you untargetable'],
+      ['「シャドウバースト」で狙われなくなり、逃げ切れる', 'Return to Shadows makes you untargetable'],
     ],
     weaknesses: [
       ['射程が短く、近づけないと何もできない', 'Short range; you do nothing if you cannot get close'],
@@ -256,7 +256,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     strengths: [
       ['「チャージショット」は敵を貫き、遠くから大きく削れる', 'Charged Shot pierces and deals big damage at long range'],
       ['「スピリットスネア」は踏んだ敵のスキルも銃もアイテムも封じる', 'Spirit Snare blocks abilities, guns and items of whoever steps in'],
-      ['「ガイデッドオウル」で倒すたびにスピリットが永続で伸びる', 'Guided Owl kills grant permanent Spirit Power'],
+      ['「ガイドアウル」で倒すたびにスピリットが永続で伸びる', 'Guided Owl kills grant permanent Spirit Power'],
     ],
     weaknesses: [
       ['体力が低く、近づかれると弱い', 'Fragile once enemies close in'],
@@ -265,31 +265,31 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     plan: {
       lane: ['クリープごと貫く向きに「チャージショット」。罠は自分の足元の守りに', 'Fire Charged Shot through the wave and keep the trap near yourself'],
       mid: ['細い道やオブジェクト前に罠を置き、かかった敵へ矢を集める', 'Trap narrow paths and objectives, then punish whoever is caught'],
-      late: ['弱った敵を「ガイデッドオウル」で確実に倒して、火力を積み上げる', 'Finish wounded enemies with the owl to keep stacking Spirit'],
+      late: ['弱った敵を「ガイドアウル」で確実に倒して、火力を積み上げる', 'Finish wounded enemies with the owl to keep stacking Spirit'],
     },
   },
   18: { // Mo & Krill
     tagline: ['地面から現れ、1人をつかんで離さないタンク', 'A tank who bursts from the ground and holds one enemy down'],
     strengths: [
-      ['「バロウ」で硬いまま速く近づける', 'Burrow brings you in fast and well protected'],
-      ['「コンボ」で1人を長く止め、味方が撃つ時間を作る', 'Combo holds one enemy still while your team shoots'],
+      ['「穴掘り」で硬いまま速く近づける', 'Burrow brings you in fast and well protected'],
+      ['「袋叩き」で1人を長く止め、味方が撃つ時間を作る', 'Combo holds one enemy still while your team shoots'],
       ['「サンドブラスト」で敵の銃を使えなくする', 'Sand Blast disarms enemies'],
     ],
     weaknesses: [
       ['遠くの敵への攻撃手段が弱い', 'You offer little at range'],
-      ['「コンボ」中は自分も動けず、スタンで止められる', 'You are stuck during Combo and stuns break it'],
+      ['「袋叩き」中は自分も動けず、スタンで止められる', 'You are stuck during Combo and stuns break it'],
     ],
     plan: {
-      lane: ['「スコーン」でHPを保ち、敵が前に出たら「バロウ」で近づく', 'Stay healthy with Scorn and burrow in when they overstep'],
-      mid: ['別レーンへ「バロウ」で奇襲。「コンボ」で倒すと最大HPが永続で増える', 'Gank with Burrow; Combo kills permanently raise your max health'],
-      late: ['敵のキャリーを「コンボ」で止める。銃の強い相手には「サンドブラスト」', 'Combo their carry and Sand Blast gun heroes'],
+      lane: ['「スコーン」でHPを保ち、敵が前に出たら「穴掘り」で近づく', 'Stay healthy with Scorn and burrow in when they overstep'],
+      mid: ['別レーンへ「穴掘り」で奇襲。「袋叩き」で倒すと最大HPが永続で増える', 'Gank with Burrow; Combo kills permanently raise your max health'],
+      late: ['敵のキャリーを「袋叩き」で止める。銃の強い相手には「サンドブラスト」', 'Combo their carry and Sand Blast gun heroes'],
     },
   },
   19: { // Shiv
     tagline: ['出血で弱らせ、低HPの敵を次々と処刑する', 'Bleeds enemies low, then executes them one after another'],
     strengths: [
-      ['「セレイテッドナイフ」の出血を重ね、近づく前に削れる', 'Stack Serrated Knives to wear enemies down before you commit'],
-      ['「ブラッドレティング」が被ダメージを後回しにし、一部を消せる', 'Bloodletting delays incoming damage and clears part of it'],
+      ['「セレイテッド・ナイフ」の出血を重ね、近づく前に削れる', 'Stack Serrated Knives to wear enemies down before you commit'],
+      ['「ブラッドレッティング」が被ダメージを後回しにし、一部を消せる', 'Bloodletting delays incoming damage and clears part of it'],
       ['「キリングブロー」はHPが減った敵を一撃で倒す', 'Killing Blow executes low-health enemies'],
     ],
     weaknesses: [
@@ -305,7 +305,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   20: { // Ivy
     tagline: ['味方1人と組んで2人分以上に強くする相棒役', 'Teams up with one ally and makes both stronger'],
     strengths: [
-      ['「クズ・コネクション」で味方と自分を同時に強化し、回復も分け合う', 'Kudzu Connection buffs you and an ally and shares healing'],
+      ['「イバラの絆」で味方と自分を同時に強化し、回復も分け合う', 'Kudzu Connection buffs you and an ally and shares healing'],
       ['「ストーンフォーム」で固まって身を守り、着地でスタン', 'Stone Form protects you and stuns on landing'],
       ['「エアドロップ」で味方を運び、奇襲も救助もできる', 'Air Drop carries an ally in or out of danger'],
     ],
@@ -341,7 +341,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     strengths: [
       ['「パワースラッシュ」を溜め切ると、1発で大きく削れる', 'A full Power Slash takes a big chunk in one hit'],
       ['「フライングスラッシュ」で敵のところへ一気に飛べる', 'Flying Slash reels you straight to an enemy'],
-      ['「シャドウ・トランスフォーメーション」中は状態異常が効かず、スキルも速く回る', 'Shadow Transformation ignores debuffs and speeds up your abilities'],
+      ['「トランスシャドウ」中は状態異常が効かず、スキルも速く回る', 'Shadow Transformation ignores debuffs and speeds up your abilities'],
     ],
     weaknesses: [
       ['ウルトがないときに飛び込むと、止められて倒される', 'Diving without the ultimate gets you locked down'],
@@ -365,7 +365,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
       ['「デススラム」は狙う間に物陰へ隠れられると外れる', 'Enemies can break Death Slam by hiding behind cover'],
     ],
     plan: {
-      lane: ['「グラップル」で上がり、「グラウンドストライク」で落ちて「フロッグ」で回復', 'Grapple up, Ground Strike down, then heal with Flog'],
+      lane: ['「グラップル」で上がり、「グラウンドストライク」で落ちて「ウィップ」で回復', 'Grapple up, Ground Strike down, then heal with Flog'],
       mid: ['高さと速さを使って別レーンへ奇襲する', 'Use your speed and height to gank other lanes'],
       late: ['屋根の上など見えにくい場所から入り、2人以上に「デススラム」', 'Start from a rooftop and catch two or more with Death Slam'],
     },
@@ -374,7 +374,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['味方をキューブで守り、自分は転がって暴れる', 'Saves allies with a cube and rolls through enemies'],
     strengths: [
       ['「ザ・キューブ」で自分も味方も一時的にダメージを防げる', 'The Cube shields you or an ally from damage'],
-      ['「グーボール」は硬いまま転がり、当たった敵をスタンさせる', 'Goo Ball is tough and stuns whoever it hits'],
+      ['「スライムボール」は硬いまま転がり、当たった敵をスタンさせる', 'Goo Ball is tough and stuns whoever it hits'],
       ['「パドルパンチ」は離れた場所に出せて、逃げる敵も止められる', 'Puddle Punch appears at range and stops runners'],
     ],
     weaknesses: [
@@ -383,7 +383,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['「スプラッター」で削りながら足を遅くし、銃で追撃', 'Slow and poke with Splatter, then follow with your gun'],
-      mid: ['壁や狭い道のある場所で「グーボール」。跳ね返って何度も当たる', 'Roll in tight spaces where Goo Ball bounces back into enemies'],
+      mid: ['壁や狭い道のある場所で「スライムボール」。跳ね返って何度も当たる', 'Roll in tight spaces where Goo Ball bounces back into enemies'],
       late: ['狙われている味方に「ザ・キューブ」。1人救うだけで集団戦が変わる', 'Cube the ally being focused; one save can turn the fight'],
     },
   },
@@ -392,7 +392,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     strengths: [
       ['「アフリクション」で周りの敵全員のHPを大きく減らせる', 'Affliction drains everyone around you'],
       ['「バラージ」は当てるほど自分の与ダメージが上がる', 'Barrage raises your damage with every hit'],
-      ['「フライングクローク」と「エンチャンターズ・サッチェル」で危険な技を避けられる', 'Flying Cloak and the satchel let you dodge dangerous abilities'],
+      ['「フライングクローク」と「マジシャンズバッグ」で危険な技を避けられる', 'Flying Cloak and the satchel let you dodge dangerous abilities'],
     ],
     weaknesses: [
       ['体力が低く、逃げる技を使った後は脆い', 'Fragile once your escapes are used'],
@@ -407,7 +407,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   52: { // Mirage
     tagline: ['印を重ねて撃ち、地図のどこへでも飛んでいく', 'Stacks marks with his gun and travels anywhere on the map'],
     strengths: [
-      ['「ジンズマーク」は撃つほど重なり、まとめて大きなダメージになる', "Djinn's Mark stacks as you shoot and pays out in one burst"],
+      ['「ジンの刻印」は撃つほど重なり、まとめて大きなダメージになる', "Djinn's Mark stacks as you shoot and pays out in one burst"],
       ['「トラベラー」で別レーンの戦いにすぐ参加できる', 'Traveler joins fights in any lane'],
       ['「ダストデビル」で敵を浮かせ、その間は攻撃を受けない', 'Dust Devil lifts enemies and protects you while it lasts'],
     ],
@@ -425,7 +425,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['滑りながら撃ち続ける、近距離のM1キャリー', 'A close-range M1 carry who shoots while sliding'],
     strengths: [
       ['「スリザー」で長く滑れ、撃ちながら避けられる', 'Slither gives long slides so you dodge while shooting'],
-      ['「リーサルヴェノム」はHPの減った敵ほど痛い', 'Lethal Venom hurts more the lower the target is'],
+      ['「リーサルポイズン」はHPの減った敵ほど痛い', 'Lethal Venom hurts more the lower the target is'],
       ['連射が速く、敵にもタワーにも火力が出る', 'Your fire rate shreds heroes and objectives'],
     ],
     weaknesses: [
@@ -433,17 +433,17 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
       ['銃の防御や連射を下げる効果に弱い', 'Bullet resistance and fire-rate slows hurt you a lot'],
     ],
     plan: {
-      lane: ['「スクリュージャブ・ダガー」を重ねて足を遅くし、滑りながら近づく', 'Stack daggers to slow them and slide in'],
+      lane: ['「スクリュージャブダガー」を重ねて足を遅くし、滑りながら近づく', 'Stack daggers to slow them and slide in'],
       mid: ['坂や階段を使って横から入り、1人を素早く倒す', 'Use slopes to flank and delete one target'],
-      late: ['「ペトリファイング・ボラ」で敵を固め、残りの敵から倒す。固めた敵は無敵', 'Petrify one enemy and kill the others; petrified targets cannot be damaged'],
+      late: ['「ペトリファイボーラ」で敵を固め、残りの敵から倒す。固めた敵は無敵', 'Petrify one enemy and kill the others; petrified targets cannot be damaged'],
     },
   },
   60: { // Sinclair
     tagline: ['敵のウルトを盗み、ウサギに変えて惑わす', 'Steals enemy ultimates and turns people into rabbits'],
     strengths: [
-      ['「ヴェクシングボルト」は曲げられ、飛ぶほど痛くなる', 'Vexing Bolt can be redirected and grows stronger as it flies'],
+      ['「ヴェックスボルト」は曲げられ、飛ぶほど痛くなる', 'Vexing Bolt can be redirected and grows stronger as it flies'],
       ['「ラビットヘックス」は範囲内の敵の行動をほぼ封じ、受けるダメージも増やす', 'Rabbit Hex stops most actions and increases damage taken'],
-      ['「オーディエンス・パーティシペーション」で、敵の一番強いウルトを使える', "Audience Participation lets you use the enemy's best ultimate"],
+      ['「イミテーションマジック」で、敵の一番強いウルトを使える', "Audience Participation lets you use the enemy's best ultimate"],
     ],
     weaknesses: [
       ['体力が低く、敵のウルト次第で強さが変わる', 'Fragile, and your ultimate depends on theirs'],
@@ -458,8 +458,8 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   63: { // Mina
     tagline: ['素早く噛みつき、霧になって逃げる', 'Bites fast and escapes as mist'],
     strengths: [
-      ['「ラブバイツ」で、撃つたびに追加のスピリットダメージが入る', 'Love Bites adds Spirit damage to every bullet'],
-      ['「サングイン・リトリート」で狙われない状態になって飛べる', 'Sanguine Retreat makes you untargetable while you fly'],
+      ['「ラヴファング」で、撃つたびに追加のスピリットダメージが入る', 'Love Bites adds Spirit damage to every bullet'],
+      ['「サングインブリンク」で狙われない状態になって飛べる', 'Sanguine Retreat makes you untargetable while you fly'],
       ['「ノックス・ノストラ」のコウモリが敵を追い、サイレンスにする', 'Nox Nostra bats seek enemies and silence them'],
     ],
     weaknesses: [
@@ -467,16 +467,16 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
       ['敵を強く止める技がなく、火力で倒し切る必要がある', 'You have no stun and must win on damage'],
     ],
     plan: {
-      lane: ['撃って「ラブバイツ」を発動させ、反撃が来る前に離れる', 'Trigger Love Bites and back off before they answer'],
-      mid: ['何度も「ラブバイツ」を敵に当てるほど、ウルトのコウモリが永続で増える', 'Every Love Bites proc on heroes permanently adds bats to your ultimate'],
-      late: ['横から「ノックス・ノストラ」で黙らせ、弱った敵を「レイク」で倒す', 'Silence them from the side with Nox Nostra and finish with Rake'],
+      lane: ['撃って「ラヴファング」を発動させ、反撃が来る前に離れる', 'Trigger Love Bites and back off before they answer'],
+      mid: ['何度も「ラヴファング」を敵に当てるほど、ウルトのコウモリが永続で増える', 'Every Love Bites proc on heroes permanently adds bats to your ultimate'],
+      late: ['横から「ノックス・ノストラ」で黙らせ、弱った敵を「レーキ」で倒す', 'Silence them from the side with Nox Nostra and finish with Rake'],
     },
   },
   64: { // Drifter
     tagline: ['1人でいる敵を狩る、忍び寄るハンター', 'A stalker who hunts anyone caught alone'],
     strengths: [
-      ['「ブラッドセント」で、孤立した敵へのダメージが上がる', 'Bloodscent boosts your damage against isolated enemies'],
-      ['「ストーカーズマーク」を当てると、敵の背後へ一瞬で移動できる', "Stalker's Mark teleports you behind the target"],
+      ['「血への嗅覚」で、孤立した敵へのダメージが上がる', 'Bloodscent boosts your damage against isolated enemies'],
+      ['「追跡者の刻印」を当てると、敵の背後へ一瞬で移動できる', "Stalker's Mark teleports you behind the target"],
       ['「エターナルナイト」で敵の視界を奪い、集団戦でも孤立扱いにできる', 'Eternal Night blinds enemies and treats them as isolated'],
     ],
     weaknesses: [
@@ -484,7 +484,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
       ['飛び込んだ後の逃げ道が少ない', 'You have few ways out after teleporting in'],
     ],
     plan: {
-      lane: ['「ストーカーズマーク」を当て、相方と離れた瞬間に背後へ', "Land Stalker's Mark and go in when their partner steps away"],
+      lane: ['「追跡者の刻印」を当て、相方と離れた瞬間に背後へ', "Land Stalker's Mark and go in when their partner steps away"],
       mid: ['森やサイドにいる1人を狩る。孤立した敵を倒すと武器ダメージが永続で伸びる', 'Hunt lone farmers; isolated kills permanently raise your weapon damage'],
       late: ['「エターナルナイト」をキャリーに使い、視界がない間に倒す', 'Blind their carry with Eternal Night and kill them in the dark'],
     },
@@ -493,24 +493,24 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['罠と近距離の一撃で敵を止める狩人', 'A hunter who stops enemies with traps and point-blank shots'],
     strengths: [
       ['「ガットショット」で壁に叩きつけるとスタンする', 'Gutshot stuns enemies knocked into walls'],
-      ['「スナップトラップ」で動きを止め、居場所も見える', 'Snap Trap roots and reveals whoever steps on it'],
-      ['「イラ・ドミニ」の最後の一発は、弱った敵を処刑する', 'The last stake of Ira Domini executes weak targets'],
+      ['「魔呪の狩猟罠」で動きを止め、居場所も見える', 'Snap Trap roots and reveals whoever steps on it'],
+      ['「イーラ・ドミニ」の最後の一発は、弱った敵を処刑する', 'The last stake of Ira Domini executes weak targets'],
     ],
     weaknesses: [
       ['止める技が壁や罠の位置に左右される', 'Your control depends on walls and trap placement'],
-      ['「イラ・ドミニ」は3発だけなので、外すと痛い', 'Ira Domini has only three shots, so misses hurt'],
+      ['「イーラ・ドミニ」は3発だけなので、外すと痛い', 'Ira Domini has only three shots, so misses hurt'],
     ],
     plan: {
-      lane: ['敵が壁を背にしたら「ガットショット」。「コンセクレイティング・グレネード」で削りも入れる', 'Gutshot enemies with a wall behind them and poke with grenades'],
+      lane: ['敵が壁を背にしたら「ガットショット」。「聖別手榴弾」で削りも入れる', 'Gutshot enemies with a wall behind them and poke with grenades'],
       mid: ['細い道やオブジェクトの入口に罠を置き、かかった敵を撃つ', 'Trap narrow paths and objective entrances'],
-      late: ['罠で横からの侵入を防ぎ、HPの減った敵に「イラ・ドミニ」', 'Guard flanks with traps and use Ira Domini on wounded enemies'],
+      late: ['罠で横からの侵入を防ぎ、HPの減った敵に「イーラ・ドミニ」', 'Guard flanks with traps and use Ira Domini on wounded enemies'],
     },
   },
   66: { // Victor
     tagline: ['倒されても起き上がり、周りを焼き続ける', 'Burns everyone around him and gets back up when killed'],
     strengths: [
-      ['「ショッキング・リアニメーション」で一度倒されても復活し、周りをスタン', 'Shocking Reanimation revives you and stuns nearby enemies'],
-      ['「オーラ・オブ・サファリング」は続けるほど痛くなる範囲攻撃', 'Aura of Suffering ramps up the longer it runs'],
+      ['「ショックリバイブ」で一度倒されても復活し、周りをスタン', 'Shocking Reanimation revives you and stuns nearby enemies'],
+      ['「苦悶のオーラ」は続けるほど痛くなる範囲攻撃', 'Aura of Suffering ramps up the longer it runs'],
       ['「ペインバッテリー」は殴られるほど溜まり、反撃に使える', 'Pain Battery charges from damage you take'],
     ],
     weaknesses: [
@@ -527,8 +527,8 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['バリアと回復で、遠くの味方まで支える', 'Supports allies near and far with barriers and heals'],
     strengths: [
       ['「プロットアーマー」で味方にバリアと武器ダメージを渡せる', 'Plot Armor gives an ally a barrier and more weapon damage'],
-      ['「キャプティベイティング・リード」で広い範囲の敵を動けなくする', 'Captivating Read roots enemies in an area'],
-      ['「ラリイングチャージ」は街の端まで届き、味方を回復し敵を攻撃する', 'Rallying Charge crosses the whole map, healing allies and hurting enemies'],
+      ['「チャーミングリード」で広い範囲の敵を動けなくする', 'Captivating Read roots enemies in an area'],
+      ['「ファントムチャージ」は街の端まで届き、味方を回復し敵を攻撃する', 'Rallying Charge crosses the whole map, healing allies and hurting enemies'],
     ],
     weaknesses: [
       ['体力が低く、足も遅いので狙われると逃げにくい', 'Fragile and slow when targeted'],
@@ -536,8 +536,8 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['撃ち合いの直前に相方へ「プロットアーマー」。先に使うと無駄になる', 'Shield your partner right before a trade, not earlier'],
-      mid: ['銃の強い味方の後ろにつき、「ブックワーム」でウェーブも処理する', 'Follow your M1 carry and clear waves with Bookwyrm'],
-      late: ['地図を見て、遠くの戦いにも「ラリイングチャージ」を撃つ。遠いほど強い', 'Watch the map and fire Rallying Charge at far fights; distance makes it stronger'],
+      mid: ['銃の強い味方の後ろにつき、「ブックドラゴン」でウェーブも処理する', 'Follow your M1 carry and clear waves with Bookwyrm'],
+      late: ['地図を見て、遠くの戦いにも「ファントムチャージ」を撃つ。遠いほど強い', 'Watch the map and fire Rallying Charge at far fights; distance makes it stronger'],
     },
   },
   69: { // The Doorman
@@ -545,7 +545,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     strengths: [
       ['「ドアウェイ」で味方全員が一瞬で移動できる', 'Doorway moves your whole team instantly'],
       ['「ホテルゲスト」で1人を戦場から消し、その間は人数で勝てる', 'Hotel Guest removes one enemy, giving you the numbers'],
-      ['「ラゲッジカート」で敵を運び、5APなら壁に当ててスタン', 'Luggage Cart drags enemies and stuns on walls at 5AP'],
+      ['「キャリーカート」で敵を運び、5APなら壁に当ててスタン', 'Luggage Cart drags enemies and stuns on walls at 5AP'],
     ],
     weaknesses: [
       ['自分で倒す力は控えめで、味方の動きに頼る', 'You rely on teammates for kills'],
@@ -560,16 +560,16 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   72: { // Billy
     tagline: ['バットで殴り、鎖でつないで逃がさない', 'Swings a bat and chains enemies so they cannot leave'],
     strengths: [
-      ['「ブラステッド」で近接を当てると弾が戻り、敵が受ける銃ダメージも増える', 'Blasted refunds ammo on melee and amplifies bullet damage'],
+      ['「ブラスト」で近接を当てると弾が戻り、敵が受ける銃ダメージも増える', 'Blasted refunds ammo on melee and amplifies bullet damage'],
       ['「チェーンギャング」で周りの敵の移動スキルを封じて引き寄せる', 'Chain Gang locks movement abilities and yanks everyone in'],
-      ['「バッシュダウン」と「ライジングラム」で空中の敵にも手が届く', 'Bashdown and Rising Ram reach airborne enemies'],
+      ['「バッシュダウン」と「ライジング・ラム」で空中の敵にも手が届く', 'Bashdown and Rising Ram reach airborne enemies'],
     ],
     weaknesses: [
       ['近接が中心なので、パリィされると隙ができる', 'Melee-heavy, so parries punish you'],
       ['鎖は視線が切れると外れる', 'The chain breaks when line of sight is lost'],
     ],
     plan: {
-      lane: ['「ライジングラム」で入り、近接→銃の順でつなぐ', 'Open with Rising Ram, then melee into gunfire'],
+      lane: ['「ライジング・ラム」で入り、近接→銃の順でつなぐ', 'Open with Rising Ram, then melee into gunfire'],
       mid: ['1人を捕まえて味方と倒す。近接ばかりに頼ってパリィされないように', 'Catch one enemy with your team and vary your melee timing'],
       late: ['敵が固まった場所へ入り「チェーンギャング」。引き寄せた所に味方の範囲攻撃', 'Chain a cluster and let your team hit the pile'],
     },
@@ -577,9 +577,9 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
   76: { // Graves
     tagline: ['死者を呼び出し、じわじわ押しつぶす召喚士', 'A summoner who overwhelms enemies with the dead'],
     strengths: [
-      ['「ジャー・オブ・デッド」の召喚がウェーブも敵も自動で攻撃する', 'Jar of Dead summons attack waves and heroes for you'],
-      ['「エッセンス・セフト」で敵の武器ダメージとスピリット耐性を奪う', 'Essence Theft steals weapon damage and Spirit resist'],
-      ['「グラスピングハンズ」で通り道をふさぎ、通った敵を止める', 'Grasping Hands blocks a path and roots who crosses'],
+      ['「死者の魔瓶」の召喚がウェーブも敵も自動で攻撃する', 'Jar of Dead summons attack waves and heroes for you'],
+      ['「生気吸収」で敵の武器ダメージとスピリット耐性を奪う', 'Essence Theft steals weapon damage and Spirit resist'],
+      ['「グラスプハンド」で通り道をふさぎ、通った敵を止める', 'Grasping Hands blocks a path and roots who crosses'],
     ],
     weaknesses: [
       ['足が遅く、逃げるスキルがない', 'Slow, with no escape ability'],
@@ -587,33 +587,33 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['ウェーブの近くで死を集め、召喚と銃で同時に押す', 'Collect death near the wave and push with summons and gun together'],
-      mid: ['召喚と一緒にタワーを押す。敵が来たら「グラスピングハンズ」で道をふさぐ', 'Push objectives with summons and wall off defenders'],
-      late: ['先に「ボロウド・ディクリー」を置いて場所を取り、その後ろから撃つ', 'Place Borrowed Decree first, claim the area and shoot from behind it'],
+      mid: ['召喚と一緒にタワーを押す。敵が来たら「グラスプハンド」で道をふさぐ', 'Push objectives with summons and wall off defenders'],
+      late: ['先に「屍鬼累々」を置いて場所を取り、その後ろから撃つ', 'Place Borrowed Decree first, claim the area and shoot from behind it'],
     },
   },
   77: { // Apollo
     tagline: ['攻撃を弾き返し、突きで切り込む剣士', 'A fencer who deflects attacks and lunges in'],
     strengths: [
       ['「リポスト」で敵のスキルや近接を弾き、反撃できる', 'Riposte deflects abilities and melee, then counters'],
-      ['「フローレス・アドバンス」で好きな方向へ何度も突進できる', 'Flawless Advance lunges several times in any direction'],
-      ['「イタニ・ロー・サン」は当てた敵の動きと回復を止め、後で大ダメージ', 'Itani Lo Sahn freezes and denies healing, then deals heavy damage'],
+      ['「フローレスアドバンス」で好きな方向へ何度も突進できる', 'Flawless Advance lunges several times in any direction'],
+      ['「イタニ・ロー・サーン」は当てた敵の動きと回復を止め、後で大ダメージ', 'Itani Lo Sahn freezes and denies healing, then deals heavy damage'],
     ],
     weaknesses: [
       ['「リポスト」はタイミングを外すと隙になる', 'A mistimed Riposte leaves you open'],
       ['ちょうどよい溜めで放つ練習が必要', 'Perfect lunge timing takes practice'],
     ],
     plan: {
-      lane: ['突きを完璧な溜めで当てて削る。危ないときは「ディスエンゲージング・シギル」で後ろへ', 'Land perfectly timed lunges and leap back with the Sigil'],
+      lane: ['突きを完璧な溜めで当てて削る。危ないときは「退避の五芒星」で後ろへ', 'Land perfectly timed lunges and leap back with the Sigil'],
       mid: ['敵の大技を覚えておき、見てから「リポスト」', 'Learn the big enemy abilities and Riposte them on reaction'],
-      late: ['HPが半分以下の敵を含むように「イタニ・ロー・サン」。追加ダメージで倒し切れる', 'Aim Itani Lo Sahn at half-health enemies for the bonus damage'],
+      late: ['HPが半分以下の敵を含むように「イタニ・ロー・サーン」。追加ダメージで倒し切れる', 'Aim Itani Lo Sahn at half-health enemies for the bonus damage'],
     },
   },
   78: { // Deadman Danny
     tagline: ['ジェットで飛び回り、爆発しながら突っ込む', 'Flies on a jetpack and dives in with explosions'],
     strengths: [
-      ['「キメラ Mk1」で空を飛び、好きな角度から攻められる', 'Chimera Mk1 lets you fly and attack from any angle'],
-      ['「ストリクスサルヴォ」で印を付け、チャージショットで追加ダメージ', 'Strix Salvo marks targets for bonus charged shots'],
-      ['「クローズ・ザ・ディール」で1人をつかんで空から叩きつける', 'Close The Deal grabs one enemy and crashes down with them'],
+      ['「キメラ・マークI」で空を飛び、好きな角度から攻められる', 'Chimera Mk1 lets you fly and attack from any angle'],
+      ['「ストリクス・サルヴォ」で印を付け、チャージショットで追加ダメージ', 'Strix Salvo marks targets for bonus charged shots'],
+      ['「商談成立」で1人をつかんで空から叩きつける', 'Close The Deal grabs one enemy and crashes down with them'],
     ],
     weaknesses: [
       ['急降下が誰にも当たらないと、自分がスタンする', 'Miss the dive and you stun yourself'],
@@ -622,39 +622,39 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     plan: {
       lane: ['ミサイルを敵の退路に並べ、印が付いたらチャージショット', 'Line missiles across their retreat and shoot marked enemies'],
       mid: ['空から孤立した敵を探し、急降下で入る', 'Scout from the air and dive isolated enemies'],
-      late: ['HPが半分以下のキャリーを「クローズ・ザ・ディール」。ダメージが増える', 'Grab a carry below half health, where the damage is higher'],
+      late: ['HPが半分以下のキャリーを「商談成立」。ダメージが増える', 'Grab a carry below half health, where the damage is higher'],
     },
   },
   79: { // Rem
     tagline: ['味方にくっついて癒し、敵を眠らせる', 'Naps on allies to heal them and puts enemies to sleep'],
     strengths: [
-      ['「タッグアロング」で味方に乗り移りながら回復できる', 'Tag Along hops between allies and heals each one'],
-      ['「リル・ヘルパーズ」がウェーブを助け、箱の回収もしてくれる', 'Lil Helpers support waves and collect boxes for you'],
-      ['「ナップタイム」は壁を抜けて届き、敵をまとめて眠らせる', 'Naptime goes through walls and puts groups to sleep'],
+      ['「おひるね」で味方に乗り移りながら回復できる', 'Tag Along hops between allies and heals each one'],
+      ['「おてつだい」がウェーブを助け、箱の回収もしてくれる', 'Lil Helpers support waves and collect boxes for you'],
+      ['「おやすみのじかん」は壁を抜けて届き、敵をまとめて眠らせる', 'Naptime goes through walls and puts groups to sleep'],
     ],
     weaknesses: [
       ['自分で倒す力は低い', 'You kill very little by yourself'],
       ['体力が低く、乗る味方がいないと守りが薄い', 'Fragile without an ally to ride'],
     ],
     plan: {
-      lane: ['「ピロートス」で押し返しながら、ヘルパーをクリープに付ける', 'Push them back with Pillow Toss and put helpers on troopers'],
-      mid: ['ヘルパーをサイドに送りつつ、元気な味方に乗って戦いに参加', 'Send helpers to side waves while you ride a strong ally'],
-      late: ['壁の裏から「ナップタイム」。眠った敵を起こす前に味方の準備を待つ', 'Cast Naptime from behind a wall and let your team line up'],
+      lane: ['「まくらなげ」で押し返しながら、小さな助手をクリープに付ける', 'Push them back with Pillow Toss and put helpers on troopers'],
+      mid: ['小さな助手をサイドに送りつつ、元気な味方に乗って戦いに参加', 'Send helpers to side waves while you ride a strong ally'],
+      late: ['壁の裏から「おやすみのじかん」。眠った敵を起こす前に味方の準備を待つ', 'Cast Naptime from behind a wall and let your team line up'],
     },
   },
   80: { // Silver
     tagline: ['撃って血を滾らせ、人狼になって襲いかかる', 'Shoots to build bloodlust, then attacks as a werewolf'],
     strengths: [
-      ['「ライカンカース」で変身すると、HPも連射も上がり別のスキルが使える', 'Lycan Curse grants health, fire rate and a new set of abilities'],
+      ['「人狼の呪い」で変身すると、HPも連射も上がり別のスキルが使える', 'Lycan Curse grants health, fire rate and a new set of abilities'],
       ['「スラムファイア」は即リロードして、残りHPに応じて削る', 'Slam Fire reloads instantly and scales with target health'],
-      ['「エンタングリング・ボラ」で敵の移動スキルとスタミナを封じる', 'Entangling Bola blocks movement abilities and stamina'],
+      ['「バインドボーラ」で敵の移動スキルとスタミナを封じる', 'Entangling Bola blocks movement abilities and stamina'],
     ],
     weaknesses: [
       ['血の渇きが最大になると自動で変身し、望まない時に出ることがある', 'Max bloodlust transforms you automatically, sometimes at a bad time'],
       ['変身していない間は火力が落ちる', 'You are weaker outside the transformation'],
     ],
     plan: {
-      lane: ['「スラムファイア」で大きく削り、「ブートキック」で離れる', 'Burst with Slam Fire and leave with Boot Kick'],
+      lane: ['「スラムファイア」で大きく削り、「ブーツキック」で離れる', 'Burst with Slam Fire and leave with Boot Kick'],
       mid: ['ダメージを与えて血の渇きを溜めてから、戦いを始める', 'Build bloodlust before you start a fight'],
       late: ['人間のまま遠くから削り、変身したら弱った敵へ飛び込む', 'Poke in human form, then dive the wounded once transformed'],
     },
@@ -663,7 +663,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['光を跳ね返らせ、固まった敵を焼く', 'Bounces light between enemies who stand together'],
     strengths: [
       ['「シャイニングワンダー」は近くの敵へ跳ね続け、集団に強い', 'Shining Wonder keeps bouncing between nearby enemies'],
-      ['「ラディアントダガー」は当てるほど自分のスピリットダメージが上がる', 'Radiant Daggers stacks Spirit damage as it hits'],
+      ['「レディアントダガー」は当てるほど自分のスピリットダメージが上がる', 'Radiant Daggers stacks Spirit damage as it hits'],
       ['「ダズリングトリック」のバリアは、壊されると周りをサイレンスにする', 'Dazzling Trick shields you and silences nearby foes if broken'],
     ],
     weaknesses: [
@@ -672,7 +672,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['「ライトイーター」を当ててから撃つ。追加ダメージと回復が得られる', 'Hit Light Eater first, then shoot for bonus damage and healing'],
-      mid: ['オブジェクト前など敵が集まる場所で「ラディアントダガー」を重ねる', 'Stack Radiant Daggers where enemies gather'],
+      mid: ['オブジェクト前など敵が集まる場所で「レディアントダガー」を重ねる', 'Stack Radiant Daggers where enemies gather'],
       late: ['敵が2人以上固まった瞬間に「シャイニングワンダー」。1人だけに使わない', 'Save Shining Wonder for two or more enemies standing close'],
     },
   },
@@ -680,8 +680,8 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['ネズミの群れと鎧で、前線を押し上げる王', 'A king who pushes the line with rats and scrap armor'],
     strengths: [
       ['「ラットスウォーム」が敵にまとわりつき、銃への防御も下げる', 'Rat Swarm clings to enemies and lowers bullet resist'],
-      ['「ロイヤルペストメント」のバリアは、弾を跳ね返すことがある', 'Royal Pestments shields you and can deflect bullets'],
-      ['「ルール・ラタニア！」の旗で、味方全員が速く硬くなる', 'Rule, Ratannia! makes your whole team faster and tougher'],
+      ['「ジャンクアーマー」のバリアは、弾を跳ね返すことがある', 'Royal Pestments shields you and can deflect bullets'],
+      ['「ラッタニアの王命」の旗で、味方全員が速く硬くなる', 'Rule, Ratannia! makes your whole team faster and tougher'],
     ],
     weaknesses: [
       ['ネズミはダッシュで振り払われる', 'Dashes shake off your rats'],
@@ -697,7 +697,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['チェスの駒で場所を支配する頭脳派', 'A strategist who controls space with chess pieces'],
     strengths: [
       ['「セットアップ・ビショップ」は離れた場所を何度も攻撃できる', 'Setup Bishop hits distant ground again and again'],
-      ['「ルークバッテリー」は壁で跳ね返り、当たった敵を動けなくする', 'Rook Battery bounces off walls and roots enemies'],
+      ['「ルーク・バッテリー」は壁で跳ね返り、当たった敵を動けなくする', 'Rook Battery bounces off walls and roots enemies'],
       ['「キングサイド・ナイト」で味方か自分を守りながら動かせる', 'Kingside Knight shields and repositions you or an ally'],
     ],
     weaknesses: [
@@ -706,8 +706,8 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['敵が立ちたい場所にビショップを置き、動きを制限する', 'Put the Bishop where they want to stand'],
-      mid: ['細い道で「ルークバッテリー」。跳ね返りでも当てる', 'Use Rook Battery in corridors and hit with the rebound'],
-      late: ['ルークで止めてから「ディベロップ・クイーン」。HPの低い敵は処刑できる', 'Root with rooks, then Develop Queen; low targets are executed'],
+      mid: ['細い道で「ルーク・バッテリー」。跳ね返りでも当てる', 'Use Rook Battery in corridors and hit with the rebound'],
+      late: ['ルークで止めてから「デベロップ・クイーン」。HPの低い敵は処刑できる', 'Root with rooks, then Develop Queen; low targets are executed'],
     },
   },
   86: { // Violet
@@ -723,7 +723,7 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     ],
     plan: {
       lane: ['隠れる場所のない敵に「スティルライフ」。スケッチも忘れず拾う', 'Sketch enemies with no cover nearby and pick up the drawing'],
-      mid: ['「フローステート」で味方と速く移動し、描ける相手を増やす', 'Rotate with Flow State and look for more subjects'],
+      mid: ['「一意専心」で味方と速く移動し、描ける相手を増やす', 'Rotate with Flow State and look for more subjects'],
       late: ['「アブストラクト・ランドスケープ」で敵を囲んでから描く。逃げればサイレンス', 'Trap them in your landscape, then sketch; leaving silences them'],
     },
   },
@@ -731,34 +731,34 @@ export const HERO_GUIDE_TEXT: Record<number, HeroGuideText> = {
     tagline: ['注射で癒し、恐怖で敵を追い払う', 'Heals with needles and scares enemies away'],
     strengths: [
       ['「ヒーリングニードル」で、離れた味方も撃って回復できる', 'Healing Needles heal allies by shooting them'],
-      ['「レッチド・ヴェイパーズ」で味方を速くし、受けるダメージを後回しにする', 'Wretched Vapors speeds up an ally and delays the damage they take'],
-      ['「ラーキング・テラーズ」で見ている敵の動きを封じ、恐怖で逃げさせる', 'Lurking Terrors locks movement and makes onlookers flee in fear'],
+      ['「カースドヴェイパー」で味方を速くし、受けるダメージを後回しにする', 'Wretched Vapors speeds up an ally and delays the damage they take'],
+      ['「クリーピングテラー」で見ている敵の動きを封じ、恐怖で逃げさせる', 'Lurking Terrors locks movement and makes onlookers flee in fear'],
     ],
     weaknesses: [
       ['体力が低く足も遅いので、最初に狙われやすい', 'Fragile, slow and often targeted first'],
-      ['「レッチド・ヴェイパーズ」が切れると、残ったダメージが一気に来る', 'When Vapors ends, the remaining damage lands'],
+      ['「カースドヴェイパー」が切れると、残ったダメージが一気に来る', 'When Vapors ends, the remaining damage lands'],
     ],
     plan: {
       lane: ['敵を撃つと回復の針が戻る。攻撃と回復を交互に', 'Dealing damage recharges your needles, so alternate shooting and healing'],
       mid: ['ヒルを集めると回復も恐怖も強くなる。こまめに拾う', 'Collect leeches to improve both your healing and your fear'],
-      late: ['「レッチド・ヴェイパーズ」を主力に使い、切れる前に針で回復して反動を消す', 'Put Vapors on your carry and heal off the specters before the crash'],
+      late: ['「カースドヴェイパー」を主力に使い、切れる前に針で回復して反動を消す', 'Put Vapors on your carry and heal off the specters before the crash'],
     },
   },
   88: { // Baba
     tagline: ['スピリットを奪い、ハトに変える魔女', 'A witch who steals Spirit and turns enemies into pigeons'],
     strengths: [
       ['「スレッドサップ」で敵のスピリットを奪い、自分の弾を強くする', 'Threadsap steals Spirit and empowers your bullets'],
-      ['「バーバズブリュー」はバリア・サイレンス・燃焼の3種類を使い分けられる', "Baba's Brew can be a barrier, a silence or a burn"],
-      ['「フィード・ザ・バーズ」で複数の敵をハトに変えて行動を封じる', 'Feed The Birds turns several enemies into pigeons'],
+      ['「バーバの特製紅茶」はバリア・サイレンス・燃焼の3種類を使い分けられる', "Baba's Brew can be a barrier, a silence or a burn"],
+      ['「鳥の餌付け」で複数の敵をハトに変えて行動を封じる', 'Feed The Birds turns several enemies into pigeons'],
     ],
     weaknesses: [
-      ['ブリューの順番は毎回変わるので、狙いの効果を待つ必要がある', 'The brew order is random, so you must wait for the one you want'],
+      ['紅茶の順番は毎回変わるので、狙いの効果を待つ必要がある', 'The brew order is random, so you must wait for the one you want'],
       ['ウルトは溜めの間に範囲外へ逃げられると弱い', 'Enemies can leave the ultimate before it finishes'],
     ],
     plan: {
       lane: ['「スレッドサップ」を当ててから撃ち合う。奪っている間は弾が痛い', 'Trade right after Threadsap lands, while your bullets are stronger'],
-      mid: ['「グラニー・ロングレッグス」で速く移動し、近接で敵を飛ばして味方を守る', 'Travel with Granny Long Legs and kick enemies off your allies'],
-      late: ['ブリューを良い種類で止めておき、固まった敵に「フィード・ザ・バーズ」', 'Hold the brew you need and catch a group with Feed The Birds'],
+      mid: ['「あしながおばあちゃん」で速く移動し、近接で敵を飛ばして味方を守る', 'Travel with Granny Long Legs and kick enemies off your allies'],
+      late: ['紅茶を良い種類で止めておき、固まった敵に「鳥の餌付け」', 'Hold the brew you need and catch a group with Feed The Birds'],
     },
   },
 };

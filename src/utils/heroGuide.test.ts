@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HERO_ABILITY_PROFILES } from '../data/heroAbilityProfiles';
+import { HERO_GUIDE_SKILLS } from '../data/heroGuideSkills';
 import { HERO_GUIDE_ITEMS, HERO_GUIDE_STATS } from '../data/heroGuideStats';
 import { HERO_GUIDE_TEXT } from '../data/heroGuideText';
 import { getHeroRoleTags } from '../data/heroRoleTags';
@@ -115,4 +116,27 @@ test('every hero has role tags, and the M1 and spirit tags match what players bu
     if (tags.includes('m1_carry')) assert.ok(weapon + both >= spirit, `${h.en}: buys spirit, tagged M1 carry`);
     if (tags.includes('spirit_nuker') || tags.includes('spirit_carry')) assert.ok(spirit + both >= weapon, `${h.en}: buys weapon, tagged as a spirit hero`);
   }
+});
+
+test('every hero explains its four skills in both languages', () => {
+  for (const h of BUILTIN_HEROES) {
+    const skills = HERO_GUIDE_SKILLS[h.id];
+    assert.equal(skills?.length, 4, h.en);
+    assert.deepEqual(HERO_ABILITY_PROFILES[h.id].abilities.map((a) => a.slot), [1, 2, 3, 4], h.en);
+    for (const { icon, text: [ja, en] } of skills) {
+      assert.match(icon, /^abilities\/.+\.webp$/, h.en);
+      assert.ok(JAPANESE.test(ja) && en && !JAPANESE.test(en), `${h.en}: ${en}`);
+    }
+  }
+});
+
+test('a large gain from practice is reported even when newcomer matches are few', () => {
+  const row = (matches: number, winPct: number) => ({ matches, winPct });
+  const withExperience = (...rows: ReturnType<typeof row>[]) =>
+    ({ ...HERO_GUIDE_STATS[1], winByExperience: rows }) as (typeof HERO_GUIDE_STATS)[number];
+  const few = describeExperience(withExperience(row(234, 49.1), row(2000, 55.7), row(3000, 56.6)), 'ja');
+  assert.match(few, /8ポイント高く.*目安/);
+  assert.ok(!few.includes('あまり変わりません'));
+  assert.doesNotMatch(describeExperience(withExperience(row(9000, 45), row(9000, 50), row(9000, 53)), 'ja'), /目安/);
+  assert.match(describeExperience(withExperience(row(9000, 50), row(9000, 50), row(9000, 51)), 'ja'), /あまり変わりません/);
 });

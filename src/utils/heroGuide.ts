@@ -216,13 +216,19 @@ export function describeExperience(stats: HeroGuideStats, lang: Lang): string {
   const se = Math.hypot(50 / Math.sqrt(first.matches || 1), 50 / Math.sqrt(veteran.matches || 1));
   const clear = judge(gain, se, 1) === 'up';
   if (lang === 'en') {
-    if (!clear) return 'Practice changes the win rate little, so this hero works even when you are new.';
-    return gain >= 7
-      ? `Veterans win ${gain} pts more than newcomers. Expect to lose at first and judge the hero after about 20 matches.`
-      : `Veterans win ${gain} pts more than newcomers, a normal learning curve.`;
+    if (gain < 3) return 'Practice changes the win rate little, so this hero works even when you are new.';
+    const lead = `Veterans win ${gain} pts more than newcomers`;
+    const soWhat =
+      gain >= 7
+        ? `${lead}. This hero rewards practice, so do not worry about results for the first 20 matches or so.`
+        : `${lead}, a normal learning curve.`;
+    return clear ? soWhat : `${soWhat} We have few newcomer matches, so treat this as a rough guide.`;
   }
-  if (!clear) return '慣れても勝率があまり変わりません。つまり、使い始めでも力を出しやすいヒーローです。';
-  return gain >= 7
-    ? `使い込んだ人は、始めたばかりの人より勝率が${gain}ポイント高くなっています。つまり、最初は負けて当然。20試合ほど使ってから向き不向きを決めましょう。`
-    : `使い込んだ人は、始めたばかりの人より勝率が${gain}ポイント高くなっています。ふつうの伸び方です。`;
+  if (gain < 3) return '慣れても勝率があまり変わりません。つまり、使い始めでも力を出しやすいヒーローです。';
+  const lead = `使い込んだ人は、始めたばかりの人より勝率が${gain}ポイント高くなっています。`;
+  const soWhat =
+    gain >= 7
+      ? `${lead}つまり、使うほど強くなるヒーローです。最初の20試合くらいは、結果を気にせず慣れましょう。`
+      : `${lead}ふつうの伸び方です。`;
+  return clear ? soWhat : `${soWhat}始めたばかりの人の試合が少ないので、目安として見てください。`;
 }

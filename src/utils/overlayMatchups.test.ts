@@ -135,7 +135,7 @@ test('verifies Deadman Danny, Bebop, Paradox, Kelvin, Apollo, Drifter, Rem, Baba
     lang: 'ja',
   }).entries[0];
   assert.equal(
-    dannyVsBebopJa.reason.includes('キメラ Mk1'),
+    dannyVsBebopJa.reason.includes('キメラ・マークI'),
     false,
     `Chimera Mk1 must not be cited as interrupting Bebop ult: ${dannyVsBebopJa.reason}`
   );
