@@ -1,5 +1,11 @@
 import { BUILTIN_HERO_ID_MAP } from '../data/heroes';
-import { extractObjectiveFieldsFromMetadata, preserveUserObjectiveEdits } from './objectives';
+import { extractDamageTaken } from './damageTaken';
+import {
+  extractDeathEvents,
+  extractObjectiveEvents,
+  extractObjectiveFieldsFromMetadata,
+  preserveUserObjectiveEdits,
+} from './objectives';
 import {
   BUILTIN_HERO_BENCHMARKS_BY_ID,
   parseRawHeroStatToBenchmark,
@@ -748,6 +754,7 @@ interface MatchMetadataPayload {
     players?: Record<string, unknown>[];
     objectives?: Record<string, unknown>[];
     mid_boss?: Record<string, unknown>[];
+    damage_matrix?: unknown;
   };
   duration_s?: number;
   winning_team?: number;
@@ -755,7 +762,11 @@ interface MatchMetadataPayload {
   players?: Record<string, unknown>[];
   objectives?: Record<string, unknown>[];
   mid_boss?: Record<string, unknown>[];
+  damage_matrix?: unknown;
 }
+
+/** Crates and statues in `gold_sources` */
+const BREAKABLE_GOLD_SOURCE = 12;
 
 function mapSnapshotsFromPlayerStats(rawStatsArr: Record<string, unknown>[]): MatchTimeSnapshot[] {
   return rawStatsArr
@@ -780,6 +791,11 @@ function mapSnapshotsFromPlayerStats(rawStatsArr: Record<string, unknown>[]): Ma
         goldNeutralCreepOrbs: optNum(s.gold_neutral_creep_orbs),
         goldPlayer: optNum(s.gold_player),
         goldDenied: optNum(s.gold_denied),
+        goldTreasure: optNum(s.gold_treasure),
+        goldDeathLoss: optNum(s.gold_death_loss),
+        goldBreakable: Array.isArray(s.gold_sources)
+          ? optNum(s.gold_sources.find((g) => g?.source === BREAKABLE_GOLD_SOURCE)?.gold)
+          : undefined,
       };
     });
 }
@@ -835,6 +851,9 @@ function buildRosterRecordsFromMetadataInfo(params: {
     minute: '2-digit',
   });
 
+  const objectiveEvents = extractObjectiveEvents(info?.objectives, info?.mid_boss);
+  const damageTaken = extractDamageTaken(info?.damage_matrix, players);
+
   return players.map((p, idx) => {
     const resolvedPlayerAccountId = p.account_id ? String(p.account_id) : `player-${idx + 1}`;
     const personaName = profileMap[resolvedPlayerAccountId] || null;
@@ -868,6 +887,9 @@ function buildRosterRecordsFromMetadataInfo(params: {
       assignedLane,
       firstGuardianFallSec,
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
+      deathEvents: extractDeathEvents(p, players),
+      objectiveEvents,
+      damageFrom: damageTaken.get(Number(p.player_slot)),
       orderIndex,
       timestamp: matchTs,
       heroId,
@@ -1103,6 +1125,8 @@ export async function fetchAccountMatchesFromApi(params: {
       assignedLane,
       firstGuardianFallSec,
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
+      deathEvents: extractDeathEvents(metaPlayer, metaInfo?.players),
+      objectiveEvents: metaInfo ? extractObjectiveEvents(metaInfo.objectives, metaInfo.mid_boss) : undefined,
       orderIndex: rowOrderIndex,
       timestamp: matchTs,
       heroId,

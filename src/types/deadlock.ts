@@ -67,6 +67,46 @@ export interface MatchTimeSnapshot {
   goldNeutralCreepOrbs?: number;
   goldPlayer?: number;
   goldDenied?: number;
+  /** Souls from the Urn and Rifts */
+  goldTreasure?: number;
+  /** Souls dropped by dying */
+  goldDeathLoss?: number;
+  /** Souls from crates and statues */
+  goldBreakable?: number;
+}
+
+export interface MatchDeathEvent {
+  timeS: number;
+  respawnS: number;
+  /** null when a tower, troopers or the map got the kill */
+  killerHeroId: number | null;
+  /** Distance past the middle of the map toward the enemy base (negative = own side) */
+  enemySideDepth: number | null;
+}
+
+/** An ability slot, or where else the damage came from */
+export type DamagePartKey = 1 | 2 | 3 | 4 | 'gun' | 'melee' | 'item' | 'other';
+
+/** Damage one enemy dealt to this player over the whole match */
+export interface MatchDamageFrom {
+  heroId: number;
+  total: number;
+  /** The same damage counted in this player's full health bars */
+  healthBars: number;
+  /** What stops it: bullet, spirit or melee protection. Item effects are partly left out. */
+  kinds: { bullet: number; ability: number; melee: number };
+  parts: Partial<Record<DamagePartKey, number>>;
+  /** Internal name of the item behind most of `parts.item` */
+  topItem?: string;
+}
+
+/** A structure or Mid Boss that fell. `team` owned the structure, or claimed the Mid Boss. */
+export interface MatchObjectiveEvent {
+  timeS: number;
+  kind: 'guardian' | 'walker' | 'midboss';
+  team: 0 | 1;
+  /** Same numbering as `assignedLane` */
+  lane: number | null;
 }
 
 export interface MatchRecord {
@@ -78,6 +118,11 @@ export interface MatchRecord {
   assignedLane?: number | null;
   firstGuardianFallSec?: number | null;
   timelineSnapshots?: MatchTimeSnapshot[];
+  /** Oldest first. Missing on records saved before this was collected. */
+  deathEvents?: MatchDeathEvent[];
+  objectiveEvents?: MatchObjectiveEvent[];
+  /** Most damage first. Only on records built from the 12-player metadata. */
+  damageFrom?: MatchDamageFrom[];
   /** Where this record came from (used for slot-layout defaults / badges). */
   source?: 'api' | 'manual' | 'sample';
   /** Enemy Walkers (Tier-2 structures) destroyed by the player's team (0-3). Each unlocks one Flex slot. */

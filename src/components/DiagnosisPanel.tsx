@@ -69,6 +69,9 @@ import {
 const DiagnosisScoreboardTab = lazy(() =>
   import('./DiagnosisScoreboardTab').then((m) => ({ default: m.DiagnosisScoreboardTab }))
 );
+const MatchCoachingCards = lazy(() =>
+  import('./MatchCoachingCards').then((m) => ({ default: m.MatchCoachingCards }))
+);
 const ShareCardModal = lazy(() =>
   import('./ShareCardModal').then((m) => ({ default: m.ShareCardModal }))
 );
@@ -383,6 +386,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const unequippedCounterCount = enemyCounters.reduce(
     (acc, th) => acc + (th.counters.some((c) => c.alreadyOwned) ? 0 : 1),
     0
+  );
+
+  const coachingLoading = (
+    <div className="py-4 flex items-center justify-center gap-2 text-xs text-slate-300">
+      <Loader2 className="w-4 h-4 animate-spin text-dl-spirit" />
+      <span>{tx('コーチングを準備中...', 'Preparing coaching...')}</span>
+    </div>
   );
 
   const menuItemClass =
@@ -758,20 +768,6 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 {diag.coachingSummary.headline}
               </p>
 
-              {diag.coachingSummary.winningConditionFocus && (
-                <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 flex items-start gap-2 text-[11px]">
-                  <Compass className="w-3.5 h-3.5 text-dl-spirit shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <span className="block text-[10px] font-bold text-dl-spirit">
-                      {tx('勝率最大化フォーカス・総合方針', 'Win-Rate Focus & Strategy')}
-                    </span>
-                    <p className="text-slate-100 leading-relaxed mt-0.5">
-                      {diag.coachingSummary.winningConditionFocus}
-                    </p>
-                  </div>
-                </div>
-              )}
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
                 <div className="rounded-md bg-dl-danger/10 border border-dl-danger/30 px-2.5 py-2 flex items-start gap-2">
                   <Target className="w-3.5 h-3.5 text-dl-danger shrink-0 mt-0.5" />
@@ -810,46 +806,62 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
 
-              {diag.coachingSummary.keyTakeaways && diag.coachingSummary.keyTakeaways.length > 0 && (
-                <div className="rounded-md bg-dl-panel/70 border border-dl-border/80 px-3 py-2 space-y-1">
+            <Suspense fallback={coachingLoading}>
+              <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="summary">
+                {diag.coachingSummary.winningConditionFocus && (
+                  <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 flex items-start gap-2 text-[11px]">
+                    <Compass className="w-3.5 h-3.5 text-dl-spirit shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-bold text-dl-spirit">
+                        {tx('勝率最大化フォーカス・総合方針', 'Win-Rate Focus & Strategy')}
+                      </span>
+                      <p className="text-slate-100 leading-relaxed mt-0.5">
+                        {diag.coachingSummary.winningConditionFocus}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {diag.coachingSummary.keyTakeaways && diag.coachingSummary.keyTakeaways.length > 0 && (
+                  <div className="rounded-md bg-dl-panel/70 border border-dl-border/80 px-3 py-2 space-y-1">
+                    <span className="block text-[10px] font-bold text-dl-amber">
+                      {tx(
+                        '多角的コーチング総括（デス効率・実戦還元・試合状況の統合所見）',
+                        'Multi-Angle Coaching Takeaways'
+                      )}
+                    </span>
+                    <ul className="space-y-1 text-[11px] text-slate-200 leading-relaxed">
+                      {diag.coachingSummary.keyTakeaways.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-1.5">
+                          <span className="text-dl-amber font-bold shrink-0">•</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
                   <span className="block text-[10px] font-bold text-dl-amber">
                     {tx(
-                      '多角的コーチング総括（デス効率・実戦還元・試合状況の統合所見）',
-                      'Multi-Angle Coaching Takeaways'
+                      `次の試合で意識すべき時間帯別コーチングプラン（${diag.heroRole.roleShortLabel}向け）`,
+                      `Phase-by-Phase Next Match Action Plan (${diag.heroRole.roleShortLabel})`
                     )}
                   </span>
-                  <ul className="space-y-1 text-[11px] text-slate-200 leading-relaxed">
-                    {diag.coachingSummary.keyTakeaways.map((item, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="text-dl-amber font-bold shrink-0">•</span>
-                        <span>{item}</span>
-                      </li>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {diag.coachingSummary.nextMatchActions.map((step) => (
+                      <div
+                        key={step.phase}
+                        className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1"
+                      >
+                        <span className="block text-[10px] font-bold text-dl-spirit">{step.phase}</span>
+                        <p className="text-[11px] text-slate-300 leading-relaxed">{step.action}</p>
+                      </div>
                     ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
-              <span className="block text-[10px] font-bold text-dl-amber">
-                {tx(
-                  `次の試合で意識すべき時間帯別コーチングプラン（${diag.heroRole.roleShortLabel}向け）`,
-                  `Phase-by-Phase Next Match Action Plan (${diag.heroRole.roleShortLabel})`
-                )}
-              </span>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                {diag.coachingSummary.nextMatchActions.map((step) => (
-                  <div
-                    key={step.phase}
-                    className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1"
-                  >
-                    <span className="block text-[10px] font-bold text-dl-spirit">{step.phase}</span>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">{step.action}</p>
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
+              </MatchCoachingCards>
+            </Suspense>
           </div>
 
           {/* Compact 6-Metric Grade Summary Card (links to the My Play tab) */}
@@ -950,6 +962,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
       {/* TAB 2: My Play (role benchmark, 5-axis radar, risk tradeoff, 6 metrics one at a time) */}
       {activeTab === 'play' && (
         <div id="detailed-metrics-section" className="space-y-3">
+          <Suspense fallback={coachingLoading}>
+            <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="play" heroImageMap={heroImageMap} />
+          </Suspense>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h4 className="text-xs font-bold text-slate-200">
@@ -1582,6 +1598,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               </div>
             );
           })()}
+
+          <Suspense fallback={coachingLoading}>
+            <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="team" />
+          </Suspense>
 
           <Suspense
             fallback={
