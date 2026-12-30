@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Keyboard,
   Gamepad2,
+  Info,
   Layers,
   Lock,
   Monitor,
@@ -324,6 +325,22 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {/* No window can be drawn over an exclusive fullscreen game, so say how to fix that here */}
+      {(isOverlayShown || showHotkeySettings) && (
+        <p
+          id="desktop-overlay-borderless-note"
+          className="flex items-start gap-1.5 text-[11px] text-slate-300 leading-relaxed"
+        >
+          <Info className="w-3.5 h-3.5 text-dl-amberLight shrink-0 mt-0.5" />
+          <span>
+            {tx(
+              'ゲーム中にオーバーレイが出ない時は、Deadlockの映像設定で、画面の表示をフルスクリーンから「ボーダーレス」に変えてください。',
+              'Overlay not showing in game? In Deadlock\'s video settings, change the window mode from Fullscreen to Borderless.'
+            )}
+          </span>
+        </p>
       )}
 
       {/* Overlay Hotkey & Controls Drawer */}
