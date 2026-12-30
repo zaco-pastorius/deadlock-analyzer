@@ -8,11 +8,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 終盤の入れ替え候補を出す（オーバーレイ第3段階）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
-- 状態: 画像待ち（12枠が全部埋まった終盤の画面を ZACO さんにお願い中。コードは未着手）
-- 触るファイル: `src/utils/{itemScanner,overlayCounter,overlayMini}.ts`、`src/components/{OverlayApp,CounterMiniApp}.tsx`（予定。バージョンは触らない）
+- 状態: 確認待ち（PR #17。ZACO さんがテスト版で確認後に取り込む）
+- 触るファイル: `src/utils/{itemSwap,itemScanner,overlayMini}.ts`、`src/data/{itemLeaveStats,itemComponents,itemIconSignatures}.ts`、`src/components/{SwapSuggestion,OverlayApp,CounterMiniApp}.tsx`、`scripts/`、`vite.config.ts`、`CLAUDE.md`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: 画像が届いたら、枠が埋まった時に「これをこれに」を1組だけ理由つきで出す
-- 更新: 2026-12-30 11:03 JST
+- 次の一手: テスト版の結果を受けて取り込む
+- 更新: 2026-12-30 11:20 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
