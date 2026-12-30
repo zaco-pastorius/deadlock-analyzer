@@ -119,7 +119,7 @@ export function isDeadlockApiConnectivityError(err: unknown): boolean {
   return false;
 }
 
-const STEAM_QUOTA_PERIOD_SEC = 3600;
+export const STEAM_QUOTA_PERIOD_SEC = 3600;
 
 function formatRetryWait(retryAfterSec: number | undefined, isEn: boolean): string {
   if (!retryAfterSec) return isEn ? 'a little while' : '少し時間';

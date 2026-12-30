@@ -8,10 +8,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### デス分析に「倒された場所」のマップを足す
 - 担当: Claude（スレッド「デス分析にマップを足す」）
-- 状態: 実装中
+- 状態: 確認待ち（PR #26。検証3点は通過）
 - 触るファイル: `src/components/{DeathMapCard,MatchDetailSections,DiagnosisPanel}.tsx`、`src/App.tsx`（DiagnosisPanel に渡す1行だけ）、`src/utils/{deathMap,objectives,deadlockApi,playerCache,matchCoaching,matchCoachingThreat}.ts` とテスト、`src/types/deadlock.ts`、`CLAUDE.md`
 - ブランチ: `claude/project-thread-ce7x0s`
-- 次の一手: PR を作り、ZACO さんの確認後に取り込む（`App.tsx` と `deadlockApi.ts` は PR #24 と別の場所）
+- 次の一手: ZACO さんの確認後に取り込む（`App.tsx` と `deadlockApi.ts` は PR #24 と別の場所）
 - 更新: 2026-12-30 17:35 JST
 
 ### しまった状態でもスキャンできるようにし、TABの自動スキャンを手動と同じにする（オーバーレイ）
@@ -21,14 +21,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - ブランチ: `claude/project-thread-3qkx12`
 - 次の一手: テスト版 1.2.18 の結果を受けて取り込む
 - 更新: 2026-12-30 17:23 JST
-
-### 保存待ちの試合を自動で確認して表示する
-- 担当: Claude（スレッド「アクセス制限エラーを減らす」）
-- 状態: 確認待ち（PR #24。検証3点は通過）
-- 触るファイル: `src/App.tsx`、`src/components/{MatchInputSection,MatchWaitNotice}.tsx`、`src/utils/matchWait.ts` とそのテスト、`CLAUDE.md`
-- ブランチ: `claude/project-thread-radyml`
-- 次の一手: ZACO さんの了承後に取り込む
-- 更新: 2026-12-30 17:20 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
@@ -62,6 +54,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2026-12-30 18:07 JST Claude: Match ID で開いた試合が Deadlock API にまだ保存されていない時、エラーで終わらせず、自動で確認して保存されしだい表示する（最長3時間）。デスクトップ版は、対戦履歴で開く方法も案内する（`v1.3.0` から届く。Windows アプリの実機は未確認）（PR #24）
 - 2026-12-30 16:53 JST Claude: デスクトップ版の初回の確認（Discord の表示と、試合の Deadlock API への登録）を、起動時の1つのポップアップにまとめた。答えた項目は聞き直さず、閉じた場合は何も送らない。`v1.3.0` から届く（実際の Windows アプリでは未確認）（PR #23）
 - 2026-12-30 16:38 JST Claude: オーバーレイの入れ替え候補を、鍵つきの枠が残っていても出すように修正。試合が始まるたびに大きい窓と小さい窓の両方を出す（閉じるのはその試合だけ）。`v1.3.0` から届く（PR #22）
 - 2026-12-30 15:03 JST Claude: PR #19 のレビュー4点を修正。APIにない試合は、開いただけでは Steam の枠を使わず、取得ボタンを押した時だけ使う。自動更新で表示が20試合から10試合に減らない。制限中と登録をオフにした後は、続きの登録を送らない（Windows アプリの実機は未確認）（PR #21）
@@ -71,7 +64,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-30 11:47 JST Claude: `/macro` の「この場面どう動く？」を7場面から26場面に増やし、手順つきに変更。3万ソウル差からの動き方と、差ごとの逆転勝率を追加。`/macro#playbook-behind` で直接開ける。英語設定で `#` 付きリンクの行き先が消える不具合も修正
 - 2026-12-30 11:31 JST Claude: デスクトップ版に、オーバーレイが出ない時はDeadlockの画面表示をボーダーレスに変える案内を追加（オーバーレイ表示中とホットキー設定を開いた時に出る）。`v1.3.0` から届く
 - 2026-12-30 11:29 JST Claude: オーバーレイに、12枠が全部埋まったら「どれをどれに替えるか」を理由つきで1組だけ出す表示を追加。`v1.3.0` から届く（PR #17、ZACO さんがテスト版で確認済み）
-- 2026-12-30 11:03 JST Claude: 日本語の文に出るアイテム名を、ゲームの公式日本語名に統一。購入済みのディスペルマジックなどをまたすすめる不具合も修正。英語名や旧名が混ざるとテストで検出（PR #15）
 
 ## 記入テンプレート
 

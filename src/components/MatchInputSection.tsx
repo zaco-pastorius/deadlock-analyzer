@@ -28,6 +28,8 @@ interface MatchInputSectionProps {
   onDismissPlayerCandidates: () => void;
   onLoadMorePlayerCandidates?: () => void;
   apiStatus: { type: 'idle' | 'loading' | 'success' | 'error'; message: string };
+  /** 保存待ちの試合があるときの案内 */
+  waitNotice?: React.ReactNode;
   onSyncDictionaries: () => void;
   onFetchAccountHistory: (accountId: string, limit: number) => void;
   onFetchSingleMatch: (matchId: string, accountId: string) => void;
@@ -54,6 +56,7 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
   onDismissPlayerCandidates,
   onLoadMorePlayerCandidates,
   apiStatus,
+  waitNotice,
   onSyncDictionaries,
   onFetchAccountHistory,
   onFetchSingleMatch,
@@ -378,6 +381,8 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
             </p>
           </form>
         </div>
+
+        {waitNotice}
 
         {apiStatus.type !== 'idle' && (
           <div
