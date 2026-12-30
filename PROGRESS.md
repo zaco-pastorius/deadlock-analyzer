@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### オーバーレイが画面端で拡大されるのを止める
+- 担当: Claude（スレッド「オーバーレイが端で拡大されるのを止める」）
+- 状態: 実装中（Windows のスナップを、オーバーレイの2つの窓だけ無効にする）
+- 触るファイル: `src-tauri/tauri.conf.json`（バージョンは触らない）、`src/utils/desktopBridge.ts`（同）、`src/main.tsx`、`src/utils/overlayWindowConfig.test.ts`
+- ブランチ: `claude/project-thread-pdmlv4`
+- 次の一手: テスト版を作り、ZACO さんが画面端へのドラッグを確認する
+- 更新: 2026-12-30 22:57 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
