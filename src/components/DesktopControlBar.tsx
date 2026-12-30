@@ -16,6 +16,7 @@ import {
   Sparkles,
   Unlock,
   UserCheck,
+  Upload,
 } from 'lucide-react';
 import {
   formatKeyboardEventToShortcut,
@@ -52,6 +53,8 @@ interface DesktopControlBarProps {
   canOfferInstaller: boolean;
   /** null until the user has answered the first-launch question. */
   discordActivityChoice: boolean | null;
+  /** null until the user has answered; nothing is read or sent before that. */
+  matchSaltsChoice: boolean | null;
   updateStatus: DesktopUpdateStatus;
   availableUpdate: DesktopUpdateInfo | null;
   updateProgress: UpdateDownloadProgress | null;
@@ -73,6 +76,7 @@ interface DesktopControlBarProps {
   onToggleMinimizeToTray: (enabled: boolean) => void;
   onToggleAutoUpdate: (enabled: boolean) => void;
   onToggleDiscordActivity: (enabled: boolean) => void;
+  onToggleMatchSalts: (enabled: boolean) => void;
   onCheckForUpdate: () => void;
   onInstallUpdate: () => void;
   onCheckLatestNow: () => void;
@@ -94,6 +98,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   autoUpdateEnabled,
   canOfferInstaller,
   discordActivityChoice,
+  matchSaltsChoice,
   updateStatus,
   availableUpdate,
   updateProgress,
@@ -111,6 +116,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   onToggleMinimizeToTray,
   onToggleAutoUpdate,
   onToggleDiscordActivity,
+  onToggleMatchSalts,
   onCheckForUpdate,
   onInstallUpdate,
   onCheckLatestNow,
@@ -322,6 +328,52 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
               className="px-3 py-1 rounded-md bg-dl-spirit text-black text-[11px] font-bold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
             >
               {tx('表示する', 'Show')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* One question at a time: this one waits until the Discord question is answered */}
+      {discordActivityChoice !== null && matchSaltsChoice === null && (
+        <div
+          id="desktop-match-salts-consent"
+          role="region"
+          aria-label={tx('試合の登録の確認', 'Match registration question')}
+          className="rounded-lg border border-dl-spirit/45 bg-dl-card/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1 basis-72">
+            <Upload className="w-4 h-4 text-dl-spirit shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-slate-100">
+                {tx(
+                  'ゲーム内で開いた試合を Deadlock API に登録しますか？',
+                  'Register matches you open in the game with the Deadlock API?'
+                )}
+              </p>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                {tx(
+                  'まだ収録されていない試合も見られるようになります。Steam が PC に残すファイルから試合の番号・サーバー番号・取得用の鍵を読み、外部の Deadlock API に送ります。Steam アカウントの情報は付けません。あとからこの画面でいつでも変えられます。',
+                  'This lets you load matches the API has not saved yet. The app reads the match number, server number, and download key from files Steam keeps on your PC and sends them to the Deadlock API, an outside service. No Steam account details are attached. You can change this here at any time.'
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              id="btn-match-salts-consent-no"
+              type="button"
+              onClick={() => onToggleMatchSalts(false)}
+              className="px-3 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] font-semibold text-slate-200 hover:border-slate-400 transition cursor-pointer whitespace-nowrap"
+            >
+              {tx('登録しない', 'Do not register')}
+            </button>
+            <button
+              id="btn-match-salts-consent-yes"
+              type="button"
+              onClick={() => onToggleMatchSalts(true)}
+              className="px-3 py-1 rounded-md bg-dl-spirit text-black text-[11px] font-bold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
+            >
+              {tx('登録する', 'Register')}
             </button>
           </div>
         </div>
@@ -655,6 +707,23 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             />
             <Gamepad2 className="w-3 h-3 text-dl-spirit shrink-0" />
             <span>{tx('Discordに利用中と表示', 'Show on Discord')}</span>
+          </label>
+          <label
+            title={tx(
+              'ゲーム内で開いた試合の番号と取得用の鍵を Deadlock API に送り、まだ収録されていない試合も見られるようにします。Steam アカウントの情報は送りません。',
+              'Sends the number and download key of matches you open in the game to the Deadlock API, so matches it has not saved yet can be loaded. No Steam account details are sent.'
+            )}
+            className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap"
+          >
+            <input
+              id="toggle-desktop-match-salts"
+              type="checkbox"
+              checked={matchSaltsChoice === true}
+              onChange={(e) => onToggleMatchSalts(e.target.checked)}
+              className="accent-dl-spirit w-3.5 h-3.5 cursor-pointer"
+            />
+            <Upload className="w-3 h-3 text-dl-spirit shrink-0" />
+            <span>{tx('ゲームで開いた試合をAPIに登録', 'Register matches opened in game')}</span>
           </label>
         </div>
       </div>
