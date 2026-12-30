@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### デス分析に「倒された場所」のマップを足す
+- 担当: Claude（スレッド「デス分析にマップを足す」）
+- 状態: 実装中
+- 触るファイル: `src/components/{DeathMapCard,MatchDetailSections,DiagnosisPanel}.tsx`、`src/App.tsx`（DiagnosisPanel に渡す1行だけ）、`src/utils/{deathMap,objectives,deadlockApi,playerCache,matchCoaching,matchCoachingThreat}.ts` とテスト、`src/types/deadlock.ts`、`CLAUDE.md`
+- ブランチ: `claude/project-thread-ce7x0s`
+- 次の一手: PR を作り、ZACO さんの確認後に取り込む（`App.tsx` と `deadlockApi.ts` は PR #24 と別の場所）
+- 更新: 2026-12-30 17:35 JST
+
 ### しまった状態でもスキャンできるようにし、TABの自動スキャンを手動と同じにする（オーバーレイ）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
 - 状態: 確認待ち（PR #25。ZACO さんがテスト版 1.2.18 で確認後に取り込む）
