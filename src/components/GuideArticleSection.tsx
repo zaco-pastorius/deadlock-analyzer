@@ -21,6 +21,7 @@ import type { AppPage } from '../seo/routes';
 import { getAwardCatalog } from '../utils/awards';
 import { AwardCatalogGrid } from './AwardCatalog';
 import { useCanOfferInstaller } from '../utils/useStoreInstall';
+import { BetaSection, usePublicBeta } from './BetaSection';
 import { DesktopAppSection } from './DesktopAppSection';
 
 interface GuideArticleSectionProps {
@@ -44,6 +45,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
 }) => {
   const { tx, isEn } = useI18n();
   const canOfferInstaller = useCanOfferInstaller();
+  const beta = usePublicBeta();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -107,6 +109,14 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 {tx('Windowsアプリ (.exe)', 'Windows App (.exe)')}
               </a>
             )}
+            {beta && (
+              <a
+                href="#beta"
+                className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-spirit/50 text-dl-spirit font-semibold hover:bg-dl-spirit hover:text-black transition"
+              >
+                {tx('β版を試す', 'Try the beta')}
+              </a>
+            )}
             <a
               href="#guide-awards-catalog"
               className="px-3 py-1.5 rounded-lg bg-dl-amber/15 border border-dl-amber/50 text-dl-amberLight font-semibold hover:bg-dl-amber hover:text-black transition inline-flex items-center gap-1.5"
@@ -142,6 +152,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
         </div>
 
         {canOfferInstaller && <DesktopAppSection />}
+        {beta && <BetaSection beta={beta} />}
 
         <div className="p-5 sm:p-8 space-y-10">
           {/* Featured Section: Titles & Medals Catalog */}

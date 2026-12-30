@@ -19,7 +19,7 @@ function takeLandingTag(): CampaignTag {
 
 export type AnalyticsEvent =
   | 'pageview' | 'load_sample' | 'api_fetch' | 'manual_submit' | 'share_card'
-  | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_heroes' | 'view_items' | 'view_macro' | 'view_guide' | 'award_request' | 'lang_switch' | 'desktop_download';
+  | 'backup_export' | 'backup_import' | 'copy_prompt' | 'view_meta' | 'view_heroes' | 'view_items' | 'view_macro' | 'view_guide' | 'award_request' | 'lang_switch' | 'desktop_download' | 'beta_view';
 
 function canTrack(): boolean {
   return !isTauriDesktop() && import.meta.env.PROD && navigator.doNotTrack !== '1' && !location.pathname.startsWith('/admin');

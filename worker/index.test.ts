@@ -7,6 +7,9 @@ import worker, {
   cleanText,
   cleanToken,
   resetGitHubReleasesCacheForTest,
+  resetPublicBetaCacheForTest,
+  parsePublicBeta,
+  PUBLIC_BETA_BASE,
   resolveDesktopDownloadTarget,
   rewriteHtmlForSeo,
   sanitizeInstallerAssetName,
@@ -883,7 +886,9 @@ test('GET /api/download/desktop records country/region anonymously, redirects 30
 });
 
 test('beta link: hidden until set, counts opens without touching the public totals, and can be switched off', async () => {
-  const { db, env } = sqliteEnv();
+  resetPublicBetaCacheForTest();
+  const { db, env: base } = sqliteEnv();
+  const env = { ...base, FETCH_GITHUB: (async () => new Response('', { status: 404 })) as typeof fetch } as Env;
   const auth = { authorization: 'Bearer secret-token' };
   const api = 'https://dlaz.win/api/admin/beta-downloads';
   const save = (body: unknown, headers: Record<string, string> = auth) =>
@@ -946,6 +951,83 @@ test('beta link: hidden until set, counts opens without touching the public tota
   assert.equal((await open(code)).status, 404);
   // Previews run without the database
   assert.equal((await worker.fetch(new Request(`https://dlaz.win/beta/${code}`), { ...env, DB: undefined } as Env)).status, 404);
+});
+
+test('public beta: follows beta.json, hides without it, counts apart from the testers link, and survives an old table', async () => {
+  resetPublicBetaCacheForTest();
+  const { db, env } = sqliteEnv();
+  db.exec('CREATE TABLE beta_downloads (ts INTEGER NOT NULL, day TEXT NOT NULL, lang TEXT, device TEXT, ref TEXT, country TEXT, vid TEXT)');
+  const today = new Date().toISOString().slice(0, 10);
+  db.prepare('INSERT INTO beta_downloads VALUES (?,?,?,?,?,?,?)').run(Date.now(), today, 'ja', 'desktop', '', 'JP', 'tester');
+  const good = { version: '1.2.20', file: 'DLAZ-beta-1.2.20-setup.exe', size: 4511440, released: '2026-12-30' };
+  let reply: () => Response = () => new Response('not found', { status: 404 });
+  const e = { ...env, FETCH_GITHUB: (async () => reply()) as typeof fetch } as Env;
+  const beta = async () => ((await (await worker.fetch(new Request('https://dlaz.win/api/beta'), e)).json()) as any).beta;
+  const download = (headers: Record<string, string> = {}, method = 'GET') =>
+    worker.fetch(new Request('https://dlaz.win/api/download/beta?lang=en&r=t.co', { method, headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0)', ...headers } }), e);
+
+  // Nothing published yet
+  assert.equal(await beta(), null);
+  assert.equal((await download()).headers.get('location'), 'https://dlaz.win/guide');
+
+  resetPublicBetaCacheForTest();
+  reply = () => new Response(JSON.stringify(good));
+  assert.deepEqual(await beta(), good);
+  const res = await download();
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), PUBLIC_BETA_BASE + good.file);
+  await download({ dnt: '1' });
+  await download({ 'user-agent': 'Discordbot/2.0' });
+  await download({}, 'HEAD');
+
+  const stats = (await (await worker.fetch(new Request('https://dlaz.win/api/admin/beta-downloads', { headers: { authorization: 'Bearer secret-token' } }), e)).json()) as any;
+  assert.deepEqual(Object.fromEntries(stats.via.map((v: any) => [v.k, v.n])), { site: 1, link: 1 });
+  assert.deepEqual(stats.published, good);
+  assert.ok(stats.refs.some((r: any) => r.k === 't.co'));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM desktop_downloads').get()!.n, 0);
+
+  for (const bad of [null, {}, { ...good, version: 'x' }, { ...good, file: '../../evil/main/a.exe' }, { ...good, file: 'a.zip' }]) {
+    assert.equal(parsePublicBeta(bad), null, JSON.stringify(bad));
+  }
+  resetPublicBetaCacheForTest();
+});
+
+test('beta feedback: validates, limits, hides visitor data, and is managed by the admin only', async () => {
+  const { db, env } = sqliteEnv();
+  const auth = { authorization: 'Bearer secret-token' };
+  const send = (body: unknown) =>
+    worker.fetch(new Request('https://dlaz.win/api/beta-feedback', { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.7' }, body: JSON.stringify(body) }), env);
+  const item = (method: string, headers: Record<string, string>, body?: unknown) =>
+    worker.fetch(new Request('https://dlaz.win/api/admin/beta-feedback/1', { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
+
+  assert.equal((await send(null)).status, 400);
+  assert.equal((await send({ kind: 'other', message: 'x' })).status, 400);
+  assert.equal((await send({ kind: 'bug', message: '  ' })).status, 400);
+  assert.equal((await send({ kind: 'bug', message: 'x', website: 'spam' })).status, 201);
+
+  assert.equal((await send({ kind: 'bug', version: '1.2.20', message: 'a'.repeat(1500), contact: 'me' })).status, 201);
+  // Only this one is stored; the bot's was dropped
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM beta_feedback').get()!.n, 1);
+  const row = db.prepare('SELECT * FROM beta_feedback').get()!;
+  assert.equal(String(row.message).length, 1000);
+  assert.ok(!JSON.stringify(row).includes('203.0.113.7'));
+  for (let i = 0; i < 4; i++) assert.equal((await send({ kind: 'idea', message: 'x' })).status, 201);
+  assert.equal((await send({ kind: 'idea', message: 'x' })).status, 429);
+
+  resetPublicBetaCacheForTest();
+  const e = { ...env, FETCH_GITHUB: (async () => new Response('', { status: 404 })) as typeof fetch } as Env;
+  const stats = (await (await worker.fetch(new Request('https://dlaz.win/api/admin/beta-downloads', { headers: auth }), e)).json()) as any;
+  assert.equal(stats.feedback.length, 5);
+  assert.equal('vid' in stats.feedback[0], false);
+
+  assert.equal((await item('PATCH', {}, { status: 'done' })).status, 401);
+  assert.equal((await item('DELETE', {})).status, 401);
+  assert.equal((await item('PATCH', auth, { status: 'x' })).status, 400);
+  assert.equal((await item('PATCH', auth, { status: 'done' })).status, 200);
+  assert.equal(db.prepare('SELECT status FROM beta_feedback WHERE id = 1').get()!.status, 'done');
+  assert.equal((await item('DELETE', auth)).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM beta_feedback').get()!.n, 4);
+  resetPublicBetaCacheForTest();
 });
 
 test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and country/region D1 analytics', async () => {

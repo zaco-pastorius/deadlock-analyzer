@@ -10,7 +10,7 @@ import {
 } from '../utils/announcements';
 import { HomeAnnouncementsBar } from '../components/HomeAnnouncementsBar';
 import type { TrafficInsights } from '../utils/trafficSource';
-import { BetaDownloadsPanel } from './BetaDownloads';
+import { BetaPanel, type BetaStats } from './BetaDownloads';
 import { SearchLogPanel, type SearchStats } from './SearchLog';
 import { ChangeBadge, TaggedLinkBuilder, TrafficInsightsPanel } from './TrafficInsights';
 
@@ -197,6 +197,7 @@ const EVENT_LABELS: Record<string, [string, string]> = {
   award_request: ['称号・勲章応募', 'Badge request'],
   lang_switch: ['言語切替', 'Language switch'],
   desktop_download: ['デスクトップDL', 'Desktop download'],
+  beta_view: ['β版の案内を見た', 'Beta section seen'],
 };
 
 const CHANNEL_LABELS: Record<string, [string, string]> = {
@@ -333,9 +334,10 @@ export default function AdminDashboard() {
   const [input, setInput] = useState('');
   const [days, setDays] = useState(14);
   const [desktopDays, setDesktopDays] = useState<DesktopDaysOption>(30);
-  const [adminTab, setAdminTab] = useState<'analytics' | 'desktop' | 'announcements' | 'requests'>('analytics');
+  const [adminTab, setAdminTab] = useState<'analytics' | 'desktop' | 'beta' | 'announcements' | 'requests'>('analytics');
   const [stats, setStats] = useState<Stats | null>(null);
   const [desktopStats, setDesktopStats] = useState<DesktopDownloadStats | null>(null);
+  const [betaStats, setBetaStats] = useState<BetaStats | null>(null);
   const [requests, setRequests] = useState<AwardRequestItem[]>([]);
   const [requestCounts, setRequestCounts] = useState<AwardRequestCounts>({
     total: 0,
@@ -394,11 +396,12 @@ export default function AdminDashboard() {
     try {
       const headers = { authorization: `Bearer ${t}` };
       const desktopUrl = `/api/admin/desktop-downloads?days=${dd}${refreshGithub ? '&refresh=1' : ''}`;
-      const [statsRes, reqRes, desktopRes, annRes] = await Promise.all([
+      const [statsRes, reqRes, desktopRes, annRes, betaRes] = await Promise.all([
         fetch(`/api/admin/stats?days=${d}`, { headers }),
         fetch('/api/admin/award-requests?status=all', { headers }),
         fetch(desktopUrl, { headers }),
         fetch('/api/admin/announcements', { headers }),
+        fetch(`/api/admin/beta-downloads?days=${dd}`, { headers }),
       ]);
       if (
         statsRes.status === 401 ||
@@ -424,6 +427,7 @@ export default function AdminDashboard() {
         const ds = await desktopRes.json();
         setDesktopStats(ds);
       }
+      setBetaStats(betaRes.ok ? await betaRes.json() : null);
       if (annRes.ok) {
         const an = await annRes.json();
         const list: AnnouncementItem[] = Array.isArray(an.announcements)
@@ -435,7 +439,7 @@ export default function AdminDashboard() {
       sessionStorage.setItem(TOKEN_KEY, t);
     } catch (e) {
       setStats(null);
-      setDesktopStats(null);
+      setDesktopStats(null); setBetaStats(null);
       setRequests([]);
       setAnnouncements([]);
       setAnnouncementCounts({ total: 0, active: 0, draft: 0, expired: 0 });
@@ -772,6 +776,7 @@ export default function AdminDashboard() {
     [requests, statusFilter, categoryFilter]
   );
 
+  const newBetaFeedback = betaStats?.feedback.filter((f) => f.status === 'new').length ?? 0;
   const avgDailyViews = stats?.daily.length ? Math.round(stats.totals.views / stats.daily.length) : 0;
   const maxDaily = Math.max(1, ...(stats?.daily.map((d) => d.views) ?? [1]));
   const maxDesktopDaily = Math.max(1, ...(desktopStats?.tracked.daily.map((d) => d.downloads) ?? [1]));
@@ -853,6 +858,25 @@ export default function AdminDashboard() {
                   )}
                 </button>
                 <button
+                  id="admin-tab-beta"
+                  type="button"
+                  onClick={() => setAdminTab('beta')}
+                  className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition inline-flex items-center gap-1.5 ${
+                    adminTab === 'beta' ? 'bg-dl-amber text-black' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span>{tx('β版', 'Beta')}</span>
+                  {newBetaFeedback > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ${
+                        adminTab === 'beta' ? 'bg-black/20 text-black' : 'bg-dl-danger text-white'
+                      }`}
+                    >
+                      {newBetaFeedback}
+                    </span>
+                  )}
+                </button>
+                <button
                   id="admin-tab-announcements"
                   type="button"
                   onClick={() => setAdminTab('announcements')}
@@ -904,7 +928,7 @@ export default function AdminDashboard() {
                 [7, 14, 30, 90].map((d) => (
                   <button key={d} type="button" onClick={() => setDays(d)} className={`px-3 py-1.5 rounded border cursor-pointer ${days === d ? 'bg-dl-amber text-black border-dl-amber font-semibold' : 'border-dl-border'}`}>{tx(`${d}日`, `${d}d`)}</button>
                 ))}
-              {adminTab === 'desktop' && (
+              {(adminTab === 'desktop' || adminTab === 'beta') && (
                 <>
                   {([7, 14, 30, 90, 'all'] as const).map((d) => (
                     <button
@@ -916,17 +940,17 @@ export default function AdminDashboard() {
                       {d === 'all' ? tx('全期間', 'All') : tx(`${d}日`, `${d}d`)}
                     </button>
                   ))}
-                  <button
+                  {adminTab === 'desktop' && <button
                     type="button"
                     onClick={() => void load(token, days, desktopDays, true)}
                     className="px-3 py-1.5 rounded border border-dl-spirit/50 text-dl-spirit hover:bg-dl-spirit/15 cursor-pointer"
                   >
                     {loading ? '…' : tx('GitHub再同期', 'Sync GitHub')}
-                  </button>
+                  </button>}
                 </>
               )}
               <button type="button" onClick={() => void load(token, days, desktopDays)} className="px-3 py-1.5 rounded border border-dl-border cursor-pointer">{loading ? '…' : tx('更新', 'Refresh')}</button>
-              <button type="button" onClick={() => { sessionStorage.removeItem(TOKEN_KEY); setToken(''); setStats(null); setDesktopStats(null); setRequests([]); setAnnouncements([]); setAnnouncementCounts({ total: 0, active: 0, draft: 0, expired: 0 }); }} className="px-3 py-1.5 rounded border border-dl-border cursor-pointer ml-auto">{tx('ログアウト', 'Sign out')}</button>
+              <button type="button" onClick={() => { sessionStorage.removeItem(TOKEN_KEY); setToken(''); setStats(null); setDesktopStats(null); setBetaStats(null); setRequests([]); setAnnouncements([]); setAnnouncementCounts({ total: 0, active: 0, draft: 0, expired: 0 }); }} className="px-3 py-1.5 rounded border border-dl-border cursor-pointer ml-auto">{tx('ログアウト', 'Sign out')}</button>
             </div>
 
             {error && <p id="admin-error" className="text-sm text-dl-danger">{error}</p>}
@@ -995,6 +1019,10 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               )
+            ) : adminTab === 'beta' ? (
+              betaStats
+                ? <BetaPanel token={token} days={desktopDays} stats={betaStats} onReload={() => load(token, days, desktopDays)} />
+                : !loading && <p className="text-xs text-slate-400">{tx('β版のデータを取得できませんでした', 'Could not load the beta data')}</p>
             ) : adminTab === 'desktop' ? (
               desktopStats && (
                 <div id="admin-desktop-downloads" className="space-y-5">
@@ -1065,8 +1093,6 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                   </div>
-
-                  <BetaDownloadsPanel token={token} days={desktopDays} reloadKey={desktopStats} />
 
                   {/* Data Source & Accuracy Notice */}
                   <div className="rounded-xl bg-dl-panel/80 border border-dl-border p-3.5 text-[11.5px] text-slate-300 space-y-1.5">
