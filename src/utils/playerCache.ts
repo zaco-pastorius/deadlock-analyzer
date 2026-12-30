@@ -6,7 +6,7 @@ import type { MatchRecord, PlayerHeroCareerStats } from '../types/deadlock';
  *
  * MatchRecord の中身や読み取り方を変えて、保存済みの試合を取り直させたいときは CACHE_VERSION を上げる。
  */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const DB_NAME = 'dlaz_player_cache';
 const PLAYERS = 'players';
 const ROSTERS = 'rosters';

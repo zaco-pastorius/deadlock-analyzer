@@ -90,6 +90,8 @@ test('a death counts as alone only when nobody else fell around it', () => {
   const mine = [death(700, 1), death(1000, 3), death(1300, 6), death(1700, 7)];
   const alone = match({ mine });
   assert.ok(ids(computeMatchCoaching(alone.me, alone.roster, 'ja')!.play).includes('solo_deaths'));
+  const withAlly = match({ mine: mine.map((d) => ({ ...d, alliesNear: 1 })) });
+  assert.ok(!ids(computeMatchCoaching(withAlly.me, withAlly.roster, 'ja')!.play).includes('solo_deaths'));
   const fights = match({ mine, enemy: { 1: mine.map((d) => death(d.timeS + 5, 13)) } });
   assert.ok(!ids(computeMatchCoaching(fights.me, fights.roster, 'ja')!.play).includes('solo_deaths'));
 });

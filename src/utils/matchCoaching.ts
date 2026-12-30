@@ -14,7 +14,7 @@ import { formatSecondsMMSS } from './deadlockLogic';
 import { BUILD_SLOT_LABELS, getTimingKind } from './heroGuide';
 
 type Lang = 'ja' | 'en';
-type Phase = 'early' | 'mid' | 'late';
+export type Phase = 'early' | 'mid' | 'late';
 
 export interface CoachingInsight {
   id: string;
@@ -86,7 +86,7 @@ type Rule = (c: Ctx) => Draft | null;
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 const mmss = (s: number) => formatSecondsMMSS(Math.round(s));
-const phaseOf = (s: number): Phase => (s < EARLY_END_S ? 'early' : s < MID_END_S ? 'mid' : 'late');
+export const phaseOf = (s: number): Phase => (s < EARLY_END_S ? 'early' : s < MID_END_S ? 'mid' : 'late');
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
 const pctOf = (part: number, whole: number) => Math.round((100 * part) / Math.max(1, whole));
 
@@ -229,7 +229,7 @@ const PLAY_RULES: Record<string, Rule> = {
 
   solo_deaths: (c) => {
     const solo = c.myDeaths.filter(
-      (d) => d.timeS > 8 * MIN && !c.deaths.some((o) => o !== d && Math.abs(o.timeS - d.timeS) <= 20)
+      (d) => d.timeS > 8 * MIN && !d.alliesNear && !c.deaths.some((o) => o !== d && Math.abs(o.timeS - d.timeS) <= 20)
     );
     if (solo.length < 3 || solo.length < c.myDeaths.length * 0.4) return null;
     const ja = c.lang === 'ja';

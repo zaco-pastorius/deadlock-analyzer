@@ -82,6 +82,18 @@ export interface MatchDeathEvent {
   killerHeroId: number | null;
   /** Distance past the middle of the map toward the enemy base (negative = own side) */
   enemySideDepth: number | null;
+  /** Missing in modes played on another map, and on records saved before this was collected */
+  spot?: MapSpot;
+  killerSpot?: MapSpot;
+  /** Living teammates and enemies within `NEAR_M` meters. Missing when their positions are unknown. */
+  alliesNear?: number;
+  enemiesNear?: number;
+}
+
+/** A place on the map in game units from the middle, turned so that the player's own base is at the bottom */
+export interface MapSpot {
+  x: number;
+  y: number;
 }
 
 /** An ability slot, or where else the damage came from */
@@ -120,6 +132,8 @@ export interface MatchRecord {
   timelineSnapshots?: MatchTimeSnapshot[];
   /** Oldest first. Missing on records saved before this was collected. */
   deathEvents?: MatchDeathEvent[];
+  /** The player's base is at the top of the game's own map, so `spot` is turned by 180 degrees */
+  mapTurned?: boolean;
   objectiveEvents?: MatchObjectiveEvent[];
   /** Most damage first. Only on records built from the 12-player metadata. */
   damageFrom?: MatchDamageFrom[];
