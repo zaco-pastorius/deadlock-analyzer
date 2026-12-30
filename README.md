@@ -55,16 +55,9 @@ For the Windows desktop installer (`.exe` / `.msi`):
 
 ---
 
-## Code signing policy
+## Code signing and privacy
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Releases published so far are not signed yet.
-
-### Team Roles
-- **Committers:** [@zaco-pastorius](https://github.com/zaco-pastorius)
-- **Reviewers:** [@zaco-pastorius](https://github.com/zaco-pastorius) (all external pull requests are reviewed before merging)
-- **Approvers:** [@zaco-pastorius](https://github.com/zaco-pastorius) (every release signing request requires manual approval)
-
-Multi-factor authentication (MFA) is required for all team members on both GitHub and SignPath.
+The Windows installers published on GitHub so far are not code signed, so Windows SmartScreen may show a warning on first launch. They are built from this public source code by GitHub Actions.
 
 ### Privacy Policy
 Full policy: https://dlaz.win/privacy.html?lang=en
