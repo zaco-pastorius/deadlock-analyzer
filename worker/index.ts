@@ -126,6 +126,17 @@ const DESKTOP_DOWNLOADS_SCHEMA = `CREATE TABLE IF NOT EXISTS desktop_downloads (
 )`;
 const DESKTOP_DOWNLOADS_DAY_INDEX = `CREATE INDEX IF NOT EXISTS idx_desktop_downloads_day ON desktop_downloads(day)`;
 const DESKTOP_DOWNLOADS_COUNTRY_INDEX = `CREATE INDEX IF NOT EXISTS idx_desktop_downloads_country ON desktop_downloads(country)`;
+// Opens of the beta link that ZACO hands to testers. Kept apart from desktop_downloads so the public totals stay clean.
+const BETA_DOWNLOADS_SCHEMA = `CREATE TABLE IF NOT EXISTS beta_downloads (
+  ts INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  lang TEXT,
+  device TEXT,
+  ref TEXT,
+  country TEXT,
+  vid TEXT
+)`;
+const BETA_DOWNLOADS_DAY_INDEX = `CREATE INDEX IF NOT EXISTS idx_beta_downloads_day ON beta_downloads(day)`;
 const APP_META_SCHEMA = `CREATE TABLE IF NOT EXISTS app_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -342,6 +353,8 @@ async function ensure(db: D1DB) {
   await db.exec(DESKTOP_DOWNLOADS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(DESKTOP_DOWNLOADS_DAY_INDEX);
   await db.exec(DESKTOP_DOWNLOADS_COUNTRY_INDEX);
+  await db.exec(BETA_DOWNLOADS_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(BETA_DOWNLOADS_DAY_INDEX);
   await db.exec(APP_META_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_INDEX);
@@ -1173,6 +1186,132 @@ async function desktopDownloadStats(req: Request, env: Env): Promise<Response> {
   });
 }
 
+// This repository is public, so the beta's real address and the link's code live only in D1, never in the code.
+const BETA_URL_KEY = 'beta_url';
+const BETA_CODE_KEY = 'beta_code';
+
+async function readMeta(db: D1DB, key: string): Promise<string> {
+  const res = await db.prepare('SELECT value FROM app_meta WHERE key = ?').bind(key).all<{ value: string }>();
+  return res.results[0]?.value ?? '';
+}
+
+async function writeMeta(db: D1DB, key: string, value: string): Promise<void> {
+  await db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)').bind(key, value).run();
+}
+
+/** Returns the address as a normalized https URL, '' to stop handing out the beta, or null when it is not usable. */
+export function sanitizeBetaUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 500) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleBetaRedirect(req: Request, env: Env, code: string): Promise<Response> {
+  const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
+  let target = '';
+  if (env.DB) {
+    await ensure(env.DB);
+    const [savedCode, savedUrl] = await Promise.all([readMeta(env.DB, BETA_CODE_KEY), readMeta(env.DB, BETA_URL_KEY)]);
+    if (savedCode && timingSafeEqual(code, savedCode)) target = savedUrl;
+  }
+  if (!target) {
+    return new Response('このリンクは使えません。 / This link is not available.', {
+      status: 404,
+      headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
+
+  const ua = req.headers.get('user-agent') ?? '';
+  if (req.method === 'GET' && req.headers.get('dnt') !== '1' && !isLikelyPreviewBot(ua)) {
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10);
+    const lang = (req.headers.get('accept-language') ?? '').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+    const cf = (req as Request & { cf?: { country?: string } }).cf;
+    const country = cleanToken(cf?.country, 8)?.toUpperCase() ?? '';
+    const ref = extractReferrerHost(req, null, new URL(req.url).hostname);
+    try {
+      await env.DB!.prepare('INSERT INTO beta_downloads (ts, day, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?)')
+        .bind(now.getTime(), day, lang, inferDeviceFromUa(ua), ref, country, await computeVisitorHash(req, env, day))
+        .run();
+    } catch {
+      /* the tester still gets the file when counting fails */
+    }
+  }
+  return new Response(null, { status: 302, headers: { ...headers, location: target } });
+}
+
+async function betaDownloadStats(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  const db = env.DB!;
+  await ensure(db);
+
+  const rawDays = new URL(req.url).searchParams.get('days') ?? '30';
+  const days = Math.min(365, Math.max(1, Number(rawDays) || 30));
+  const dayBefore = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const since = rawDays === 'all' ? '0000-01-01' : dayBefore(days - 1);
+  const q = async <T,>(sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).all<T>()).results;
+  const countSince = async (day: string) =>
+    Number((await q<{ n: number }>('SELECT COUNT(*) AS n FROM beta_downloads WHERE day >= ?', day))[0]?.n) || 0;
+  const groupBy = (col: 'country' | 'device' | 'ref') =>
+    q<{ k: string; n: number }>(
+      `SELECT ${col} AS k, COUNT(*) AS n FROM beta_downloads WHERE day >= ? GROUP BY ${col} ORDER BY n DESC LIMIT 15`,
+      since
+    );
+
+  const [url, code, allTime, period, last7d, today, daily, countries, devices, refs, recent] = await Promise.all([
+    readMeta(db, BETA_URL_KEY),
+    readMeta(db, BETA_CODE_KEY),
+    countSince('0000-01-01'),
+    countSince(since),
+    countSince(dayBefore(6)),
+    countSince(dayBefore(0)),
+    q<{ day: string; n: number; visitors: number }>(
+      'SELECT day, COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors FROM beta_downloads WHERE day >= ? GROUP BY day ORDER BY day',
+      since
+    ),
+    groupBy('country'),
+    groupBy('device'),
+    groupBy('ref'),
+    q<{ ts: number; country: string; device: string; lang: string; ref: string }>(
+      'SELECT ts, country, device, lang, ref FROM beta_downloads WHERE day >= ? ORDER BY ts DESC LIMIT 25',
+      since
+    ),
+  ]);
+  return json({ url, code, allTime, period, last7d, today, daily, countries, devices, refs, recent });
+}
+
+async function saveBetaLink(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  let body: { url?: unknown } | null;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  const target = sanitizeBetaUrl(body?.url);
+  if (target === null) return json({ error: 'invalid_url' }, 400);
+
+  const db = env.DB!;
+  await ensure(db);
+  // The code never changes once made, so a link already sent to testers keeps working
+  let code = await readMeta(db, BETA_CODE_KEY);
+  if (!code) {
+    code = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+    await writeMeta(db, BETA_CODE_KEY, code);
+  }
+  await writeMeta(db, BETA_URL_KEY, target);
+  return json({ ok: true, url: target, code });
+}
+
 const ANNOUNCEMENT_SELECT_COLS =
   'id, slug, category, title_ja, title_en, body_ja, body_en, link_url, link_label_ja, link_label_en, pinned, published, target, expires_at, created_at, updated_at';
 
@@ -1501,6 +1640,10 @@ export default {
     if (pathname === '/api/award-requests' && req.method === 'POST') return submitAwardRequest(req, env);
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
+    if (pathname === '/api/admin/beta-downloads' && req.method === 'GET') return betaDownloadStats(req, env);
+    if (pathname === '/api/admin/beta-downloads' && req.method === 'PUT') return saveBetaLink(req, env);
+    const betaMatch = /^\/beta\/([0-9a-f]+)\/?$/.exec(pathname);
+    if (betaMatch && (req.method === 'GET' || req.method === 'HEAD')) return handleBetaRedirect(req, env, betaMatch[1]);
     if (pathname === '/api/admin/announcements' && req.method === 'GET') return listAdminAnnouncements(req, env);
     if (pathname === '/api/admin/announcements' && req.method === 'POST') return createAdminAnnouncement(req, env);
     const annMatch = /^\/api\/admin\/announcements\/(\d+)$/.exec(pathname);
