@@ -105,9 +105,11 @@ export default function CounterMiniApp() {
         >
           <span
             data-tauri-drag-region
-            className="text-[11px] font-bold truncate flex-1 min-w-0"
+            className={`text-[11px] font-bold truncate flex-1 min-w-0 ${
+              payload?.readNote ? 'text-dl-vitality' : ''
+            }`}
           >
-            {title}
+            {payload?.readNote ? `✓ ${payload.readNote}` : title}
           </span>
           <button
             type="button"

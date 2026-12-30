@@ -85,6 +85,7 @@ import {
   HUD_CANON_H,
   HUD_CANON_W,
   buildHeroTemplateFromRgba,
+  canApplyTabScan,
   combineHudScans,
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
@@ -168,7 +169,10 @@ const OVERLAY_MATCH_CHECK_TICKS_IN_MENU = 8;
 const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
 /** The first frame can still be fading in, so TAB is read a few times each time it opens. */
 const OVERLAY_TAB_READS_PER_OPEN = 3;
+/** The shop and menus hide the top bar for a while, which must not delay the next TAB reading. */
+const OVERLAY_MISSED_CHECKS_BEFORE_MENU = 10;
 const OVERLAY_OWN_ITEMS_TICKS = 2;
+const READ_NOTE_MS = 4000;
 const NO_SLOT_ITEMS = { names: [] as string[], isFull: false, slotCount: ITEM_SLOT_COUNT };
 /** A stage picked in the small window goes back to automatic, in case it was a slip of the mouse. */
 const PICKED_STAGE_MS = 3 * 60 * 1000;
@@ -353,6 +357,18 @@ export default function OverlayApp() {
     kind: 'info' | 'ok' | 'warn' | 'err';
     text: string;
   } | null>(null);
+  /** Tells the player for a moment that the screen was read, whoever started it. */
+  const [readNote, setReadNote] = useState<{ isChanged: boolean } | null>(null);
+  useEffect(() => {
+    if (!readNote) return;
+    const timer = window.setTimeout(() => setReadNote(null), READ_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [readNote]);
+  const readNoteText = readNote
+    ? readNote.isChanged
+      ? tx('更新しました', 'Updated')
+      : tx('変更なし', 'No change')
+    : null;
   const templatesCacheRef = useRef<{ key: string; templates: HeroPortraitTemplate[] }>({
     key: '',
     templates: [],
@@ -364,6 +380,7 @@ export default function OverlayApp() {
   const ticksToMatchCheckRef = useRef(0);
   /** Where the top bar sits on screen; null while no match is visible. */
   const hudAlignmentRef = useRef<HudAlignment | null>(null);
+  const missedChecksRef = useRef(0);
   const tabReadsRef = useRef(0);
   const [autoShow, setAutoShow] = useState<boolean>(() =>
     loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY)
@@ -792,6 +809,7 @@ export default function OverlayApp() {
           : activeTargetIds.length > 0 && selfHeroId === null
             ? tx('自キャラが未設定です', 'Your hero is not set')
             : null,
+      readNote: readNoteText,
       items: pickNextCounterItems({
         selfHeroId,
         enemyHeroIds: activeTargetIds,
@@ -827,6 +845,7 @@ export default function OverlayApp() {
     heroById,
     isEn,
     scanStatus,
+    readNoteText,
     selfHeroId,
     tx,
     enemyBuildSignals,
@@ -992,6 +1011,10 @@ export default function OverlayApp() {
         const activeRoster = merged.roster;
         knownMatchRef.current = activeRoster;
         updateStreaks(activeRoster, result.enemyStreakSlots);
+        setReadNote({
+          isChanged:
+            Boolean(result.tabAnalysis?.tabOpen) || merged.healedCount > 0 || merged.selfUpdated,
+        });
         if (merged.healedCount > 0 || merged.selfUpdated) {
           setLockedRoster(activeRoster);
           if (merged.selfUpdated && activeRoster.selfHeroId !== null) {
@@ -1063,6 +1086,7 @@ export default function OverlayApp() {
         return;
       }
 
+      setReadNote({ isChanged: true });
       const isNewMatchSwitch = Boolean(lockedRoster);
       const nextRoster = createLockedMatchRoster(result);
       let resolvedSelfId = result.selfHeroId;
@@ -1440,8 +1464,8 @@ export default function OverlayApp() {
     ticksToMatchCheckRef.current -= 1;
     const isMatchCheckDue = ticksToMatchCheckRef.current <= 0;
     const alignment = hudAlignmentRef.current;
-    const tabRoster = autoTab && alignment ? lockedRoster : null;
-    if (!isMatchCheckDue && !tabRoster) return;
+    const canReadTab = autoTab && alignment !== null;
+    if (!isMatchCheckDue && !canReadTab) return;
 
     isAutoCheckingRef.current = true;
     try {
@@ -1451,7 +1475,7 @@ export default function OverlayApp() {
       const { width, height, coveredX } = strip;
 
       let wantsTabRead = false;
-      if (tabRoster && alignment) {
+      if (canReadTab) {
         if (!isTabScoreboardOpen(stripRgba, width, height, alignment)) tabReadsRef.current = 0;
         else wantsTabRead = tabReadsRef.current < OVERLAY_TAB_READS_PER_OPEN;
       }
@@ -1461,26 +1485,47 @@ export default function OverlayApp() {
       const templates = await ensureTemplatesLoaded();
       if (templates.length === 0) return;
       const scan = matchHudPortraits({ stripRgba, width, height, templates, coveredX });
-      hudAlignmentRef.current = scan.hudDetected ? (scan.alignment ?? null) : null;
-      if (!scan.hudDetected) {
+      if (scan.hudDetected) {
+        hudAlignmentRef.current = scan.alignment ?? null;
+        missedChecksRef.current = 0;
+      } else {
+        missedChecksRef.current += 1;
+        if (missedChecksRef.current >= OVERLAY_MISSED_CHECKS_BEFORE_MENU) {
+          hudAlignmentRef.current = null;
+        }
         ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_MENU;
         return;
       }
       // A manual scan that started meanwhile takes priority
       if (isScanningRef.current) return;
 
-      if (
-        wantsTabRead &&
-        tabRoster &&
-        scan.tabAnalysis?.tabOpen &&
-        isSameMatchAsRoster(tabRoster, scan)
-      ) {
-        applyHudScanResultRef.current(scan);
+      const known = knownMatchRef.current;
+      if (wantsTabRead && canApplyTabScan(lockedRoster, scan)) {
+        const frames = [scan];
+        // Without a lineup yet, look twice more and let the majority decide, like the scan button
+        while (!lockedRoster && !isClearHudScan(scan) && frames.length < 3) {
+          const next = await captureHudIfInGame();
+          if (!next) break;
+          frames.push(
+            matchHudPortraits({
+              stripRgba: decodeBase64ToBytes(next.rgbaBase64),
+              width: next.width,
+              height: next.height,
+              templates,
+              alignment: scan.alignment,
+              coveredX: next.coveredX,
+            })
+          );
+        }
+        if (isScanningRef.current) return;
+        applyHudScanResultRef.current(combineHudScans(frames));
+        if (autoShow && !(known && isSameMatchAsRoster(known, scan))) {
+          await showOverlayWithoutFocus();
+        }
         return;
       }
       if (!isMatchCheckDue) return;
 
-      const known = knownMatchRef.current;
       if (!autoShow || (known && isSameMatchAsRoster(known, scan))) {
         ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH;
         if (known && isSameMatchAsRoster(known, scan)) updateStreaks(known, scan.enemyStreakSlots);
@@ -2030,6 +2075,15 @@ export default function OverlayApp() {
     .filter((h): h is OverlayHeroOption => Boolean(h))
     .map((h) => (isEn ? h.en : h.ja));
 
+  const scanButtonTitle = isDesktop
+    ? tx(
+        `画面上部バーから敵6人＋自キャラを自動検出 (${overlayState.scanShortcut || 'F8'})`,
+        `Auto-detect 6 enemies + your hero from top HUD (${overlayState.scanShortcut || 'F8'})`
+      )
+    : tx(
+        'コピーしたスクショを自動貼り付け認識（Ctrl+V / ドラッグ&ドロップ / ファイル選択にも対応）',
+        'Auto-read copied screenshot from clipboard (also supports Ctrl+V, drag & drop, or file select)'
+      );
   const scanStatusBanner = scanStatus && (
     <div
       className={`rounded-md border px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 ${
@@ -2475,9 +2529,16 @@ export default function OverlayApp() {
           <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
             {/* Lineup: your hero, enemies, scan, and threat meter. Folds into one row of icons. */}
             <div ref={lineupRef} className="flex flex-col gap-2 shrink-0">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => void handleScreenshotFileChange(e)}
+              />
               {lineupFolded ? (
                 <>
-                  <div className="flex items-center gap-1.5 rounded-lg border border-dl-border bg-dl-panel px-2 py-1">
+                  <div className="flex items-center gap-1 min-[350px]:gap-1.5 rounded-lg border border-dl-border bg-dl-panel px-1.5 min-[350px]:px-2 py-1">
                     {activeSelfHero && (
                       <>
                         <HeroAvatar
@@ -2487,10 +2548,11 @@ export default function OverlayApp() {
                           sizeClass="w-6 h-6"
                           textClass="text-[9px]"
                         />
-                        <span className="text-[9.5px] text-slate-500 shrink-0">vs</span>
+                        <span className="hidden min-[350px]:inline text-[9.5px] text-slate-500 shrink-0">vs</span>
+                        <span className="min-[350px]:hidden w-px h-4 bg-slate-500 shrink-0" />
                       </>
                     )}
-                    <div className="flex items-center gap-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-0.5 min-[350px]:gap-1 flex-1 min-w-0">
                       {selectedEnemyIds.map((eid) => {
                         const h = heroById.get(eid);
                         if (!h) return null;
@@ -2553,11 +2615,21 @@ export default function OverlayApp() {
                     </div>
                     <button
                       type="button"
+                      disabled={isScanning}
+                      onClick={() => void handleScanHud()}
+                      title={scanButtonTitle}
+                      aria-label={tx('スキャン', 'Scan')}
+                      className="p-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-dl-spirit shrink-0 cursor-pointer disabled:opacity-50 transition"
+                    >
+                      <ScanLine className={`w-3.5 h-3.5 ${isScanning ? 'animate-pulse' : ''}`} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleOpenLineup}
                       title={tx('構成をひらく', 'Open lineup')}
                       aria-label={tx('構成をひらく', 'Open lineup')}
                       aria-expanded={false}
-                      className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+                      className="px-1 min-[350px]:px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       <ChevronDown className="w-3 h-3" />
                       <span className="hidden min-[350px]:inline">{tx('構成', 'Lineup')}</span>
@@ -2670,17 +2742,7 @@ export default function OverlayApp() {
                 type="button"
                 disabled={isScanning}
                 onClick={() => void handleScanHud()}
-                title={
-                  isDesktop
-                    ? tx(
-                        `画面上部バーから敵6人＋自キャラを自動検出 (${overlayState.scanShortcut || 'F8'})`,
-                        `Auto-detect 6 enemies + your hero from top HUD (${overlayState.scanShortcut || 'F8'})`
-                      )
-                    : tx(
-                        'コピーしたスクショを自動貼り付け認識（Ctrl+V / ドラッグ&ドロップ / ファイル選択にも対応）',
-                        'Auto-read copied screenshot from clipboard (also supports Ctrl+V, drag & drop, or file select)'
-                      )
-                }
+                title={scanButtonTitle}
                 className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[10.5px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
               >
                 <ScanLine className={`w-3 h-3 shrink-0 ${isScanning ? 'animate-pulse' : ''}`} />
@@ -2695,14 +2757,6 @@ export default function OverlayApp() {
                       : tx('貼り付け / Ctrl+V', 'Paste / Scan')}
                 </span>
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => void handleScreenshotFileChange(e)}
-              />
-
               <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
                 <button
                   type="button"
@@ -3132,7 +3186,11 @@ export default function OverlayApp() {
                 <span className="text-[11px] font-bold text-slate-100 truncate">
                   {tx('おすすめカウンター', 'Recommended Counters')}
                 </span>
-                {selectedEnemyIds.length > 0 && (
+                {readNoteText ? (
+                  <span className="text-[10px] font-bold text-dl-vitality truncate" role="status">
+                    ✓ {readNoteText}
+                  </span>
+                ) : selectedEnemyIds.length > 0 && (
                   <span className="text-[10px] text-slate-400 truncate">
                     {counterResult.excludedCount > 0
                       ? tx(
