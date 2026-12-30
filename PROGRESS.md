@@ -6,13 +6,13 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
-### 鍵つきの枠があっても入れ替え候補を出す（オーバーレイ）
+### 鍵つきの枠があっても入れ替え候補を出す・試合ごとに両方の窓を出す（オーバーレイ）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
 - 状態: 確認待ち（PR #22。ZACO さんがテスト版で確認後に取り込む）
-- 触るファイル: `src/utils/{itemScanner,itemSwap,overlayMini}.ts` とそのテスト、`src/components/{OverlayApp,CounterMiniApp,SwapSuggestion}.tsx`、`CLAUDE.md`（バージョンは触らない）
+- 触るファイル: `src/utils/{itemScanner,itemSwap,overlayMini}.ts` とそのテスト、`src/components/{OverlayApp,CounterMiniApp,SwapSuggestion}.tsx`、`src/utils/desktopBridge.ts`、`src-tauri/src/{lib,overlay}.rs`、`CLAUDE.md`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: テスト版 1.2.15 の結果を受けて取り込む
-- 更新: 2026-12-30 16:14 JST
+- 次の一手: テスト版 1.2.16 の結果を受けて取り込む
+- 更新: 2026-12-30 16:30 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
