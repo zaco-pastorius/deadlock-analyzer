@@ -89,6 +89,7 @@ const seen = (names: string[], extra: Partial<SlotsRead> = {}): SlotsRead => ({
   components: [],
   traces: [],
   emptySlots: 6,
+  lockedSlots: 0,
   isBarVisible: true,
   isShopOpen: false,
   ...extra,
@@ -225,4 +226,47 @@ test('only items sold while no slot was free count as given up', () => {
   read(rest, 2);
   assert.deepEqual(read(rest, 2), []);
   assert.equal(state.known.includes('Leech'), false);
+});
+
+/** Draws a free slot, or a locked one with the padlock the game shows. */
+function drawFreeSlot(rgba: Uint8Array, slot: number, isLocked: boolean, barTop = 50): void {
+  const left = 10 + (slot % 6) * 62;
+  const top = barTop + Math.floor(slot / 6) * 62;
+  for (let y = 0; y < 54; y += 1) {
+    for (let x = 0; x < 54; x += 1) {
+      const isBody = y >= 27 && y <= 39 && x >= 16 && x <= 37;
+      const inArch = y >= 13 && y <= 24 && x >= 20 && x <= 33;
+      const inHole = y >= 17 && x >= 24 && x <= 29;
+      const light = isLocked && (isBody || (inArch && !inHole)) ? 30 : 12;
+      const at = ((top + y) * width + left + x) * 4;
+      rgba.set(rgba.subarray(at, at + 3).map((value) => value + light), at);
+    }
+  }
+}
+
+test('locked slots are told apart from free ones', () => {
+  const names = ITEM_ICON_SIGNATURES.slice(0, 9).map((s) => s[0]);
+  const order = [0, 1, 2, 3, 4, 6, 7, 8, 9];
+  for (const barTop of [50, 10]) {
+    const rgba = emptySlots();
+    order.forEach((slot, i) => drawItem(rgba, slot, names[i], 0, barTop));
+    [5, 10, 11].forEach((slot) => drawFreeSlot(rgba, slot, slot !== 10, barTop));
+    const read = readOwnItems(rgba, width, height, templates);
+    assert.deepEqual([read.names.length, read.emptySlots, read.lockedSlots], [9, 1, 2]);
+  }
+});
+
+test('nine items with three padlocks are a full bar, even if a padlock is hard to see for a moment', () => {
+  const names = ITEM_ICON_SIGNATURES.slice(0, 9).map((s) => s[0]);
+  let state = NO_OWN_ITEMS;
+  const read = (emptySlots: number, lockedSlots: number, times = 1) => {
+    for (let i = 0; i < times; i += 1) {
+      state = addOwnItemsRead(state, seen(names, { emptySlots, lockedSlots })).state;
+    }
+    return [state.isFull, state.lockedSlots];
+  };
+  assert.deepEqual(read(0, 3, 2), [true, 3]);
+  assert.deepEqual(read(1, 2, 2), [true, 3]);
+  assert.deepEqual(read(0, 3), [true, 3]);
+  assert.deepEqual(read(1, 2, 5), [false, 2]);
 });

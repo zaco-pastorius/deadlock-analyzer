@@ -109,12 +109,13 @@ test('an item sold to make room is remembered until it is bought again or everyt
 });
 
 test('the automatic stage follows TAB and moves on with the number of own items', () => {
-  const slots = (count: number, isFull = false) => ({ names: Array(count).fill('x'), isFull });
+  const slots = (count: number) => ({ names: Array(count).fill('x') });
   assert.equal(resolveAutoStage(undefined, slots(0)), 'early');
   assert.equal(resolveAutoStage('early', slots(5)), 'mid');
   assert.equal(resolveAutoStage('late', slots(5)), 'late');
   assert.equal(resolveAutoStage('mid', slots(12)), 'late');
-  assert.equal(resolveAutoStage(undefined, slots(8, true)), 'late');
+  // Nine slots are full long before the late game
+  assert.equal(resolveAutoStage(undefined, slots(9)), 'mid');
 });
 
 test('the stage switch cycles and unknown stored values fall back', () => {

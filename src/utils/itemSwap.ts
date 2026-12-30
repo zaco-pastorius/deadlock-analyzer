@@ -9,6 +9,8 @@ import {
 } from './overlayCounter';
 
 export const ITEM_SLOT_COUNT = 12;
+/** Every player starts with this many slots; the rest unlock during the match. */
+const STARTING_SLOT_COUNT = 9;
 /** The leave rates come from matches at least this long. */
 export const LONG_MATCH_MINUTES = 35;
 /** Only bigger items are worth giving up a slot for. */
@@ -33,7 +35,7 @@ function findImageUrl(
 }
 
 /**
- * With every slot full: the best counter still missing, and the cheap item to give up for it.
+ * With every unlocked slot full: the best counter still missing, and the cheap item to give up for it.
  * Null when the slots are not all known or nothing is clearly worth replacing.
  */
 export function suggestItemSwap(
@@ -43,12 +45,14 @@ export function suggestItemSwap(
   > & {
     /** English names of the items in the slots right now. */
     slotItems: readonly string[];
+    /** How many slots are unlocked. */
+    slotCount?: number;
     /** Items the player marked as bought, which are not suggested again. */
     purchased?: readonly string[];
   }
 ): ItemSwap | null {
-  const { slotItems, purchased = [], ...rest } = params;
-  if (slotItems.length !== ITEM_SLOT_COUNT || rest.selfHeroId === null) return null;
+  const { slotItems, slotCount = ITEM_SLOT_COUNT, purchased = [], ...rest } = params;
+  if (slotItems.length !== slotCount || slotCount < STARTING_SLOT_COUNT || rest.selfHeroId === null) return null;
 
   const scoreAll = (ownedItemNames: readonly string[]) =>
     (['early', 'mid', 'late'] as const).flatMap(
@@ -57,9 +61,12 @@ export function suggestItemSwap(
           .recommendations
     );
   const unavailable = new Set([...slotItems, ...purchased, ...slotItems.flatMap(getAllComponents)]);
-  const target = scoreAll([...unavailable])
+  const targets = scoreAll([...unavailable])
     .filter((i) => i.cost >= MIN_TARGET_COST)
-    .sort((a, b) => b.score - a.score || a.cost - b.cost)[0];
+    .sort((a, b) => b.score - a.score || a.cost - b.cost);
+  // Locked slots mean the match is not late yet, when the most expensive items are out of reach
+  const affordable = slotCount < ITEM_SLOT_COUNT && targets.find((i) => i.cost === MIN_TARGET_COST);
+  const target = affordable || targets[0];
   if (!target) return null;
 
   // An item that already answers these enemies well is worth keeping

@@ -30,7 +30,6 @@ export const DESKTOP_OVERLAY_LINEUP_FOLD_KEY = 'deadlock_overlay_lineup_fold_v1'
 
 export const DESKTOP_COUNTER_POSITION_KEY = 'deadlock_counter_window_position_v1';
 export const DESKTOP_OVERLAY_POSITION_KEY = 'deadlock_overlay_position_v1';
-const DESKTOP_OVERLAY_PANEL_OPEN_KEY = 'deadlock_overlay_panel_open_v1';
 
 /** Width of the small counter window; its height follows the content. */
 export const COUNTER_WINDOW_WIDTH = 236;
@@ -491,25 +490,6 @@ export function keepWindowPosition(key: string): () => void {
     window.removeEventListener('pointerdown', onPointerDown, true);
     unlisten?.();
   };
-}
-
-/** Tells the app whether the user had the panel open last time. */
-export async function restorePanelOpen(): Promise<void> {
-  if (!isTauriDesktop()) return;
-  try {
-    const saved = window.localStorage.getItem(DESKTOP_OVERLAY_PANEL_OPEN_KEY);
-    if (saved !== null) await invoke('set_panel_open', { open: saved === '1' });
-  } catch {
-    // keep the default
-  }
-}
-
-export function savePanelOpen(open: boolean): void {
-  try {
-    window.localStorage.setItem(DESKTOP_OVERLAY_PANEL_OPEN_KEY, open ? '1' : '0');
-  } catch {
-    // ignore storage errors
-  }
 }
 
 export async function setCounterWindowHeight(height: number): Promise<void> {

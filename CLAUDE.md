@@ -85,7 +85,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 243 / 243 pass）
+# 2. 単体テスト全件（現在 246 / 246 pass）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -125,9 +125,9 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/components/HeroMatchupEncyclopediaView.tsx`: Web版「相性・カウンター・スキル効果表」＋「デバフ・効果別 逆引き表」（`条件付き` バッジ対応）
 - **デスクトップアプリ & オーバーレイ**
   - `src/components/OverlayApp.tsx`: インゲームオーバーレイ UI（カウンター / 相性 / 戦績ミニ / 右上ホットキー設定）。デスクトップ版専用で、本番 Web の `/overlay` と `?overlay=1` はトップページになる（UI 確認は `npm run dev` で可）。
-  - `src/components/CounterMiniApp.tsx`, `src/utils/overlayMini.ts`: 試合中に出す小さいカウンター窓（`counter`、最大3件）と購入済みの印。中身の計算とスキャンは親窓（`OverlayApp`、非表示でも動く）が行い、窓の間は `publishSharedValue` で渡す。閉じた親窓は次から出さない（`panelOpen`）。小さい窓の「詳細」で開く。HUDに重なった窓は、取り込む瞬間だけ `SetWindowDisplayAffinity` で画像から外す（`ExcludedFromCapture`）。UI 確認は `/?overlay=1` と `/?overlay=counter` を同時に開く
+  - `src/components/CounterMiniApp.tsx`, `src/utils/overlayMini.ts`: 試合中に出す小さいカウンター窓（`counter`、最大3件）と購入済みの印。中身の計算とスキャンは親窓（`OverlayApp`、非表示でも動く）が行い、窓の間は `publishSharedValue` で渡す。親窓を閉じるのはその試合だけで、次の試合で両方出る。小さい窓の「詳細」で開く。HUDに重なった窓は、取り込む瞬間だけ `SetWindowDisplayAffinity` で画像から外す（`ExcludedFromCapture`）。UI 確認は `/?overlay=1` と `/?overlay=counter` を同時に開く
   - `src/utils/itemScanner.ts`, `src/data/itemIconSignatures.ts`: 左下の自分のアイテム枠を約1.5秒ごとに読み（ショップ中は40px上）、買ったものを候補から消す。手で戻したものは買い直すまで触らない。満杯の時に売ったものは、その試合ではすすめない（`givenUp`）。クールダウン中は扇形に暗くなるので、戻して照合する。照合用の絵と素材の表（`itemComponents.ts`）は、アイテムが変わったら `npx tsx scripts/generate-item-icon-signatures.ts`。切り取り範囲は `capture.rs` の `ITEM_SLOTS_*` と揃える
-  - `src/utils/itemSwap.ts`, `src/components/SwapSuggestion.tsx`: 12枠が全部読めて埋まっている時だけ、入れ替え候補を1組出す。外す側は1,600以下で、長い試合で手放されやすいもの（`src/data/itemLeaveStats.ts`、自動生成。大型パッチの約2週間後に `npx tsx scripts/generate-item-leave-stats.ts`）
+  - `src/utils/itemSwap.ts`, `src/components/SwapSuggestion.tsx`: 鍵つき以外の枠が全部埋まって読めた時だけ、入れ替え候補を1組出す。外す側は1,600以下で、長い試合で手放されやすいもの（`src/data/itemLeaveStats.ts`、自動生成。大型パッチの約2週間後に `npx tsx scripts/generate-item-leave-stats.ts`）
   - `src/utils/hudScanner.ts`: 上部HUD 6v6認識・Pass 1A/1B 自キャラ枠検出（長髪対応）・連続キル判定（名前の下のソウル表示がミント色）・ダウン中シルエット形状判別 & 自己修復構成ロック・TAB ビルド解析
   - `src/utils/desktopBridge.ts`, `src/utils/desktopUpdate.ts`, `src/components/DesktopControlBar.tsx`
   - `src-tauri/src/{lib,main,steam,updater,overlay,capture,discord}.rs`（`discord` は初回に同意した人だけ表示）, `src-tauri/tauri.conf.json`

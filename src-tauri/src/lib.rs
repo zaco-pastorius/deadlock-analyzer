@@ -138,7 +138,7 @@ fn apply_counter_visible(app: &AppHandle, visible: bool) -> OverlayStatePayload 
     payload
 }
 
-/// Brings up the counter window, and the panel too unless the user had closed it.
+/// Brings up the counter window, and the panel too unless the user closed it during this match.
 fn show_overlay(app: &AppHandle) -> OverlayStatePayload {
     let payload = update_overlay_state(app, |state| {
         state.counter_visible = true;
@@ -394,11 +394,6 @@ fn set_counter_visible(app: AppHandle, visible: bool) -> OverlayStatePayload {
 }
 
 #[tauri::command]
-fn set_panel_open(app: AppHandle, open: bool) {
-    update_overlay_state(&app, |state| state.panel_open = open);
-}
-
-#[tauri::command]
 fn place_overlay_window(window: tauri::WebviewWindow, x: Option<i32>, y: Option<i32>) {
     place_window(window.app_handle(), window.label(), x.zip(y));
 }
@@ -493,13 +488,16 @@ async fn capture_item_slots_if_in_game(
     .map_err(|e| format!("Capture task failed: {e}"))?
 }
 
-/// Shows the overlay and hands focus straight back if Windows gave it to one of its windows,
-/// so an automatic popup never interrupts the player's input.
+/// Shows both overlay windows for a new match, even when the panel was closed during the last one.
+/// Hands focus straight back if Windows gave it to one of them, so an automatic popup never
+/// interrupts the player's input.
 #[tauri::command]
 async fn show_overlay_without_focus(app: AppHandle) {
-    if read_overlay_state(&app).counter_visible {
+    let current = read_overlay_state(&app);
+    if current.visible && current.counter_visible {
         return;
     }
+    update_overlay_state(&app, |state| state.panel_open = true);
 
     #[cfg(target_os = "windows")]
     {
@@ -660,7 +658,6 @@ pub fn run() {
             set_overlay_visible,
             toggle_overlay_visible,
             set_counter_visible,
-            set_panel_open,
             place_overlay_window,
             set_overlay_click_through,
             set_overlay_shortcuts,

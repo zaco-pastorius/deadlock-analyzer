@@ -23,7 +23,6 @@ import {
   usePurchasedItems,
   useSharedValue,
 } from '../utils/overlayMini';
-import { ITEM_SLOT_COUNT } from '../utils/itemSwap';
 import { ItemAvatar } from './ItemAvatar';
 import { StreakLine, SwapStatus } from './SwapSuggestion';
 
@@ -86,7 +85,7 @@ export default function CounterMiniApp() {
     mid: tx('中盤', 'Mid'),
     late: tx('終盤', 'Late'),
   }[payload?.stage ?? 'early'];
-  const hasNothingToSwap = payload?.fullSlotsRead === ITEM_SLOT_COUNT && !payload.swap;
+  const hasNothingToSwap = !!payload?.fullSlotsRead && payload.fullSlotsRead === payload.slotCount && !payload.swap;
   const title = payload?.focusNames.length
     ? tx(`対 ${payload.focusNames.join('・')}`, `vs ${payload.focusNames.join(', ')}`)
     : tx('次に買う', 'Buy next');
@@ -157,7 +156,11 @@ export default function CounterMiniApp() {
         )}
 
         <StreakLine names={payload?.streakNames ?? []} />
-        <SwapStatus swap={payload?.swap} fullSlotsRead={payload?.fullSlotsRead} />
+        <SwapStatus
+          swap={payload?.swap}
+          fullSlotsRead={payload?.fullSlotsRead}
+          slotCount={payload?.slotCount}
+        />
 
         {!payload?.hasEnemies ? (
           <p className="px-2 py-2 text-[11px] text-slate-300 leading-snug">

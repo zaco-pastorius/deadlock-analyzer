@@ -70,3 +70,12 @@ test('the generated tables fit together', () => {
     assert.equal(ITEM_LEAVE_RATE_BY_HERO[id]?.length, CHEAP_ITEMS.length);
   }
 });
+
+test('nine items are enough when the other slots are still locked', () => {
+  const slotItems = BUILD.slice(0, 9);
+  assert.equal(suggestItemSwap({ ...base, slotItems }), null);
+  const swap = suggestItemSwap({ ...base, slotItems, slotCount: 9 });
+  assert.ok(swap && slotItems.includes(swap.out.enName));
+  assert.equal(swap.in.cost, 3200);
+  assert.equal(suggestItemSwap({ ...base, slotItems: BUILD.slice(0, 8), slotCount: 8 }), null);
+});

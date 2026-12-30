@@ -44,20 +44,22 @@ function SwapSuggestion({ swap }: { swap: ItemSwap }) {
 export function SwapStatus({
   swap,
   fullSlotsRead,
+  slotCount = ITEM_SLOT_COUNT,
 }: {
   swap?: ItemSwap | null;
   fullSlotsRead?: number | null;
+  slotCount?: number;
 }) {
   const { tx } = useI18n();
   if (swap) return <SwapSuggestion swap={swap} />;
   if (fullSlotsRead === null || fullSlotsRead === undefined) return null;
   return (
     <p className="px-2 py-1 text-[10.5px] text-slate-300 leading-snug border-b border-dl-border">
-      {fullSlotsRead === ITEM_SLOT_COUNT
+      {fullSlotsRead === slotCount
         ? tx('枠が満杯：替えなくてOK', 'Slots full: nothing worth swapping')
         : tx(
-            `枠を読み取り中（${fullSlotsRead}/${ITEM_SLOT_COUNT}）`,
-            `Reading your slots (${fullSlotsRead}/${ITEM_SLOT_COUNT})`
+            `枠を読み取り中（${fullSlotsRead}/${slotCount}）`,
+            `Reading your slots (${fullSlotsRead}/${slotCount})`
           )}
     </p>
   );

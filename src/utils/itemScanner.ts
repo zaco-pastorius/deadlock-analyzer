@@ -31,6 +31,10 @@ const MIN_TRACE_SCORE = 0.6;
 /** Empty slots are slightly brighter than the gaps around them, on all four sides. */
 const EMPTY_EDGE = { min: 1, max: 35 };
 const MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR = 6;
+/** Padlocks of locked slots score 0.64 or more on the sample screens, empty slots up to 0.33. */
+const MIN_LOCK_SCORE = 0.55;
+/** A moving background can hide a padlock for a moment, so this many reads must miss it. */
+const READS_TO_UNLOCK = 4;
 /** How many reads in a row must miss an item before it counts as sold outside the shop. */
 const READS_TO_SELL = 2;
 /** Fewer clear items than this may be something else drawn over the slots. */
@@ -54,8 +58,10 @@ export interface SlotsRead {
   components: string[];
   /** Items that may be in a slot without being clear enough. */
   traces: string[];
-  /** Slots without an item, including the ones still locked. */
+  /** Free slots, which can take another item. */
   emptySlots: number;
+  /** Slots that show a padlock because the team has not earned them yet. */
+  lockedSlots: number;
   /** False when something such as a menu may cover the slots. */
   isBarVisible: boolean;
   /** The shop always shows the player's own items, never a teammate's. */
@@ -254,6 +260,40 @@ function looksEmpty(rgba: Uint8Array, imageWidth: number, x: number, y: number):
   });
 }
 
+/** The padlock the game draws in the middle of a locked slot: a body and a shackle above it. */
+const LOCK_AREA = { from: 8, to: 46 };
+function isLockPixel(x: number, y: number): boolean {
+  if (y >= 27) return y <= 39 && x >= 16 && x <= 37;
+  if (y > 24) return false;
+  const fromCenter = Math.hypot(x - 26.5, Math.min(0, y - 20));
+  return fromCenter >= 3.7 && fromCenter <= 7.2;
+}
+
+function looksLocked(rgba: Uint8Array, imageWidth: number, x: number, y: number): boolean {
+  const lock: number[] = [];
+  const seen: number[] = [];
+  for (let dy = LOCK_AREA.from; dy < LOCK_AREA.to; dy += 1) {
+    for (let dx = LOCK_AREA.from; dx < LOCK_AREA.to; dx += 1) {
+      lock.push(isLockPixel(dx, dy) ? 1 : 0);
+      seen.push(brightness(rgba, imageWidth, x + dx, y + dy));
+    }
+  }
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  const lockMean = mean(lock);
+  const seenMean = mean(seen);
+  let shared = 0;
+  let lockSquares = 0;
+  let seenSquares = 0;
+  for (let i = 0; i < lock.length; i += 1) {
+    const a = lock[i] - lockMean;
+    const b = seen[i] - seenMean;
+    shared += a * b;
+    lockSquares += a * a;
+    seenSquares += b * b;
+  }
+  return seenSquares > 0 && shared / Math.sqrt(lockSquares * seenSquares) >= MIN_LOCK_SCORE;
+}
+
 /** The item in one slot, if clear enough, and the items it might be otherwise. */
 function readSlot(
   rgba: Uint8Array,
@@ -282,7 +322,9 @@ function readSlot(
       return { name: templates[best].name, traces };
     }
   }
-  if (looksEmpty(rgba, imageWidth, x, y)) return { name: null, traces };
+  if (looksEmpty(rgba, imageWidth, x, y) || looksLocked(rgba, imageWidth, x, y)) {
+    return { name: null, traces };
+  }
   const { best, score, second } = readCoolingDownSlot(icons, templates);
   const isClear = score >= MIN_COOLDOWN_SCORE && score - second >= MIN_LEAD;
   return { name: isClear ? templates[best].name : null, traces };
@@ -293,21 +335,23 @@ function readBar(
   width: number,
   top: number,
   templates: IconTemplate[]
-): { names: Set<string>; traces: Set<string>; emptySlots: number } {
+): { names: Set<string>; traces: Set<string>; emptySlots: number; lockedSlots: number } {
   const names = new Set<string>();
   const traces = new Set<string>();
   let emptySlots = 0;
+  let lockedSlots = 0;
   for (let row = 0; row < SLOT.rows; row += 1) {
     for (let col = 0; col < SLOT.columns; col += 1) {
       const x = SLOT.x + col * SLOT.pitch;
       const y = top + row * SLOT.pitch;
       const slot = readSlot(rgba, width, x, y, templates);
       if (slot.name) names.add(slot.name);
+      else if (looksLocked(rgba, width, x, y)) lockedSlots += 1;
       else if (looksEmpty(rgba, width, x, y)) emptySlots += 1;
       else slot.traces.forEach((name) => traces.add(name));
     }
   }
-  return { names, traces, emptySlots };
+  return { names, traces, emptySlots, lockedSlots };
 }
 
 /** Reads a SLOT_AREA image. */
@@ -318,20 +362,23 @@ export function readOwnItems(
   templates: IconTemplate[]
 ): SlotsRead {
   if (width !== SLOT_AREA.width || height !== SLOT_AREA.height || templates.length === 0) {
-    return { names: [], components: [], traces: [], emptySlots: 0, isBarVisible: false, isShopOpen: false };
+    return { names: [], components: [], traces: [], emptySlots: 0, lockedSlots: 0, isBarVisible: false, isShopOpen: false };
   }
   const inMatch = readBar(rgba, width, SLOT_TOP.match, templates);
   const inShop = readBar(rgba, width, SLOT_TOP.shop, templates);
   const isShopBetter =
     inShop.names.size > inMatch.names.size ||
-    (inShop.names.size === inMatch.names.size && inShop.emptySlots > inMatch.emptySlots);
-  const { names, traces, emptySlots } = isShopBetter ? inShop : inMatch;
-  const isBarVisible = names.size > 0 || emptySlots >= MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR;
+    (inShop.names.size === inMatch.names.size &&
+      inShop.emptySlots + inShop.lockedSlots > inMatch.emptySlots + inMatch.lockedSlots);
+  const { names, traces, emptySlots, lockedSlots } = isShopBetter ? inShop : inMatch;
+  const isBarVisible =
+    names.size > 0 || emptySlots + lockedSlots >= MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR;
   return {
     names: [...names],
     components: templates.filter((t) => names.has(t.name)).flatMap((t) => t.components),
     traces: [...traces],
     emptySlots,
+    lockedSlots,
     isBarVisible,
     isShopOpen: isShopBetter && isBarVisible,
   };
@@ -359,6 +406,9 @@ export interface OwnItemsState {
   crowded: string[];
   /** Whether the last read showed the bar without a free slot. */
   isFull: boolean;
+  lockedSlots: number;
+  /** How many reads in a row showed fewer padlocks than are known. */
+  unlockReads: number;
 }
 
 export const NO_OWN_ITEMS: OwnItemsState = {
@@ -368,6 +418,8 @@ export const NO_OWN_ITEMS: OwnItemsState = {
   missing: {},
   crowded: [],
   isFull: false,
+  lockedSlots: 0,
+  unlockReads: 0,
 };
 
 /**
@@ -410,7 +462,17 @@ export function addOwnItemsRead(
   });
   next.known = [...new Set([...kept, ...owned])];
   if (read.isBarVisible) {
-    next.isFull = read.emptySlots === 0 && names.length >= MIN_ITEMS_FOR_FULL_BAR;
+    // Slots never lock again, so a padlock that is gone for a moment was only hard to see
+    const unlocked = state.lockedSlots - read.lockedSlots;
+    const isStillLocked =
+      unlocked > 0 &&
+      read.emptySlots >= unlocked &&
+      !read.isShopOpen &&
+      state.unlockReads + 1 < READS_TO_UNLOCK;
+    next.unlockReads = isStillLocked ? state.unlockReads + 1 : 0;
+    next.lockedSlots = isStillLocked ? state.lockedSlots : read.lockedSlots;
+    const freeSlots = isStillLocked ? read.emptySlots - unlocked : read.emptySlots;
+    next.isFull = freeSlots === 0 && names.length >= MIN_ITEMS_FOR_FULL_BAR;
     if (next.isFull) next.crowded = next.known;
     // Several items may be sold in one visit to the shop before the new ones are bought
     else if (!read.isShopOpen) next.crowded = state.crowded.filter((n) => !names.includes(n));
