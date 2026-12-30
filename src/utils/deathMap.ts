@@ -4,7 +4,7 @@ import { NEAR_M, UNITS_PER_M } from './objectives';
 
 type Lang = 'ja' | 'en';
 
-/** Half the width of the game's map image, in game units */
+/** Half the width of the map image, in game units. This, the image and the lanes come from `/v1/assets/map`: check them when the map changes. */
 export const MAP_RADIUS = 10752;
 /** The game's own minimap, from the same host as the hero and item icons */
 export const MAP_IMAGE_URL = 'https://assets-bucket.deadlock-api.com/assets-api-res/images/maps/minimap_midtown_mid.png';
