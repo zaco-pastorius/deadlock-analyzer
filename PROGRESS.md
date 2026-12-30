@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### 初回の確認をポップアップにする
+- 担当: Claude（スレッド「初回の確認をポップアップにする」）
+- 状態: 実装中（Discord の表示と、試合の Deadlock API への登録を、最初に1つのポップアップで聞く。答えた項目は聞き直さない）
+- 触るファイル: `src/components/DesktopConsentModal.tsx`、`src/utils/desktopConsent.ts`、`src/components/DesktopControlBar.tsx`、`src/App.tsx`、`public/privacy.html`、`README.md`、`docs/HANDOFF.md`
+- ブランチ: `claude/project-thread-e5h9jq`
+- 次の一手: 検証して PR を出す
+- 更新: 2026-12-30 16:42 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
