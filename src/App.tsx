@@ -129,8 +129,10 @@ import {
   savePlayer,
   saveRosters,
 } from './utils/playerCache';
+import { unansweredConsents, type DesktopConsentId } from './utils/desktopConsent';
 import { loadMatchSaltsChoice, registerLocalMatches, saveMatchSaltsChoice } from './utils/matchSalts';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
+import { DesktopConsentModal } from './components/DesktopConsentModal';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import {
   AnnouncementsModal,
@@ -332,6 +334,12 @@ export default function App() {
     }
   });
   const [matchSaltsChoice, setMatchSaltsChoice] = useState<boolean | null>(loadMatchSaltsChoice);
+  // Decided once per launch, so closing the popup without an answer does not reopen it until next time
+  const [consentsToAsk, setConsentsToAsk] = useState<DesktopConsentId[]>(() =>
+    isDesktop
+      ? unansweredConsents({ discord: discordActivityChoice, matchSalts: matchSaltsChoice })
+      : []
+  );
   const canOfferInstaller = useCanOfferInstaller();
   const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus>('idle');
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
@@ -2941,6 +2949,16 @@ export default function App() {
           </>
         )}
       </main>
+
+      {consentsToAsk.length > 0 && (
+        <DesktopConsentModal
+          asked={consentsToAsk}
+          onAnswer={(id, agreed) =>
+            id === 'discord' ? handleToggleDiscordActivity(agreed) : handleToggleMatchSalts(agreed)
+          }
+          onClose={() => setConsentsToAsk([])}
+        />
+      )}
 
       <SiteFooter onOpenDesktopApp={handleOpenDesktopAppGuide} canOfferInstaller={canOfferInstaller} />
 

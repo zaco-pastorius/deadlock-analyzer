@@ -51,7 +51,7 @@ interface DesktopControlBarProps {
   autoUpdateEnabled: boolean;
   /** False in the Microsoft Store copy, which the Store updates. */
   canOfferInstaller: boolean;
-  /** null until the user has answered the first-launch question. */
+  /** null until the user has answered in DesktopConsentModal; shown as off. */
   discordActivityChoice: boolean | null;
   /** null until the user has answered; nothing is read or sent before that. */
   matchSaltsChoice: boolean | null;
@@ -290,94 +290,6 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           <InstagramFollowButton id="btn-desktop-instagram" variant="compact" />
         </div>
       </div>
-
-      {discordActivityChoice === null && (
-        <div
-          id="desktop-discord-consent"
-          role="region"
-          aria-label={tx('Discordへの表示の確認', 'Discord status question')}
-          className="rounded-lg border border-dl-spirit/45 bg-dl-card/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-        >
-          <div className="flex items-start gap-2 min-w-0 flex-1 basis-72">
-            <Gamepad2 className="w-4 h-4 text-dl-spirit shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-slate-100">
-                {tx('Discordに「DLAZを利用中」と表示しますか？', 'Show that you are using DLAZ on Discord?')}
-              </p>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                {tx(
-                  'アプリの利用中であることと起動時刻をDiscordへ伝えます。ほかのDiscord利用者に見えることがあります。試合データやSteamの情報は伝えません。あとからこの画面でいつでも変えられます。',
-                  'This tells Discord that the app is in use and when it was started. Other Discord users may see it. No match data or Steam details are shared. You can change this here at any time.'
-                )}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              id="btn-discord-consent-no"
-              type="button"
-              onClick={() => onToggleDiscordActivity(false)}
-              className="px-3 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] font-semibold text-slate-200 hover:border-slate-400 transition cursor-pointer whitespace-nowrap"
-            >
-              {tx('表示しない', 'Do not show')}
-            </button>
-            <button
-              id="btn-discord-consent-yes"
-              type="button"
-              onClick={() => onToggleDiscordActivity(true)}
-              className="px-3 py-1 rounded-md bg-dl-spirit text-black text-[11px] font-bold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
-            >
-              {tx('表示する', 'Show')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* One question at a time: this one waits until the Discord question is answered */}
-      {discordActivityChoice !== null && matchSaltsChoice === null && (
-        <div
-          id="desktop-match-salts-consent"
-          role="region"
-          aria-label={tx('試合の登録の確認', 'Match registration question')}
-          className="rounded-lg border border-dl-spirit/45 bg-dl-card/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-        >
-          <div className="flex items-start gap-2 min-w-0 flex-1 basis-72">
-            <Upload className="w-4 h-4 text-dl-spirit shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-slate-100">
-                {tx(
-                  'ゲーム内で開いた試合を Deadlock API に登録しますか？',
-                  'Register matches you open in the game with the Deadlock API?'
-                )}
-              </p>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                {tx(
-                  'まだ収録されていない試合も見られるようになります。Steam が PC に残すファイルから試合の番号・サーバー番号・取得用の鍵を読み、外部の Deadlock API に送ります。Steam アカウントの情報は付けません。あとからこの画面でいつでも変えられます。',
-                  'This lets you load matches the API has not saved yet. The app reads the match number, server number, and download key from files Steam keeps on your PC and sends them to the Deadlock API, an outside service. No Steam account details are attached. You can change this here at any time.'
-                )}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              id="btn-match-salts-consent-no"
-              type="button"
-              onClick={() => onToggleMatchSalts(false)}
-              className="px-3 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] font-semibold text-slate-200 hover:border-slate-400 transition cursor-pointer whitespace-nowrap"
-            >
-              {tx('登録しない', 'Do not register')}
-            </button>
-            <button
-              id="btn-match-salts-consent-yes"
-              type="button"
-              onClick={() => onToggleMatchSalts(true)}
-              className="px-3 py-1 rounded-md bg-dl-spirit text-black text-[11px] font-bold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
-            >
-              {tx('登録する', 'Register')}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* No window can be drawn over an exclusive fullscreen game, so say how to fix that here */}
       {(isOverlayShown || showHotkeySettings) && (
