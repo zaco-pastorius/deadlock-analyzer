@@ -882,6 +882,72 @@ test('GET /api/download/desktop records country/region anonymously, redirects 30
   assert.equal(downloadRows.length, 2);
 });
 
+test('beta link: hidden until set, counts opens without touching the public totals, and can be switched off', async () => {
+  const { db, env } = sqliteEnv();
+  const auth = { authorization: 'Bearer secret-token' };
+  const api = 'https://dlaz.win/api/admin/beta-downloads';
+  const save = (body: unknown, headers: Record<string, string> = auth) =>
+    worker.fetch(new Request(api, { method: 'PUT', headers, body: JSON.stringify(body) }), env);
+  const stats = async (days = '30') =>
+    (await (await worker.fetch(new Request(`${api}?days=${days}`, { headers: auth }), env)).json()) as any;
+  const open = (code: string, headers: Record<string, string> = {}, method = 'GET') => {
+    const req = new Request(`https://dlaz.win/beta/${code}`, {
+      method,
+      headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0)', 'accept-language': 'ja-JP', 'cf-connecting-ip': '203.0.113.7', ...headers },
+    });
+    Object.defineProperty(req, 'cf', { value: { country: 'JP' } });
+    return worker.fetch(req, env);
+  };
+
+  assert.equal((await worker.fetch(new Request(api), env)).status, 401);
+  assert.equal((await save({ url: 'https://a.test/' }, {})).status, 401);
+  for (const url of ['http://a.test/', 'javascript:alert(1)', 'not a link', 'https://u:p@a.test/', 5]) {
+    assert.equal((await save({ url })).status, 400, String(url));
+  }
+  assert.equal((await save(null)).status, 400);
+  assert.equal((await stats()).code, '');
+
+  const target = 'https://drive.google.com/drive/folders/abc';
+  const { code } = (await (await save({ url: ` ${target} ` })).json()) as { code: string };
+  assert.match(code, /^[0-9a-f]{12}$/);
+
+  const res = await open(code, { referer: 'https://discord.com/channels/1' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), target);
+  await open(code, { 'user-agent': 'Mozilla/5.0 (iPhone)' });
+  // Still redirected, but not counted
+  assert.equal((await open(code, { 'user-agent': 'Discordbot/2.0' })).status, 302);
+  assert.equal((await open(code, { dnt: '1' })).status, 302);
+  assert.equal((await open(code, {}, 'HEAD')).status, 302);
+  // A wrong code reveals nothing
+  const wrong = await open('0'.repeat(12));
+  assert.equal(wrong.status, 404);
+  assert.equal(wrong.headers.get('location'), null);
+
+  const old = Date.now() - 40 * 86400000;
+  db.prepare('INSERT INTO beta_downloads (ts, day, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?)')
+    .run(old, new Date(old).toISOString().slice(0, 10), 'ja', 'desktop', '', 'JP', 'x');
+  const s = await stats();
+  assert.deepEqual([s.period, s.today, s.last7d, s.allTime], [2, 2, 2, 3]);
+  assert.equal((await stats('all')).period, 3);
+  assert.deepEqual(s.countries, [{ k: 'JP', n: 2 }]);
+  assert.deepEqual(new Set(s.devices.map((d: { k: string }) => d.k)), new Set(['desktop', 'mobile']));
+  assert.ok(s.refs.some((r: { k: string }) => r.k === 'discord.com'));
+  assert.equal('vid' in s.recent[0], false);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM beta_downloads').all()).includes('203.0.113.7'));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM desktop_downloads').get()!.n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM events').get()!.n, 0);
+
+  // Moving the beta keeps the link; an empty address switches it off
+  const moved = (await (await save({ url: 'https://example.com/new' })).json()) as { code: string };
+  assert.equal(moved.code, code);
+  assert.equal((await open(code)).headers.get('location'), 'https://example.com/new');
+  assert.equal((await save({ url: '' })).status, 200);
+  assert.equal((await open(code)).status, 404);
+  // Previews run without the database
+  assert.equal((await worker.fetch(new Request(`https://dlaz.win/beta/${code}`), { ...env, DB: undefined } as Env)).status, 404);
+});
+
 test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and country/region D1 analytics', async () => {
   resetGitHubReleasesCacheForTest();
   let githubCalls = 0;

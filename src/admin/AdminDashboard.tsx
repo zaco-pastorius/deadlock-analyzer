@@ -10,6 +10,7 @@ import {
 } from '../utils/announcements';
 import { HomeAnnouncementsBar } from '../components/HomeAnnouncementsBar';
 import type { TrafficInsights } from '../utils/trafficSource';
+import { BetaDownloadsPanel } from './BetaDownloads';
 import { SearchLogPanel, type SearchStats } from './SearchLog';
 import { ChangeBadge, TaggedLinkBuilder, TrafficInsightsPanel } from './TrafficInsights';
 
@@ -241,7 +242,7 @@ const STATUS_META: Record<RequestStatus, { ja: string; en: string; cls: string }
   },
 };
 
-function formatRequestTime(ts: number): string {
+export function formatRequestTime(ts: number): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -267,7 +268,7 @@ function countryCodeToFlag(code: string): string {
   return String.fromCodePoint(0x1f1e6 + (upper.charCodeAt(0) - 65), 0x1f1e6 + (upper.charCodeAt(1) - 65));
 }
 
-function formatCountryLabel(code: string, isEn: boolean): string {
+export function formatCountryLabel(code: string, isEn: boolean): string {
   const upper = (code || '').trim().toUpperCase();
   if (!upper) return isEn ? '(Unknown)' : '(不明)';
   if (upper === 'T1') return isEn ? '🌐 Tor Network (T1)' : '🌐 Tor ネットワーク (T1)';
@@ -285,7 +286,7 @@ function formatCountryLabel(code: string, isEn: boolean): string {
   return `${flag} ${upper}`;
 }
 
-function Bars({
+export function Bars({
   rows,
   empty,
   formatKey,
@@ -1064,6 +1065,8 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                   </div>
+
+                  <BetaDownloadsPanel token={token} days={desktopDays} reloadKey={desktopStats} />
 
                   {/* Data Source & Accuracy Notice */}
                   <div className="rounded-xl bg-dl-panel/80 border border-dl-border p-3.5 text-[11.5px] text-slate-300 space-y-1.5">
