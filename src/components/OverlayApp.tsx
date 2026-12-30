@@ -1519,8 +1519,11 @@ export default function OverlayApp() {
           );
         }
         if (isScanningRef.current) return;
-        applyHudScanResultRef.current(combineHudScans(frames));
-        if (autoShow && !(known && isSameMatchAsRoster(known, scan))) {
+        const voted = combineHudScans(frames);
+        // The vote can leave no enemy at all; the next reading tries again
+        if (!lockedRoster && voted.enemyHeroIds.length === 0) return;
+        applyHudScanResultRef.current(voted);
+        if (autoShow && !(known && isSameMatchAsRoster(known, voted))) {
           await showOverlayWithoutFocus();
         }
         return;
@@ -3939,7 +3942,7 @@ export default function OverlayApp() {
           </>
         )}
       </div>
-      <HoverTip />
+      <HoverTip key={String(overlayState.visible)} />
     </div>
   );
 }

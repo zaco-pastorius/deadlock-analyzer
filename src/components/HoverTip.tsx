@@ -6,7 +6,8 @@ const EDGE = 4;
 /**
  * One tooltip for a whole overlay window: shows the `data-tip` text of whatever is under the mouse.
  * The overlay windows are small and usually not focused, so the browser's own `title` tooltips come
- * late or not at all. This one is moved and wrapped to stay inside the window.
+ * late or not at all. This one is moved and wrapped to stay inside the window. Give it a `key` that
+ * changes when the window is hidden, so an open tip is not still there when the window comes back.
  */
 export function HoverTip() {
   const [tip, setTip] = useState<{ text: string; anchor: DOMRect } | null>(null);
@@ -52,9 +53,14 @@ export function HoverTip() {
     const { offsetWidth: width, offsetHeight: height } = el;
     const left = anchor.left + anchor.width / 2 - width / 2;
     const below = anchor.bottom + EDGE;
-    const fitsBelow = below + height + EDGE <= window.innerHeight;
+    const above = anchor.top - height - EDGE;
+    // When neither side has room, the roomier one covers the least of the button
+    const isBelow =
+      below + height + EDGE <= window.innerHeight ||
+      (above < EDGE && window.innerHeight - anchor.bottom >= anchor.top);
+    const top = isBelow ? Math.min(below, window.innerHeight - height - EDGE) : above;
     el.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - width - EDGE))}px`;
-    el.style.top = `${fitsBelow ? below : Math.max(EDGE, anchor.top - height - EDGE)}px`;
+    el.style.top = `${Math.max(EDGE, top)}px`;
   }, [tip]);
 
   if (!tip) return null;

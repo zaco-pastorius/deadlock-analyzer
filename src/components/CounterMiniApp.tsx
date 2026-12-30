@@ -226,7 +226,7 @@ export default function CounterMiniApp() {
           </div>
         )}
       </div>
-      <HoverTip />
+      <HoverTip key={String(overlayState.counterVisible)} />
     </div>
   );
 }
