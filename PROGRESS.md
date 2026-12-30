@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### SignPath署名の説明を直す
+- 担当: Claude（スレッド「SignPath署名の説明を直す」）
+- 状態: 実装中（審査に落ちたため、無料署名を使っていると読める文を外す）
+- 触るファイル: `README.md`、`src/components/DesktopAppSection.tsx`、`docs/HANDOFF.md`
+- ブランチ: `claude/project-thread-q5biv1`
+- 次の一手: 検証して `main` へ反映する
+- 更新: 2026-12-31 01:03 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
