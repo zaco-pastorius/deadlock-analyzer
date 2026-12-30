@@ -38,6 +38,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: ZACO さんの確認後にマージする
 - 更新: 2026-12-31 01:15 JST
 
+### 「受けたダメージ」の「対策が間に合った」の誤判定を直す
+- 担当: Claude（スレッド「コーチング内容のパターンを増やす」）
+- 状態: 確認待ち（PR #31。デスが止まった後に買った防具のおかげと言わないようにした）
+- 触るファイル: `src/utils/matchCoachingThreat.ts`、`src/utils/matchCoachingThreat.test.ts`
+- ブランチ: `claude/project-thread-70i1aq`
+- 次の一手: ZACO さんの返事のあと `main` に取り込む
+- 更新: 2026-12-31 01:12 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
