@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Download, FlaskConical } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { Download, FlaskConical, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { trackEvent } from '../utils/analytics';
 import { isTauriDesktop } from '../utils/desktopBridge';
@@ -35,6 +35,105 @@ function externalReferrer(): string {
   } catch {
     return '';
   }
+}
+
+/** What the overlay looks like over a match. The windows are drawn from the app itself, placed on a game screenshot. */
+function OverlayPicture({ small = false, className }: { small?: boolean; className: string }) {
+  const { tx, isEn } = useI18n();
+  return (
+    <img
+      src={`/assets/overlay-${small ? 'mini-' : ''}${isEn ? 'en' : 'ja'}.webp`}
+      width={small ? 1200 : 1300}
+      height={small ? 600 : 1060}
+      alt={tx(
+        '試合の画面に重ねたオーバーレイ。敵6人に合わせて、おすすめのカウンターが並んでいる',
+        'The overlay on top of a match, listing suggested counters for the six enemies'
+      )}
+      className={className}
+    />
+  );
+}
+
+const PROMO_FOLDED_KEY = 'dlaz_overlay_promo_folded_v1';
+
+/** Promotes the overlay near the top of the home page. Closing it leaves one line, so the beta stays findable. */
+export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void }) {
+  const { tx } = useI18n();
+  const beta = usePublicBeta();
+  const [folded, setFolded] = useState(() => {
+    try { return window.localStorage.getItem(PROMO_FOLDED_KEY) === '1'; } catch { return false; }
+  });
+  if (!beta) return null;
+
+  const open = (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    onOpen();
+  };
+  const fold = () => {
+    setFolded(true);
+    try { window.localStorage.setItem(PROMO_FOLDED_KEY, '1'); } catch { /* folds for this visit only */ }
+  };
+
+  if (folded) {
+    return (
+      <a
+        id="home-beta-bar"
+        href={href}
+        onClick={open}
+        className="flex items-center justify-between gap-3 rounded-xl border border-dl-spirit/50 bg-dl-spirit/10 hover:bg-dl-spirit/20 px-3.5 sm:px-4 py-2.5 text-sm transition"
+      >
+        <span className="font-bold text-white">{tx('試合中オーバーレイ（β版）', 'In-game overlay (beta)')}</span>
+        <span className="font-semibold text-dl-spirit whitespace-nowrap">{tx('試してみる', 'Try it')}</span>
+      </a>
+    );
+  }
+
+  return (
+    <section
+      id="home-beta-promo"
+      aria-labelledby="home-beta-promo-heading"
+      className="relative overflow-hidden rounded-2xl border border-dl-spirit/50 bg-dl-panel sm:flex sm:items-stretch"
+    >
+      <div className="flex-1 min-w-0 p-4 sm:p-6 space-y-3">
+        <h2 id="home-beta-promo-heading" className="pr-10 sm:pr-0 text-xl sm:text-2xl font-bold text-white leading-snug">
+          {tx('試合中オーバーレイ、新登場！', 'New: the in-game overlay')}
+        </h2>
+        <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+          {tx(
+            '敵6人を画面から読み取り、次に買うカウンターアイテムを試合中に表示します。',
+            'It reads the six enemies from your screen and shows which counter items to buy next, during the match.'
+          )}
+        </p>
+        <ul className="list-disc pl-5 text-sm text-slate-300 space-y-1">
+          <li>{tx('買ったアイテムは、候補から自動で消える', 'Items you buy drop off the list automatically')}</li>
+          <li>{tx('自分のヒーローと敵の相性も分かる', 'See how your hero matches up with each enemy')}</li>
+        </ul>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+          <a
+            id="home-beta-bar"
+            href={href}
+            onClick={open}
+            className="px-5 py-2.5 rounded-xl bg-dl-spirit hover:brightness-110 text-black font-bold text-sm transition whitespace-nowrap"
+          >
+            {tx('無料のβ版を試す', 'Try the free beta')}
+          </a>
+          <span className="text-xs text-slate-400">
+            {tx('Windows 用・Valve 非公式の個人開発ツール', 'For Windows. Unofficial, not made or endorsed by Valve')}
+          </span>
+        </div>
+      </div>
+      <OverlayPicture small className="block w-full h-auto sm:w-[46%] sm:max-h-72 object-cover" />
+      <button
+        type="button"
+        onClick={fold}
+        aria-label={tx('この案内を小さくする', 'Shrink this notice')}
+        className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-dl-bg/85 border border-dl-border text-slate-200 hover:text-white cursor-pointer"
+      >
+        <X className="w-4 h-4" />
+      </button>
+    </section>
+  );
 }
 
 export function BetaSection({ beta }: { beta: PublicBeta }) {
@@ -79,12 +178,18 @@ export function BetaSection({ beta }: { beta: PublicBeta }) {
         <div className="space-y-3 max-w-3xl">
           <h3 id="beta-heading" className="flex items-center gap-2 text-lg sm:text-xl font-bold text-white leading-snug">
             <FlaskConical className="w-5 h-5 text-dl-spirit shrink-0" />
-            {tx('次のバージョンを先に試す（β版）', 'Try the next version early (beta)')}
+            {tx('試合中オーバーレイ、新登場！（β版）', 'New: the in-game overlay (beta)')}
           </h3>
           <p className="text-sm text-slate-300 leading-relaxed">
             {tx(
-              '正式版の前の、試験用の Windows アプリです。試合中に敵との相性とおすすめのカウンターを出すオーバーレイを試せます。不具合が残っていることがあるので、安定した版を使いたい方は上の正式版をどうぞ。',
-              'This is a test build of the Windows app, released before the official version. It adds an in-game overlay with matchups and suggested counters. Expect some bugs. If you want the stable version, use the official download above.'
+              '敵6人を画面から読み取り、相性と、次に買うカウンターアイテムを試合中に表示します。オーバーレイはまだ正式版にはなく、試験用のβ版だけで使えます。不具合が残っていることがあるので、安定した版を使いたい方は下の正式版をどうぞ。',
+              'It reads the six enemies from your screen, then shows matchups and which counter items to buy next, during the match. The overlay is only in this test build, not in the official version yet. Expect some bugs. If you want the stable version, use the official download below.'
+            )}
+          </p>
+          <p className="text-[13px] text-slate-400 leading-relaxed">
+            {tx(
+              '画面の画像を読み取る方式で、ゲームのメモリは読みません。Valve とは関係のない、非公式の個人開発ツールです。',
+              'It works from screen images and does not read game memory. This is an unofficial tool, not made or endorsed by Valve.'
             )}
           </p>
           <ul className="text-[13px] text-slate-300 leading-relaxed list-disc pl-5 space-y-1">
@@ -121,6 +226,8 @@ export function BetaSection({ beta }: { beta: PublicBeta }) {
           </a>
           <p className="text-xs text-slate-400">{details}</p>
           <p className="text-xs text-slate-400">{tx('Windows 10 / 11（64-bit）', 'Windows 10 / 11 (64-bit)')}</p>
+          <OverlayPicture className="block w-full lg:w-80 h-auto rounded-xl border border-dl-border" />
+          <p className="text-xs text-slate-400">{tx('試合の画面に重ねた例', 'Example over a match')}</p>
         </div>
       </div>
 
