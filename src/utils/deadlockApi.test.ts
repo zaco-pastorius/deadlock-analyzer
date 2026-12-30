@@ -4,6 +4,7 @@ import {
   DeadlockApiError,
   type DeadlockApiErrorCode,
   fetchAccountMatchesFromApi,
+  fetchLatestMatchIdForAccount,
   fetchSingleMatchFromApi,
   formatDeadlockApiError,
   isDeadlockApiConnectivityError,
@@ -43,7 +44,7 @@ const ALL_ERROR_CODES: DeadlockApiErrorCode[] = [
   'http_error',
 ];
 
-test('fetchSingleMatchFromApi throws match_not_found when both endpoints return HTTP 404', async () => {
+test('fetchSingleMatchFromApi throws match_not_found on HTTP 404 without a second request', async () => {
   const calledUrls: string[] = [];
   await withMockFetch(
     async (input) => {
@@ -70,11 +71,11 @@ test('fetchSingleMatchFromApi throws match_not_found when both endpoints return 
       );
     }
   );
-  assert.equal(calledUrls.length, 2);
-  assert.match(calledUrls[1], /\?is_custom=true$/);
+  // 未収録の試合は 1 回ごとに Steam の取得枠（1時間2回）を使うため、同じ試合を二度聞かない
+  assert.equal(calledUrls.length, 1);
 });
 
-test('fetchSingleMatchFromApi succeeds when first endpoint returns 404 and custom match endpoint returns 200', async () => {
+test('fetchSingleMatchFromApi builds player records from match metadata', async () => {
   const payload = {
     match_info: {
       match_id: 123456789,
@@ -100,11 +101,8 @@ test('fetchSingleMatchFromApi succeeds when first endpoint returns 404 and custo
 
   await withMockFetch(async (input) => {
     const url = String(input);
-    if (url.includes('/v1/matches/123456789/metadata?is_custom=true')) {
-      return jsonResponse(payload, 200);
-    }
     if (url.includes('/v1/matches/123456789/metadata')) {
-      return jsonResponse({ detail: 'not found' }, 404);
+      return jsonResponse(payload, 200);
     }
     if (url.includes('/v1/players/steam')) {
       return jsonResponse([{ account_id: 1001, personaname: 'TestPlayer' }], 200);
@@ -375,4 +373,109 @@ test('formatDeadlockApiError never emits Japanese characters in EN mode and dist
   assert.match(timeoutJa, /タイムアウト/);
   assert.match(serverJa, /503/);
   assert.match(notFoundJa, /152981296/);
+});
+
+function rateLimitedResponse(body: unknown, headers: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), { status: 429, headers });
+}
+
+const HISTORY_ROWS = [1, 2, 3].map((n) => ({
+  account_id: 1227875613,
+  match_id: 100 + n,
+  hero_id: 6,
+  start_time: 1700000000 + n * 3600,
+  match_duration_s: 1800,
+  player_team: 0,
+  match_result: 0,
+}));
+
+const HISTORY_PARAMS = {
+  accountId: '1227875613',
+  limit: 3,
+  heroMap: { 6: 'Haze' },
+  itemMap: {},
+  existingMatches: [],
+};
+
+test('match history sent with HTTP 429 is used, and only the newest match may use the Steam quota', async () => {
+  const metadataUrls: string[] = [];
+  await withMockFetch(
+    async (input) => {
+      const url = String(input);
+      if (url.includes('/match-history')) {
+        return rateLimitedResponse(HISTORY_ROWS, { 'retry-after': '900', 'ratelimit-period': '3600' });
+      }
+      if (url.includes('/metadata')) metadataUrls.push(url);
+      return jsonResponse({}, 404);
+    },
+    async () => {
+      const result = await fetchAccountMatchesFromApi(HISTORY_PARAMS);
+      assert.deepEqual(result.matches.map((m) => m.matchId), ['103', '102', '101']);
+      assert.equal(await fetchLatestMatchIdForAccount('1227875613'), '103');
+    }
+  );
+  const steamAllowed = metadataUrls.filter((u) => !u.includes('disable_steam=true'));
+  assert.equal(metadataUrls.length, 3);
+  assert.equal(steamAllowed.length, 1);
+  assert.match(steamAllowed[0], /\/matches\/103\/metadata$/);
+});
+
+test('match history still reports rate_limited when HTTP 429 carries no history', async () => {
+  await withMockFetch(
+    async () => rateLimitedResponse({ status: 429 }, { 'retry-after': '40', 'ratelimit-period': '60' }),
+    async () => {
+      await assert.rejects(
+        () => fetchAccountMatchesFromApi(HISTORY_PARAMS),
+        (err: unknown) => {
+          assert.ok(err instanceof DeadlockApiError);
+          assert.equal(err.code, 'rate_limited');
+          assert.match(formatDeadlockApiError(err, 'ja'), /約1分おいて/);
+          return true;
+        }
+      );
+    }
+  );
+});
+
+test('a short Retry-After is waited out once without showing an error', async () => {
+  let calls = 0;
+  await withMockFetch(
+    async (input) => {
+      if (!String(input).includes('/match-history')) return jsonResponse({}, 404);
+      calls += 1;
+      return calls === 1
+        ? rateLimitedResponse({ status: 429 }, { 'retry-after': '1' })
+        : jsonResponse(HISTORY_ROWS);
+    },
+    async () => {
+      const result = await fetchAccountMatchesFromApi(HISTORY_PARAMS);
+      assert.equal(result.importedCount, 3);
+    }
+  );
+  assert.equal(calls, 2);
+});
+
+test('an unsaved match blocked by the Steam quota explains the reason and the wait', async () => {
+  let calls = 0;
+  await withMockFetch(
+    async () => {
+      calls += 1;
+      return rateLimitedResponse({ status: 429 }, { 'retry-after': '1500', 'ratelimit-period': '3600' });
+    },
+    async () => {
+      await assert.rejects(
+        () => fetchSingleMatchFromApi({ matchId: '123456789', heroMap: {}, itemMap: {}, orderIndex: 1 }),
+        (err: unknown) => {
+          const ja = formatDeadlockApiError(err, 'ja');
+          const en = formatDeadlockApiError(err, 'en');
+          assert.match(ja, /123456789 の詳細は Deadlock API にまだ保存されておらず/);
+          assert.match(ja, /約25分おいて/);
+          assert.match(en, /about 25 minutes/);
+          assert.equal(JAPANESE_CHAR_RE.test(en), false);
+          return true;
+        }
+      );
+    }
+  );
+  assert.equal(calls, 1);
 });

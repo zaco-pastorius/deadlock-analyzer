@@ -75,17 +75,29 @@ export class DeadlockApiError extends Error {
   readonly code: DeadlockApiErrorCode;
   readonly status?: number;
   readonly matchId?: string;
+  /** 429 のとき、API が指定した待ち時間（秒） */
+  readonly retryAfterSec?: number;
+  /** 429 のとき、上限を数える期間（秒）。Steam 経由の取得枠は 1 時間単位 */
+  readonly quotaPeriodSec?: number;
 
   constructor(
     code: DeadlockApiErrorCode,
     message: string,
-    options?: { status?: number; matchId?: string; cause?: unknown }
+    options?: {
+      status?: number;
+      matchId?: string;
+      retryAfterSec?: number;
+      quotaPeriodSec?: number;
+      cause?: unknown;
+    }
   ) {
     super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = 'DeadlockApiError';
     this.code = code;
     this.status = options?.status;
     this.matchId = options?.matchId;
+    this.retryAfterSec = options?.retryAfterSec;
+    this.quotaPeriodSec = options?.quotaPeriodSec;
   }
 }
 
@@ -104,6 +116,14 @@ export function isDeadlockApiConnectivityError(err: unknown): boolean {
     if (/failed to fetch|networkerror|load failed/i.test(err.message)) return true;
   }
   return false;
+}
+
+const STEAM_QUOTA_PERIOD_SEC = 3600;
+
+function formatRetryWait(retryAfterSec: number | undefined, isEn: boolean): string {
+  if (!retryAfterSec) return isEn ? 'a little while' : '少し時間';
+  const minutes = Math.ceil(retryAfterSec / 60);
+  return isEn ? `about ${minutes} minute${minutes === 1 ? '' : 's'}` : `約${minutes}分`;
 }
 
 const JAPANESE_CHAR_RE = /[\u3040-\u30ff\u4e00-\u9faf]/;
@@ -144,10 +164,17 @@ export function formatDeadlockApiError(err: unknown, lang: 'ja' | 'en'): string 
         return isEn
           ? 'The request to the Deadlock API timed out. Please try again shortly.'
           : 'Deadlock API からの応答がタイムアウトしました。時間をおいて再試行してください。';
-      case 'rate_limited':
+      case 'rate_limited': {
+        const wait = formatRetryWait(err.retryAfterSec, isEn);
+        if (err.matchId && (err.quotaPeriodSec ?? 0) >= STEAM_QUOTA_PERIOD_SEC) {
+          return isEn
+            ? `The Deadlock API has no saved data for Match ID ${err.matchId} yet, and its hourly limit for fetching new matches from Steam has been reached (HTTP 429). Check the ID, then try again in ${wait}.`
+            : `Match ID: ${err.matchId} の詳細は Deadlock API にまだ保存されておらず、Steam から新しく取り寄せる回数も上限（1時間ごと）に達しています（HTTP 429）。IDを確認のうえ、${wait}おいて再試行してください。`;
+        }
         return isEn
-          ? 'The Deadlock API is temporarily rate-limiting requests (HTTP 429). Please wait a moment and try again.'
-          : 'Deadlock API のアクセス制限（HTTP 429）に達しました。少し待ってから再試行してください。';
+          ? `The Deadlock API is temporarily rate-limiting requests (HTTP 429). Please wait ${wait} and try again.`
+          : `Deadlock API のアクセス制限（HTTP 429）に達しました。${wait}おいて再試行してください。`;
+      }
       case 'server_error':
         return isEn
           ? err.status
@@ -198,9 +225,14 @@ export function formatDeadlockApiError(err: unknown, lang: 'ja' | 'en'): string 
     : 'APIとの通信中に不明なエラーが発生しました。';
 }
 
-function classifyHttpStatusError(status: number): DeadlockApiError {
+function classifyHttpStatusError(res: Response): DeadlockApiError {
+  const { status } = res;
   if (status === 429) {
-    return new DeadlockApiError('rate_limited', `HTTP ${status}`, { status });
+    return new DeadlockApiError('rate_limited', `HTTP ${status}`, {
+      status,
+      retryAfterSec: parsePositiveHeader(res, 'retry-after'),
+      quotaPeriodSec: parsePositiveHeader(res, 'ratelimit-period'),
+    });
   }
   if (status >= 500) {
     return new DeadlockApiError('server_error', `HTTP ${status}`, { status });
@@ -208,7 +240,34 @@ function classifyHttpStatusError(status: number): DeadlockApiError {
   return new DeadlockApiError('http_error', `HTTP ${status}`, { status });
 }
 
-async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 15000): Promise<T> {
+function parsePositiveHeader(res: Response, name: string): number | undefined {
+  const value = Number(res.headers.get(name));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** これ以下の待ち時間なら、画面にエラーを出さず 1 回だけ自動で取り直す */
+const AUTO_RETRY_MAX_WAIT_SEC = 10;
+
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  timeoutMs = 15000,
+  options?: { acceptRateLimitedArray?: boolean }
+): Promise<T> {
+  try {
+    return await fetchJsonOnce<T>(url, timeoutMs, options);
+  } catch (err) {
+    const waitSec = err instanceof DeadlockApiError && err.code === 'rate_limited' ? err.retryAfterSec : undefined;
+    if (!waitSec || waitSec > AUTO_RETRY_MAX_WAIT_SEC) throw err;
+    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000));
+    return fetchJsonOnce<T>(url, timeoutMs, options);
+  }
+}
+
+async function fetchJsonOnce<T>(
+  url: string,
+  timeoutMs: number,
+  options?: { acceptRateLimitedArray?: boolean }
+): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -218,7 +277,11 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 15000): Promise<
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) {
-      throw classifyHttpStatusError(res.status);
+      if (res.status === 429 && options?.acceptRateLimitedArray) {
+        const body: unknown = await res.json().catch(() => null);
+        if (Array.isArray(body)) return body as T;
+      }
+      throw classifyHttpStatusError(res);
     }
     return (await res.json()) as T;
   } catch (err) {
@@ -236,6 +299,9 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 15000): Promise<
     clearTimeout(timer);
   }
 }
+
+/** Steam 側の枠切れでは、match-history は 429 のまま保存済みの履歴を本文で返す */
+const HISTORY_FETCH_OPTIONS = { acceptRateLimitedArray: true };
 
 async function fetchFirstAvailableDetailed<T>(
   urls: string[],
@@ -1135,7 +1201,8 @@ export async function fetchAccountMatchesFromApi(params: {
   try {
     history = await fetchJsonWithTimeout<MatchHistoryRow[]>(
       `${API_BASE}/v1/players/${canonicalAccountId}/match-history`,
-      15000
+      15000,
+      HISTORY_FETCH_OPTIONS
     );
   } catch (err) {
     if (err instanceof DeadlockApiError && err.code === 'http_error' && err.status === 404) {
@@ -1190,8 +1257,10 @@ export async function fetchAccountMatchesFromApi(params: {
         const targetPlayerId = String(m.account_id ?? resolvedAccountId);
         if (m.match_id) {
           try {
+            // Steam からの取り寄せは 1 IP あたり 1 時間 2 回まで。最新の試合だけに使い、残りは保存済みの分だけ読む
+            const query = idx === 0 ? '' : '?disable_steam=true';
             const meta = await fetchJsonWithTimeout<MatchMetadataPayload>(
-              `${API_BASE}/v1/matches/${m.match_id}/metadata`,
+              `${API_BASE}/v1/matches/${m.match_id}/metadata${query}`,
               12000
             );
             metaInfo = meta.match_info || meta;
@@ -1436,7 +1505,7 @@ export async function searchSteamPlayersByName(
       return [];
     }
     if (!res.ok) {
-      throw classifyHttpStatusError(res.status);
+      throw classifyHttpStatusError(res);
     }
     const rows = (await res.json()) as RawSteamSearchProfile[];
     if (!Array.isArray(rows) || rows.length === 0) return [];
@@ -1505,10 +1574,7 @@ export async function fetchSingleMatchFromApi(params: {
   }
 
   const { data: meta, errors } = await fetchFirstAvailableDetailed<MatchMetadataPayload>(
-    [
-      `${API_BASE}/v1/matches/${cleanMatchId}/metadata`,
-      `${API_BASE}/v1/matches/${cleanMatchId}/metadata?is_custom=true`,
-    ],
+    [`${API_BASE}/v1/matches/${cleanMatchId}/metadata`],
     15000
   );
   if (!meta) {
@@ -1517,7 +1583,15 @@ export async function fetchSingleMatchFromApi(params: {
     const timeoutErr = errors.find((e) => e.code === 'timeout');
     if (timeoutErr) throw timeoutErr;
     const rateLimitErr = errors.find((e) => e.code === 'rate_limited');
-    if (rateLimitErr) throw rateLimitErr;
+    if (rateLimitErr) {
+      throw new DeadlockApiError('rate_limited', rateLimitErr.message, {
+        status: rateLimitErr.status,
+        matchId: cleanMatchId,
+        retryAfterSec: rateLimitErr.retryAfterSec,
+        quotaPeriodSec: rateLimitErr.quotaPeriodSec,
+        cause: rateLimitErr,
+      });
+    }
     const serverErr = errors.find((e) => e.code === 'server_error');
     if (serverErr) throw serverErr;
     const lastHttpError = errors.find((e) => e.code === 'http_error');
@@ -2082,7 +2156,8 @@ export async function fetchLatestMatchIdForAccount(rawAccountId: string): Promis
   try {
     const rows = await fetchJsonWithTimeout<MatchHistoryRow[]>(
       `${API_BASE}/v1/players/${parsed.accountId}/match-history`,
-      10000
+      10000,
+      HISTORY_FETCH_OPTIONS
     );
     if (!Array.isArray(rows) || rows.length === 0) return null;
     const sorted = [...rows]
