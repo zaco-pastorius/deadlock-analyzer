@@ -144,6 +144,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/admin/AdminDashboard.tsx`: `/admin`（利用状況 / デスクトップDL / お知らせ管理 / 称号・勲章リクエスト）
   - `src/admin/TrafficInsights.tsx`, `src/utils/trafficSource.ts`: 流入元ごとの行動・段階ごとの割合・目印付きリンク（`utm_source` / `utm_campaign`、`events` の `src` / `camp` 列）。サービス名のまとめ方は `SOURCE_RULES` に足す
   - `src/admin/SearchLog.tsx`: 検索された内容の表示
+  - `src/components/BetaSection.tsx`, `src/admin/BetaDownloads.tsx`: β版の公開（`/guide#beta`、ブラウザのみ）と状況。版とファイルは `beta-files` ブランチの `beta.json` から読む。差し替えはそのブランチだけで済み、`beta.json` を消すと案内が消える
   - `src/components/InstagramFollowButton.tsx`: 公式 Instagram フォローボタン共通部品
 - **ヒーロー解説（`/heroes`、`/heroes/haze` など）**
   - `src/components/HeroGuideView.tsx`: 一覧と個別ページ（3タブ）。判定と文章は `src/utils/heroGuide.ts`
