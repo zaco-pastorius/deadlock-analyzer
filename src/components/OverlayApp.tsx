@@ -63,10 +63,8 @@ import {
   loadOverlayLineupFold,
   loadOverlaySizePreference,
   resetOverlayPosition,
-  restorePanelOpen,
   saveOverlayLineupFold,
   saveOverlaySizePreference,
-  savePanelOpen,
   toggleOverlayVisible,
   setOverlayClickThrough,
   setOverlayShortcuts,
@@ -542,11 +540,9 @@ export default function OverlayApp() {
     let unlistenSnap: (() => void) | null = null;
 
     if (isDesktop) {
-      void restorePanelOpen()
-        .then(getOverlayState)
-        .then((st) => {
-          if (!disposed) setOverlayState(st);
-        });
+      void getOverlayState().then((st) => {
+        if (!disposed) setOverlayState(st);
+      });
       void getOverlaySnapshot().then((raw) => {
         if (disposed) return;
         const parsed = parseSnapshotJson(raw);
@@ -555,7 +551,6 @@ export default function OverlayApp() {
       void listenOverlayStateChanged((st) => {
         if (disposed) return;
         setOverlayState(st);
-        savePanelOpen(st.panelOpen);
       }).then((fn) => {
         if (disposed) fn();
         else unlistenState = fn;

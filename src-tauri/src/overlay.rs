@@ -13,7 +13,8 @@ pub struct OverlayStatePayload {
     pub visible: bool,
     /// The small window that only lists the next counter items.
     pub counter_visible: bool,
-    /// Whether the panel comes up together with the counter window. Follows the user's last choice.
+    /// Whether the panel comes up together with the counter window. Closing the
+    /// panel lasts until the next match starts.
     pub panel_open: bool,
     pub click_through: bool,
     pub toggle_shortcut: String,
