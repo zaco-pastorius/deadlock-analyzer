@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { AppPage } from '../seo/routes';
+import { XLogo } from './XLogo';
 import {
   ANNOUNCEMENT_CATEGORY_META,
   isAnnouncementDismissed,
@@ -76,6 +77,11 @@ const CATEGORY_VISUALS: Record<AnnouncementCategory, CategoryVisual> = {
   },
 };
 
+/** An SNS notice about X shows the X logo instead of the Instagram one. */
+function noticeIcon(item: AnnouncementItem, visual: CategoryVisual): CategoryVisual['Icon'] {
+  return item.category === 'sns' && item.linkUrl.startsWith('https://x.com/') ? XLogo : visual.Icon;
+}
+
 function formatNoticeDate(ts: number): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return '';
@@ -121,7 +127,7 @@ export const HomeAnnouncementsBar: React.FC<HomeAnnouncementsBarProps> = ({
     >
       {shown.map((item) => {
         const visual = CATEGORY_VISUALS[item.category] ?? CATEGORY_VISUALS.info;
-        const Icon = visual.Icon;
+        const Icon = noticeIcon(item, visual);
         const title = isEn ? item.titleEn || item.titleJa : item.titleJa;
         const body = isEn ? item.bodyEn || item.bodyJa : item.bodyJa;
         const linkLabel = isEn
@@ -352,7 +358,7 @@ export const AnnouncementsModal: React.FC<AnnouncementsModalProps> = ({
           ) : (
             announcements.map((item) => {
               const visual = CATEGORY_VISUALS[item.category] ?? CATEGORY_VISUALS.info;
-              const Icon = visual.Icon;
+              const Icon = noticeIcon(item, visual);
               const title = isEn ? item.titleEn || item.titleJa : item.titleJa;
               const body = isEn ? item.bodyEn || item.bodyJa : item.bodyJa;
               const linkLabel = isEn

@@ -17,11 +17,12 @@ import {
 const JA_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
 
 test('default seed announcements include Instagram launch and Playmaker medal with clean EN text', () => {
-  assert.equal(DEFAULT_SEED_ANNOUNCEMENTS.length, 2);
+  assert.equal(DEFAULT_SEED_ANNOUNCEMENTS.length, 3);
   const ig = DEFAULT_SEED_ANNOUNCEMENTS.find((a) => a.slug === 'instagram-launch-2026');
   const medal = DEFAULT_SEED_ANNOUNCEMENTS.find((a) => a.slug === 'award-gamemaker-2026');
   assert.ok(ig, 'Instagram announcement seed missing');
   assert.ok(medal, 'Playmaker medal announcement seed missing');
+  assert.equal(DEFAULT_SEED_ANNOUNCEMENTS.find((a) => a.slug === 'x-launch-2026')?.linkUrl, 'https://x.com/DLAZ_zaco');
   assert.equal(ig.category, 'sns');
   assert.equal(ig.linkUrl, 'https://www.instagram.com/dlaz_zacopastorius/');
   assert.equal(ig.pinned, true);

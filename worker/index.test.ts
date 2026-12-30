@@ -1116,7 +1116,7 @@ test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and coun
   assert.equal(data3.github.cached, false);
 });
 
-test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for desktop, and supports admin CRUD', async () => {
+test('GET /api/announcements seeds X + Instagram + Playmaker once, sets CORS for desktop, and supports admin CRUD', async () => {
   const { env } = fakeEnv();
   const auth = { authorization: 'Bearer secret-token', 'content-type': 'application/json' };
 
@@ -1128,7 +1128,7 @@ test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for des
   assert.equal(optRes.status, 204);
   assert.equal(optRes.headers.get('access-control-allow-origin'), '*');
 
-  // Initial public fetch seeds Instagram + Playmaker medal
+  // Initial public fetch seeds X + Instagram + Playmaker medal
   const pubRes = await worker.fetch(
     new Request('https://dlaz.win/api/announcements?platform=desktop'),
     env
@@ -1136,10 +1136,11 @@ test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for des
   assert.equal(pubRes.status, 200);
   assert.equal(pubRes.headers.get('access-control-allow-origin'), '*');
   const pubData = (await pubRes.json()) as { announcements: { id: number; slug: string; pinned: boolean }[] };
-  assert.equal(pubData.announcements.length, 2);
-  assert.equal(pubData.announcements[0].slug, 'instagram-launch-2026');
+  assert.equal(pubData.announcements.length, 3);
+  assert.equal(pubData.announcements[1].slug, 'instagram-launch-2026');
+  assert.equal(pubData.announcements[0].slug, 'x-launch-2026');
   assert.equal(pubData.announcements[0].pinned, true);
-  assert.equal(pubData.announcements[1].slug, 'award-gamemaker-2026');
+  assert.equal(pubData.announcements[2].slug, 'award-gamemaker-2026');
 
   // Admin auth required
   assert.equal(
@@ -1211,15 +1212,15 @@ test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for des
   assert.ok(createdId > 0);
   assert.equal(createdData.announcement.target, 'desktop');
 
-  // Desktop sees 3 notices, Web sees 2 notices
+  // Desktop sees 4 notices, Web sees 3 notices
   const deskList = (await (
     await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=desktop'), env)
   ).json()) as { announcements: { id: number }[] };
   const webList = (await (
     await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env)
   ).json()) as { announcements: { id: number }[] };
-  assert.equal(deskList.announcements.length, 3);
-  assert.equal(webList.announcements.length, 2);
+  assert.equal(deskList.announcements.length, 4);
+  assert.equal(webList.announcements.length, 3);
 
   // PATCH hide announcement -> disappears from public desktop endpoint
   const patchRes = await worker.fetch(
@@ -1234,14 +1235,14 @@ test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for des
   const afterHide = (await (
     await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=desktop'), env)
   ).json()) as { announcements: { id: number }[] };
-  assert.equal(afterHide.announcements.length, 2);
+  assert.equal(afterHide.announcements.length, 3);
 
   // DELETE all announcements -> seeded announcements must NOT respawn!
   const adminAll = (await (
     await worker.fetch(new Request('https://dlaz.win/api/admin/announcements', { headers: auth }), env)
   ).json()) as { announcements: { id: number }[]; counts: { total: number; active: number; draft: number } };
-  assert.equal(adminAll.counts.total, 3);
-  assert.equal(adminAll.counts.active, 2);
+  assert.equal(adminAll.counts.total, 4);
+  assert.equal(adminAll.counts.active, 3);
   assert.equal(adminAll.counts.draft, 1);
 
   for (const item of adminAll.announcements) {
@@ -1259,6 +1260,14 @@ test('GET /api/announcements seeds Instagram + Playmaker once, sets CORS for des
     await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env)
   ).json()) as { announcements: unknown[] };
   assert.equal(afterDeleteAll.announcements.length, 0);
+});
+
+test('a database seeded before the X notice gets only that notice, and deleted ones stay deleted', async () => {
+  const { env } = fakeEnv();
+  await env.DB!.prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)').bind('announcements_seeded_v1', '1').run();
+  const res = await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env);
+  const { announcements } = (await res.json()) as { announcements: { slug: string }[] };
+  assert.deepEqual(announcements.map((a) => a.slug), ['x-launch-2026']);
 });
 
 

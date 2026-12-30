@@ -18,7 +18,9 @@ import {
   sanitizeAnnouncementLinkUrl,
   sortAnnouncements,
   isAnnouncementActive,
+  X_LAUNCH_ANNOUNCEMENT_SLUG,
   type AnnouncementCategory,
+  type AnnouncementItem,
   type AnnouncementTarget,
 } from '../src/utils/announcements.ts';
 import { summarizeTraffic, type SourceGroupRow } from '../src/utils/trafficSource.ts';
@@ -387,39 +389,47 @@ async function ensure(db: D1DB) {
 async function ensureAnnouncementsSeeded(db: D1DB) {
   await ensure(db);
   if (seededAnnouncementDbs.has(db)) return;
-  const meta = await db
-    .prepare('SELECT value FROM app_meta WHERE key = ?')
-    .bind('announcements_seeded_v1')
-    .all<{ value: string }>();
-  if ((meta.results?.length ?? 0) === 0) {
-    for (const seed of DEFAULT_SEED_ANNOUNCEMENTS) {
+  // Each group is added once, so a notice deleted in /admin does not come back.
+  const isXLaunch = (seed: AnnouncementItem) => seed.slug === X_LAUNCH_ANNOUNCEMENT_SLUG;
+  const groups: [string, AnnouncementItem[]][] = [
+    ['announcements_seeded_v1', DEFAULT_SEED_ANNOUNCEMENTS.filter((s) => !isXLaunch(s))],
+    ['announcements_seeded_x_launch', DEFAULT_SEED_ANNOUNCEMENTS.filter(isXLaunch)],
+  ];
+  for (const [key, seeds] of groups) {
+    const meta = await db
+      .prepare('SELECT value FROM app_meta WHERE key = ?')
+      .bind(key)
+      .all<{ value: string }>();
+    if ((meta.results?.length ?? 0) === 0) {
+      for (const seed of seeds) {
+        await db
+          .prepare(
+            'INSERT OR IGNORE INTO announcements (slug, category, title_ja, title_en, body_ja, body_en, link_url, link_label_ja, link_label_en, pinned, published, target, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+          )
+          .bind(
+            seed.slug,
+            seed.category,
+            seed.titleJa,
+            seed.titleEn,
+            seed.bodyJa,
+            seed.bodyEn,
+            seed.linkUrl,
+            seed.linkLabelJa,
+            seed.linkLabelEn,
+            seed.pinned ? 1 : 0,
+            seed.published ? 1 : 0,
+            seed.target,
+            seed.expiresAt,
+            seed.createdAt,
+            seed.updatedAt
+          )
+          .run();
+      }
       await db
-        .prepare(
-          'INSERT OR IGNORE INTO announcements (slug, category, title_ja, title_en, body_ja, body_en, link_url, link_label_ja, link_label_en, pinned, published, target, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-        )
-        .bind(
-          seed.slug,
-          seed.category,
-          seed.titleJa,
-          seed.titleEn,
-          seed.bodyJa,
-          seed.bodyEn,
-          seed.linkUrl,
-          seed.linkLabelJa,
-          seed.linkLabelEn,
-          seed.pinned ? 1 : 0,
-          seed.published ? 1 : 0,
-          seed.target,
-          seed.expiresAt,
-          seed.createdAt,
-          seed.updatedAt
-        )
+        .prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)')
+        .bind(key, '1')
         .run();
     }
-    await db
-      .prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)')
-      .bind('announcements_seeded_v1', '1')
-      .run();
   }
   seededAnnouncementDbs.add(db);
 }
