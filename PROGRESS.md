@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### しまった状態でもスキャンできるようにし、TABの自動スキャンを手動と同じにする（オーバーレイ）
+- 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
+- 状態: 実装中
+- 触るファイル: `src/components/{OverlayApp,CounterMiniApp}.tsx`、`src/utils/{hudScanner,overlayMini}.ts` とそのテスト（バージョンは触らない）
+- ブランチ: `claude/project-thread-3qkx12`
+- 次の一手: PR とテスト版を作り、ZACO さんに確認してもらう
+- 更新: 2026-12-30 17:23 JST
+
 ### 保存待ちの試合を自動で確認して表示する
 - 担当: Claude（スレッド「アクセス制限エラーを減らす」）
 - 状態: 実装中（Match ID 検索で API に未保存の試合を、1分ごとに確認する）
