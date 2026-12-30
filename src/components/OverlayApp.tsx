@@ -171,7 +171,7 @@ const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
 /** The first frame can still be fading in, so TAB is read a few times each time it opens. */
 const OVERLAY_TAB_READS_PER_OPEN = 3;
 const OVERLAY_OWN_ITEMS_TICKS = 2;
-const NO_SLOT_ITEMS = { names: [] as string[], isFull: false };
+const NO_SLOT_ITEMS = { names: [] as string[], isFull: false, slotCount: ITEM_SLOT_COUNT };
 /** A stage picked in the small window goes back to automatic, in case it was a slip of the mouse. */
 const PICKED_STAGE_MS = 3 * 60 * 1000;
 
@@ -444,17 +444,18 @@ export default function OverlayApp() {
   const notSuggested = useMemo(() => [...purchased, ...givenUp], [purchased, givenUp]);
   const ownItemsRef = useRef<OwnItemsState>(NO_OWN_ITEMS);
   const ticksToOwnItemsRef = useRef(0);
-  /** The items read from the slots, and whether every slot is taken. */
-  const [slotItems, setSlotItems] = useState<{ names: string[]; isFull: boolean }>(NO_SLOT_ITEMS);
-  const updateSlotItems = useCallback((names: string[], isFull: boolean) => {
-    const sorted = [...names].sort();
+  /** The items read from the slots, whether every unlocked slot is taken, and how many there are. */
+  const [slotItems, setSlotItems] = useState(NO_SLOT_ITEMS);
+  const updateSlotItems = useCallback((state: OwnItemsState) => {
+    const next = {
+      names: [...state.known].sort(),
+      isFull: state.isFull,
+      slotCount: ITEM_SLOT_COUNT - state.lockedSlots,
+    };
     setSlotItems((current) =>
-      current.isFull === isFull && current.names.join() === sorted.join()
-        ? current
-        : { names: sorted, isFull }
+      JSON.stringify(current) === JSON.stringify(next) ? current : next
     );
   }, []);
-  const isEverySlotRead = slotItems.names.length === ITEM_SLOT_COUNT;
   const [miniStage, setMiniStage] = useCounterMiniStage();
   const isPickedStageOldRef = useRef(miniStage !== 'auto');
   useEffect(() => {
@@ -750,6 +751,7 @@ export default function OverlayApp() {
         heroItemStats: selfHeroStats,
         heroMap,
         slotItems: slotItems.names,
+        slotCount: slotItems.slotCount,
         purchased: notSuggested,
         lang,
       }),
@@ -767,8 +769,8 @@ export default function OverlayApp() {
   );
 
   const canSuggestSwap = selfHeroId !== null && activeTargetIds.length > 0;
-  const fullSlotsRead =
-    canSuggestSwap && (slotItems.isFull || isEverySlotRead) ? slotItems.names.length : null;
+  const { slotCount } = slotItems;
+  const fullSlotsRead = canSuggestSwap && slotItems.isFull ? slotItems.names.length : null;
   const streakNames = useMemo(
     () =>
       activeTargetIds.flatMap((id) => {
@@ -818,6 +820,7 @@ export default function OverlayApp() {
       purchased: purchasedItems,
       swap: itemSwap,
       fullSlotsRead,
+      slotCount,
       streakNames,
     };
     return JSON.stringify(payload);
@@ -840,6 +843,7 @@ export default function OverlayApp() {
     itemSwap,
     slotItems,
     fullSlotsRead,
+    slotCount,
     streakNames,
     lang,
   ]);
@@ -1094,7 +1098,7 @@ export default function OverlayApp() {
       if (!previousMatch || !isSameMatchAsRoster(previousMatch, result)) {
         resetPurchased();
         ownItemsRef.current = NO_OWN_ITEMS;
-        updateSlotItems([], false);
+        updateSlotItems(NO_OWN_ITEMS);
         setMiniStage('auto');
       }
       knownMatchRef.current = nextRoster;
@@ -1271,7 +1275,7 @@ export default function OverlayApp() {
           const first = addOwnItemsRead(NO_OWN_ITEMS, read).state;
           const { state, owned } = addOwnItemsRead(first, read);
           updatePurchasedFromScreen(owned);
-          updateSlotItems(state.known, state.isFull);
+          updateSlotItems(state);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1427,7 +1431,7 @@ export default function OverlayApp() {
     if (read.isShopOpen) ticksToOwnItemsRef.current = 0;
     const { state, owned, changed, givenUp } = addOwnItemsRead(ownItemsRef.current, read);
     ownItemsRef.current = state;
-    updateSlotItems(state.known, state.isFull);
+    updateSlotItems(state);
     if (owned.length > 0 || changed.length > 0) {
       updatePurchasedFromScreen(owned, changed, givenUp);
     }
@@ -3230,7 +3234,7 @@ export default function OverlayApp() {
               {(fullSlotsRead !== null || streakNames.length > 0) && (
                 <div className="mb-1 shrink-0 rounded-lg border border-dl-border overflow-hidden">
                   <StreakLine names={streakNames} />
-                  <SwapStatus swap={itemSwap} fullSlotsRead={fullSlotsRead} />
+                  <SwapStatus swap={itemSwap} fullSlotsRead={fullSlotsRead} slotCount={slotCount} />
                 </div>
               )}
 

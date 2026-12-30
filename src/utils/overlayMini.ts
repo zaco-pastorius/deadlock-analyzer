@@ -27,6 +27,8 @@ export interface CounterMiniPayload {
   swap?: ItemSwap | null;
   /** How many items were read while no slot is free; null as long as there is room. */
   fullSlotsRead?: number | null;
+  /** How many slots are unlocked. */
+  slotCount?: number;
   /** Enemies on a kill streak, whose counters are moved up. */
   streakNames?: string[];
 }
@@ -60,10 +62,10 @@ export function parseMiniPayload(raw: string | null): CounterMiniPayload | null 
  */
 export function resolveAutoStage(
   tabStage: OverlayItemStage | undefined,
-  slots: { names: readonly string[]; isFull: boolean }
+  slots: { names: readonly string[] }
 ): OverlayItemStage {
   const count = slots.names.length;
-  if (slots.isFull || count > 9 || tabStage === 'late') return 'late';
+  if (count > 9 || tabStage === 'late') return 'late';
   return count > 3 ? 'mid' : (tabStage ?? 'early');
 }
 
