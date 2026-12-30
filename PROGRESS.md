@@ -16,11 +16,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### Deadlock API のアクセス制限（429）を減らす
 - 担当: Claude（スレッド「アクセス制限エラーを減らす」）
-- 状態: 確認待ち（PR #19。検証3点は通過）
-- 触るファイル: `src/utils/deadlockApi.ts` とそのテスト
+- 状態: 実装中（PR #19 に、読み込んだ戦績の保存と、デスクトップ版で足りない試合の鍵を Deadlock API へ送る機能を追加）
+- 触るファイル: `src/utils/{deadlockApi,playerCache,matchSalts,desktopBridge}.ts` とそのテスト（バージョンは触らない）、`src/App.tsx`、`src/components/{DesktopControlBar,SiteFooter}.tsx`、`src-tauri/src/{steam,lib}.rs`、`public/privacy.html`、`README.md`、`CLAUDE.md`（2-⑤ だけ）
 - ブランチ: `claude/project-thread-radyml`
-- 次の一手: ZACO さんの了承後に `main` へ反映する
-- 更新: 2026-12-30 12:59 JST
+- 次の一手: テスト版アプリを作り、ZACO さんが確認する
+- 更新: 2026-12-30 13:43 JST
 
 ### オーバーレイの自分のアイテム読み取りと入れ替え候補を直す
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
