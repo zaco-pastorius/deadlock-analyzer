@@ -61,7 +61,27 @@ export const ANNOUNCEMENT_TARGET_META: Record<
   desktop: { ja: 'デスクトップ版のみ', en: 'Desktop Only' },
 };
 
+export const X_LAUNCH_ANNOUNCEMENT_SLUG = 'x-launch-2026';
+
 export const DEFAULT_SEED_ANNOUNCEMENTS: AnnouncementItem[] = [
+  {
+    id: -3,
+    slug: X_LAUNCH_ANNOUNCEMENT_SLUG,
+    category: 'sns',
+    titleJa: '公式X（@DLAZ_zaco）を開設しました！',
+    titleEn: 'We are now on X (@DLAZ_zaco)!',
+    bodyJa: 'サイトの使い方やヒーロー解説、試合データの話題を投稿します。感想や不具合の報告もお待ちしています。',
+    bodyEn: 'Follow for site tips, hero guides, and match data. Feedback and bug reports are welcome too.',
+    linkUrl: 'https://x.com/DLAZ_zaco',
+    linkLabelJa: 'Xをフォロー →',
+    linkLabelEn: 'Follow on X →',
+    pinned: true,
+    published: true,
+    target: 'all',
+    expiresAt: null,
+    createdAt: Date.UTC(2026, 11, 30, 16, 45, 0),
+    updatedAt: Date.UTC(2026, 11, 30, 16, 45, 0),
+  },
   {
     id: -1,
     slug: 'instagram-launch-2026',
