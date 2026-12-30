@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### β版をサイトで公開し、管理画面で状況を見られるようにする
+- 担当: Claude（スレッド「サイトでβ版を公開する」）
+- 状態: 実装中（ブラウザだけに出すβ版の案内、感想・不具合の送信、`/admin` のβ版タブ。画面を ZACO さんに見せてから本番に入れる）
+- 触るファイル: `src/components/BetaSection.tsx`（新規）、`src/components/GuideArticleSection.tsx`、`src/admin/BetaDownloads.tsx`、`src/admin/AdminDashboard.tsx`、`src/utils/analytics.ts`、`worker/index.ts`、`worker/index.test.ts`、`public/privacy.html`
+- ブランチ: `claude/project-thread-9yxk2t`
+- 次の一手: 画面の画像を ZACO さんに見せる
+- 更新: 2026-12-31 01:15 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
