@@ -51,6 +51,8 @@ const FOCUSED = 0.3;
 const RICHER = 1.15;
 /** Time that must be left after buying an item before "no more deaths" means anything */
 const PROOF_S = 5 * 60;
+/** Bought longer than this after the last death, the item is not what stopped the deaths */
+const CREDIT_S = 5 * 60;
 /** From here on, one early item no longer keeps up with enemy damage */
 const LATER_S = 20 * 60;
 
@@ -154,6 +156,8 @@ export function computeThreatReport(
     at.filter((t) => t >= LATER_S && t > bought.timeS).length >= 2;
   const before = bought ? at.filter((t) => t < bought.timeS).length : at.length;
   const after = at.length - before;
+  /** This enemy had already stopped killing the player well before the item was bought */
+  const stoppedBefore = bought !== null && at.length > 0 && after === 0 && bought.timeS - Math.max(...at) > CREDIT_S;
 
   // Once an item was there, only the deaths after it say something about positioning
   const spots = mine.filter((d) => before > after || !bought || d.timeS >= bought.timeS).map((d) => spotOf(c, d));
@@ -235,7 +239,7 @@ export function computeThreatReport(
     next = ja
       ? `この距離感のままで大丈夫。${main.name}のソウルが伸びてきたら、${kindName}を減らすアイテムを1つ足すと安心です。`
       : `Keep the same spacing. If ${main.name} gets rich, add one item against ${kindName}.`;
-  } else if (bought && before >= 2 && after === 0 && c.durS - bought.timeS >= PROOF_S) {
+  } else if (bought && before >= 2 && after === 0 && !stoppedBefore && c.durS - bought.timeS >= PROOF_S) {
     verdict = 'handled';
     title = ja ? `${main.name}には、途中から対応できた` : `You adapted to ${main.name}`;
     why = ja
@@ -257,9 +261,16 @@ export function computeThreatReport(
       : ja
         ? `${mainKind}ですが、それを防ぐ代表的なアイテムを最後まで買っていません。`
         : `${mainKind}, and you never bought one of the usual items against it.`;
+    const lastDeath = mmss(Math.max(...at));
+    const notTheItem = !stoppedBefore
+      ? ''
+      : ja
+        ? `最後に倒されたのは${lastDeath}で、買うよりかなり前です。その後倒されていないのは、このアイテムのおかげとは言えません。`
+        : ` Your last death to them was at ${lastDeath}, well before you bought it, so the item is not why the deaths stopped.`;
     why = both
       ? ja ? `${itemFact}さらに、${at.length}回のデスのうち、${spotFact}でした。つまり、ビルドと立ち回りの両方で減らせたデスです。` : `${itemFact} Of the ${at.length} deaths: ${spotFact}. Both items and positioning would have helped.`
       : ja ? `${itemFact}つまり、まずビルドで減らせたデスです。` : `${itemFact} Items are the first thing to fix here.`;
+    why += notTheItem;
     next = bought && bought.item.cost <= (second < 10 * 60 ? 1600 : 3200)
       ? ja ? `次は、2回目に倒された${mmss(second)}の後、すぐ次の買い物で買う。` : `Next time, buy it right after the second death (${mmss(second)} here). `
       : buyText;

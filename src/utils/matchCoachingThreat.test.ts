@@ -99,6 +99,17 @@ test('an item that ended the deaths counts as handled', () => {
   assert.notEqual(report({ deaths: [500, 1900], items: [buy('Battle Vest', 2000)] }).verdict, 'handled');
 });
 
+test('an item bought long after the last death gets no credit', () => {
+  const deaths = [500, 700];
+  const x = report({ deaths, items: [buy('Battle Vest', 1100)] });
+  assert.equal(x.verdict, 'build');
+  assert.match(x.title, /遅かった/);
+  assert.match(x.why, /11:40.*おかげとは言えません/);
+  assert.match(report({ deaths, items: [buy('Battle Vest', 1100)], lang: 'en' }).why, /11:40, well before/);
+  // Bought within five minutes of the last death it still counts
+  assert.equal(report({ deaths, items: [buy('Battle Vest', 1000)] }).verdict, 'handled');
+});
+
 test('a death with a teammate near is not a death alone', () => {
   const deaths = [700, 900, 1300];
   assert.match(report({ deaths, company: [], lang: 'en' }).why, /while you were alone/);
