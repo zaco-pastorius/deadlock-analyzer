@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ITEM_COMPONENTS, ITEM_ICON_SIGNATURES } from '../data/itemIconSignatures';
+import { ITEM_ICON_SIGNATURES } from '../data/itemIconSignatures';
 import {
   addOwnItemsRead,
   buildIconTemplates,
@@ -13,7 +13,7 @@ import {
 } from './itemScanner';
 import { OVERLAY_COUNTER_ITEM_NAMES } from './overlayCounter';
 
-const templates = buildIconTemplates(ITEM_ICON_SIGNATURES, ITEM_COMPONENTS);
+const templates = buildIconTemplates(ITEM_ICON_SIGNATURES);
 const { width, height } = SLOT_AREA;
 
 function emptySlots(): Uint8Array {

@@ -24,6 +24,7 @@ import {
   useSharedValue,
 } from '../utils/overlayMini';
 import { ItemAvatar } from './ItemAvatar';
+import { SwapSuggestion } from './SwapSuggestion';
 
 /** Space around the card so its rounded corners are not cut off by the window edge. */
 const WINDOW_PADDING = 2;
@@ -152,6 +153,8 @@ export default function CounterMiniApp() {
             {payload.notice}
           </button>
         )}
+
+        {payload?.swap && <SwapSuggestion swap={payload.swap} />}
 
         {!payload?.hasEnemies ? (
           <p className="px-2 py-2 text-[11px] text-slate-300 leading-snug">

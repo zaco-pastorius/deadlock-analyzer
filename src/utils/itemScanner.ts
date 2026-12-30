@@ -1,3 +1,5 @@
+import { ITEM_COMPONENTS } from '../data/itemComponents';
+
 /** Reads the player's own items from the 2x6 item slots at the bottom left of the game screen. */
 
 export const ICON_SIZE = 16;
@@ -124,19 +126,21 @@ function toVector(icon: ArrayLike<number>, isRound: boolean): Float32Array {
   return vector.map((value) => value / length);
 }
 
+/** Everything used up on the way to an item. */
+export function getAllComponents(enName: string): string[] {
+  return (ITEM_COMPONENTS[enName] ?? []).flatMap((c) => [c, ...getAllComponents(c)]);
+}
+
 export function buildIconTemplates(
-  signatures: readonly (readonly [string, 0 | 1, string])[],
-  componentsByItem: Record<string, string[]> = {}
+  signatures: readonly (readonly [string, 0 | 1, string])[]
 ): IconTemplate[] {
-  const allComponents = (name: string): string[] =>
-    (componentsByItem[name] ?? []).flatMap((c) => [c, ...allComponents(c)]);
   return signatures.map(([name, round, base64]) => {
     const pixels = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
     return {
       name,
       isRound: round === 1,
       vector: toVector(pixels, round === 1),
-      components: allComponents(name),
+      components: getAllComponents(name),
     };
   });
 }
@@ -145,7 +149,7 @@ let templatesPromise: Promise<IconTemplate[]> | null = null;
 
 export function loadIconTemplates(): Promise<IconTemplate[]> {
   templatesPromise ??= import('../data/itemIconSignatures').then((m) =>
-    buildIconTemplates(m.ITEM_ICON_SIGNATURES, m.ITEM_COMPONENTS)
+    buildIconTemplates(m.ITEM_ICON_SIGNATURES)
   );
   return templatesPromise;
 }

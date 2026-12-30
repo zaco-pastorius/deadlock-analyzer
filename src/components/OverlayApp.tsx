@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ItemAvatar } from './ItemAvatar';
+import { SwapSuggestion } from './SwapSuggestion';
 import { InstagramFollowButton } from './InstagramFollowButton';
 import type { HeroItemStatsSnapshot, ItemDictionaryEntry } from '../types/deadlock';
 import {
@@ -137,6 +138,7 @@ import {
   SLOT_AREA,
   type OwnItemsState,
 } from '../utils/itemScanner';
+import { ITEM_SLOT_COUNT, suggestItemSwap } from '../utils/itemSwap';
 import { computeHeroMatchups } from '../utils/overlayMatchups';
 import {
   OVERLAY_SNAPSHOT_STORAGE_KEY,
@@ -425,6 +427,12 @@ export default function OverlayApp() {
   } = usePurchasedItems();
   const ownItemsRef = useRef<OwnItemsState>(NO_OWN_ITEMS);
   const ticksToOwnItemsRef = useRef(0);
+  /** What is in the slots while all of them are full, otherwise empty. */
+  const [fullSlotItems, setFullSlotItems] = useState<string[]>([]);
+  const updateSlotItems = useCallback((names: string[]) => {
+    const full = names.length === ITEM_SLOT_COUNT ? [...names].sort() : [];
+    setFullSlotItems((current) => (current.join() === full.join() ? current : full));
+  }, []);
   const [miniStage, setMiniStage] = useCounterMiniStage();
 
   useEffect(() => {
@@ -701,9 +709,37 @@ export default function OverlayApp() {
     [purchased, lang, itemMap]
   );
 
+  const itemSwap = useMemo(
+    () =>
+      suggestItemSwap({
+        selfHeroId,
+        enemyHeroIds: activeTargetIds,
+        enemyBuildSignals,
+        itemMap,
+        heroItemStats: selfHeroStats,
+        heroMap,
+        slotItems: fullSlotItems,
+        purchased,
+        lang,
+      }),
+    [
+      selfHeroId,
+      activeTargetIds,
+      enemyBuildSignals,
+      itemMap,
+      selfHeroStats,
+      heroMap,
+      fullSlotItems,
+      purchased,
+      lang,
+    ]
+  );
+
   // This window does the scanning, so it also works out what the small counter window shows
   const miniPayloadJson = useMemo(() => {
-    const stage = miniStage === 'auto' ? (tabScanMeta?.inferredStage ?? 'early') : miniStage;
+    // With no slot left, cheap items are not worth buying any more
+    const autoStage = fullSlotItems.length > 0 ? 'late' : (tabScanMeta?.inferredStage ?? 'early');
+    const stage = miniStage === 'auto' ? autoStage : miniStage;
     const payload: CounterMiniPayload = {
       stage,
       hasEnemies: activeTargetIds.length > 0,
@@ -724,10 +760,11 @@ export default function OverlayApp() {
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
-        ownedItemNames: purchased,
+        ownedItemNames: itemSwap ? [...purchased, itemSwap.in.enName] : purchased,
         lang,
         stage,
-        limit: COUNTER_MINI_ITEM_LIMIT,
+        // The swap takes the place of one item, so the window stays small
+        limit: COUNTER_MINI_ITEM_LIMIT - (itemSwap ? 1 : 0),
       }).map(({ enName, name, category, imageUrl, cost, purposeLabel }) => ({
         enName,
         name,
@@ -737,6 +774,7 @@ export default function OverlayApp() {
         purposeLabel,
       })),
       purchased: purchasedItems,
+      swap: itemSwap,
     };
     return JSON.stringify(payload);
   }, [
@@ -755,6 +793,8 @@ export default function OverlayApp() {
     heroMap,
     purchased,
     purchasedItems,
+    itemSwap,
+    fullSlotItems,
     lang,
   ]);
 
@@ -1007,6 +1047,7 @@ export default function OverlayApp() {
       if (!previousMatch || !isSameMatchAsRoster(previousMatch, result)) {
         resetPurchased();
         ownItemsRef.current = NO_OWN_ITEMS;
+        updateSlotItems([]);
         setMiniStage('auto');
       }
       knownMatchRef.current = nextRoster;
@@ -1101,6 +1142,7 @@ export default function OverlayApp() {
       tabScanKeyEn,
       tabScanKeyJa,
       tx,
+      updateSlotItems,
     ]
   );
 
@@ -1177,6 +1219,7 @@ export default function OverlayApp() {
           const { width, height } = SLOT_AREA;
           const { names } = readOwnItems(slots, width, height, await loadIconTemplates());
           updatePurchasedFromScreen(names);
+          updateSlotItems(names);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1189,7 +1232,7 @@ export default function OverlayApp() {
         setIsScanning(false);
       }
     },
-    [updatePurchasedFromScreen, applyHudScanFromStrip, loadImageRgba, tx]
+    [updatePurchasedFromScreen, updateSlotItems, applyHudScanFromStrip, loadImageRgba, tx]
   );
 
   const handleScanHud = useCallback(async () => {
@@ -1332,8 +1375,9 @@ export default function OverlayApp() {
     if (read.isShopOpen) ticksToOwnItemsRef.current = 0;
     const { state, owned, changed } = addOwnItemsRead(ownItemsRef.current, read);
     ownItemsRef.current = state;
+    updateSlotItems(state.known);
     if (owned.length > 0 || changed.length > 0) updatePurchasedFromScreen(owned, changed);
-  }, [updatePurchasedFromScreen, autoItems]);
+  }, [updatePurchasedFromScreen, updateSlotItems, autoItems]);
 
   // Runs while Deadlock is in front. Locks the roster and shows the overlay once per new match
   // (hiding the overlay or unlocking the roster during that match is respected), and reads the
@@ -3125,6 +3169,12 @@ export default function OverlayApp() {
                   >
                     {tx('全部戻す', 'Put all back')}
                   </button>
+                </div>
+              )}
+
+              {itemSwap && (
+                <div className="mb-1 shrink-0 rounded-lg border border-dl-border overflow-hidden">
+                  <SwapSuggestion swap={itemSwap} />
                 </div>
               )}
 
