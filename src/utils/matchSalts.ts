@@ -73,23 +73,33 @@ async function postSalts(salts: LocalMatchSalt[]): Promise<number> {
 /**
  * まだ送っていない鍵を送る。`accepted` は API が受け取った試合、`handled` は二度と送らなくてよい試合。
  * 1 件でも正しくない鍵があると全体が 400 になるため、そのときは 1 件ずつ送り直す。
+ * 制限（429）や障害のとき、または `mayContinue` が false になったときは、残りを送らずに止める。
  */
 export async function submitSalts(
-  salts: LocalMatchSalt[]
+  salts: LocalMatchSalt[],
+  mayContinue: () => boolean = () => true
 ): Promise<{ accepted: string[]; handled: string[] }> {
   const accepted: string[] = [];
   const handled: string[] = [];
-  const send = async (batch: LocalMatchSalt[]): Promise<void> => {
+  /** 続けて送ってよければ true */
+  const send = async (batch: LocalMatchSalt[]): Promise<boolean> => {
+    if (!mayContinue()) return false;
     const status = await postSalts(batch);
     const ids = batch.map((s) => String(s.matchId));
     if (status >= 200 && status < 300) {
       accepted.push(...ids);
       handled.push(...ids);
-    } else if (status === 400 && batch.length === 1) {
-      handled.push(...ids);
-    } else if (status === 400) {
-      for (const salt of batch) await send([salt]);
+      return true;
     }
+    if (status !== 400) return false;
+    if (batch.length === 1) {
+      handled.push(...ids);
+      return true;
+    }
+    for (const salt of batch) {
+      if (!(await send([salt]))) return false;
+    }
+    return true;
   };
   try {
     if (salts.length > 0) await send(salts);
@@ -99,11 +109,13 @@ export async function submitSalts(
   return { accepted, handled };
 }
 
+const hasConsent = (): boolean => loadMatchSaltsChoice() === true;
+
 let running: Promise<string[]> | null = null;
 
 /** 新しく登録できた試合番号を返す。デスクトップ版以外や、利用者が同意していないときは何もしない */
 export function registerLocalMatches(): Promise<string[]> {
-  if (!isTauriDesktop() || loadMatchSaltsChoice() !== true) return Promise.resolve([]);
+  if (!isTauriDesktop() || !hasConsent()) return Promise.resolve([]);
   running ??= (async () => {
     try {
       const found = await invoke<LocalMatchSalt[]>('find_opened_match_salts', {
@@ -111,7 +123,10 @@ export function registerLocalMatches(): Promise<string[]> {
       });
       const sent = loadSentIds();
       const known = new Set(sent);
-      const { accepted, handled } = await submitSalts(found.filter((s) => !known.has(String(s.matchId))));
+      const { accepted, handled } = await submitSalts(
+        found.filter((s) => !known.has(String(s.matchId))),
+        hasConsent
+      );
       if (handled.length > 0) saveSentIds([...sent, ...handled]);
       return accepted;
     } catch {

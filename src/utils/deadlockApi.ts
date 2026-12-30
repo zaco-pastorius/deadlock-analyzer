@@ -1567,11 +1567,12 @@ async function fetchMatchRoster(
   cleanMatchId: string,
   heroMap: Record<number, string>,
   initialItemMap: Record<string, ItemDictionaryEntry>,
-  orderIndex: number
+  orderIndex: number,
+  savedDataOnly: boolean
 ): Promise<{ allPlayerRecords: MatchRecord[]; itemMap: Record<string, ItemDictionaryEntry> }> {
   let itemMap = initialItemMap;
   const { data: meta, errors } = await fetchFirstAvailableDetailed<MatchMetadataPayload>(
-    [`${API_BASE}/v1/matches/${cleanMatchId}/metadata`],
+    [`${API_BASE}/v1/matches/${cleanMatchId}/metadata${savedDataOnly ? '?disable_steam=true' : ''}`],
     15000
   );
   if (!meta) {
@@ -1653,6 +1654,8 @@ export async function fetchSingleMatchFromApi(params: {
   heroMap: Record<number, string>;
   itemMap: Record<string, ItemDictionaryEntry>;
   orderIndex: number;
+  /** true なら API に収録済みのものだけを読み、Steam から取り寄せる枠（1時間2回）を使わない */
+  savedDataOnly?: boolean;
   /** 端末に保存済みの12人分の記録。あれば API に聞かない */
   loadSavedRosters?: SavedRosterLoader;
 }): Promise<{
@@ -1683,7 +1686,13 @@ export async function fetchSingleMatchFromApi(params: {
   if (savedRoster) {
     allPlayerRecords = savedRoster.map((r) => ({ ...r, orderIndex }));
   } else {
-    ({ allPlayerRecords, itemMap } = await fetchMatchRoster(cleanMatchId, heroMap, itemMap, orderIndex));
+    ({ allPlayerRecords, itemMap } = await fetchMatchRoster(
+      cleanMatchId,
+      heroMap,
+      itemMap,
+      orderIndex,
+      params.savedDataOnly ?? false
+    ));
   }
 
   const trimmedNameQuery = !canonicalAccountId ? accountId.trim().toLowerCase() : '';

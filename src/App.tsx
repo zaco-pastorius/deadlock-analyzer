@@ -205,6 +205,11 @@ async function fetchMatchWithLocalKey(params: Parameters<typeof fetchSingleMatch
   }
 }
 
+/** 自動の再取得で、いま表示している試合数を減らさない */
+function refreshLimitFor(shown: MatchRecord[], accountId: string): number {
+  return Math.max(10, shown.filter((m) => m.matchId && m.accountId === accountId).length);
+}
+
 export default function App() {
   const { lang, setLang, tx, isEn, formatHeroName } = useI18n();
   const [activePage, setActivePageState] = useState<AppPage>(() =>
@@ -1242,6 +1247,8 @@ export default function App() {
           heroMap: currentHeroMap,
           itemMap: currentItemMap,
           orderIndex: targetMatch?.orderIndex || 1000,
+          // 自動の読み込みで Steam の枠を使い切らない。画面のボタンからは取り寄せる
+          savedDataOnly: options?.silent,
         });
 
         saveItemCache(updatedItemMap);
@@ -1727,13 +1734,13 @@ export default function App() {
           pendingNewMatchNotifyRef.current = latestMatchId;
           await handleFetchAccountHistoryRef.current?.(
             parsed.accountId,
-            10,
+            refreshLimitFor(matchesRef.current, parsed.accountId),
             careerPlayerLabelRef.current
           );
         } else if (!prevId) {
           await handleFetchAccountHistoryRef.current?.(
             parsed.accountId,
-            10,
+            refreshLimitFor(matchesRef.current, parsed.accountId),
             careerPlayerLabelRef.current
           );
         } else if (opts?.manual) {
@@ -2202,7 +2209,7 @@ export default function App() {
       if (!player.valid) return;
       void handleFetchAccountHistoryRef.current?.(
         player.accountId,
-        10,
+        refreshLimitFor(matchesRef.current, player.accountId),
         careerPlayerLabelRef.current,
         false,
         true
