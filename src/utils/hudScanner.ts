@@ -31,6 +31,8 @@ export interface TabEnemyBuildSignal {
   buildLean: TabBuildLean;
   isFed: boolean;
   threatMultiplier: number;
+  /** On a kill streak right now, read from the top bar. */
+  isOnStreak?: boolean;
 }
 
 export interface TabScoreboardAnalysis {
@@ -97,6 +99,8 @@ export interface HudScanResult {
   enemyMatches: HudSlotMatch[];
   allyMatches?: HudSlotMatch[];
   tabAnalysis: TabScoreboardAnalysis | null;
+  /** Top-bar slots (0..5) of enemies on a kill streak. */
+  enemyStreakSlots?: number[];
   /** Alignment the scan was matched with, reusable for the next frame of the same scan. */
   alignment?: HudAlignment;
 }
@@ -228,6 +232,28 @@ function isKillstreakGoldPixel(r: number, g: number, b: number): boolean {
 /** The self card's killstreak background is a darker green than the killstreak badge. */
 function isKillstreakCardGreenPixel(r: number, g: number, b: number): boolean {
   return g > 120 && b > 70 && g - r > 80 && g - b > 25;
+}
+
+/** Streaking players score 0.71 or more on the sample screens, everyone else 0.06 or less. */
+const MIN_STREAK_BADGE_SHARE = 0.4;
+
+/** The souls badge under a portrait turns from the team colour to mint during a kill streak. */
+export function detectEnemyStreakSlots(stripRgba: Uint8Array, w: number, h: number): number[] {
+  const scaleX = w / HUD_CANON_W;
+  const scaleY = resolveTopBarScaleY(h);
+  return HUD_RIGHT_CENTERS.flatMap((center, slotIndex) => {
+    let mint = 0;
+    let total = 0;
+    for (let y = Math.round(44 * scaleY); y < Math.min(h, Math.round(52 * scaleY)); y += 1) {
+      const x1 = Math.min(w, Math.round((center + 7) * scaleX));
+      for (let x = Math.round((center - 7) * scaleX); x < x1; x += 1) {
+        const at = (y * w + x) * 4;
+        if (isKillstreakMintPixel(stripRgba[at], stripRgba[at + 1], stripRgba[at + 2])) mint += 1;
+        total += 1;
+      }
+    }
+    return total > 0 && mint / total >= MIN_STREAK_BADGE_SHARE ? [slotIndex] : [];
+  });
 }
 
 export function detectHudPresence(
@@ -1748,6 +1774,7 @@ export function matchHudPortraits(params: {
     enemyMatches,
     allyMatches,
     tabAnalysis: tab.tabOpen ? tab : null,
+    enemyStreakSlots: detectEnemyStreakSlots(stripRgba, width, height),
     alignment,
   };
 }
@@ -1846,6 +1873,7 @@ export function combineHudScans(scans: HudScanResult[]): HudScanResult {
       .filter((id): id is number => id !== null),
     enemyMatches,
     allyMatches,
+    enemyStreakSlots: frames[frames.length - 1].enemyStreakSlots,
     tabAnalysis: lastTab,
   };
 }

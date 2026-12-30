@@ -65,6 +65,8 @@ export interface OverlayCounterItem {
   imageUrl?: string;
   isFirstBuy?: boolean;
   boostedByTab?: boolean;
+  /** Answers an enemy who is on a kill streak. */
+  boostedByStreak?: boolean;
 }
 
 export interface OverlayStageGroup {
@@ -1165,6 +1167,33 @@ function getBuildLeanThreat(
   }
 }
 
+/** How much more an enemy on a kill streak counts than the others. */
+const STREAK_MULTIPLIER = 2.5;
+
+/** Gives the counters against enemies on a kill streak more weight. */
+export function boostStreakingEnemies(
+  signals: Record<number, TabEnemyBuildSignal>,
+  streakingIds: readonly number[]
+): Record<number, TabEnemyBuildSignal> {
+  if (streakingIds.length === 0) return signals;
+  const boosted = { ...signals };
+  for (const heroId of streakingIds) {
+    const signal = signals[heroId] ?? {
+      slotIndex: -1,
+      heroId,
+      itemCount: 0,
+      weaponScore: 0,
+      vitalityScore: 0,
+      spiritScore: 0,
+      buildLean: 'none',
+      isFed: false,
+      threatMultiplier: 1,
+    };
+    boosted[heroId] = { ...signal, isOnStreak: true, threatMultiplier: STREAK_MULTIPLIER };
+  }
+  return boosted;
+}
+
 export function computeOverlayCounterRecommendations(params: {
   selfHeroId: number | null;
   enemyHeroIds: number[];
@@ -1268,6 +1297,7 @@ export function computeOverlayCounterRecommendations(params: {
     // 3. Add up how well the item answers each enemy
     let threat = 0;
     let boostedByTab = false;
+    let boostedByStreak = false;
     const matchedEnemyNames: string[] = [];
     const threatByTag = new Map<HeroThreatTag, number>();
     for (const enemyId of uniqueEnemies) {
@@ -1283,7 +1313,8 @@ export function computeOverlayCounterRecommendations(params: {
       const fromBuild = getBuildLeanThreat(sig, activeTags) * mult;
       if (fromKit + fromBuild <= 0) continue;
       threat += fromKit + fromBuild;
-      if (fromBuild > 0 || mult > 1.0) boostedByTab = true;
+      if (sig?.isOnStreak) boostedByStreak = true;
+      if (fromBuild > 0 || (mult > 1.0 && !sig?.isOnStreak)) boostedByTab = true;
       matchedEnemyNames.push(heroNameMap.get(enemyId) || `#${enemyId}`);
       const answered = activeTags.find((tag) => enemyTags.includes(tag)) ?? activeTags[0];
       threatByTag.set(answered, (threatByTag.get(answered) ?? 0) + fromKit + fromBuild);
@@ -1310,6 +1341,7 @@ export function computeOverlayCounterRecommendations(params: {
       imageUrl: resolveItemImageUrl(entry, itemMap),
       isFirstBuy: Boolean(entry.isFirstBuy),
       boostedByTab,
+      boostedByStreak,
     });
   }
 

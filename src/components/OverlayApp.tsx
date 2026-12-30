@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ItemAvatar } from './ItemAvatar';
-import { SwapSuggestion } from './SwapSuggestion';
+import { StreakLine, SwapStatus } from './SwapSuggestion';
 import { InstagramFollowButton } from './InstagramFollowButton';
 import type { HeroItemStatsSnapshot, ItemDictionaryEntry } from '../types/deadlock';
 import {
@@ -113,6 +113,7 @@ import {
   type TabEnemyBuildSignal,
 } from '../utils/hudScanner';
 import {
+  boostStreakingEnemies,
   computeOverlayCounterRecommendations,
   describeCounterItems,
   pickNextCounterItems,
@@ -128,6 +129,7 @@ import {
   useCounterMiniStage,
   usePurchasedItems,
   type CounterMiniPayload,
+  resolveAutoStage,
 } from '../utils/overlayMini';
 import {
   addOwnItemsRead,
@@ -169,6 +171,9 @@ const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
 /** The first frame can still be fading in, so TAB is read a few times each time it opens. */
 const OVERLAY_TAB_READS_PER_OPEN = 3;
 const OVERLAY_OWN_ITEMS_TICKS = 2;
+const NO_SLOT_ITEMS = { names: [] as string[], isFull: false };
+/** A stage picked in the small window goes back to automatic, in case it was a slip of the mouse. */
+const PICKED_STAGE_MS = 3 * 60 * 1000;
 
 function loadPersistedLockedRoster(): LockedMatchRoster | null {
   try {
@@ -392,8 +397,18 @@ export default function OverlayApp() {
   const [focusedEnemyIds, setFocusedEnemyIds] = useState<number[]>([]);
   const [threatFilter, setThreatFilter] = useState<OverlayThreatFilter>('all');
   const [gameStage, setGameStage] = useState<OverlayGameStage>('all');
-  const [enemyBuildSignals, setEnemyBuildSignals] = useState<Record<number, TabEnemyBuildSignal>>(
+  const [tabBuildSignals, setTabBuildSignals] = useState<Record<number, TabEnemyBuildSignal>>(
     {}
+  );
+  /** Enemies on a kill streak when the top bar was last seen. */
+  const [streakingIds, setStreakingIds] = useState<number[]>([]);
+  const updateStreaks = useCallback((roster: LockedMatchRoster, slots: number[] = []) => {
+    const ids = slots.flatMap((slot) => roster.enemySlots[slot] ?? []);
+    setStreakingIds((current) => (current.join() === ids.join() ? current : ids));
+  }, []);
+  const enemyBuildSignals = useMemo(
+    () => boostStreakingEnemies(tabBuildSignals, streakingIds),
+    [tabBuildSignals, streakingIds]
   );
   const [tabScanMeta, setTabScanMeta] = useState<{
     tabOpen: boolean;
@@ -420,20 +435,36 @@ export default function OverlayApp() {
 
   const {
     purchased,
+    givenUp,
     togglePurchased,
     updatePurchasedFromScreen,
     restoreAllPurchased,
     resetPurchased,
   } = usePurchasedItems();
+  const notSuggested = useMemo(() => [...purchased, ...givenUp], [purchased, givenUp]);
   const ownItemsRef = useRef<OwnItemsState>(NO_OWN_ITEMS);
   const ticksToOwnItemsRef = useRef(0);
-  /** What is in the slots while all of them are full, otherwise empty. */
-  const [fullSlotItems, setFullSlotItems] = useState<string[]>([]);
-  const updateSlotItems = useCallback((names: string[]) => {
-    const full = names.length === ITEM_SLOT_COUNT ? [...names].sort() : [];
-    setFullSlotItems((current) => (current.join() === full.join() ? current : full));
+  /** The items read from the slots, and whether every slot is taken. */
+  const [slotItems, setSlotItems] = useState<{ names: string[]; isFull: boolean }>(NO_SLOT_ITEMS);
+  const updateSlotItems = useCallback((names: string[], isFull: boolean) => {
+    const sorted = [...names].sort();
+    setSlotItems((current) =>
+      current.isFull === isFull && current.names.join() === sorted.join()
+        ? current
+        : { names: sorted, isFull }
+    );
   }, []);
+  const isEverySlotRead = slotItems.names.length === ITEM_SLOT_COUNT;
   const [miniStage, setMiniStage] = useCounterMiniStage();
+  const isPickedStageOldRef = useRef(miniStage !== 'auto');
+  useEffect(() => {
+    if (miniStage === 'auto') return;
+    // One left over from the last time the app ran ends at once
+    const delay = isPickedStageOldRef.current ? 0 : PICKED_STAGE_MS;
+    isPickedStageOldRef.current = false;
+    const timer = window.setTimeout(() => setMiniStage('auto'), delay);
+    return () => window.clearTimeout(timer);
+  }, [miniStage, setMiniStage]);
 
   useEffect(() => {
     savePersistedLockedRoster(lockedRoster);
@@ -686,12 +717,12 @@ export default function OverlayApp() {
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
-        ownedItemNames: purchased,
+        ownedItemNames: notSuggested,
         lang,
         limit: gameStage === 'all' ? 9 : 6,
       }),
     [
-      purchased,
+      notSuggested,
       selfHeroId,
       activeTargetIds,
       threatFilter,
@@ -718,8 +749,8 @@ export default function OverlayApp() {
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
-        slotItems: fullSlotItems,
-        purchased,
+        slotItems: slotItems.names,
+        purchased: notSuggested,
         lang,
       }),
     [
@@ -729,16 +760,27 @@ export default function OverlayApp() {
       itemMap,
       selfHeroStats,
       heroMap,
-      fullSlotItems,
-      purchased,
+      slotItems,
+      notSuggested,
       lang,
     ]
   );
 
+  const canSuggestSwap = selfHeroId !== null && activeTargetIds.length > 0;
+  const fullSlotsRead =
+    canSuggestSwap && (slotItems.isFull || isEverySlotRead) ? slotItems.names.length : null;
+  const streakNames = useMemo(
+    () =>
+      activeTargetIds.flatMap((id) => {
+        const hero = streakingIds.includes(id) ? heroById.get(id) : undefined;
+        return hero ? [isEn ? hero.en : hero.ja] : [];
+      }),
+    [activeTargetIds, streakingIds, heroById, isEn]
+  );
+
   // This window does the scanning, so it also works out what the small counter window shows
   const miniPayloadJson = useMemo(() => {
-    // With no slot left, cheap items are not worth buying any more
-    const autoStage = fullSlotItems.length > 0 ? 'late' : (tabScanMeta?.inferredStage ?? 'early');
+    const autoStage = resolveAutoStage(tabScanMeta?.inferredStage, slotItems);
     const stage = miniStage === 'auto' ? autoStage : miniStage;
     const payload: CounterMiniPayload = {
       stage,
@@ -760,7 +802,7 @@ export default function OverlayApp() {
         itemMap,
         heroItemStats: selfHeroStats,
         heroMap,
-        ownedItemNames: itemSwap ? [...purchased, itemSwap.in.enName] : purchased,
+        ownedItemNames: itemSwap ? [...notSuggested, itemSwap.in.enName] : notSuggested,
         lang,
         stage,
         // The swap takes the place of one item, so the window stays small
@@ -775,6 +817,8 @@ export default function OverlayApp() {
       })),
       purchased: purchasedItems,
       swap: itemSwap,
+      fullSlotsRead,
+      streakNames,
     };
     return JSON.stringify(payload);
   }, [
@@ -791,10 +835,12 @@ export default function OverlayApp() {
     itemMap,
     selfHeroStats,
     heroMap,
-    purchased,
+    notSuggested,
     purchasedItems,
     itemSwap,
-    fullSlotItems,
+    slotItems,
+    fullSlotsRead,
+    streakNames,
     lang,
   ]);
 
@@ -946,6 +992,7 @@ export default function OverlayApp() {
         const merged = mergeScanIntoLockedRoster(lockedRoster, result);
         const activeRoster = merged.roster;
         knownMatchRef.current = activeRoster;
+        updateStreaks(activeRoster, result.enemyStreakSlots);
         if (merged.healedCount > 0 || merged.selfUpdated) {
           setLockedRoster(activeRoster);
           if (merged.selfUpdated && activeRoster.selfHeroId !== null) {
@@ -971,7 +1018,7 @@ export default function OverlayApp() {
         if (result.tabAnalysis?.tabOpen) {
           const remapped = remapTabSignalsToRoster(activeRoster, result.tabAnalysis);
           // Columns hidden behind the overlay were not read, so keep what was known about them
-          setEnemyBuildSignals((prev) => ({ ...prev, ...remapped }));
+          setTabBuildSignals((prev) => ({ ...prev, ...remapped }));
           setTabScanMeta({
             tabOpen: true,
             inferredStage: result.tabAnalysis.inferredStage,
@@ -1047,10 +1094,11 @@ export default function OverlayApp() {
       if (!previousMatch || !isSameMatchAsRoster(previousMatch, result)) {
         resetPurchased();
         ownItemsRef.current = NO_OWN_ITEMS;
-        updateSlotItems([]);
+        updateSlotItems([], false);
         setMiniStage('auto');
       }
       knownMatchRef.current = nextRoster;
+      updateStreaks(nextRoster, result.enemyStreakSlots);
       setLockedRoster(nextRoster);
       setLanePairOverride(null);
 
@@ -1064,14 +1112,14 @@ export default function OverlayApp() {
 
       if (result.tabAnalysis?.tabOpen) {
         const remapped = remapTabSignalsToRoster(nextRoster, result.tabAnalysis);
-        setEnemyBuildSignals(remapped);
+        setTabBuildSignals(remapped);
         setTabScanMeta({
           tabOpen: true,
           inferredStage: result.tabAnalysis.inferredStage,
           isPreMatch: result.isPreMatch,
         });
       } else {
-        setEnemyBuildSignals({});
+        setTabBuildSignals({});
         setTabScanMeta({
           tabOpen: false,
           inferredStage: 'early',
@@ -1143,6 +1191,7 @@ export default function OverlayApp() {
       tabScanKeyJa,
       tx,
       updateSlotItems,
+      updateStreaks,
     ]
   );
 
@@ -1217,9 +1266,12 @@ export default function OverlayApp() {
         const slots = cropItemSlots(img.rgba, img.w, img.h);
         if (slots && knownMatchRef.current) {
           const { width, height } = SLOT_AREA;
-          const { names } = readOwnItems(slots, width, height, await loadIconTemplates());
-          updatePurchasedFromScreen(names);
-          updateSlotItems(names);
+          const read = readOwnItems(slots, width, height, await loadIconTemplates());
+          // One image is all there is, so it counts twice
+          const first = addOwnItemsRead(NO_OWN_ITEMS, read).state;
+          const { state, owned } = addOwnItemsRead(first, read);
+          updatePurchasedFromScreen(owned);
+          updateSlotItems(state.known, state.isFull);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1373,10 +1425,12 @@ export default function OverlayApp() {
     if (match !== knownMatchRef.current) return;
     // Items change hands quickly in the shop, so it is watched on every tick
     if (read.isShopOpen) ticksToOwnItemsRef.current = 0;
-    const { state, owned, changed } = addOwnItemsRead(ownItemsRef.current, read);
+    const { state, owned, changed, givenUp } = addOwnItemsRead(ownItemsRef.current, read);
     ownItemsRef.current = state;
-    updateSlotItems(state.known);
-    if (owned.length > 0 || changed.length > 0) updatePurchasedFromScreen(owned, changed);
+    updateSlotItems(state.known, state.isFull);
+    if (owned.length > 0 || changed.length > 0) {
+      updatePurchasedFromScreen(owned, changed, givenUp);
+    }
   }, [updatePurchasedFromScreen, updateSlotItems, autoItems]);
 
   // Runs while Deadlock is in front. Locks the roster and shows the overlay once per new match
@@ -1430,6 +1484,7 @@ export default function OverlayApp() {
       const known = knownMatchRef.current;
       if (!autoShow || (known && isSameMatchAsRoster(known, scan))) {
         ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH;
+        if (known && isSameMatchAsRoster(known, scan)) updateStreaks(known, scan.enemyStreakSlots);
         if (
           lockedRoster &&
           isConfidentMatchScan(scan) &&
@@ -1449,7 +1504,7 @@ export default function OverlayApp() {
     } finally {
       isAutoCheckingRef.current = false;
     }
-  }, [autoShow, autoTab, ensureTemplatesLoaded, lockedRoster]);
+  }, [autoShow, autoTab, ensureTemplatesLoaded, lockedRoster, updateStreaks]);
 
   const handleTick = useCallback(async () => {
     await handleAutoTick();
@@ -2684,7 +2739,7 @@ export default function OverlayApp() {
                     onClick={() => {
                       setSelectedEnemyIds([]);
                       setFocusedEnemyIds([]);
-                      setEnemyBuildSignals({});
+                      setTabBuildSignals({});
                       setTabScanMeta(null);
                       setLockedRoster(null);
                       setLanePairOverride(null);
@@ -3172,9 +3227,10 @@ export default function OverlayApp() {
                 </div>
               )}
 
-              {itemSwap && (
+              {(fullSlotsRead !== null || streakNames.length > 0) && (
                 <div className="mb-1 shrink-0 rounded-lg border border-dl-border overflow-hidden">
-                  <SwapSuggestion swap={itemSwap} />
+                  <StreakLine names={streakNames} />
+                  <SwapStatus swap={itemSwap} fullSlotsRead={fullSlotsRead} />
                 </div>
               )}
 
@@ -3303,6 +3359,11 @@ export default function OverlayApp() {
                                 {item.isFirstBuy && (
                                   <span className="px-1.5 py-0.2 rounded bg-dl-amber/25 border border-dl-amber/60 text-[9px] font-bold text-dl-amberLight shrink-0">
                                     {tx('最初に買う', 'First Buy')}
+                                  </span>
+                                )}
+                                {item.boostedByStreak && (
+                                  <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-[9px] font-bold text-emerald-200 shrink-0">
+                                    {tx('連続キル対策', 'Streak')}
                                   </span>
                                 )}
                                 {item.boostedByTab && (

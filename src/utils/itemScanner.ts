@@ -17,6 +17,15 @@ const MIN_LEAD = 0.05;
 const MIN_ROUGH_SCORE = 0.7;
 const MAX_SHIFT = 2;
 
+/**
+ * An active item on cooldown is darkened in a wedge that shrinks clockwise towards 12 o'clock.
+ * Its colours there are about this share of the normal ones.
+ */
+const COOLDOWN_BRIGHTNESS = 0.3;
+const COOLDOWN_STEPS = 48;
+/** Real icons on cooldown score 0.98; other images stay below 0.87 even when brightened. */
+const MIN_COOLDOWN_SCORE = 0.92;
+
 /** An item scoring this much in any slot may still be there, greyed out or partly hidden. */
 const MIN_TRACE_SCORE = 0.6;
 /** Empty slots are slightly brighter than the gaps around them, on all four sides. */
@@ -24,6 +33,8 @@ const EMPTY_EDGE = { min: 1, max: 35 };
 const MIN_EMPTY_SLOTS_FOR_VISIBLE_BAR = 6;
 /** How many reads in a row must miss an item before it counts as sold outside the shop. */
 const READS_TO_SELL = 2;
+/** Fewer clear items than this may be something else drawn over the slots. */
+const MIN_ITEMS_FOR_FULL_BAR = 6;
 
 /** How many reads in a row may disagree with the known items before they are believed. */
 const DISAGREEING_READS_LIMIT = 40;
@@ -43,6 +54,8 @@ export interface SlotsRead {
   components: string[];
   /** Items that may be in a slot without being clear enough. */
   traces: string[];
+  /** Slots without an item, including the ones still locked. */
+  emptySlots: number;
   /** False when something such as a menu may cover the slots. */
   isBarVisible: boolean;
   /** The shop always shows the player's own items, never a teammate's. */
@@ -168,6 +181,58 @@ function raiseScores(scores: Float32Array, icon: Float32Array, templates: IconTe
   });
 }
 
+/**
+ * For each size of the cooldown wedge, what to multiply every pixel by to undo the darkening.
+ * Pixels on the edge of the wedge are only partly dark.
+ */
+const COOLDOWN_GAINS = Array.from({ length: COOLDOWN_STEPS - 1 }, (_, step) => {
+  const wedgeStart = (step + 1) / COOLDOWN_STEPS;
+  const parts = 4;
+  return Array.from({ length: ICON_SIZE * ICON_SIZE }, (_, pixel) => {
+    let dark = 0;
+    for (let part = 0; part < parts * parts; part += 1) {
+      const x = (pixel % ICON_SIZE) + ((part % parts) + 0.5) / parts - ICON_SIZE / 2;
+      const y =
+        Math.floor(pixel / ICON_SIZE) + (Math.floor(part / parts) + 0.5) / parts - ICON_SIZE / 2;
+      // 0 at 12 o'clock, clockwise up to 1
+      if ((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1 >= wedgeStart) dark += 1;
+    }
+    return 1 / (1 - (dark / (parts * parts)) * (1 - COOLDOWN_BRIGHTNESS));
+  });
+});
+
+/** Scores the active items as if the icon were on cooldown, at the wedge that fits best. */
+function readCoolingDownSlot(
+  icons: Float32Array[],
+  templates: IconTemplate[]
+): { best: number; score: number; second: number } {
+  const scores = new Float32Array(templates.length).fill(-1);
+  for (const icon of icons) {
+    for (const gains of COOLDOWN_GAINS) {
+      const vector = toVector(
+        icon.map((value, i) => value * gains[Math.floor(i / 3)]),
+        true
+      );
+      templates.forEach((t, i) => {
+        if (t.isRound) scores[i] = Math.max(scores[i], dot(t.vector, vector));
+      });
+    }
+  }
+  return pickBest(scores);
+}
+
+function pickBest(scores: Float32Array): { best: number; score: number; second: number } {
+  let best = 0;
+  let second = -1;
+  for (let i = 1; i < scores.length; i += 1) {
+    if (scores[i] > scores[best]) {
+      second = scores[best];
+      best = i;
+    } else if (scores[i] > second) second = scores[i];
+  }
+  return { best, score: scores[best], second };
+}
+
 function brightness(rgba: Uint8Array, imageWidth: number, x: number, y: number): number {
   const at = (y * imageWidth + x) * 4;
   return rgba[at] * 0.3 + rgba[at + 1] * 0.59 + rgba[at + 2] * 0.11;
@@ -198,29 +263,28 @@ function readSlot(
   templates: IconTemplate[]
 ): { name: string | null; traces: string[] } {
   const scores = new Float32Array(templates.length).fill(-1);
-  const sampleAt = (dx: number, dy: number) =>
-    raiseScores(
-      scores,
-      sampleIcon(rgba, imageWidth, x + dx, y + dy, SLOT.size, SLOT.size),
-      templates
-    );
+  const icons: Float32Array[] = [];
+  const sampleAt = (dx: number, dy: number) => {
+    const icon = sampleIcon(rgba, imageWidth, x + dx, y + dy, SLOT.size, SLOT.size);
+    icons.push(icon);
+    raiseScores(scores, icon, templates);
+  };
   sampleAt(0, 0);
   const traces = templates.filter((_, i) => scores[i] >= MIN_TRACE_SCORE).map((t) => t.name);
-  if (Math.max(...scores) < MIN_ROUGH_SCORE) return { name: null, traces };
-  for (let dy = -MAX_SHIFT; dy <= MAX_SHIFT; dy += 1) {
-    for (let dx = -MAX_SHIFT; dx <= MAX_SHIFT; dx += 1) {
-      if (dx !== 0 || dy !== 0) sampleAt(dx, dy);
+  if (Math.max(...scores) >= MIN_ROUGH_SCORE) {
+    for (let dy = -MAX_SHIFT; dy <= MAX_SHIFT; dy += 1) {
+      for (let dx = -MAX_SHIFT; dx <= MAX_SHIFT; dx += 1) {
+        if (dx !== 0 || dy !== 0) sampleAt(dx, dy);
+      }
+    }
+    const { best, score, second } = pickBest(scores);
+    if (score >= MIN_SCORE && score - second >= MIN_LEAD) {
+      return { name: templates[best].name, traces };
     }
   }
-  let best = 0;
-  let second = -1;
-  for (let i = 1; i < scores.length; i += 1) {
-    if (scores[i] > scores[best]) {
-      second = scores[best];
-      best = i;
-    } else if (scores[i] > second) second = scores[i];
-  }
-  const isClear = scores[best] >= MIN_SCORE && scores[best] - second >= MIN_LEAD;
+  if (looksEmpty(rgba, imageWidth, x, y)) return { name: null, traces };
+  const { best, score, second } = readCoolingDownSlot(icons, templates);
+  const isClear = score >= MIN_COOLDOWN_SCORE && score - second >= MIN_LEAD;
   return { name: isClear ? templates[best].name : null, traces };
 }
 
@@ -254,7 +318,7 @@ export function readOwnItems(
   templates: IconTemplate[]
 ): SlotsRead {
   if (width !== SLOT_AREA.width || height !== SLOT_AREA.height || templates.length === 0) {
-    return { names: [], components: [], traces: [], isBarVisible: false, isShopOpen: false };
+    return { names: [], components: [], traces: [], emptySlots: 0, isBarVisible: false, isShopOpen: false };
   }
   const inMatch = readBar(rgba, width, SLOT_TOP.match, templates);
   const inShop = readBar(rgba, width, SLOT_TOP.shop, templates);
@@ -267,6 +331,7 @@ export function readOwnItems(
     names: [...names],
     components: templates.filter((t) => names.has(t.name)).flatMap((t) => t.components),
     traces: [...traces],
+    emptySlots,
     isBarVisible,
     isShopOpen: isShopBetter && isBarVisible,
   };
@@ -290,6 +355,10 @@ export interface OwnItemsState {
   disagreeingReads: number;
   /** How many reads in a row each known item has been missing. */
   missing: Record<string, number>;
+  /** Items last seen while no slot was free; selling one of these makes room for another. */
+  crowded: string[];
+  /** Whether the last read showed the bar without a free slot. */
+  isFull: boolean;
 }
 
 export const NO_OWN_ITEMS: OwnItemsState = {
@@ -297,18 +366,21 @@ export const NO_OWN_ITEMS: OwnItemsState = {
   previousRead: [],
   disagreeingReads: 0,
   missing: {},
+  crowded: [],
+  isFull: false,
 };
 
 /**
  * Takes in one read. An item counts once two reads in a row show it. While dead, the game may show
  * a teammate instead, so a read that lacks most of the known items is held back, unless it shows
  * nothing else or the shop is open. Items gone from a visible bar were sold, or used up for a
- * bigger item. `owned` is what the player has, `changed` what was just bought or sold.
+ * bigger item. `owned` is what the player has, `changed` what was just bought or sold, and `givenUp`
+ * the sold items that had to make room because every slot was taken.
  */
 export function addOwnItemsRead(
   state: OwnItemsState,
   read: SlotsRead
-): { state: OwnItemsState; owned: string[]; changed: string[] } {
+): { state: OwnItemsState; owned: string[]; changed: string[]; givenUp: string[] } {
   const { names } = read;
   const next: OwnItemsState = { ...state, previousRead: names, missing: {} };
   const shared = names.filter((name) => state.known.includes(name)).length;
@@ -316,11 +388,12 @@ export function addOwnItemsRead(
     !read.isShopOpen && shared < names.length && shared * 2 < state.known.length;
   if (mayBeTeammate && state.disagreeingReads < DISAGREEING_READS_LIMIT) {
     next.disagreeingReads += 1;
-    return { state: next, owned: [], changed: [] };
+    return { state: next, owned: [], changed: [], givenUp: [] };
   }
 
   const owned = names.filter((name) => state.previousRead.includes(name));
   const changed = owned.filter((name) => !state.known.includes(name));
+  const givenUp: string[] = [];
   const kept = state.known.filter((name) => {
     if (names.includes(name)) return true;
     if (!read.isBarVisible || read.traces.includes(name)) return true;
@@ -329,11 +402,20 @@ export function addOwnItemsRead(
       next.missing[name] = reads;
       return true;
     }
-    if (!read.components.includes(name)) changed.push(name);
+    if (!read.components.includes(name)) {
+      changed.push(name);
+      if (state.crowded.includes(name)) givenUp.push(name);
+    }
     return false;
   });
   next.known = [...new Set([...kept, ...owned])];
+  if (read.isBarVisible) {
+    next.isFull = read.emptySlots === 0 && names.length >= MIN_ITEMS_FOR_FULL_BAR;
+    if (next.isFull) next.crowded = next.known;
+    // Several items may be sold in one visit to the shop before the new ones are bought
+    else if (!read.isShopOpen) next.crowded = state.crowded.filter((n) => !names.includes(n));
+  }
   // Kept while a long disagreement is being settled, which takes more than one read
   if (!mayBeTeammate && names.length > 0) next.disagreeingReads = 0;
-  return { state: next, owned, changed };
+  return { state: next, owned, changed, givenUp };
 }
