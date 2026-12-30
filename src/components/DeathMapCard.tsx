@@ -141,7 +141,11 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
                 key={k}
                 type="button"
                 aria-pressed={phase === k}
-                onClick={() => setPhase(phase === k ? null : k)}
+                onClick={() => {
+                  setPhase(phase === k ? null : k);
+                  // The chosen area may leave the list, and with it the button that clears it
+                  setArea(null);
+                }}
                 className={chip(phase === k)}
               >
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: PHASES[k].color }} />
@@ -149,7 +153,12 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
                 <span className="font-normal text-slate-400">{all.filter((d) => d.phase === k).length}</span>
               </button>
             ))}
-            <button type="button" aria-pressed={aloneOnly} onClick={() => setAloneOnly(!aloneOnly)} className={chip(aloneOnly)}>
+            <button type="button" aria-pressed={aloneOnly} onClick={() => {
+                setAloneOnly(!aloneOnly);
+                setArea(null);
+              }}
+              className={chip(aloneOnly)}
+            >
               <span className="w-2.5 h-2.5 rounded-full border-2 border-slate-200" />
               {tx('近くに味方なし', 'No teammate near')}
               <span className="font-normal text-slate-400">{all.filter((d) => d.alone).length}</span>

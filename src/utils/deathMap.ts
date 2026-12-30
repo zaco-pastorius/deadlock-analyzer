@@ -169,12 +169,16 @@ export function describeDeaths(deaths: MappedDeath[], lang: Lang): DeathMapNote 
   const ownSide = deaths.filter((d) => d.spot.y <= -DEEP).length;
   const top = countAreas(deaths)[0];
 
-  if (deepAlone >= 2 && deepAlone >= n * 0.25) {
+  // Deaths with unknown neighbors say nothing about being alone, so they are left out of that share
+  const ofJa = known === n ? `${n}回中` : `周りの人数が分かる${known}回中`;
+  const ofEn = known === n ? `${n}` : `the ${known} deaths with known surroundings`;
+
+  if (deepAlone >= 2 && deepAlone >= known * 0.25) {
     return {
       id: 'deepAlone',
       title: ja
-        ? `${n}回中${deepAlone}回は、敵陣側で近くに味方がいない時`
-        : `${deepAlone} of ${n} came on the enemy side with no teammate near`,
+        ? `${ofJa}${deepAlone}回は、敵陣側で近くに味方がいない時`
+        : `${deepAlone} of ${ofEn} came on the enemy side with no teammate near`,
       next: ja
         ? '敵陣側でウェーブを押したら、奥へ進む前に味方の位置を見る。近くにいなければ、真ん中まで戻る。'
         : 'After pushing a wave on the enemy side, check where your teammates are. If nobody is near, go back to the middle.',
@@ -183,7 +187,7 @@ export function describeDeaths(deaths: MappedDeath[], lang: Lang): DeathMapNote 
   if (alone >= 3 && alone >= known * 0.5) {
     return {
       id: 'alone',
-      title: ja ? `${n}回中${alone}回は、近くに味方がいない時` : `${alone} of ${n} came with no teammate near`,
+      title: ja ? `${ofJa}${alone}回は、近くに味方がいない時` : `${alone} of ${ofEn} came with no teammate near`,
       next: ja
         ? 'レーンを移る時は、味方が1人いる側を選ぶ。1人になる時は、敵の位置が見えている間だけにする。'
         : 'When you change lanes, pick the side with a teammate. Be on your own only while you can see where the enemies are.',

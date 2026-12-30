@@ -40,6 +40,11 @@ test('leaves out what is not known', () => {
   // The track does not agree with the recorded place
   const offClock = extractDeathEvents(players[0], players, { game_mode: 1, match_paths: paths(track(1, 1000, 8000)) })![0];
   assert.equal(offClock.alliesNear, undefined);
+  // A broken track, or a player without a team
+  const broken = { ...paths(), paths: paths().paths.map((t) => (t.player_slot === 4 ? { ...t, x_min: undefined } : t)) };
+  assert.equal(extractDeathEvents(players[0], players, { game_mode: 1, match_paths: broken })![0].alliesNear, undefined);
+  const noTeam = players.map((p) => (p.player_slot === 4 ? { ...p, team: undefined } : p));
+  assert.equal(extractDeathEvents(noTeam[0], noTeam, { game_mode: 1, match_paths: paths() })![0].alliesNear, undefined);
   // Street Brawl has another map
   assert.equal(extractDeathEvents(players[0], players, { game_mode: 4, match_paths: paths() })![0].spot, undefined);
 });
@@ -79,6 +84,12 @@ test('picks what the places have in common', () => {
   assert.equal(noteOf([[0, 0, 1], [7000, 0, 1], [-7600, 0, 1]]).id, 'spread');
   // Unknown neighbors never count as alone
   assert.equal(noteOf([[0, 4000, undefined], [7000, 4000, undefined], [0, 0, undefined]]).id, 'spread');
+});
+
+test('shares of deaths alone leave out unknown neighbors', () => {
+  const note = noteOf([[0, 0, 0], [7000, 0, 0], [-7600, 0, 0], [0, -4000, 1], [0, 100, undefined]]);
+  assert.equal(note.id, 'alone');
+  assert.match(note.title, /^3 of the 4 deaths/);
 });
 
 test('counts areas and keeps to one player', () => {

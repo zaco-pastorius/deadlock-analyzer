@@ -37,7 +37,7 @@ function clampInt(n: unknown, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-function normTeam(v: unknown): 0 | 1 | null {
+export function normTeam(v: unknown): 0 | 1 | null {
   if (v === 0 || v === '0' || v === 'Team0' || v === 'k_ECitadelLobbyTeam_Team0') return 0;
   if (v === 1 || v === '1' || v === 'Team1' || v === 'k_ECitadelLobbyTeam_Team1') return 1;
   return null;
@@ -148,11 +148,13 @@ function readTracks(map: MatchMapInfo | undefined | null) {
     const x = p?.x_pos?.[s];
     const y = p?.y_pos?.[s];
     if (!p || typeof x !== 'number' || typeof y !== 'number') return null;
-    return {
+    const at = {
       x: p.x_min + (x / xRes) * (p.x_max - p.x_min),
       y: p.y_min + (y / yRes) * (p.y_max - p.y_min),
-      alive: (p.health?.[s] ?? 0) > 0,
     };
+    const health = p.health?.[s];
+    if (!Number.isFinite(at.x) || !Number.isFinite(at.y) || typeof health !== 'number') return null;
+    return { ...at, alive: health > 0 };
   };
 }
 
@@ -183,9 +185,10 @@ export function extractDeathEvents(
     for (const p of players ?? []) {
       if (p === player || Number(p.player_slot) === Number(player.player_slot)) continue;
       const pos = trackAt(Number(p.player_slot), timeS - 1);
-      if (!pos) return {};
+      const side = normTeam(p.team ?? p.player_team);
+      if (!pos || side === null) return {};
       if (!pos.alive || Math.hypot(pos.x - at.x, pos.y - at.y) > NEAR_M * UNITS_PER_M) continue;
-      if (normTeam(p.team ?? p.player_team) === team) alliesNear++;
+      if (side === team) alliesNear++;
       else enemiesNear++;
     }
     return { alliesNear, enemiesNear };

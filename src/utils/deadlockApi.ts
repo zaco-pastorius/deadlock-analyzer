@@ -2,6 +2,7 @@ import { BUILTIN_HERO_ID_MAP } from '../data/heroes';
 import { extractDamageTaken } from './damageTaken';
 import {
   extractDeathEvents,
+  normTeam,
   extractObjectiveEvents,
   extractObjectiveFieldsFromMetadata,
   preserveUserObjectiveEdits,
@@ -1142,7 +1143,7 @@ function buildRosterRecordsFromMetadataInfo(params: {
       firstGuardianFallSec,
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
       deathEvents: extractDeathEvents(p, players, info),
-      mapTurned: teamVal === 1,
+      mapTurned: normTeam(p.team ?? p.player_team) === 1,
       objectiveEvents,
       damageFrom: damageTaken.get(Number(p.player_slot)),
       orderIndex,
@@ -1411,7 +1412,7 @@ export async function fetchAccountMatchesFromApi(params: {
       firstGuardianFallSec,
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
       deathEvents: extractDeathEvents(metaPlayer, metaInfo?.players, metaInfo),
-      mapTurned: metaTeam === 1,
+      mapTurned: normTeam(metaPlayer?.team ?? metaPlayer?.player_team) === 1,
       objectiveEvents: metaInfo ? extractObjectiveEvents(metaInfo.objectives, metaInfo.mid_boss) : undefined,
       orderIndex: rowOrderIndex,
       timestamp: matchTs,

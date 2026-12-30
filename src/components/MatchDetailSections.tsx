@@ -31,8 +31,14 @@ export function MatchDetailSections({ match, rosterRecords, loadedMatches, heroI
   ];
   // Matches without 12-player data have no damage chart
   if (report) sections.unshift({ key: 'damage', Icon: Crosshair, label: tx('受けたダメージ', 'Damage taken') });
+  // When only the scoreboard was loaded later, the places are on the player's scoreboard record
+  const mapMatch = useMemo(() => {
+    const own = rosterRecords?.find((r) => r.accountId && r.accountId === match.accountId);
+    if (!own || match.deathEvents?.some((d) => d.spot)) return match;
+    return { ...match, deathEvents: own.deathEvents, mapTurned: own.mapTurned };
+  }, [match, rosterRecords]);
   // Older saved matches and Street Brawl have no places
-  if (match.deathEvents?.some((d) => d.spot)) {
+  if (mapMatch.deathEvents?.some((d) => d.spot)) {
     sections.splice(report ? 1 : 0, 0, { key: 'map', Icon: MapPin, label: tx('倒された場所', 'Death map') });
   }
   const current = pickSection(sections, section);
@@ -49,7 +55,7 @@ export function MatchDetailSections({ match, rosterRecords, loadedMatches, heroI
       />
       {current === 'damage' && report && <ThreatCard key={match.id} match={match} report={report} heroImageMap={heroImageMap} />}
       {current === 'map' && (
-        <DeathMapCard key={`map-${match.id}`} match={match} loadedMatches={loadedMatches} heroImageMap={heroImageMap} />
+        <DeathMapCard key={`map-${match.id}`} match={mapMatch} loadedMatches={loadedMatches} heroImageMap={heroImageMap} />
       )}
       {current === 'moves' && (
         <>
