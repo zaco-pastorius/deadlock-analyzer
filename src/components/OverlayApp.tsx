@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { HoverTip } from './HoverTip';
 import { ItemAvatar } from './ItemAvatar';
 import { StreakLine, SwapStatus } from './SwapSuggestion';
 import { InstagramFollowButton } from './InstagramFollowButton';
@@ -85,6 +86,7 @@ import {
   HUD_CANON_H,
   HUD_CANON_W,
   buildHeroTemplateFromRgba,
+  canApplyTabScan,
   combineHudScans,
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
@@ -168,7 +170,10 @@ const OVERLAY_MATCH_CHECK_TICKS_IN_MENU = 8;
 const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
 /** The first frame can still be fading in, so TAB is read a few times each time it opens. */
 const OVERLAY_TAB_READS_PER_OPEN = 3;
+/** The shop and menus hide the top bar for a while, which must not delay the next TAB reading. */
+const OVERLAY_MISSED_CHECKS_BEFORE_MENU = 10;
 const OVERLAY_OWN_ITEMS_TICKS = 2;
+const READ_NOTE_MS = 4000;
 const NO_SLOT_ITEMS = { names: [] as string[], isFull: false, slotCount: ITEM_SLOT_COUNT };
 /** A stage picked in the small window goes back to automatic, in case it was a slip of the mouse. */
 const PICKED_STAGE_MS = 3 * 60 * 1000;
@@ -353,6 +358,18 @@ export default function OverlayApp() {
     kind: 'info' | 'ok' | 'warn' | 'err';
     text: string;
   } | null>(null);
+  /** Tells the player for a moment that the screen was read, whoever started it. */
+  const [readNote, setReadNote] = useState<{ isChanged: boolean } | null>(null);
+  useEffect(() => {
+    if (!readNote) return;
+    const timer = window.setTimeout(() => setReadNote(null), READ_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [readNote]);
+  const readNoteText = readNote
+    ? readNote.isChanged
+      ? tx('更新しました', 'Updated')
+      : tx('変更なし', 'No change')
+    : null;
   const templatesCacheRef = useRef<{ key: string; templates: HeroPortraitTemplate[] }>({
     key: '',
     templates: [],
@@ -364,6 +381,7 @@ export default function OverlayApp() {
   const ticksToMatchCheckRef = useRef(0);
   /** Where the top bar sits on screen; null while no match is visible. */
   const hudAlignmentRef = useRef<HudAlignment | null>(null);
+  const missedChecksRef = useRef(0);
   const tabReadsRef = useRef(0);
   const [autoShow, setAutoShow] = useState<boolean>(() =>
     loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_SHOW_KEY)
@@ -792,6 +810,7 @@ export default function OverlayApp() {
           : activeTargetIds.length > 0 && selfHeroId === null
             ? tx('自キャラが未設定です', 'Your hero is not set')
             : null,
+      readNote: readNoteText,
       items: pickNextCounterItems({
         selfHeroId,
         enemyHeroIds: activeTargetIds,
@@ -827,6 +846,7 @@ export default function OverlayApp() {
     heroById,
     isEn,
     scanStatus,
+    readNoteText,
     selfHeroId,
     tx,
     enemyBuildSignals,
@@ -992,6 +1012,10 @@ export default function OverlayApp() {
         const activeRoster = merged.roster;
         knownMatchRef.current = activeRoster;
         updateStreaks(activeRoster, result.enemyStreakSlots);
+        setReadNote({
+          isChanged:
+            Boolean(result.tabAnalysis?.tabOpen) || merged.healedCount > 0 || merged.selfUpdated,
+        });
         if (merged.healedCount > 0 || merged.selfUpdated) {
           setLockedRoster(activeRoster);
           if (merged.selfUpdated && activeRoster.selfHeroId !== null) {
@@ -1063,6 +1087,7 @@ export default function OverlayApp() {
         return;
       }
 
+      setReadNote({ isChanged: true });
       const isNewMatchSwitch = Boolean(lockedRoster);
       const nextRoster = createLockedMatchRoster(result);
       let resolvedSelfId = result.selfHeroId;
@@ -1440,8 +1465,8 @@ export default function OverlayApp() {
     ticksToMatchCheckRef.current -= 1;
     const isMatchCheckDue = ticksToMatchCheckRef.current <= 0;
     const alignment = hudAlignmentRef.current;
-    const tabRoster = autoTab && alignment ? lockedRoster : null;
-    if (!isMatchCheckDue && !tabRoster) return;
+    const canReadTab = autoTab && alignment !== null;
+    if (!isMatchCheckDue && !canReadTab) return;
 
     isAutoCheckingRef.current = true;
     try {
@@ -1451,7 +1476,7 @@ export default function OverlayApp() {
       const { width, height, coveredX } = strip;
 
       let wantsTabRead = false;
-      if (tabRoster && alignment) {
+      if (canReadTab) {
         if (!isTabScoreboardOpen(stripRgba, width, height, alignment)) tabReadsRef.current = 0;
         else wantsTabRead = tabReadsRef.current < OVERLAY_TAB_READS_PER_OPEN;
       }
@@ -1461,26 +1486,50 @@ export default function OverlayApp() {
       const templates = await ensureTemplatesLoaded();
       if (templates.length === 0) return;
       const scan = matchHudPortraits({ stripRgba, width, height, templates, coveredX });
-      hudAlignmentRef.current = scan.hudDetected ? (scan.alignment ?? null) : null;
-      if (!scan.hudDetected) {
+      if (scan.hudDetected) {
+        hudAlignmentRef.current = scan.alignment ?? null;
+        missedChecksRef.current = 0;
+      } else {
+        missedChecksRef.current += 1;
+        if (missedChecksRef.current >= OVERLAY_MISSED_CHECKS_BEFORE_MENU) {
+          hudAlignmentRef.current = null;
+        }
         ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_MENU;
         return;
       }
       // A manual scan that started meanwhile takes priority
       if (isScanningRef.current) return;
 
-      if (
-        wantsTabRead &&
-        tabRoster &&
-        scan.tabAnalysis?.tabOpen &&
-        isSameMatchAsRoster(tabRoster, scan)
-      ) {
-        applyHudScanResultRef.current(scan);
+      const known = knownMatchRef.current;
+      if (wantsTabRead && canApplyTabScan(lockedRoster, scan)) {
+        const frames = [scan];
+        // Without a lineup yet, look twice more and let the majority decide, like the scan button
+        while (!lockedRoster && !isClearHudScan(scan) && frames.length < 3) {
+          const next = await captureHudIfInGame();
+          if (!next) break;
+          frames.push(
+            matchHudPortraits({
+              stripRgba: decodeBase64ToBytes(next.rgbaBase64),
+              width: next.width,
+              height: next.height,
+              templates,
+              alignment: scan.alignment,
+              coveredX: next.coveredX,
+            })
+          );
+        }
+        if (isScanningRef.current) return;
+        const voted = combineHudScans(frames);
+        // The vote can leave no enemy at all; the next reading tries again
+        if (!lockedRoster && voted.enemyHeroIds.length === 0) return;
+        applyHudScanResultRef.current(voted);
+        if (autoShow && !(known && isSameMatchAsRoster(known, voted))) {
+          await showOverlayWithoutFocus();
+        }
         return;
       }
       if (!isMatchCheckDue) return;
 
-      const known = knownMatchRef.current;
       if (!autoShow || (known && isSameMatchAsRoster(known, scan))) {
         ticksToMatchCheckRef.current = OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH;
         if (known && isSameMatchAsRoster(known, scan)) updateStreaks(known, scan.enemyStreakSlots);
@@ -2030,6 +2079,13 @@ export default function OverlayApp() {
     .filter((h): h is OverlayHeroOption => Boolean(h))
     .map((h) => (isEn ? h.en : h.ja));
 
+  const scanKeyNote = overlayState.scanShortcut ? tx(`（${overlayState.scanShortcut}）`, ` (${overlayState.scanShortcut})`) : '';
+  const scanTip = isDesktop
+    ? tx(`スキャンする${scanKeyNote}`, `Scan${scanKeyNote}`)
+    : tx(
+        'スクショを貼り付けてスキャンする（Ctrl+V・ドラッグ・ファイル選択も可）',
+        'Scan a pasted screenshot (Ctrl+V, drag & drop, or file select)'
+      );
   const scanStatusBanner = scanStatus && (
     <div
       className={`rounded-md border px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 ${
@@ -2112,7 +2168,8 @@ export default function OverlayApp() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              title={tx('サイズ・透明度', 'Size & Opacity')}
+              data-tip={tx('サイズ・透明度', 'Size & Opacity')}
+              aria-label={tx('サイズ・透明度', 'Size & Opacity')}
               onClick={() => {
                 setShowOpacitySlider((v) => !v);
                 setShowHotkeySettings(false);
@@ -2128,7 +2185,8 @@ export default function OverlayApp() {
               type="button"
               aria-expanded={showHotkeySettings}
               aria-controls="overlay-hotkey-settings-panel"
-              title={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
+              data-tip={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
+              aria-label={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
               onClick={() => {
                 setShowHotkeySettings((v) => !v);
                 setShowOpacitySlider(false);
@@ -2149,7 +2207,8 @@ export default function OverlayApp() {
             </button>
             <button
               type="button"
-              title={tx('クリック透過切替', 'Toggle Click-Through')}
+              data-tip={tx('クリック透過切替', 'Toggle Click-Through')}
+              aria-label={tx('クリック透過切替', 'Toggle Click-Through')}
               onClick={handleToggleLock}
               className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
                 overlayState.clickThrough
@@ -2165,7 +2224,8 @@ export default function OverlayApp() {
             </button>
             <button
               type="button"
-              title={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
+              data-tip={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
+              aria-label={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
               aria-pressed={overlayState.counterVisible}
               onClick={() => void setCounterVisible(!overlayState.counterVisible)}
               className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
@@ -2178,7 +2238,8 @@ export default function OverlayApp() {
             </button>
             <button
               type="button"
-              title={tx('隠す', 'Hide')}
+              data-tip={tx('隠す', 'Hide')}
+              aria-label={tx('隠す', 'Hide')}
               onClick={handleHide}
               className="p-1 rounded text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer"
             >
@@ -2214,7 +2275,7 @@ export default function OverlayApp() {
                     <button
                       key={key}
                       type="button"
-                      title={`${preset.width} × ${preset.height}`}
+                      data-tip={`${preset.width} × ${preset.height}`}
                       onClick={() => handleApplySizePreset(key)}
                       className={`px-2 py-0.5 rounded border font-mono text-[10.5px] font-bold uppercase cursor-pointer transition ${
                         active
@@ -2319,7 +2380,7 @@ export default function OverlayApp() {
                       <button
                         type="button"
                         disabled={!row.value}
-                        title={tx('このホットキーを無効化', 'Disable this shortcut')}
+                        data-tip={tx('このホットキーを無効化', 'Disable this shortcut')}
                         aria-label={tx('このホットキーを無効化', 'Disable this shortcut')}
                         onClick={() => {
                           row.setter('');
@@ -2475,9 +2536,16 @@ export default function OverlayApp() {
           <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
             {/* Lineup: your hero, enemies, scan, and threat meter. Folds into one row of icons. */}
             <div ref={lineupRef} className="flex flex-col gap-2 shrink-0">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => void handleScreenshotFileChange(e)}
+              />
               {lineupFolded ? (
                 <>
-                  <div className="flex items-center gap-1.5 rounded-lg border border-dl-border bg-dl-panel px-2 py-1">
+                  <div className="flex items-center gap-1 min-[350px]:gap-1.5 rounded-lg border border-dl-border bg-dl-panel px-1.5 min-[350px]:px-2 py-1">
                     {activeSelfHero && (
                       <>
                         <HeroAvatar
@@ -2487,10 +2555,11 @@ export default function OverlayApp() {
                           sizeClass="w-6 h-6"
                           textClass="text-[9px]"
                         />
-                        <span className="text-[9.5px] text-slate-500 shrink-0">vs</span>
+                        <span className="hidden min-[350px]:inline text-[9.5px] text-slate-500 shrink-0">vs</span>
+                        <span className="min-[350px]:hidden w-px h-4 bg-slate-500 shrink-0" />
                       </>
                     )}
-                    <div className="flex items-center gap-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-0.5 min-[350px]:gap-1 flex-1 min-w-0">
                       {selectedEnemyIds.map((eid) => {
                         const h = heroById.get(eid);
                         if (!h) return null;
@@ -2508,7 +2577,12 @@ export default function OverlayApp() {
                             key={eid}
                             type="button"
                             onClick={() => handleToggleFocusEnemy(eid)}
-                            title={
+                            data-tip={
+                              isFocused
+                                ? tx(`${label} の重点絞り込みを解除`, `Remove ${label} from focus`)
+                                : tx(`${label} を重点対策に絞り込む`, `Focus counters on ${label}`)
+                            }
+                            aria-label={
                               isFocused
                                 ? tx(`${label} の重点絞り込みを解除`, `Remove ${label} from focus`)
                                 : tx(`${label} を重点対策に絞り込む`, `Focus counters on ${label}`)
@@ -2536,7 +2610,11 @@ export default function OverlayApp() {
                             setGridCollapsed(false);
                             handleOpenLineup();
                           }}
-                          title={tx(
+                          data-tip={tx(
+                            '判別できなかった敵です。押すと一覧から選べます',
+                            'Unidentified enemy. Click to pick from the list'
+                          )}
+                          aria-label={tx(
                             '判別できなかった敵です。押すと一覧から選べます',
                             'Unidentified enemy. Click to pick from the list'
                           )}
@@ -2553,11 +2631,21 @@ export default function OverlayApp() {
                     </div>
                     <button
                       type="button"
+                      disabled={isScanning}
+                      onClick={() => void handleScanHud()}
+                      data-tip={scanTip}
+                      aria-label={tx('スキャン', 'Scan')}
+                      className="p-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-dl-spirit shrink-0 cursor-pointer disabled:opacity-50 transition"
+                    >
+                      <ScanLine className={`w-3.5 h-3.5 ${isScanning ? 'animate-pulse' : ''}`} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleOpenLineup}
-                      title={tx('構成をひらく', 'Open lineup')}
+                      data-tip={tx('構成をひらく', 'Open lineup')}
                       aria-label={tx('構成をひらく', 'Open lineup')}
                       aria-expanded={false}
-                      className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+                      className="px-1 min-[350px]:px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       <ChevronDown className="w-3 h-3" />
                       <span className="hidden min-[350px]:inline">{tx('構成', 'Lineup')}</span>
@@ -2630,7 +2718,7 @@ export default function OverlayApp() {
               <button
                 type="button"
                 onClick={handleFoldLineup}
-                title={tx('構成をしまって小さくする', 'Fold the lineup and shrink the overlay')}
+                data-tip={tx('構成をしまって小さくする', 'Fold the lineup and shrink the overlay')}
                 aria-expanded
                 className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
               >
@@ -2670,17 +2758,7 @@ export default function OverlayApp() {
                 type="button"
                 disabled={isScanning}
                 onClick={() => void handleScanHud()}
-                title={
-                  isDesktop
-                    ? tx(
-                        `画面上部バーから敵6人＋自キャラを自動検出 (${overlayState.scanShortcut || 'F8'})`,
-                        `Auto-detect 6 enemies + your hero from top HUD (${overlayState.scanShortcut || 'F8'})`
-                      )
-                    : tx(
-                        'コピーしたスクショを自動貼り付け認識（Ctrl+V / ドラッグ&ドロップ / ファイル選択にも対応）',
-                        'Auto-read copied screenshot from clipboard (also supports Ctrl+V, drag & drop, or file select)'
-                      )
-                }
+                data-tip={scanTip}
                 className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[10.5px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
               >
                 <ScanLine className={`w-3 h-3 shrink-0 ${isScanning ? 'animate-pulse' : ''}`} />
@@ -2695,14 +2773,6 @@ export default function OverlayApp() {
                       : tx('貼り付け / Ctrl+V', 'Paste / Scan')}
                 </span>
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => void handleScreenshotFileChange(e)}
-              />
-
               <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
                 <button
                   type="button"
@@ -2799,7 +2869,7 @@ export default function OverlayApp() {
                           key={pair}
                           type="button"
                           onClick={() => handleSelectLanePair(pair)}
-                          title={tx(
+                          data-tip={tx(
                             `${meta.label}レーン対面2体を表示（スワップ対応）`,
                             `Show ${meta.label} lane 2 enemies`
                           )}
@@ -2856,7 +2926,7 @@ export default function OverlayApp() {
                         <button
                           type="button"
                           onClick={() => handleToggleFocusEnemy(eid)}
-                          title={
+                          data-tip={
                             isFocused
                               ? tx(
                                   `${label} の重点絞り込みを解除`,
@@ -2887,7 +2957,7 @@ export default function OverlayApp() {
                           )}
                           {leanBadge && (
                             <span
-                              title={leanBadge.title}
+                              data-tip={leanBadge.title}
                               className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
                             >
                               {leanBadge.label}
@@ -2896,7 +2966,7 @@ export default function OverlayApp() {
                           {sig?.isFed && (
                             <span
                               className="text-[9px] leading-none shrink-0"
-                              title={tx('TABで優勢検出', 'Fed in TAB scan')}
+                              data-tip={tx('TABで優勢検出', 'Fed in TAB scan')}
                             >
                               🔥
                             </span>
@@ -2908,7 +2978,7 @@ export default function OverlayApp() {
                             e.stopPropagation();
                             handleToggleEnemy(eid);
                           }}
-                          title={tx(`${label} を外す`, `Remove ${label}`)}
+                          data-tip={tx(`${label} を外す`, `Remove ${label}`)}
                           aria-label={tx(`${label} を外す`, `Remove ${label}`)}
                           className="pr-1.5 pl-0.5 py-0.5 text-slate-400 hover:text-dl-danger cursor-pointer"
                         >
@@ -2922,7 +2992,7 @@ export default function OverlayApp() {
                       key={`unknown-${i}`}
                       type="button"
                       onClick={() => setGridCollapsed(false)}
-                      title={tx(
+                      data-tip={tx(
                         '判別できなかった敵です。押すと一覧から選べます',
                         'Unidentified enemy. Click to pick from the list'
                       )}
@@ -3017,7 +3087,7 @@ export default function OverlayApp() {
                         <button
                           key={h.id}
                           type="button"
-                          title={isEn ? h.en : `${h.ja} (${h.en})`}
+                          data-tip={isEn ? h.en : `${h.ja} (${h.en})`}
                           onClick={() => handleToggleEnemy(h.id)}
                           className={`flex flex-col items-center rounded-lg border py-1 px-0.5 cursor-pointer transition min-w-0 ${
                             active
@@ -3047,7 +3117,8 @@ export default function OverlayApp() {
                         <button
                           key={h.id}
                           type="button"
-                          title={isEn ? h.en : `${h.ja} (${h.en})`}
+                          data-tip={isEn ? h.en : `${h.ja} (${h.en})`}
+                          aria-label={isEn ? h.en : `${h.ja} (${h.en})`}
                           onClick={() => handleToggleEnemy(h.id)}
                           className={`px-1.5 py-1.5 rounded-md border text-[10.5px] truncate cursor-pointer transition ${
                             active
@@ -3086,7 +3157,7 @@ export default function OverlayApp() {
                       onClick={() =>
                         setThreatFilter((prev) => (prev === axis.key ? 'all' : axis.key))
                       }
-                      title={
+                      data-tip={
                         active
                           ? tx('クリックで絞り込み解除', 'Click to clear filter')
                           : tx(
@@ -3132,7 +3203,11 @@ export default function OverlayApp() {
                 <span className="text-[11px] font-bold text-slate-100 truncate">
                   {tx('おすすめカウンター', 'Recommended Counters')}
                 </span>
-                {selectedEnemyIds.length > 0 && (
+                {readNoteText ? (
+                  <span className="text-[10px] font-bold text-dl-vitality truncate" role="status">
+                    ✓ {readNoteText}
+                  </span>
+                ) : selectedEnemyIds.length > 0 && (
                   <span className="text-[10px] text-slate-400 truncate">
                     {counterResult.excludedCount > 0
                       ? tx(
@@ -3208,7 +3283,7 @@ export default function OverlayApp() {
                         key={item.enName}
                         type="button"
                         onClick={() => togglePurchased(item.enName)}
-                        title={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
+                        data-tip={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
                         aria-label={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
                         className="rounded-md opacity-60 hover:opacity-100 cursor-pointer transition"
                       >
@@ -3290,7 +3365,7 @@ export default function OverlayApp() {
                           <button
                             type="button"
                             onClick={() => setGameStage(group.stage)}
-                            title={tx(
+                            data-tip={tx(
                               `${group.label}だけ拡大表示`,
                               `Show only ${group.label}`
                             )}
@@ -3343,7 +3418,7 @@ export default function OverlayApp() {
                                   <button
                                     type="button"
                                     onClick={() => togglePurchased(item.enName)}
-                                    title={tx('購入済みにして消す', 'Mark as bought and hide')}
+                                    data-tip={tx('購入済みにして消す', 'Mark as bought and hide')}
                                     aria-label={tx(
                                       `${item.name} を購入済みにする`,
                                       `Mark ${item.name} as bought`
@@ -3495,7 +3570,7 @@ export default function OverlayApp() {
                                 )}
                                 {leanBadge && (
                                   <span
-                                    title={leanBadge.title}
+                                    data-tip={leanBadge.title}
                                     className={`px-1.5 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
                                   >
                                     {leanBadge.longLabel}
@@ -3504,7 +3579,7 @@ export default function OverlayApp() {
                                 {entry.isFed && (
                                   <span
                                     className="text-[9.5px] shrink-0"
-                                    title={tx('TABで優勢検出', 'Fed in TAB scan')}
+                                    data-tip={tx('TABで優勢検出', 'Fed in TAB scan')}
                                   >
                                     🔥
                                   </span>
@@ -3593,7 +3668,8 @@ export default function OverlayApp() {
                       setEditingNote((v) => !v);
                     }}
                     className="p-1 rounded hover:bg-dl-card text-slate-400 hover:text-white cursor-pointer"
-                    title={tx('編集', 'Edit')}
+                    data-tip={tx('編集', 'Edit')}
+                    aria-label={tx('編集', 'Edit')}
                   >
                     <Pencil className="w-3 h-3" />
                   </button>
@@ -3791,7 +3867,7 @@ export default function OverlayApp() {
               setShowOpacitySlider(false);
               setHotkeyMessage(null);
             }}
-            title={tx('クリックしてホットキーを変更', 'Click to customize hotkeys')}
+            data-tip={tx('クリックしてホットキーを変更', 'Click to customize hotkeys')}
             className={`truncate text-left transition ${
               overlayState.clickThrough
                 ? 'cursor-default'
@@ -3846,7 +3922,7 @@ export default function OverlayApp() {
             <button
               type="button"
               onPointerDown={(e) => handleResizeHandlePointerDown(e, 'SouthEast')}
-              title={tx('ドラッグでサイズ変更', 'Drag to resize')}
+              data-tip={tx('ドラッグでサイズ変更', 'Drag to resize')}
               aria-label={tx('ドラッグでサイズ変更', 'Drag to resize')}
               className="absolute bottom-0.5 right-0.5 w-4 h-4 flex items-end justify-end p-0.5 text-slate-400/75 hover:text-dl-amberLight cursor-nwse-resize z-40 transition"
             >
@@ -3866,6 +3942,7 @@ export default function OverlayApp() {
           </>
         )}
       </div>
+      <HoverTip key={String(overlayState.visible)} />
     </div>
   );
 }

@@ -21,6 +21,8 @@ export interface CounterMiniPayload {
   /** Set when the user narrowed the counters down to certain enemies. */
   focusNames: string[];
   notice: string | null;
+  /** Shown for a few seconds after the screen was read. */
+  readNote?: string | null;
   items: (CounterItemSummary & Pick<OverlayCounterItem, 'cost' | 'purposeLabel'>)[];
   purchased: CounterItemSummary[];
   /** Set while every item slot is full and one item is clearly worth replacing. */

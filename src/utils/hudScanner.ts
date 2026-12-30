@@ -2040,6 +2040,16 @@ export function isConfidentMatchScan(scan: HudScanResult): boolean {
 }
 
 /**
+ * Whether a scan made while TAB is open can be used without asking, just like a press on the scan
+ * button. A locked roster is only replaced by a clearly different match.
+ */
+export function canApplyTabScan(roster: LockedMatchRoster | null, scan: HudScanResult): boolean {
+  if (!scan.hudDetected || !scan.tabAnalysis?.tabOpen) return false;
+  if (!roster) return scan.enemyHeroIds.length > 0;
+  return isSameMatchAsRoster(roster, scan) || isConfidentMatchScan(scan);
+}
+
+/**
  * Safely merges a subsequent same-match scan into a locked roster:
  * - Overwrites a slot locked while alive only when a clear alive match contradicts a weak one,
  *   so a wrong first read can be corrected (manual picks have confidence 1 and are never replaced).

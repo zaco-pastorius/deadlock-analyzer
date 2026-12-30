@@ -6,6 +6,7 @@ import {
   HUD_LEFT_CENTERS,
   HUD_RIGHT_CENTERS,
   buildHeroTemplateFromRgba,
+  canApplyTabScan,
   combineHudScans,
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
@@ -496,6 +497,21 @@ test('locked match roster maps lane pairs/colors, resists mid-game mis-IDs, dete
     ],
   };
   assert.equal(isSameMatchAsRoster(roster, newMatch), false);
+
+  // TAB works like the scan button: it fills an unlocked roster and updates the locked one, but an
+  // unclear look at other heroes never replaces the lineup
+  const tabAnalysis = { tabOpen: true, inferredStage: 'mid' as const, enemySignals: [] };
+  assert.equal(canApplyTabScan(null, { ...initialScan, tabAnalysis }), true);
+  assert.equal(canApplyTabScan(roster, { ...initialScan, tabAnalysis }), true);
+  assert.equal(canApplyTabScan(null, { ...initialScan, tabAnalysis: null }), false);
+  assert.equal(canApplyTabScan(null, { ...initialScan, tabAnalysis, enemyHeroIds: [] }), false);
+  assert.equal(canApplyTabScan(roster, { ...newMatch, allyMatches: [], tabAnalysis }), false);
+  const allyMatches = [11, 12, 13, 14].map((heroId, slotIndex) => ({
+    slotIndex,
+    heroId,
+    confidence: 0.8,
+  }));
+  assert.equal(canApplyTabScan(roster, { ...newMatch, allyMatches, tabAnalysis }), true);
 });
 
 test('detects black/dark translucent self-hero card with +10px vertical shift and ignores one-sided warm glow', () => {
