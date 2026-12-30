@@ -336,8 +336,8 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           <Info className="w-3.5 h-3.5 text-dl-amberLight shrink-0 mt-0.5" />
           <span>
             {tx(
-              'ゲーム中にオーバーレイが出ない時は、Deadlockの映像設定で、画面の表示をフルスクリーンから「ボーダーレス」に変えてください。',
-              'Overlay not showing in game? In Deadlock\'s video settings, change the window mode from Fullscreen to Borderless.'
+              'ゲーム中にオーバーレイが出ない時は、Deadlockの設定の「ビデオ」で、「ウィンドウモード」を「ボーダーレスウィンドウ」に変えてください。灰色で選べない時は、先に「カスタム解像度」をオンにします。',
+              'Overlay not showing in game? In Deadlock\'s video settings, change the window mode to borderless. If it is grayed out, turn on custom resolution first.'
             )}
           </span>
         </p>
