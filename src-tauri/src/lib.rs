@@ -351,6 +351,13 @@ fn detect_steam_accounts() -> Vec<DetectedSteamAccount> {
 }
 
 #[tauri::command]
+async fn find_opened_match_salts(max_age_days: u32) -> Result<Vec<steam::MatchSalt>, String> {
+    tauri::async_runtime::spawn_blocking(move || steam::find_opened_match_salts(max_age_days))
+        .await
+        .map_err(|e| format!("Match file scan failed: {e}"))
+}
+
+#[tauri::command]
 fn get_minimize_to_tray(state: State<'_, TraySettings>) -> bool {
     state.minimize_to_tray.load(Ordering::Relaxed)
 }
@@ -644,6 +651,7 @@ pub fn run() {
         .manage(discord::DiscordPresence::default())
         .invoke_handler(tauri::generate_handler![
             detect_steam_accounts,
+            find_opened_match_salts,
             get_minimize_to_tray,
             set_minimize_to_tray,
             set_discord_activity,
