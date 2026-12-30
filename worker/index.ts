@@ -43,7 +43,7 @@ export interface Env {
 export const ALLOWED_EVENTS = new Set([
   'pageview', 'load_sample', 'api_fetch', 'manual_submit', 'share_card',
   'backup_export', 'backup_import', 'copy_prompt', 'view_meta', 'view_heroes', 'view_items', 'view_macro', 'view_guide', 'award_request', 'lang_switch',
-  'desktop_download',
+  'desktop_download', 'beta_view',
 ]);
 
 export const ALLOWED_REQUEST_CATEGORIES = new Set(['title', 'medal', 'spicy']);
@@ -134,9 +134,23 @@ const BETA_DOWNLOADS_SCHEMA = `CREATE TABLE IF NOT EXISTS beta_downloads (
   device TEXT,
   ref TEXT,
   country TEXT,
-  vid TEXT
+  vid TEXT,
+  via TEXT
 )`;
 const BETA_DOWNLOADS_DAY_INDEX = `CREATE INDEX IF NOT EXISTS idx_beta_downloads_day ON beta_downloads(day)`;
+// What people write in the feedback form of the beta section
+const BETA_FEEDBACK_SCHEMA = `CREATE TABLE IF NOT EXISTS beta_feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  version TEXT NOT NULL,
+  message TEXT NOT NULL,
+  contact TEXT NOT NULL,
+  lang TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new',
+  vid TEXT
+)`;
+const BETA_FEEDBACK_INDEX = `CREATE INDEX IF NOT EXISTS idx_beta_feedback_ts ON beta_feedback(ts DESC)`;
 const APP_META_SCHEMA = `CREATE TABLE IF NOT EXISTS app_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -355,6 +369,14 @@ async function ensure(db: D1DB) {
   await db.exec(DESKTOP_DOWNLOADS_COUNTRY_INDEX);
   await db.exec(BETA_DOWNLOADS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(BETA_DOWNLOADS_DAY_INDEX);
+  try {
+    // Tables created before the public download existed lack this column. Their rows are all from the testers' link.
+    await db.exec('ALTER TABLE beta_downloads ADD COLUMN via TEXT');
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e))) throw e;
+  }
+  await db.exec(BETA_FEEDBACK_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(BETA_FEEDBACK_INDEX);
   await db.exec(APP_META_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_INDEX);
@@ -1213,6 +1235,95 @@ export function sanitizeBetaUrl(raw: unknown): string | null {
   }
 }
 
+/**
+ * The public beta lives on its own branch, so that swapping it needs no change to the site and no GitHub release.
+ * beta.json there looks like {"version":"1.2.20","file":"DLAZ-beta-1.2.20-setup.exe","size":4511440,"released":"2026-12-30"}.
+ * Without that file the site shows no beta.
+ */
+export const PUBLIC_BETA_BASE = 'https://raw.githubusercontent.com/zaco-pastorius/deadlock-analyzer/beta-files/';
+const PUBLIC_BETA_TTL_MS = 5 * 60 * 1000;
+
+export interface PublicBeta {
+  version: string;
+  file: string;
+  size: number;
+  released: string;
+}
+
+let publicBetaCache: { fetchedAt: number; beta: PublicBeta | null } | null = null;
+
+export function resetPublicBetaCacheForTest(): void {
+  publicBetaCache = null;
+}
+
+export function parsePublicBeta(raw: unknown): PublicBeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { version, file, size, released } = raw as Record<string, unknown>;
+  if (typeof version !== 'string' || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)) return null;
+  if (typeof file !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.exe$/.test(file)) return null;
+  return {
+    version,
+    file,
+    size: typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : 0,
+    released: typeof released === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : '',
+  };
+}
+
+async function readPublicBeta(env: Env): Promise<PublicBeta | null> {
+  const now = Date.now();
+  if (publicBetaCache && now - publicBetaCache.fetchedAt < PUBLIC_BETA_TTL_MS) return publicBetaCache.beta;
+  try {
+    const res = await (env.FETCH_GITHUB ?? fetch)(`${PUBLIC_BETA_BASE}beta.json`, { signal: AbortSignal.timeout(5000) });
+    if (res.status !== 404 && !res.ok) throw new Error(`HTTP ${res.status}`);
+    publicBetaCache = { fetchedAt: now, beta: res.ok ? parsePublicBeta(await res.json()) : null };
+  } catch {
+    // Keep what was last known, and ask again on the next request
+    return publicBetaCache?.beta ?? null;
+  }
+  return publicBetaCache.beta;
+}
+
+async function handlePublicBetaDownload(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const beta = await readPublicBeta(env);
+  if (beta) await recordBetaDownload(req, env, 'site', url.searchParams.get('lang'), url.searchParams.get('r'));
+  return new Response(null, {
+    status: 302,
+    headers: {
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+      location: beta ? `${PUBLIC_BETA_BASE}${beta.file}` : `${url.origin}/guide`,
+    },
+  });
+}
+
+/** `via` is 'site' for the public button and 'link' for the link handed to testers. */
+async function recordBetaDownload(
+  req: Request,
+  env: Env,
+  via: 'site' | 'link',
+  langParam: string | null = null,
+  refParam: string | null = null
+): Promise<void> {
+  const ua = req.headers.get('user-agent') ?? '';
+  if (!env.DB || req.method !== 'GET' || req.headers.get('dnt') === '1' || isLikelyPreviewBot(ua)) return;
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const accept = (req.headers.get('accept-language') ?? '').toLowerCase();
+  const lang = langParam === 'ja' || langParam === 'en' ? langParam : accept.startsWith('ja') ? 'ja' : 'en';
+  const cf = (req as Request & { cf?: { country?: string } }).cf;
+  const country = cleanToken(cf?.country, 8)?.toUpperCase() ?? '';
+  const ref = extractReferrerHost(req, refParam, new URL(req.url).hostname);
+  try {
+    await ensure(env.DB);
+    await env.DB.prepare('INSERT INTO beta_downloads (ts, day, lang, device, ref, country, vid, via) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(now.getTime(), day, lang, inferDeviceFromUa(ua), ref, country, await computeVisitorHash(req, env, day), via)
+      .run();
+  } catch {
+    /* the visitor still gets the file when counting fails */
+  }
+}
+
 async function handleBetaRedirect(req: Request, env: Env, code: string): Promise<Response> {
   const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
   let target = '';
@@ -1228,22 +1339,7 @@ async function handleBetaRedirect(req: Request, env: Env, code: string): Promise
     });
   }
 
-  const ua = req.headers.get('user-agent') ?? '';
-  if (req.method === 'GET' && req.headers.get('dnt') !== '1' && !isLikelyPreviewBot(ua)) {
-    const now = new Date();
-    const day = now.toISOString().slice(0, 10);
-    const lang = (req.headers.get('accept-language') ?? '').toLowerCase().startsWith('ja') ? 'ja' : 'en';
-    const cf = (req as Request & { cf?: { country?: string } }).cf;
-    const country = cleanToken(cf?.country, 8)?.toUpperCase() ?? '';
-    const ref = extractReferrerHost(req, null, new URL(req.url).hostname);
-    try {
-      await env.DB!.prepare('INSERT INTO beta_downloads (ts, day, lang, device, ref, country, vid) VALUES (?,?,?,?,?,?,?)')
-        .bind(now.getTime(), day, lang, inferDeviceFromUa(ua), ref, country, await computeVisitorHash(req, env, day))
-        .run();
-    } catch {
-      /* the tester still gets the file when counting fails */
-    }
-  }
+  await recordBetaDownload(req, env, 'link');
   return new Response(null, { status: 302, headers: { ...headers, location: target } });
 }
 
@@ -1266,7 +1362,8 @@ async function betaDownloadStats(req: Request, env: Env): Promise<Response> {
       since
     );
 
-  const [url, code, allTime, period, last7d, today, daily, countries, devices, refs, recent] = await Promise.all([
+  const [published, url, code, allTime, period, last7d, today, daily, countries, devices, refs, recent, via, views, feedback] = await Promise.all([
+    readPublicBeta(env),
     readMeta(db, BETA_URL_KEY),
     readMeta(db, BETA_CODE_KEY),
     countSince('0000-01-01'),
@@ -1280,12 +1377,23 @@ async function betaDownloadStats(req: Request, env: Env): Promise<Response> {
     groupBy('country'),
     groupBy('device'),
     groupBy('ref'),
-    q<{ ts: number; country: string; device: string; lang: string; ref: string }>(
-      'SELECT ts, country, device, lang, ref FROM beta_downloads WHERE day >= ? ORDER BY ts DESC LIMIT 25',
+    q<{ ts: number; country: string; device: string; lang: string; ref: string; via: string }>(
+      "SELECT ts, country, device, lang, ref, COALESCE(via, 'link') AS via FROM beta_downloads WHERE day >= ? ORDER BY ts DESC LIMIT 25",
       since
     ),
+    q<{ k: string; n: number; visitors: number }>(
+      "SELECT COALESCE(via, 'link') AS k, COUNT(*) AS n, COUNT(DISTINCT vid) AS visitors FROM beta_downloads WHERE day >= ? GROUP BY COALESCE(via, 'link')",
+      since
+    ),
+    q<{ visitors: number }>("SELECT COUNT(DISTINCT vid) AS visitors FROM events WHERE event = 'beta_view' AND day >= ?", since),
+    q<{ id: number; ts: number; kind: string; version: string; message: string; contact: string; lang: string; status: string }>(
+      'SELECT id, ts, kind, version, message, contact, lang, status FROM beta_feedback ORDER BY ts DESC LIMIT 200'
+    ),
   ]);
-  return json({ url, code, allTime, period, last7d, today, daily, countries, devices, refs, recent });
+  return json({
+    published, url, code, allTime, period, last7d, today, daily, countries, devices, refs, recent,
+    via, viewers: Number(views[0]?.visitors) || 0, feedback,
+  });
 }
 
 async function saveBetaLink(req: Request, env: Env): Promise<Response> {
@@ -1310,6 +1418,60 @@ async function saveBetaLink(req: Request, env: Env): Promise<Response> {
   }
   await writeMeta(db, BETA_URL_KEY, target);
   return json({ ok: true, url: target, code });
+}
+
+export const BETA_FEEDBACK_KINDS = new Set(['bug', 'idea', 'impression']);
+
+async function submitBetaFeedback(req: Request, env: Env): Promise<Response> {
+  if (!env.DB) return json({ error: 'D1 binding DB is not configured' }, 503);
+  let body: Record<string, unknown> | null;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  if (!body || typeof body !== 'object') return json({ error: 'invalid_json' }, 400);
+  // Silent honeypot drop for bots
+  if (cleanText(body.website, 100)) return json({ ok: true }, 201);
+
+  const kind = typeof body.kind === 'string' ? body.kind : '';
+  if (!BETA_FEEDBACK_KINDS.has(kind)) return json({ error: 'invalid_kind' }, 400);
+  const message = cleanText(body.message, 1000);
+  if (!message) return json({ error: 'message_required' }, 400);
+
+  const now = new Date();
+  const vid = await computeVisitorHash(req, env, now.toISOString().slice(0, 10));
+  await ensure(env.DB);
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM beta_feedback WHERE vid = ? AND ts >= ?')
+    .bind(vid, now.getTime() - 3600000)
+    .all<{ n: number }>();
+  if ((recent.results[0]?.n ?? 0) >= 5) return json({ error: 'rate_limited' }, 429);
+
+  await env.DB.prepare('INSERT INTO beta_feedback (ts, kind, version, message, contact, lang, status, vid) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(now.getTime(), kind, cleanText(body.version, 20), message, cleanText(body.contact, 80), body.lang === 'en' ? 'en' : 'ja', 'new', vid)
+    .run();
+  return json({ ok: true }, 201);
+}
+
+async function changeBetaFeedback(req: Request, env: Env, id: number): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  const db = env.DB!;
+  await ensure(db);
+  if (req.method === 'DELETE') {
+    await db.prepare('DELETE FROM beta_feedback WHERE id = ?').bind(id).run();
+    return json({ ok: true, id });
+  }
+  let body: { status?: unknown } | null;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+  const status = body?.status;
+  if (status !== 'new' && status !== 'done') return json({ error: 'invalid_status' }, 400);
+  await db.prepare('UPDATE beta_feedback SET status = ? WHERE id = ?').bind(status, id).run();
+  return json({ ok: true, id, status });
 }
 
 const ANNOUNCEMENT_SELECT_COLS =
@@ -1642,6 +1804,13 @@ export default {
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'GET') return betaDownloadStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'PUT') return saveBetaLink(req, env);
+    if (pathname === '/api/beta' && req.method === 'GET') return json({ beta: await readPublicBeta(env) });
+    if (pathname === '/api/download/beta' && (req.method === 'GET' || req.method === 'HEAD')) return handlePublicBetaDownload(req, env);
+    if (pathname === '/api/beta-feedback' && req.method === 'POST') return submitBetaFeedback(req, env);
+    const feedbackMatch = /^\/api\/admin\/beta-feedback\/(\d{1,15})$/.exec(pathname);
+    if (feedbackMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      return changeBetaFeedback(req, env, Number(feedbackMatch[1]));
+    }
     const betaMatch = /^\/beta\/([0-9a-f]+)\/?$/.exec(pathname);
     if (betaMatch && (req.method === 'GET' || req.method === 'HEAD')) return handleBetaRedirect(req, env, betaMatch[1]);
     if (pathname === '/api/admin/announcements' && req.method === 'GET') return listAdminAnnouncements(req, env);
