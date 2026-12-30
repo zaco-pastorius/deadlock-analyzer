@@ -23,17 +23,21 @@ interface Props<K extends string> {
   sections: SwitchSection<K>[];
   current: K;
   onChange: (key: K) => void;
+  /** Two rows of two on phones, for four labels too long for one row */
+  twoRowsOnPhone?: boolean;
 }
 
 /** The large buttons at the top of a diagnosis tab. They show one section at a time, so the tab stays short. */
-export function SectionSwitch<K extends string>({ idPrefix, ariaLabel, sections, current, onChange }: Props<K>) {
+export function SectionSwitch<K extends string>({ idPrefix, ariaLabel, sections, current, onChange, twoRowsOnPhone = false }: Props<K>) {
   if (sections.length < 2) return null;
   return (
     <div
       id={`${idPrefix}-switch`}
       role="tablist"
       aria-label={ariaLabel}
-      className={`grid gap-1.5 ${COLUMNS[sections.length] ?? 'grid-cols-3'}`}
+      className={`grid gap-1.5 ${
+        twoRowsOnPhone && sections.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : COLUMNS[sections.length] ?? 'grid-cols-3'
+      }`}
     >
       {sections.map(({ key, Icon, label, note, noteClass }) => {
         const isActive = key === current;

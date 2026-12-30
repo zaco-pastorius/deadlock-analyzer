@@ -106,7 +106,7 @@ const guardSouls = (me: MatchRecord, items: DefenseItem[]) =>
 type Spot = 'alone' | 'outnumbered' | 'deep';
 function spotOf(c: Ctx, d: Death): Spot | null {
   if (isOutnumberedAt(c, d.timeS, d)) return 'outnumbered';
-  if (d.timeS > 8 * 60 && !c.deaths.some((o) => o !== d && Math.abs(o.timeS - d.timeS) <= 20)) return 'alone';
+  if (d.timeS > 8 * 60 && !d.alliesNear && !c.deaths.some((o) => o !== d && Math.abs(o.timeS - d.timeS) <= 20)) return 'alone';
   return (d.enemySideDepth ?? 0) >= DEEP ? 'deep' : null;
 }
 

@@ -1,5 +1,6 @@
 import type {
   BuildItem,
+  MapSpot,
   MatchDeathEvent,
   MatchEvaluation,
   MatchItemEntry,
@@ -111,26 +112,102 @@ export function extractObjectiveEvents(
   return events.sort((a, b) => a.timeS - b.timeS);
 }
 
+/** How close counts as "near" around a death */
+export const NEAR_M = 40;
+export const UNITS_PER_M = 39.37;
+/** A track this far from the recorded place of death does not match the clock */
+const TRACK_MISMATCH = 2500;
+/** Street Brawl is played on another map */
+const STANDARD_GAME_MODE = 1;
+
+interface MovePath {
+  player_slot?: number;
+  x_min: number;
+  x_max: number;
+  y_min: number;
+  y_max: number;
+  x_pos: number[];
+  y_pos: number[];
+  health: number[];
+}
+
+export interface MatchMapInfo {
+  game_mode?: number;
+  match_paths?: unknown;
+}
+
+/** Where everyone was, one entry per second. */
+function readTracks(map: MatchMapInfo | undefined | null) {
+  const raw = map?.match_paths as { x_resolution?: number; y_resolution?: number; paths?: MovePath[] } | undefined;
+  const xRes = Number(raw?.x_resolution);
+  const yRes = Number(raw?.y_resolution);
+  if (!Array.isArray(raw?.paths) || !(xRes > 0) || !(yRes > 0)) return null;
+  const bySlot = new Map(raw.paths.map((p) => [Number(p?.player_slot), p]));
+  return (slot: number, s: number) => {
+    const p = bySlot.get(slot);
+    const x = p?.x_pos?.[s];
+    const y = p?.y_pos?.[s];
+    if (!p || typeof x !== 'number' || typeof y !== 'number') return null;
+    return {
+      x: p.x_min + (x / xRes) * (p.x_max - p.x_min),
+      y: p.y_min + (y / yRes) * (p.y_max - p.y_min),
+      alive: (p.health?.[s] ?? 0) > 0,
+    };
+  };
+}
+
+function toPoint(v: unknown): MapSpot | null {
+  const p = v as { x?: unknown; y?: unknown } | null | undefined;
+  return typeof p?.x === 'number' && typeof p.y === 'number' ? { x: p.x, y: p.y } : null;
+}
+
 /** Team 0's base lies toward negative y, team 1's toward positive y. */
 export function extractDeathEvents(
   player: Record<string, unknown> | undefined | null,
-  players: Record<string, unknown>[] | undefined | null
+  players: Record<string, unknown>[] | undefined | null,
+  map?: MatchMapInfo | null
 ): MatchDeathEvent[] | undefined {
   if (!Array.isArray(player?.death_details)) return undefined;
   const team = normTeam(player.team ?? player.player_team);
+  const hasMap = team !== null && map?.game_mode === STANDARD_GAME_MODE;
+  const trackAt = hasMap ? readTracks(map) : null;
+  const turn = (p: MapSpot): MapSpot =>
+    team === 1 ? { x: Math.round(-p.x), y: Math.round(-p.y) } : { x: Math.round(p.x), y: Math.round(p.y) };
+
+  /** The second before the death: at the death itself the health is often already 0 */
+  const countNear = (at: MapSpot, timeS: number) => {
+    const own = trackAt?.(Number(player.player_slot), timeS - 1);
+    if (!trackAt || !own || Math.hypot(own.x - at.x, own.y - at.y) > TRACK_MISMATCH) return {};
+    let alliesNear = 0;
+    let enemiesNear = 0;
+    for (const p of players ?? []) {
+      if (p === player || Number(p.player_slot) === Number(player.player_slot)) continue;
+      const pos = trackAt(Number(p.player_slot), timeS - 1);
+      if (!pos) return {};
+      if (!pos.alive || Math.hypot(pos.x - at.x, pos.y - at.y) > NEAR_M * UNITS_PER_M) continue;
+      if (normTeam(p.team ?? p.player_team) === team) alliesNear++;
+      else enemiesNear++;
+    }
+    return { alliesNear, enemiesNear };
+  };
+
   return (player.death_details as Record<string, unknown>[])
     .map((d) => {
       const killer = (players ?? []).find(
         (p) => p?.player_slot != null && Number(p.player_slot) === Number(d?.killer_player_slot)
       );
       const isEnemy = killer && normTeam(killer.team ?? killer.player_team) !== team;
-      const pos = d?.death_pos as { y?: unknown } | null | undefined;
-      const y = typeof pos?.y === 'number' ? pos.y : null;
+      const pos = toPoint(d?.death_pos);
+      const y = pos?.y ?? null;
+      const timeS = Number(d?.game_time_s) || 0;
+      const killerPos = isEnemy ? toPoint(d?.killer_pos) : null;
       return {
-        timeS: Number(d?.game_time_s) || 0,
+        timeS,
         respawnS: Number(d?.death_duration_s) || 0,
         killerHeroId: isEnemy ? Number(killer.hero_id) || null : null,
         enemySideDepth: y === null || team === null ? null : Math.round(team === 0 ? y : -y),
+        ...(hasMap && pos ? { spot: turn(pos), ...countNear(pos, timeS) } : {}),
+        ...(hasMap && pos && killerPos ? { killerSpot: turn(killerPos) } : {}),
       };
     })
     .filter((d) => d.timeS > 0)

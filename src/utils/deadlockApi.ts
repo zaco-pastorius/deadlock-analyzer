@@ -1005,6 +1005,8 @@ interface MatchMetadataPayload {
     objectives?: Record<string, unknown>[];
     mid_boss?: Record<string, unknown>[];
     damage_matrix?: unknown;
+    game_mode?: number;
+    match_paths?: unknown;
   };
   duration_s?: number;
   winning_team?: number;
@@ -1013,6 +1015,8 @@ interface MatchMetadataPayload {
   objectives?: Record<string, unknown>[];
   mid_boss?: Record<string, unknown>[];
   damage_matrix?: unknown;
+  game_mode?: number;
+  match_paths?: unknown;
 }
 
 /** Crates and statues in `gold_sources` */
@@ -1137,7 +1141,8 @@ function buildRosterRecordsFromMetadataInfo(params: {
       assignedLane,
       firstGuardianFallSec,
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
-      deathEvents: extractDeathEvents(p, players),
+      deathEvents: extractDeathEvents(p, players, info),
+      mapTurned: teamVal === 1,
       objectiveEvents,
       damageFrom: damageTaken.get(Number(p.player_slot)),
       orderIndex,
@@ -1405,7 +1410,8 @@ export async function fetchAccountMatchesFromApi(params: {
       assignedLane,
       firstGuardianFallSec,
       timelineSnapshots: timelineSnapshots.length > 0 ? timelineSnapshots : undefined,
-      deathEvents: extractDeathEvents(metaPlayer, metaInfo?.players),
+      deathEvents: extractDeathEvents(metaPlayer, metaInfo?.players, metaInfo),
+      mapTurned: metaTeam === 1,
       objectiveEvents: metaInfo ? extractObjectiveEvents(metaInfo.objectives, metaInfo.mid_boss) : undefined,
       orderIndex: rowOrderIndex,
       timestamp: matchTs,
