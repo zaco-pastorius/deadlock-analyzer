@@ -535,3 +535,20 @@ test('matches already saved on the device are not requested again', async () => 
     }
   );
 });
+
+test('a match loaded automatically never uses the Steam quota', async () => {
+  for (const savedDataOnly of [true, false]) {
+    const urls: string[] = [];
+    await withMockFetch(
+      async (input) => {
+        urls.push(String(input));
+        return jsonResponse({}, 404);
+      },
+      () =>
+        assert.rejects(() =>
+          fetchSingleMatchFromApi({ matchId: '123456789', heroMap: {}, itemMap: {}, orderIndex: 1, savedDataOnly })
+        )
+    );
+    assert.deepEqual(urls.map((u) => u.includes('disable_steam=true')), [savedDataOnly]);
+  }
+});
