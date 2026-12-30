@@ -6,10 +6,13 @@ import {
   pickNextCounterItems,
 } from './overlayCounter';
 import {
+  addReadItems,
+  applyScreenItems,
   nextMiniStage,
   parseMiniPayload,
   parseMiniStage,
   parsePurchased,
+  restoreAll,
   serializePurchased,
   togglePurchasedName,
 } from './overlayMini';
@@ -57,18 +60,40 @@ test('every suggestion has a short purpose, without Japanese in English mode', (
 });
 
 test('bought marks toggle, survive a reload, and expire', () => {
-  const marked = togglePurchasedName(togglePurchasedName([], 'Healbane'), 'Metal Skin');
-  assert.deepEqual(marked, ['Healbane', 'Metal Skin']);
-  assert.deepEqual(togglePurchasedName(marked, 'Healbane'), ['Metal Skin']);
+  const none = { names: [], restored: [] };
+  const marked = togglePurchasedName(togglePurchasedName(none, 'Healbane'), 'Metal Skin');
+  assert.deepEqual(marked.names, ['Healbane', 'Metal Skin']);
+  assert.deepEqual(togglePurchasedName(marked, 'Healbane').names, ['Metal Skin']);
   const raw = serializePurchased(marked, 1000);
   assert.deepEqual(parsePurchased(raw, 2000), marked);
-  assert.deepEqual(parsePurchased(raw, 1000 + 91 * 60 * 1000), []);
-  assert.deepEqual(parsePurchased('broken'), []);
-  assert.deepEqual(parsePurchased(null), []);
+  assert.deepEqual(parsePurchased(raw, 1000 + 91 * 60 * 1000), none);
+  assert.deepEqual(parsePurchased('broken'), none);
+  assert.deepEqual(parsePurchased(null), none);
   assert.deepEqual(
-    describeCounterItems([...marked, 'Not An Item'], 'ja').map((i) => i.name),
+    describeCounterItems([...marked.names, 'Not An Item'], 'ja').map((i) => i.name),
     ['ヒールベイン', 'メタルスキン']
   );
+});
+
+test('items read from the screen are marked, except those the player put back', () => {
+  const read = addReadItems({ names: ['Healbane'], restored: [] }, ['Healbane', 'Metal Skin']);
+  assert.deepEqual(read.names, ['Healbane', 'Metal Skin']);
+  assert.equal(addReadItems(read, ['Metal Skin']), read);
+
+  const putBack = togglePurchasedName(read, 'Metal Skin');
+  assert.deepEqual(addReadItems(putBack, ['Metal Skin']).names, ['Healbane']);
+  assert.deepEqual(togglePurchasedName(putBack, 'Metal Skin'), read);
+  assert.deepEqual(addReadItems(restoreAll(read), ['Healbane', 'Extra Regen']).names, ['Extra Regen']);
+  // Sold: suggested again, and marked again when bought back, even after putting it back by hand
+  assert.deepEqual(applyScreenItems(read, ['Healbane'], ['Metal Skin']).names, ['Healbane']);
+  assert.deepEqual(applyScreenItems(putBack, ['Metal Skin']).names, ['Healbane']);
+  assert.deepEqual(
+    applyScreenItems(putBack, ['Metal Skin'], ['Metal Skin']).names,
+    ['Healbane', 'Metal Skin']
+  );
+  assert.equal(applyScreenItems(read, ['Healbane'], ['Leech']), read);
+  // Marks stored by the previous version have no list of restored items
+  assert.deepEqual(parsePurchased('{"names":["Healbane"],"updatedAt":1}', 2).restored, []);
 });
 
 test('the stage switch cycles and unknown stored values fall back', () => {

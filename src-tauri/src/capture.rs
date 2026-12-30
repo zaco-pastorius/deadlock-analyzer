@@ -27,6 +27,33 @@ pub struct CapturedHudStrip {
     pub crop: CropRect,
 }
 
+/// The player's own item slots, in pixels of a 1080-pixel-tall screen. Keep in step with
+/// `SLOT_AREA` in src/utils/itemScanner.ts.
+pub const ITEM_SLOTS_W: u32 = 384;
+pub const ITEM_SLOTS_H: u32 = 176;
+const ITEM_SLOTS_LEFT: f64 = 16.0;
+const ITEM_SLOTS_BOTTOM: f64 = 184.0;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test_standalone), derive(Serialize))]
+#[cfg_attr(not(test_standalone), serde(rename_all = "camelCase"))]
+pub struct CapturedItemSlots {
+    pub width: u32,
+    pub height: u32,
+    pub rgba_base64: String,
+}
+
+/// The item slots sit at the bottom left of the screen and scale like the rest of the HUD.
+pub fn compute_item_slots_rect(mon_left: i32, mon_top: i32, mon_w: u32, mon_h: u32) -> CropRect {
+    let scale = (mon_w as f64 * 9.0 / 16.0).min(mon_h as f64) / 1080.0;
+    CropRect {
+        x: mon_left + (ITEM_SLOTS_LEFT * scale).round() as i32,
+        y: mon_top + mon_h as i32 - (ITEM_SLOTS_BOTTOM * scale).round() as i32,
+        width: ((ITEM_SLOTS_W as f64 * scale).round() as u32).max(1),
+        height: ((ITEM_SLOTS_H as f64 * scale).round() as u32).max(1),
+    }
+}
+
 /// Which canonical columns of the strip a window placed over it hides, if any.
 pub fn covered_canonical_x(crop: &CropRect, x: i32, y: i32, width: u32, height: u32) -> Option<(i32, i32)> {
     let left = x.max(crop.x);
@@ -458,10 +485,8 @@ mod win_impl {
         }
     }
 
-    pub fn capture_hud_top_strip() -> Result<CapturedHudStrip, String> {
-        let (mon_left, mon_top, mon_w, mon_h) = active_monitor_rect();
-        let crop = compute_hud_crop_rect(mon_left, mon_top, mon_w, mon_h);
-
+    /// Copies an area of the screen as top-down BGRA rows.
+    fn capture_area(crop: &CropRect) -> Result<Vec<u8>, String> {
         let mut bgra = vec![0u8; (crop.width as usize) * (crop.height as usize) * 4];
 
         unsafe {
@@ -542,10 +567,16 @@ mod win_impl {
                 return Err("BitBlt screen capture failed (ensure Deadlock is in Borderless mode)".to_string());
             }
             if dib_lines == 0 {
-                return Err("GetDIBits failed to read captured HUD strip".to_string());
+                return Err("GetDIBits failed to read the captured area".to_string());
             }
         }
+        Ok(bgra)
+    }
 
+    pub fn capture_hud_top_strip() -> Result<CapturedHudStrip, String> {
+        let (mon_left, mon_top, mon_w, mon_h) = active_monitor_rect();
+        let crop = compute_hud_crop_rect(mon_left, mon_top, mon_w, mon_h);
+        let bgra = capture_area(&crop)?;
         let rgba = resample_bgra_to_canonical_rgba(
             &bgra,
             crop.width,
@@ -562,6 +593,28 @@ mod win_impl {
             rgba_base64: encode_base64(&rgba),
             covered_x: Vec::new(),
             crop,
+        })
+    }
+
+    pub fn active_item_slots_crop() -> CropRect {
+        let (left, top, width, height) = active_monitor_rect();
+        compute_item_slots_rect(left, top, width, height)
+    }
+
+    pub fn capture_item_slots() -> Result<CapturedItemSlots, String> {
+        let crop = active_item_slots_crop();
+        let bgra = capture_area(&crop)?;
+        let rgba = resample_bgra_to_canonical_rgba(
+            &bgra,
+            crop.width,
+            crop.height,
+            ITEM_SLOTS_W,
+            ITEM_SLOTS_H,
+        );
+        Ok(CapturedItemSlots {
+            width: ITEM_SLOTS_W,
+            height: ITEM_SLOTS_H,
+            rgba_base64: encode_base64(&rgba),
         })
     }
 
@@ -616,8 +669,9 @@ mod win_impl {
 
 #[cfg(all(target_os = "windows", not(test_standalone)))]
 pub use win_impl::{
-    active_hud_crop, capture_hud_top_strip, fetch_deadlock_asset_data_url, foreground_window,
-    is_deadlock_foreground, set_foreground_window, ExcludedFromCapture,
+    active_hud_crop, active_item_slots_crop, capture_hud_top_strip, capture_item_slots,
+    fetch_deadlock_asset_data_url, foreground_window, is_deadlock_foreground,
+    set_foreground_window, ExcludedFromCapture,
 };
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
@@ -638,6 +692,16 @@ impl ExcludedFromCapture {
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
 pub fn active_hud_crop() -> CropRect {
     compute_hud_crop_rect(0, 0, 1920, 1080)
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn active_item_slots_crop() -> CropRect {
+    compute_item_slots_rect(0, 0, 1920, 1080)
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn capture_item_slots() -> Result<CapturedItemSlots, String> {
+    Err("Screen capture is only supported on Windows".to_string())
 }
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
@@ -677,6 +741,18 @@ mod tests {
         // Secondary monitor with negative left offset
         let r_sec = compute_hud_crop_rect(-1920, 100, 1920, 1080);
         assert_eq!(r_sec, CropRect { x: -1920 + 269, y: 100, width: 1382, height: 562 });
+    }
+
+    #[test]
+    fn places_item_slots_at_the_bottom_left() {
+        assert_eq!(
+            compute_item_slots_rect(0, 0, 1920, 1080),
+            CropRect { x: 16, y: 896, width: 384, height: 176 }
+        );
+        assert_eq!(
+            compute_item_slots_rect(-2560, 100, 2560, 1440),
+            CropRect { x: -2560 + 21, y: 100 + 1440 - 245, width: 512, height: 235 }
+        );
     }
 
     #[test]

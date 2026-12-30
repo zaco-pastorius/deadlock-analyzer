@@ -40,11 +40,13 @@ import {
   DESKTOP_OVERLAY_POSITION_KEY,
   DESKTOP_OVERLAY_SCAN_KEY,
   DESKTOP_OVERLAY_AUTO_SHOW_KEY,
+  DESKTOP_OVERLAY_AUTO_ITEMS_KEY,
   DESKTOP_OVERLAY_AUTO_TAB_KEY,
   DESKTOP_OVERLAY_TOGGLE_KEY,
   OVERLAY_SIZE_PRESETS,
   captureHudIfInGame,
   captureHudTopStrip,
+  captureItemSlotsIfInGame,
   clampOverlaySize,
   fetchDeadlockAssetDataUrl,
   formatKeyboardEventToShortcut,
@@ -126,6 +128,15 @@ import {
   usePurchasedItems,
   type CounterMiniPayload,
 } from '../utils/overlayMini';
+import {
+  addOwnItemsRead,
+  cropItemSlots,
+  loadIconTemplates,
+  NO_OWN_ITEMS,
+  readOwnItems,
+  SLOT_AREA,
+  type OwnItemsState,
+} from '../utils/itemScanner';
 import { computeHeroMatchups } from '../utils/overlayMatchups';
 import {
   OVERLAY_SNAPSHOT_STORAGE_KEY,
@@ -155,6 +166,7 @@ const OVERLAY_MATCH_CHECK_TICKS_IN_MENU = 8;
 const OVERLAY_MATCH_CHECK_TICKS_IN_KNOWN_MATCH = 20;
 /** The first frame can still be fading in, so TAB is read a few times each time it opens. */
 const OVERLAY_TAB_READS_PER_OPEN = 3;
+const OVERLAY_OWN_ITEMS_TICKS = 2;
 
 function loadPersistedLockedRoster(): LockedMatchRoster | null {
   try {
@@ -354,6 +366,9 @@ export default function OverlayApp() {
   const [autoTab, setAutoTab] = useState<boolean>(() =>
     loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY)
   );
+  const [autoItems, setAutoItems] = useState<boolean>(() =>
+    loadOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_ITEMS_KEY)
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [snapshot, setSnapshot] = useState<OverlayMatchSnapshot | null>(() =>
@@ -401,7 +416,15 @@ export default function OverlayApp() {
   const lineupRef = useRef<HTMLDivElement>(null);
   const openLineupHeightRef = useRef<number | null>(null);
 
-  const { purchased, togglePurchased, resetPurchased } = usePurchasedItems();
+  const {
+    purchased,
+    togglePurchased,
+    updatePurchasedFromScreen,
+    restoreAllPurchased,
+    resetPurchased,
+  } = usePurchasedItems();
+  const ownItemsRef = useRef<OwnItemsState>(NO_OWN_ITEMS);
+  const ticksToOwnItemsRef = useRef(0);
   const [miniStage, setMiniStage] = useCounterMiniStage();
 
   useEffect(() => {
@@ -983,6 +1006,7 @@ export default function OverlayApp() {
       const previousMatch = knownMatchRef.current;
       if (!previousMatch || !isSameMatchAsRoster(previousMatch, result)) {
         resetPurchased();
+        ownItemsRef.current = NO_OWN_ITEMS;
         setMiniStage('auto');
       }
       knownMatchRef.current = nextRoster;
@@ -1148,6 +1172,12 @@ export default function OverlayApp() {
         }
         const strip = cropCanonicalStripFromFullRgba(img.rgba, img.w, img.h);
         await applyHudScanFromStrip(strip, HUD_CANON_W, HUD_CANON_H);
+        const slots = cropItemSlots(img.rgba, img.w, img.h);
+        if (slots && knownMatchRef.current) {
+          const { width, height } = SLOT_AREA;
+          const { names } = readOwnItems(slots, width, height, await loadIconTemplates());
+          updatePurchasedFromScreen(names);
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         setScanStatus({
@@ -1159,7 +1189,7 @@ export default function OverlayApp() {
         setIsScanning(false);
       }
     },
-    [applyHudScanFromStrip, loadImageRgba, tx]
+    [updatePurchasedFromScreen, applyHudScanFromStrip, loadImageRgba, tx]
   );
 
   const handleScanHud = useCallback(async () => {
@@ -1282,6 +1312,29 @@ export default function OverlayApp() {
     };
   }, [isDesktop]);
 
+  // Marks the items in the player's own slots as bought. Anything unclear is left out.
+  const readOwnItemSlots = useCallback(async () => {
+    ticksToOwnItemsRef.current -= 1;
+    if (!autoItems || !knownMatchRef.current || ticksToOwnItemsRef.current > 0) return;
+    ticksToOwnItemsRef.current = OVERLAY_OWN_ITEMS_TICKS;
+    const slots = await captureItemSlotsIfInGame();
+    if (!slots) return;
+    const match = knownMatchRef.current;
+    const read = readOwnItems(
+      decodeBase64ToBytes(slots.rgbaBase64),
+      slots.width,
+      slots.height,
+      await loadIconTemplates()
+    );
+    // A new match may have been found while the icons were loading
+    if (match !== knownMatchRef.current) return;
+    // Items change hands quickly in the shop, so it is watched on every tick
+    if (read.isShopOpen) ticksToOwnItemsRef.current = 0;
+    const { state, owned, changed } = addOwnItemsRead(ownItemsRef.current, read);
+    ownItemsRef.current = state;
+    if (owned.length > 0 || changed.length > 0) updatePurchasedFromScreen(owned, changed);
+  }, [updatePurchasedFromScreen, autoItems]);
+
   // Runs while Deadlock is in front. Locks the roster and shows the overlay once per new match
   // (hiding the overlay or unlocking the roster during that match is respected), and reads the
   // enemy builds whenever the TAB scoreboard is on screen.
@@ -1354,19 +1407,26 @@ export default function OverlayApp() {
     }
   }, [autoShow, autoTab, ensureTemplatesLoaded, lockedRoster]);
 
+  const handleTick = useCallback(async () => {
+    await handleAutoTick();
+    await readOwnItemSlots().catch(() => {
+      // The next tick tries again
+    });
+  }, [handleAutoTick, readOwnItemSlots]);
+
   const applyHudScanResultRef = useRef(applyHudScanResult);
-  const handleAutoTickRef = useRef(handleAutoTick);
+  const handleTickRef = useRef(handleTick);
   useEffect(() => {
     applyHudScanResultRef.current = applyHudScanResult;
-    handleAutoTickRef.current = handleAutoTick;
-  }, [applyHudScanResult, handleAutoTick]);
+    handleTickRef.current = handleTick;
+  }, [applyHudScanResult, handleTick]);
 
   useEffect(() => {
     if (!isDesktop) return;
     let disposed = false;
     let unlistenTick: (() => void) | null = null;
     void listenOverlayAutoTick(() => {
-      void handleAutoTickRef.current();
+      void handleTickRef.current();
     }).then((fn) => {
       if (disposed) fn();
       else unlistenTick = fn;
@@ -1385,6 +1445,11 @@ export default function OverlayApp() {
   const handleAutoTabChange = useCallback((enabled: boolean) => {
     setAutoTab(enabled);
     saveOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_TAB_KEY, enabled);
+  }, []);
+
+  const handleAutoItemsChange = useCallback((enabled: boolean) => {
+    setAutoItems(enabled);
+    saveOverlayAutoSetting(DESKTOP_OVERLAY_AUTO_ITEMS_KEY, enabled);
   }, []);
 
   const handleToggleEnemy = useCallback(
@@ -2194,6 +2259,18 @@ export default function OverlayApp() {
                   className="accent-dl-amber cursor-pointer"
                 />
                 <span>{tx('TABを開いたら自動でビルド解析', 'Scan builds automatically when TAB is open')}</span>
+              </label>
+            )}
+            {isDesktop && (
+              <label className="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+                <input
+                  id="overlay-auto-items"
+                  type="checkbox"
+                  checked={autoItems}
+                  onChange={(e) => handleAutoItemsChange(e.target.checked)}
+                  className="accent-dl-amber cursor-pointer"
+                />
+                <span>{tx('買ったアイテムを自動で候補から消す', 'Hide items automatically once bought')}</span>
               </label>
             )}
 
@@ -3043,7 +3120,7 @@ export default function OverlayApp() {
                   </div>
                   <button
                     type="button"
-                    onClick={resetPurchased}
+                    onClick={restoreAllPurchased}
                     className="text-[10px] text-slate-400 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {tx('全部戻す', 'Put all back')}

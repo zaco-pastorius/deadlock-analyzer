@@ -50,7 +50,7 @@ export default defineConfig(() => {
               },
               {
                 name: 'deadlock-logic',
-                test: /src[\\/](utils|data|i18n)[\\/](?!heroGuide|matchCoaching)/,
+                test: /src[\\/](utils|data|i18n)[\\/](?!heroGuide|matchCoaching|itemIconSignatures|itemScanner)/,
                 priority: 10,
               },
             ],
