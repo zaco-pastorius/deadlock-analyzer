@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### 「この場面どう動く？」を充実させる
+- 担当: Claude（スレッド「場面別の判断ガイドを充実させる」）
+- 状態: 実装中（場面を増やし、大差で負けているときの動き方を実戦データつきで追加）
+- 触るファイル: `src/data/macroPlaybookData.ts`（新規）、`src/data/macroGuideData.ts`、`src/data/leaveLaneData.ts`、`src/data/guideContent.test.ts`、`src/components/MacroPlaybook.tsx`（新規）、`src/components/MacroTimelineGuideView.tsx`、`src/utils/matchCoaching.ts`（ウェーブ間隔の文言だけ）、`CLAUDE.md`
+- ブランチ: `claude/project-thread-4zytn4`
+- 次の一手: 実装と検証
+- 更新: 2026-12-30 11:42 JST
+
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
 - 状態: 確認待ち（TABを開いたら F8 なしでビルド解析する機能を追加して push 済み。試合開始時の自動表示は ZACO さんが動作確認済み）
