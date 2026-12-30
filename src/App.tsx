@@ -139,6 +139,7 @@ import {
   type MatchWait,
 } from './utils/matchWait';
 import { loadMatchSaltsChoice, registerLocalMatches, saveMatchSaltsChoice } from './utils/matchSalts';
+import { BetaTopBar } from './components/BetaSection';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { DesktopConsentModal } from './components/DesktopConsentModal';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
@@ -1697,6 +1698,12 @@ export default function App() {
     }
   }, [lang, setActivePage]);
 
+  const handleOpenBetaGuide = useCallback(() => {
+    setActivePage('guide');
+    window.history.replaceState(null, '', `${buildRelativePageUrl('guide', lang)}#beta`);
+    window.setTimeout(() => document.getElementById('beta')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }, [lang, setActivePage]);
+
   const handleDetectSteamAccounts = useCallback(
     async (opts?: { autoFetchIfEmpty?: boolean; notify?: boolean }) => {
       if (!isDesktop) return;
@@ -2833,6 +2840,7 @@ export default function App() {
           />
         ) : (
           <>
+            <BetaTopBar href={`${buildRelativePageUrl('guide', lang)}#beta`} onOpen={handleOpenBetaGuide} />
             <HomeAnnouncementsBar
               announcements={announcements}
               dismissedMap={dismissedAnnouncements}

@@ -151,8 +151,8 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </nav>
         </div>
 
-        {canOfferInstaller && <DesktopAppSection />}
         {beta && <BetaSection beta={beta} />}
+        {canOfferInstaller && <DesktopAppSection />}
 
         <div className="p-5 sm:p-8 space-y-10">
           {/* Featured Section: Titles & Medals Catalog */}
