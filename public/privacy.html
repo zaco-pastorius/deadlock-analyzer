@@ -113,7 +113,7 @@
           </p>
           <h2>3. ブラウザ内保存（localStorage）と外部 API 通信について</h2>
           <p>
-            当サイトで扱うヒーロー辞書・アイテム辞書キャッシュ・言語設定・試合メモ等は、利用者のブラウザ内（<code>localStorage</code>）にのみ保存されます。当サイト運営者の独自サーバーへ利用者の個人情報や試合履歴を送信・保存することはありません（上記 2 の利用統計と検索回数の記録を除く）。保存データはトップページ右上の「全データ消去」ボタンまたはブラウザのサイトデータ削除機能からいつでも消去できます。
+            当サイトで扱うヒーロー辞書・アイテム辞書キャッシュ・言語設定・試合メモ等は、利用者のブラウザ内（<code>localStorage</code>）にのみ保存されます。一度読み込んだプレイヤーの戦績と試合の記録は、次回すぐ表示するために利用者のブラウザ内（<code>IndexedDB</code>）に保存します（新しいものから最大 20 人・150 試合）。当サイト運営者の独自サーバーへ利用者の個人情報や試合履歴を送信・保存することはありません（上記 2 の利用統計と検索回数の記録を除く）。保存データはトップページ右上の「全データ消去」ボタンまたはブラウザのサイトデータ削除機能からいつでも消去できます。
           </p>
           <p>
             戦績履歴・試合スコアボード・統計メタ情報の取得時には、利用者のブラウザからコミュニティ提供の公開 API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code> 等）へ直接通信を行います。
@@ -126,13 +126,16 @@
             Steam ID 自動検出のために PC 内の <code>config/loginusers.vdf</code> を読み取ります。戦績を取得するため、起動時に検出したアカウントの ID を公開コミュニティ API（Deadlock API）へ問い合わせます。このファイルやアカウント情報が当サイト運営者のサーバーへ送信・保存されることはありません。
           </p>
           <p>
+            アプリの確認画面で「登録する」を選んだ場合、または設定「ゲームで開いた試合をAPIに登録」をオンにした場合だけ、まだ収録されていない試合を見られるようにするため、Steam が PC 内に残すファイル（<code>appcache/httpcache</code>）から、ゲーム内で開いた試合の番号・サーバー番号・取得用の鍵を読み取り、Deadlock API に送ります（起動時と約 90 秒ごと、新しく見つかった場合だけ）。Steam アカウントの情報は付けません。アプリ上部のチェックを外すと、いつでも止められます（バージョン 1.3.0 以降）。
+          </p>
+          <p>
             自動で行う外部通信は次のとおりです。公開コミュニティ API（<code>https://api.deadlock-api.com</code>、<code>https://assets.deadlock-api.com</code>、<code>https://assets-bucket.deadlock-api.com</code>）への戦績・辞書・画像の照会（起動時、操作時、および自動監視がオンの間は 90 秒ごと。自動監視の初期設定はオンで、アプリ上部で止められます）、<code>https://dlaz.win</code> からのお知らせの取得、Google Fonts からのフォントの読み込み。インストーラー版（<code>.exe</code> / <code>.msi</code>）はこれに加えて、<code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code> で更新を確認し、許可した場合または自動アップデートがオンの場合に <code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code> から SHA-256 検証済みのインストーラーを取得します。Microsoft Store 版の更新は Microsoft Store が行います（バージョン 1.3.0 以降）。通信先には、IP アドレスなど通信に必要な情報が伝わります。
           </p>
           <p>
             Discord への表示は、アプリの確認画面で「表示する」を選んだ場合、または設定「Discordに利用中と表示」をオンにした場合だけ行います。オンの間、同じ PC で Discord が動いていれば、本アプリを利用中であることと起動時刻を Discord に伝えます。Discord の設定に応じて、ほかの Discord 利用者に表示されます。アプリ上部のチェックを外すと、いつでも止められます。試合データや Steam アカウントの情報は伝えません。
           </p>
           <p>
-            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests and the optional Discord status described above.</em>
+            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests, the optional match registration, and the optional Discord status described above.</em>
           </p>
           <h2>5. お問い合わせ時の個人情報の利用目的</h2>
           <p>
@@ -168,7 +171,7 @@
           </p>
           <h2>3. Browser Local Storage & External API Requests</h2>
           <p>
-            Hero/item dictionary caches, language settings, and match notes are stored exclusively in your browser&apos;s <code>localStorage</code> and are never uploaded to a custom server operated by this site. You can clear stored data anytime via &ldquo;Clear Data&rdquo; or your browser settings.
+            Hero/item dictionary caches, language settings, and match notes are stored exclusively in your browser&apos;s <code>localStorage</code>. Players and matches you have loaded are also kept in your browser (<code>IndexedDB</code>, up to the latest 20 players and 150 matches) so they open quickly next time. None of this is ever uploaded to a custom server operated by this site. You can clear stored data anytime via &ldquo;Clear Data&rdquo; or your browser settings.
           </p>
           <p>
             To retrieve match history, scoreboards, and meta statistics, your browser communicates directly with the public community Deadlock API (<code>https://api.deadlock-api.com</code> and <code>https://assets.deadlock-api.com</code>).
@@ -181,13 +184,16 @@
             For automatic Steam ID detection, the app reads Steam&apos;s local <code>config/loginusers.vdf</code> file. To load your match history, it looks up the detected account ID with the public community Deadlock API on launch. This file and your account details are never uploaded to any server operated by this project.
           </p>
           <p>
+            Only if you choose &quot;Register&quot; when it asks, or turn on the &quot;Register matches opened in game&quot; setting, the app reads files Steam keeps on your PC (<code>appcache/httpcache</code>) for the match number, server number, and download key of matches you opened in the game, and sends them to the Deadlock API, so that matches it has not saved yet can be loaded (on launch and about every 90 seconds, only when new ones are found). No Steam account details are attached. You can stop it at any time by clearing the checkbox at the top of the app (from version 1.3.0).
+          </p>
+          <p>
             The app makes these requests automatically: match, dictionary, and image lookups at the public community Deadlock API (<code>https://api.deadlock-api.com</code>, <code>https://assets.deadlock-api.com</code>, and <code>https://assets-bucket.deadlock-api.com</code>) on launch, when you use the app, and every 90 seconds while auto-watch is on (it is on by default and can be turned off at the top of the app); announcements from <code>https://dlaz.win</code>; and fonts from Google Fonts. The installer version (<code>.exe</code> / <code>.msi</code>) also checks <code>https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest</code> for updates and, with your approval or while Auto-update is on, downloads SHA-256 verified installers from <code>https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/</code>. The Microsoft Store version is updated by the Microsoft Store (from version 1.3.0). These services receive the information needed to connect, such as your IP address.
           </p>
           <p>
             The app shares a status with Discord only if you choose &quot;Show&quot; when it asks, or turn on the &quot;Show on Discord&quot; setting. While it is on, the app tells the Discord client running on the same PC, if there is one, that you are using it and when it was started. Depending on your Discord settings, other Discord users can see this. You can stop it at any time by clearing the checkbox at the top of the app. No match data or Steam account details are shared.
           </p>
           <p>
-            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests and the optional Discord status described above.</em>
+            <em>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only exceptions are the automatic requests, the optional match registration, and the optional Discord status described above.</em>
           </p>
           <h2>5. Contact Information Handling</h2>
           <p>
