@@ -2,7 +2,7 @@ import {lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import {I18nProvider} from './i18n';
-import {isTauriDesktop} from './utils/desktopBridge';
+import {isTauriDesktop, keepDoubleClickFromMaximizing} from './utils/desktopBridge';
 import './index.css';
 
 const AdminDashboard = lazy(() => import('./admin/AdminDashboard'));
@@ -24,6 +24,7 @@ if (isOverlayUrl && !isOverlay) {
 if (isOverlay) {
   document.documentElement.classList.add('overlay-window');
   document.body.classList.add('overlay-window');
+  keepDoubleClickFromMaximizing();
 }
 
 createRoot(document.getElementById('root')!).render(

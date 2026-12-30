@@ -760,6 +760,23 @@ export function saveOverlayLineupFold(removedHeight: number | null): void {
   }
 }
 
+/**
+ * Tauri maximizes a window when its drag region is double-clicked, even with `maximizable: false`.
+ * The overlay windows must keep their size, so the second press never reaches Tauri's own listener.
+ */
+export function keepDoubleClickFromMaximizing(): void {
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.detail < 2 || !(e.target instanceof Element)) return;
+      if (!e.target.hasAttribute('data-tauri-drag-region')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true
+  );
+}
+
 export async function startOverlayResizeDragging(direction: ResizeDirection): Promise<void> {
   if (!isTauriDesktop()) return;
   try {
