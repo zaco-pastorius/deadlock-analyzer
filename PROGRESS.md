@@ -16,11 +16,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### オーバーレイの自分のアイテム読み取りと入れ替え候補を直す
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
-- 状態: 実装中（クールダウン中のアイテムが読めない、替えるものがない時の表示、売ったものを再びすすめない、連続キル中の敵を優先）
+- 状態: 確認待ち（PR #18。ZACO さんがテスト版で確認後に取り込む）
 - 触るファイル: `src/utils/{itemScanner,itemSwap,overlayMini,overlayCounter,hudScanner}.ts` とそのテスト、`src/components/{OverlayApp,CounterMiniApp,SwapSuggestion}.tsx`、`CLAUDE.md`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: PR とテスト版アプリを作り、ZACO さんが確認する
-- 更新: 2026-12-30 12:54 JST
+- 次の一手: テスト版の結果を受けて取り込む
+- 更新: 2026-12-30 13:03 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
