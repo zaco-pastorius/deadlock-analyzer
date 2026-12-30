@@ -16,6 +16,7 @@ import {
   Sparkles,
   Unlock,
   UserCheck,
+  Upload,
 } from 'lucide-react';
 import {
   formatKeyboardEventToShortcut,
@@ -52,6 +53,7 @@ interface DesktopControlBarProps {
   canOfferInstaller: boolean;
   /** null until the user has answered the first-launch question. */
   discordActivityChoice: boolean | null;
+  matchSaltsEnabled: boolean;
   updateStatus: DesktopUpdateStatus;
   availableUpdate: DesktopUpdateInfo | null;
   updateProgress: UpdateDownloadProgress | null;
@@ -73,6 +75,7 @@ interface DesktopControlBarProps {
   onToggleMinimizeToTray: (enabled: boolean) => void;
   onToggleAutoUpdate: (enabled: boolean) => void;
   onToggleDiscordActivity: (enabled: boolean) => void;
+  onToggleMatchSalts: (enabled: boolean) => void;
   onCheckForUpdate: () => void;
   onInstallUpdate: () => void;
   onCheckLatestNow: () => void;
@@ -94,6 +97,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   autoUpdateEnabled,
   canOfferInstaller,
   discordActivityChoice,
+  matchSaltsEnabled,
   updateStatus,
   availableUpdate,
   updateProgress,
@@ -111,6 +115,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   onToggleMinimizeToTray,
   onToggleAutoUpdate,
   onToggleDiscordActivity,
+  onToggleMatchSalts,
   onCheckForUpdate,
   onInstallUpdate,
   onCheckLatestNow,
@@ -655,6 +660,23 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
             />
             <Gamepad2 className="w-3 h-3 text-dl-spirit shrink-0" />
             <span>{tx('Discordに利用中と表示', 'Show on Discord')}</span>
+          </label>
+          <label
+            title={tx(
+              'ゲーム内で開いた試合の番号と取得用の鍵を Deadlock API に送り、まだ収録されていない試合も見られるようにします。Steam アカウントの情報は送りません。',
+              'Sends the number and download key of matches you open in the game to the Deadlock API, so matches it has not saved yet can be loaded. No Steam account details are sent.'
+            )}
+            className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none whitespace-nowrap"
+          >
+            <input
+              id="toggle-desktop-match-salts"
+              type="checkbox"
+              checked={matchSaltsEnabled}
+              onChange={(e) => onToggleMatchSalts(e.target.checked)}
+              className="accent-dl-spirit w-3.5 h-3.5 cursor-pointer"
+            />
+            <Upload className="w-3 h-3 text-dl-spirit shrink-0" />
+            <span>{tx('ゲームで開いた試合をAPIに登録', 'Register matches opened in game')}</span>
           </label>
         </div>
       </div>

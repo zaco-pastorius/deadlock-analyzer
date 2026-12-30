@@ -1172,6 +1172,8 @@ function buildRosterRecordsFromMetadataInfo(params: {
   });
 }
 
+export type SavedRosterLoader = (matchIds: string[]) => Promise<Record<string, MatchRecord[]>>;
+
 export async function fetchAccountMatchesFromApi(params: {
   accountId: string;
   limit: number;
@@ -1179,6 +1181,8 @@ export async function fetchAccountMatchesFromApi(params: {
   itemMap: Record<string, ItemDictionaryEntry>;
   existingMatches: MatchRecord[];
   onProgress?: (msg: string) => void;
+  /** 端末に保存済みの12人分の記録。ある試合は API に聞かない */
+  loadSavedRosters?: SavedRosterLoader;
 }): Promise<{
   accountId: string;
   matches: MatchRecord[];
@@ -1236,6 +1240,12 @@ export async function fetchAccountMatchesFromApi(params: {
     }
   }
 
+  const savedRosters = params.loadSavedRosters
+    ? await params.loadSavedRosters(slice.filter((m) => m.match_id).map((m) => String(m.match_id)))
+    : {};
+  const findSavedRecord = (m: MatchHistoryRow): MatchRecord | undefined =>
+    savedRosters[String(m.match_id)]?.find((r) => r.accountId === String(m.account_id ?? resolvedAccountId));
+
   const metaResults: {
     m: MatchHistoryRow;
     idx: number;
@@ -1255,7 +1265,7 @@ export async function fetchAccountMatchesFromApi(params: {
         let metaPlayer: Record<string, unknown> | null = null;
         let metaInfo: MatchMetadataPayload['match_info'] | MatchMetadataPayload | null = null;
         const targetPlayerId = String(m.account_id ?? resolvedAccountId);
-        if (m.match_id) {
+        if (m.match_id && !findSavedRecord(m)) {
           try {
             // Steam からの取り寄せは 1 IP あたり 1 時間 2 回まで。最新の試合だけに使い、残りは保存済みの分だけ読む
             const query = idx === 0 ? '' : '?disable_steam=true';
@@ -1351,6 +1361,15 @@ export async function fetchAccountMatchesFromApi(params: {
 
     baseOrder += 10;
     const rowOrderIndex = baseOrder + (slice.length - idx) * 10;
+
+    const saved = findSavedRecord(m);
+    if (saved) {
+      rostersByMatchId[String(m.match_id)] = savedRosters[String(m.match_id)].map((r) => ({
+        ...r,
+        orderIndex: rowOrderIndex,
+      }));
+      return { ...saved, ...preserveUserObjectiveEdits(prev), orderIndex: rowOrderIndex, memo: preservedMemo };
+    }
 
     if (m.match_id && metaInfo && Array.isArray(metaInfo.players) && metaInfo.players.length > 0) {
       const rosterList = buildRosterRecordsFromMetadataInfo({
@@ -1544,35 +1563,13 @@ export async function searchSteamPlayersByName(
   }
 }
 
-export async function fetchSingleMatchFromApi(params: {
-  matchId: string;
-  accountId?: string;
-  heroMap: Record<number, string>;
-  itemMap: Record<string, ItemDictionaryEntry>;
-  orderIndex: number;
-}): Promise<{
-  match: MatchRecord;
-  allPlayerRecords: MatchRecord[];
-  itemMap: Record<string, ItemDictionaryEntry>;
-  matchedByAccountId: boolean;
-}> {
-  const { matchId, accountId = '', heroMap, orderIndex } = params;
-  let { itemMap } = params;
-
-  const parsedMatch = normalizeMatchId(matchId);
-  if (!parsedMatch.valid) {
-    throw new DeadlockApiError('invalid_match_id', 'Please enter a numeric Match ID.');
-  }
-  const cleanMatchId = parsedMatch.matchId;
-
-  let canonicalAccountId = '';
-  if (accountId.trim()) {
-    const parsedAcc = normalizeSteamAccountId(accountId);
-    if (parsedAcc.valid) {
-      canonicalAccountId = parsedAcc.accountId;
-    }
-  }
-
+async function fetchMatchRoster(
+  cleanMatchId: string,
+  heroMap: Record<number, string>,
+  initialItemMap: Record<string, ItemDictionaryEntry>,
+  orderIndex: number
+): Promise<{ allPlayerRecords: MatchRecord[]; itemMap: Record<string, ItemDictionaryEntry> }> {
+  let itemMap = initialItemMap;
   const { data: meta, errors } = await fetchFirstAvailableDetailed<MatchMetadataPayload>(
     [`${API_BASE}/v1/matches/${cleanMatchId}/metadata`],
     15000
@@ -1646,6 +1643,48 @@ export async function fetchSingleMatchFromApi(params: {
     profileMap,
     orderIndex,
   });
+
+  return { allPlayerRecords, itemMap };
+}
+
+export async function fetchSingleMatchFromApi(params: {
+  matchId: string;
+  accountId?: string;
+  heroMap: Record<number, string>;
+  itemMap: Record<string, ItemDictionaryEntry>;
+  orderIndex: number;
+  /** 端末に保存済みの12人分の記録。あれば API に聞かない */
+  loadSavedRosters?: SavedRosterLoader;
+}): Promise<{
+  match: MatchRecord;
+  allPlayerRecords: MatchRecord[];
+  itemMap: Record<string, ItemDictionaryEntry>;
+  matchedByAccountId: boolean;
+}> {
+  const { matchId, accountId = '', heroMap, orderIndex } = params;
+  let { itemMap } = params;
+
+  const parsedMatch = normalizeMatchId(matchId);
+  if (!parsedMatch.valid) {
+    throw new DeadlockApiError('invalid_match_id', 'Please enter a numeric Match ID.');
+  }
+  const cleanMatchId = parsedMatch.matchId;
+
+  let canonicalAccountId = '';
+  if (accountId.trim()) {
+    const parsedAcc = normalizeSteamAccountId(accountId);
+    if (parsedAcc.valid) {
+      canonicalAccountId = parsedAcc.accountId;
+    }
+  }
+
+  const savedRoster = (await params.loadSavedRosters?.([cleanMatchId]))?.[cleanMatchId];
+  let allPlayerRecords: MatchRecord[];
+  if (savedRoster) {
+    allPlayerRecords = savedRoster.map((r) => ({ ...r, orderIndex }));
+  } else {
+    ({ allPlayerRecords, itemMap } = await fetchMatchRoster(cleanMatchId, heroMap, itemMap, orderIndex));
+  }
 
   const trimmedNameQuery = !canonicalAccountId ? accountId.trim().toLowerCase() : '';
   const matchedByAccount = canonicalAccountId

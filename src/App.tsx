@@ -39,6 +39,7 @@ import {
 import { buildCareerRowsFromMatches } from './utils/heroCareerInsights';
 import { computeRecentAverageRadar } from './utils/objectives';
 import {
+  DeadlockApiError,
   fetchAccountMatchesFromApi,
   fetchHeroItemStatsFromApi,
   fetchLatestMatchIdForAccount,
@@ -121,6 +122,14 @@ import {
   saveHeroStatsCache,
   saveItemCache,
 } from './utils/storage';
+import {
+  clearPlayerCache,
+  loadSavedPlayer,
+  loadSavedRosters,
+  savePlayer,
+  saveRosters,
+} from './utils/playerCache';
+import { loadMatchSaltsEnabled, registerLocalMatches, saveMatchSaltsEnabled } from './utils/matchSalts';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import {
@@ -176,6 +185,24 @@ interface ToastState {
   title: string;
   message: string;
   isError: boolean;
+}
+
+/** 保存済みの記録か API から試合を読む。API に未収録なら、この PC に残る鍵を登録して 1 回だけ取り直す */
+async function fetchMatchWithLocalKey(params: Parameters<typeof fetchSingleMatchFromApi>[0]) {
+  const request = { ...params, loadSavedRosters };
+  const load = async () => {
+    const result = await fetchSingleMatchFromApi(request);
+    void saveRosters({ [params.matchId]: result.allPlayerRecords });
+    return result;
+  };
+  try {
+    return await load();
+  } catch (err) {
+    const isMissing =
+      err instanceof DeadlockApiError && (err.code === 'match_not_found' || err.code === 'rate_limited');
+    if (!isMissing || !(await registerLocalMatches()).includes(params.matchId)) throw err;
+    return load();
+  }
 }
 
 export default function App() {
@@ -299,6 +326,7 @@ export default function App() {
       return null;
     }
   });
+  const [matchSaltsEnabled, setMatchSaltsEnabled] = useState<boolean>(loadMatchSaltsEnabled);
   const canOfferInstaller = useCanOfferInstaller();
   const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus>('idle');
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
@@ -415,8 +443,16 @@ export default function App() {
   const matchesRef = useRef<MatchRecord[]>([]);
   const careerPlayerLabelRef = useRef<string | null>(null);
   const isFetchingApiRef = useRef<boolean>(false);
+  const matchRostersRef = useRef(matchRosters);
   const handleFetchAccountHistoryRef = useRef<
-    ((rawAccId: string, limit: number, knownPersonaName?: string | null) => Promise<void>) | null
+    | ((
+        rawAccId: string,
+        limit: number,
+        knownPersonaName?: string | null,
+        fromSearch?: boolean,
+        keepSelection?: boolean
+      ) => Promise<void>)
+    | null
   >(null);
   const handleFetchSingleMatchRef = useRef<
     ((matchId: string, rawAccId: string) => Promise<void>) | null
@@ -437,6 +473,10 @@ export default function App() {
   useEffect(() => {
     matchesRef.current = matches;
   }, [matches]);
+
+  useEffect(() => {
+    matchRostersRef.current = matchRosters;
+  }, [matchRosters]);
 
   useEffect(() => {
     careerPlayerLabelRef.current = careerPlayerLabel;
@@ -694,6 +734,7 @@ export default function App() {
     setHeroFilter(null);
     setApiStatus({ type: 'idle', message: '' });
     clearSavedMatchesStorage();
+    void clearPlayerCache();
     clearSavedAccountId();
     clearMatchGoals();
     setMatchGoals({});
@@ -755,7 +796,8 @@ export default function App() {
     rawAccId: string,
     limit: number,
     knownPersonaName?: string | null,
-    fromSearch = false
+    fromSearch = false,
+    keepSelection = false
   ) => {
     trackEvent('api_fetch', lang);
     const trimmedInput = rawAccId.trim();
@@ -848,9 +890,38 @@ export default function App() {
     setPlayerSearchNote(null);
 
     setIsFetchingApi(true);
+
+    // 前に読み込んだプレイヤーは、保存済みの戦績を先に出してから最新を確認する
+    const saved = matches.some((m) => m.accountId === accId) ? null : await loadSavedPlayer(accId);
+    const savedAtLabel = saved
+      ? new Date(saved.savedAt).toLocaleString(isEn ? 'en-US' : 'ja-JP', {
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+    const savedMatches = saved ? reResolveMatches(saved.matches, heroMap, itemMap).slice(0, limit) : [];
+    if (saved) {
+      const savedIds = savedMatches.flatMap((m) => (m.matchId ? [String(m.matchId)] : []));
+      const savedRosters = await loadSavedRosters(savedIds);
+      setMatchRosters((prev) => ({ ...savedRosters, ...prev }));
+      setMatches(savedMatches);
+      setSelectedMatchId(savedMatches[0]?.id || null);
+      setCareerHeroStats(saved.careerStats);
+      setCareerPlayerLabel(resolvedPersonaName || saved.personaName || `ID: ${accId}`);
+      setResultFilter('ALL');
+      setHeroFilter(null);
+    }
+
     setApiStatus({
       type: 'loading',
-      message: resolvedPersonaName
+      message: saved
+        ? tx(
+            `保存済みの戦績（${savedAtLabel} 時点）を表示中です。新しい試合を確認しています...`,
+            `Showing saved matches from ${savedAtLabel}. Checking for new ones...`
+          )
+        : resolvedPersonaName
         ? tx(
             `${resolvedPersonaName} (ID: ${accId}) の対戦履歴を取得中...`,
             `Fetching match history for ${resolvedPersonaName} (ID: ${accId})...`
@@ -894,7 +965,10 @@ export default function App() {
           heroMap: currentHeroMap,
           itemMap: currentItemMap,
           existingMatches: matches,
-          onProgress: (msg) => setApiStatus({ type: 'loading', message: translateApiProgress(msg) }),
+          loadSavedRosters,
+          onProgress: (msg) => {
+            if (!saved) setApiStatus({ type: 'loading', message: translateApiProgress(msg) });
+          },
         }),
         resolvedPersonaName
           ? Promise.resolve({ [accId]: resolvedPersonaName } as Record<string, string>)
@@ -902,7 +976,7 @@ export default function App() {
         fetchPlayerCareerHeroStatsFromApi({
           accountId: accId,
           heroMap: currentHeroMap,
-        }).catch(() => [] as PlayerHeroCareerStats[]),
+        }).catch(() => saved?.careerStats ?? ([] as PlayerHeroCareerStats[])),
       ]);
 
       const finalPersonaName = resolvedPersonaName || profileMap[result.accountId] || profileMap[accId] || null;
@@ -932,9 +1006,24 @@ export default function App() {
         : result.matches;
       const nextMatches = sortMatchesNewestFirst(enrichedMatches);
       setMatches(nextMatches);
-      setSelectedMatchId(nextMatches[0]?.id || null);
-      setResultFilter('ALL');
-      setHeroFilter(null);
+      // 保存済みの戦績を見ている間に別の試合を選んでいたら、選んだ試合のままにする
+      const newestSavedId = savedMatches[0]?.id;
+      setSelectedMatchId((prev) =>
+        (saved || keepSelection) && prev !== newestSavedId && nextMatches.some((m) => m.id === prev)
+          ? prev
+          : nextMatches[0]?.id || null
+      );
+      if (!saved && !keepSelection) {
+        setResultFilter('ALL');
+        setHeroFilter(null);
+      }
+      void saveRosters(result.rostersByMatchId);
+      void savePlayer({
+        accountId: result.accountId,
+        personaName: finalPersonaName,
+        matches: nextMatches,
+        careerStats: fetchedCareerRows,
+      });
 
       const shortageNote =
         result.totalAvailableCount < limit
@@ -968,7 +1057,12 @@ export default function App() {
       const msg = formatDeadlockApiError(err, lang);
       setApiStatus({
         type: 'error',
-        message: msg,
+        message: saved
+          ? tx(
+              `最新の戦績を確認できなかったため、保存済みの戦績（${savedAtLabel} 時点）を表示しています。${msg}`,
+              `Could not check for new matches, so saved ones from ${savedAtLabel} are shown. ${msg}`
+            )
+          : msg,
       });
       showToast(tx('API取得エラー', 'API Fetch Error'), msg, true);
     } finally {
@@ -1045,7 +1139,7 @@ export default function App() {
       }
 
       const maxOrder = matches.reduce((max, m) => Math.max(max, m.orderIndex || 0), 1000);
-      const { match, allPlayerRecords, itemMap: updatedItemMap, matchedByAccountId } = await fetchSingleMatchFromApi({
+      const { match, allPlayerRecords, itemMap: updatedItemMap, matchedByAccountId } = await fetchMatchWithLocalKey({
         matchId: cleanMatchId,
         accountId: accId,
         heroMap: currentHeroMap,
@@ -1142,7 +1236,7 @@ export default function App() {
         }
 
         const targetMatch = matches.find((m) => m.matchId === matchId);
-        const { allPlayerRecords, itemMap: updatedItemMap } = await fetchSingleMatchFromApi({
+        const { allPlayerRecords, itemMap: updatedItemMap } = await fetchMatchWithLocalKey({
           matchId,
           accountId: preferredAccountId || '',
           heroMap: currentHeroMap,
@@ -1578,6 +1672,11 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
+  }, []);
+
+  const handleToggleMatchSalts = useCallback((enabled: boolean) => {
+    saveMatchSaltsEnabled(enabled);
+    setMatchSaltsEnabled(enabled);
   }, []);
 
   const handleToggleMinimizeToTray = useCallback((enabled: boolean) => {
@@ -2088,6 +2187,34 @@ export default function App() {
     // Run once on desktop startup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDesktop]);
+
+  // Desktop: register matches opened in the game, then fill in the ones that were missing here
+  useEffect(() => {
+    if (!isDesktop || !matchSaltsEnabled) return;
+    const run = async () => {
+      const registered = await registerLocalMatches();
+      const missingHere = registered.filter(
+        (id) =>
+          !matchRostersRef.current[id] && matchesRef.current.some((m) => String(m.matchId || '') === id)
+      );
+      if (missingHere.length === 0 || isFetchingApiRef.current) return;
+      const player = normalizeSteamAccountId(accountIdRef.current.trim());
+      if (!player.valid) return;
+      void handleFetchAccountHistoryRef.current?.(
+        player.accountId,
+        10,
+        careerPlayerLabelRef.current,
+        false,
+        true
+      );
+    };
+    const first = window.setTimeout(() => void run(), 8_000);
+    const timer = window.setInterval(() => void run(), 90_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [isDesktop, matchSaltsEnabled]);
 
   // Desktop 90-second auto-watch polling for newly finished matches
   useEffect(() => {
@@ -2602,6 +2729,7 @@ export default function App() {
                 autoUpdateEnabled={autoUpdateEnabled}
                 canOfferInstaller={canOfferInstaller}
                 discordActivityChoice={discordActivityChoice}
+                matchSaltsEnabled={matchSaltsEnabled}
                 updateStatus={updateStatus}
                 availableUpdate={availableUpdate}
                 updateProgress={updateProgress}
@@ -2621,6 +2749,7 @@ export default function App() {
                 onToggleMinimizeToTray={handleToggleMinimizeToTray}
                 onToggleAutoUpdate={handleToggleAutoUpdate}
                 onToggleDiscordActivity={handleToggleDiscordActivity}
+                onToggleMatchSalts={handleToggleMatchSalts}
                 onCheckForUpdate={() => void handleCheckForDesktopUpdate({ manual: true })}
                 onInstallUpdate={() => void handleInstallDesktopUpdate(availableUpdate, { silent: false })}
                 onCheckLatestNow={() => void handleCheckLatestMatch({ manual: true })}

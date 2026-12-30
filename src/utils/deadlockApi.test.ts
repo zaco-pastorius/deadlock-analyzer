@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { MatchRecord } from '../types/deadlock';
 import {
   DeadlockApiError,
   type DeadlockApiErrorCode,
@@ -478,4 +479,59 @@ test('an unsaved match blocked by the Steam quota explains the reason and the wa
     }
   );
   assert.equal(calls, 1);
+});
+
+test('matches already saved on the device are not requested again', async () => {
+  const player = (accountId: number, heroId: number) => ({
+    account_id: accountId,
+    hero_id: heroId,
+    team: 0,
+    kills: 7,
+    net_worth: 25000,
+    items: [],
+  });
+  const requested: string[] = [];
+  const saved: Record<string, MatchRecord[]> = {};
+  const load = () =>
+    fetchAccountMatchesFromApi({
+      ...HISTORY_PARAMS,
+      loadSavedRosters: async (ids) =>
+        Object.fromEntries(ids.filter((id) => saved[id]).map((id) => [id, saved[id]])),
+    });
+  await withMockFetch(
+    async (input) => {
+      const url = String(input);
+      if (url.includes('/match-history')) return jsonResponse(HISTORY_ROWS);
+      const id = url.match(/\/matches\/(\d+)\/metadata/)?.[1];
+      if (!id) return jsonResponse([]);
+      requested.push(id);
+      return jsonResponse({
+        match_info: { duration_s: 1800, winning_team: 0, players: [player(1227875613, 6), player(42, 7)] },
+      });
+    },
+    async () => {
+      const first = await load();
+      saved['101'] = first.rostersByMatchId['101'];
+      saved['103'] = first.rostersByMatchId['103'];
+      requested.length = 0;
+
+      const second = await load();
+      assert.deepEqual(requested, ['102']);
+      assert.deepEqual(second.matches.map((m) => m.matchId), ['103', '102', '101']);
+      assert.deepEqual(second.matches.map((m) => m.kills), [7, 7, 7]);
+      assert.equal(second.rostersByMatchId['103'].length, 2);
+
+      requested.length = 0;
+      const single = await fetchSingleMatchFromApi({
+        matchId: '123456789',
+        accountId: '42',
+        heroMap: {},
+        itemMap: {},
+        orderIndex: 5,
+        loadSavedRosters: async () => ({ '123456789': saved['103'] }),
+      });
+      assert.equal(single.match.accountId, '42');
+      assert.deepEqual(requested, []);
+    }
+  );
 });

@@ -245,13 +245,13 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp, canOff
                     <section className="space-y-1.5">
                       <h3 className="text-sm font-bold text-white">3. Local Storage & External API Requests</h3>
                       <p>
-                        Hero/item dictionary caches, language preferences, and match memos are stored locally in your browser (<code className="text-slate-200">localStorage</code>) and are never sent to a custom backend server. Player names, account IDs, and match IDs used in a match search are recorded as daily search counts and deleted after 30 days. They are not linked to the person who searched (hash, country, device, and so on). Match data and notes are never sent. Match and game data is fetched directly from the public community Deadlock API (<code className="text-slate-200">api.deadlock-api.com</code> / <code className="text-slate-200">assets.deadlock-api.com</code>).
+                        Hero/item dictionary caches, language preferences, match memos, and the players and matches you have loaded are stored locally in your browser (<code className="text-slate-200">localStorage</code> / <code className="text-slate-200">IndexedDB</code>) and are never sent to a custom backend server. Player names, account IDs, and match IDs used in a match search are recorded as daily search counts and deleted after 30 days. They are not linked to the person who searched (hash, country, device, and so on). Match data and notes are never sent. Match and game data is fetched directly from the public community Deadlock API (<code className="text-slate-200">api.deadlock-api.com</code> / <code className="text-slate-200">assets.deadlock-api.com</code>).
                       </p>
                     </section>
                     <section className="space-y-1.5">
                       <h3 className="text-sm font-bold text-white">4. Windows Desktop App</h3>
                       <p>
-                        The desktop app sends no usage statistics. On launch it reads the Steam account IDs saved on your PC and looks up match history with the Deadlock API. It also loads announcements from dlaz.win and fonts from Google Fonts, and the installer version checks GitHub for updates. Discord is told that you are using the app only if you agree.{' '}
+                        The desktop app sends no usage statistics. On launch it reads the Steam account IDs saved on your PC and looks up match history with the Deadlock API. It also sends the Deadlock API the number and download key of matches you opened in the game, without account details; you can turn this off. It also loads announcements from dlaz.win and fonts from Google Fonts, and the installer version checks GitHub for updates. Discord is told that you are using the app only if you agree.{' '}
                         <a href="/privacy.html?lang=en" className="text-dl-spirit underline hover:text-white">
                           Full Privacy Policy
                         </a>
@@ -315,7 +315,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp, canOff
                     <section className="space-y-1.5">
                       <h3 className="text-sm font-bold text-white">3. ブラウザ保存（localStorage）と外部 API 通信</h3>
                       <p>
-                        試合メモ・ヒーローおよびアイテムの辞書キャッシュは、ご利用のブラウザ内（localStorage）にのみ保存されます。戦績検索で使われたプレイヤー名・アカウント ID・Match ID は、日ごとの検索回数として記録し、30 日を過ぎたものは削除します。検索した人の情報（ハッシュ・国・端末など）とは結びつけません。試合データやメモは送信されません。
+                        試合メモ・ヒーローおよびアイテムの辞書キャッシュ・一度読み込んだ戦績は、ご利用のブラウザ内（localStorage / IndexedDB）にのみ保存されます。戦績検索で使われたプレイヤー名・アカウント ID・Match ID は、日ごとの検索回数として記録し、30 日を過ぎたものは削除します。検索した人の情報（ハッシュ・国・端末など）とは結びつけません。試合データやメモは送信されません。
                       </p>
                       <p>
                         戦績データ・統計情報・ゲームアセットの取得にあたり、利用者のブラウザから公開コミュニティ API（<code className="text-slate-200">api.deadlock-api.com</code> / <code className="text-slate-200">assets.deadlock-api.com</code> 等）へ直接リクエストを送信します。
@@ -324,7 +324,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp, canOff
                     <section className="space-y-1.5">
                       <h3 className="text-sm font-bold text-white">4. Windows デスクトップアプリ版について</h3>
                       <p>
-                        デスクトップアプリ版は利用統計を送信しません。起動時に PC 内の Steam アカウント ID を読み取り、Deadlock API へ戦績を問い合わせます。ほかに、dlaz.win からお知らせ、Google Fonts からフォントを読み込み、インストーラー版は GitHub で更新を確認します。Discord へ利用中であることを伝えるのは、同意した場合だけです。
+                        デスクトップアプリ版は利用統計を送信しません。起動時に PC 内の Steam アカウント ID を読み取り、Deadlock API へ戦績を問い合わせます。ゲーム内で開いた試合の番号と取得用の鍵も Deadlock API に送ります（アカウント情報は付けず、設定で止められます）。ほかに、dlaz.win からお知らせ、Google Fonts からフォントを読み込み、インストーラー版は GitHub で更新を確認します。Discord へ利用中であることを伝えるのは、同意した場合だけです。
                         <a href="/privacy.html" className="text-dl-spirit underline hover:text-white ml-1">
                           プライバシーポリシー全文
                         </a>
