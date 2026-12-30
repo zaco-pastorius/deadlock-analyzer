@@ -8,10 +8,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### しまった状態でもスキャンできるようにし、TABの自動スキャンを手動と同じにする（オーバーレイ）
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
-- 状態: 実装中
-- 触るファイル: `src/components/{OverlayApp,CounterMiniApp}.tsx`、`src/utils/{hudScanner,overlayMini}.ts` とそのテスト（バージョンは触らない）
+- 状態: 確認待ち（PR #25。ZACO さんがテスト版 1.2.18 で確認後に取り込む）
+- 触るファイル: `src/components/{OverlayApp,CounterMiniApp}.tsx`、`src/utils/{hudScanner,overlayMini}.ts` とそのテスト、`CLAUDE.md`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: PR とテスト版を作り、ZACO さんに確認してもらう
+- 次の一手: テスト版 1.2.18 の結果を受けて取り込む
 - 更新: 2026-12-30 17:23 JST
 
 ### 保存待ちの試合を自動で確認して表示する
