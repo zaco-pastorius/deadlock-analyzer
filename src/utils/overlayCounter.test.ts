@@ -10,6 +10,7 @@ import {
   HERO_THREAT_TAGS_BY_ID,
   OVERLAY_COUNTER_ITEM_NAMES,
   computeEnemyDangerMeter,
+  boostStreakingEnemies,
   computeOverlayCounterRecommendations,
   resolveOverlayHeroList,
 } from './overlayCounter';
@@ -349,6 +350,34 @@ test('sharp melee, tank, and First Buy anchors plus TAB dynamic build shifts wor
   assert.equal(fedWeaponRes.recommendations[0]?.enName, 'Battle Vest');
   assert.equal(fedWeaponRes.recommendations[0]?.boostedByTab, true);
   assertNoJapanese({ meleeRes, tankMid, tankEarly, spiritEarly, fedWeaponRes });
+});
+
+test('an enemy on a kill streak moves the counters against them up', () => {
+  const base = {
+    selfHeroId: 1,
+    enemyHeroIds: [6, 13, 15, 50],
+    gameStage: 'mid' as const,
+    lang: 'en' as const,
+    limit: 99,
+  };
+  const rankSum = (enemyId: number, streaking: number[]) => {
+    const alone = computeOverlayCounterRecommendations({ ...base, enemyHeroIds: [enemyId] });
+    const all = computeOverlayCounterRecommendations({
+      ...base,
+      enemyBuildSignals: boostStreakingEnemies({}, streaking),
+    }).recommendations;
+    return alone.recommendations
+      .slice(0, 3)
+      .reduce((sum, item) => sum + all.findIndex((i) => i.enName === item.enName), 0);
+  };
+  for (const id of base.enemyHeroIds) assert.ok(rankSum(id, [id]) <= rankSum(id, []), String(id));
+  assert.ok(base.enemyHeroIds.some((id) => rankSum(id, [id]) < rankSum(id, [])));
+  const boosted = computeOverlayCounterRecommendations({
+    ...base,
+    enemyBuildSignals: boostStreakingEnemies({}, [6]),
+  }).recommendations;
+  assert.ok(boosted.some((i) => i.boostedByStreak));
+  assert.ok(boosted.every((i) => !i.boostedByTab));
 });
 
 test('counter item stats cover every builtin hero and every catalog item', () => {

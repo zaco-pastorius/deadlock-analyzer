@@ -10,6 +10,7 @@ import {
   createLockedMatchRoster,
   cropCanonicalStripFromFullRgba,
   decodeBase64ToBytes,
+  detectEnemyStreakSlots,
   detectHudPresence,
   detectSelfHeroSlotIndex,
   detectSlotOverlayState,
@@ -1047,4 +1048,17 @@ test('a hero clearly seen in one slot does not blur a lookalike in another slot'
   const strip = makeShiftedHudStrip((id) => (id === 7 ? blend : art.get(id)!), ids, 1, 0, 0);
   const scan = matchHudPortraits({ stripRgba: strip, templates });
   assert.deepEqual(scan.enemyMatches.map((m) => m.heroId), [7, 8, 9, 10, 11, 12]);
+});
+
+test('a mint souls badge marks an enemy on a kill streak', () => {
+  const strip = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
+  HUD_RIGHT_CENTERS.forEach((center, slot) => {
+    const color = slot === 1 || slot === 4 ? [120, 245, 205] : [80, 122, 203];
+    for (let y = 42; y < 54; y += 1) {
+      for (let x = Math.round(center) - 8; x < center + 8; x += 1) {
+        strip.set([...color, 255], (y * HUD_CANON_W + x) * 4);
+      }
+    }
+  });
+  assert.deepEqual(detectEnemyStreakSlots(strip, HUD_CANON_W, HUD_CANON_H), [1, 4]);
 });

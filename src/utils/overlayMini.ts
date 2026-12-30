@@ -25,9 +25,13 @@ export interface CounterMiniPayload {
   purchased: CounterItemSummary[];
   /** Set while every item slot is full and one item is clearly worth replacing. */
   swap?: ItemSwap | null;
+  /** How many items were read while no slot is free; null as long as there is room. */
+  fullSlotsRead?: number | null;
+  /** Enemies on a kill streak, whose counters are moved up. */
+  streakNames?: string[];
 }
 
-/** 'auto' follows the stage read from the TAB scoreboard. */
+/** 'auto' follows the TAB scoreboard and the player's own items. */
 export type CounterMiniStage = 'auto' | OverlayItemStage;
 
 const MINI_STAGES: CounterMiniStage[] = ['auto', 'early', 'mid', 'late'];
@@ -50,14 +54,29 @@ export function parseMiniPayload(raw: string | null): CounterMiniPayload | null 
   }
 }
 
+/**
+ * The stage for 'auto'. The TAB reading may be old or missing, so the player's own number of items
+ * can move it on, with the same limits the TAB reading uses.
+ */
+export function resolveAutoStage(
+  tabStage: OverlayItemStage | undefined,
+  slots: { names: readonly string[]; isFull: boolean }
+): OverlayItemStage {
+  const count = slots.names.length;
+  if (slots.isFull || count > 9 || tabStage === 'late') return 'late';
+  return count > 3 ? 'mid' : (tabStage ?? 'early');
+}
+
 export interface PurchasedMarks {
   /** English names of the items bought in this match. */
   names: string[];
   /** Items the player put back by hand; the automatic reading leaves these alone. */
   restored: string[];
+  /** Items sold to make room for others, which are not suggested again in this match. */
+  givenUp: string[];
 }
 
-const NO_MARKS: PurchasedMarks = { names: [], restored: [] };
+const NO_MARKS: PurchasedMarks = { names: [], restored: [], givenUp: [] };
 
 export function serializePurchased(marks: PurchasedMarks, now = Date.now()): string {
   return JSON.stringify({ ...marks, updatedAt: now });
@@ -73,7 +92,11 @@ export function parsePurchased(raw: string | null, now = Date.now()): PurchasedM
     if (now - parsed.updatedAt > PURCHASED_TTL_MS) return NO_MARKS;
     const strings = (list: unknown) =>
       Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
-    return { names: strings(parsed.names), restored: strings(parsed.restored) };
+    return {
+      names: strings(parsed.names),
+      restored: strings(parsed.restored),
+      givenUp: strings(parsed.givenUp),
+    };
   } catch {
     return NO_MARKS;
   }
@@ -82,10 +105,12 @@ export function parsePurchased(raw: string | null, now = Date.now()): PurchasedM
 export function togglePurchasedName(marks: PurchasedMarks, enName: string): PurchasedMarks {
   return marks.names.includes(enName)
     ? {
+        ...marks,
         names: marks.names.filter((name) => name !== enName),
         restored: [...marks.restored, enName],
       }
     : {
+        ...marks,
         names: [...marks.names, enName],
         restored: marks.restored.filter((name) => name !== enName),
       };
@@ -106,18 +131,30 @@ export function addReadItems(marks: PurchasedMarks, enNames: readonly string[]):
 export function applyScreenItems(
   marks: PurchasedMarks,
   owned: readonly string[],
-  changed: readonly string[] = []
+  changed: readonly string[] = [],
+  soldForRoom: readonly string[] = []
 ): PurchasedMarks {
   const isSold = (name: string) => changed.includes(name) && !owned.includes(name);
   const names = marks.names.filter((name) => !isSold(name));
   const restored = marks.restored.filter((name) => !changed.includes(name));
-  const isSame = names.length === marks.names.length && restored.length === marks.restored.length;
-  return addReadItems(isSame ? marks : { names, restored }, owned);
+  const givenUp = [
+    ...marks.givenUp.filter((name) => !owned.includes(name) && !soldForRoom.includes(name)),
+    ...soldForRoom,
+  ];
+  const isSame =
+    names.length === marks.names.length &&
+    restored.length === marks.restored.length &&
+    givenUp.join() === marks.givenUp.join();
+  return addReadItems(isSame ? marks : { names, restored, givenUp }, owned);
 }
 
 /** Puts every item back by hand. */
 export function restoreAll(marks: PurchasedMarks): PurchasedMarks {
-  return { names: [], restored: [...new Set([...marks.restored, ...marks.names])] };
+  return {
+    names: [],
+    restored: [...new Set([...marks.restored, ...marks.names])],
+    givenUp: [],
+  };
 }
 
 /** A value kept in step across the app's windows, starting from what was last stored. */
@@ -155,13 +192,17 @@ export function usePurchasedItems() {
   }, []);
   return {
     purchased: marks.names,
+    givenUp: marks.givenUp,
     togglePurchased: useCallback(
       (enName: string) => change((current) => togglePurchasedName(current, enName)),
       [change]
     ),
     updatePurchasedFromScreen: useCallback(
-      (owned: readonly string[], changed: readonly string[] = []) =>
-        change((current) => applyScreenItems(current, owned, changed)),
+      (
+        owned: readonly string[],
+        changed: readonly string[] = [],
+        soldForRoom: readonly string[] = []
+      ) => change((current) => applyScreenItems(current, owned, changed, soldForRoom)),
       [change]
     ),
     restoreAllPurchased: useCallback(() => change(restoreAll), [change]),

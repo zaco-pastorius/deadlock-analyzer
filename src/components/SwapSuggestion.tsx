@@ -1,10 +1,10 @@
 import { ArrowRight } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { LONG_MATCH_MINUTES, type ItemSwap } from '../utils/itemSwap';
+import { ITEM_SLOT_COUNT, LONG_MATCH_MINUTES, type ItemSwap } from '../utils/itemSwap';
 import { ItemAvatar } from './ItemAvatar';
 
 /** One item to give up for a better counter, shown while every item slot is full. */
-export function SwapSuggestion({ swap }: { swap: ItemSwap }) {
+function SwapSuggestion({ swap }: { swap: ItemSwap }) {
   const { tx } = useI18n();
   return (
     <div className="px-1.5 py-1.5 bg-dl-amber/10 border-b border-dl-border">
@@ -37,5 +37,39 @@ export function SwapSuggestion({ swap }: { swap: ItemSwap }) {
             )}
       </p>
     </div>
+  );
+}
+
+/** The swap, or why there is none, while every item slot is full. */
+export function SwapStatus({
+  swap,
+  fullSlotsRead,
+}: {
+  swap?: ItemSwap | null;
+  fullSlotsRead?: number | null;
+}) {
+  const { tx } = useI18n();
+  if (swap) return <SwapSuggestion swap={swap} />;
+  if (fullSlotsRead === null || fullSlotsRead === undefined) return null;
+  return (
+    <p className="px-2 py-1 text-[10.5px] text-slate-300 leading-snug border-b border-dl-border">
+      {fullSlotsRead === ITEM_SLOT_COUNT
+        ? tx('枠が満杯：替えなくてOK', 'Slots full: nothing worth swapping')
+        : tx(
+            `枠を読み取り中（${fullSlotsRead}/${ITEM_SLOT_COUNT}）`,
+            `Reading your slots (${fullSlotsRead}/${ITEM_SLOT_COUNT})`
+          )}
+    </p>
+  );
+}
+
+/** Says which enemies on a kill streak moved their counters up. */
+export function StreakLine({ names }: { names: readonly string[] }) {
+  const { tx } = useI18n();
+  if (names.length === 0) return null;
+  return (
+    <p className="px-2 py-1 text-[10.5px] text-emerald-200 bg-emerald-500/10 leading-snug border-b border-dl-border">
+      {tx(`連続キル中：${names.join('・')}を優先`, `On a streak: ${names.join(', ')} first`)}
+    </p>
   );
 }

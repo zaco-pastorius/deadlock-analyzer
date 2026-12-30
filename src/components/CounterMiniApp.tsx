@@ -23,8 +23,9 @@ import {
   usePurchasedItems,
   useSharedValue,
 } from '../utils/overlayMini';
+import { ITEM_SLOT_COUNT } from '../utils/itemSwap';
 import { ItemAvatar } from './ItemAvatar';
-import { SwapSuggestion } from './SwapSuggestion';
+import { StreakLine, SwapStatus } from './SwapSuggestion';
 
 /** Space around the card so its rounded corners are not cut off by the window edge. */
 const WINDOW_PADDING = 2;
@@ -85,6 +86,7 @@ export default function CounterMiniApp() {
     mid: tx('中盤', 'Mid'),
     late: tx('終盤', 'Late'),
   }[payload?.stage ?? 'early'];
+  const hasNothingToSwap = payload?.fullSlotsRead === ITEM_SLOT_COUNT && !payload.swap;
   const title = payload?.focusNames.length
     ? tx(`対 ${payload.focusNames.join('・')}`, `vs ${payload.focusNames.join(', ')}`)
     : tx('次に買う', 'Buy next');
@@ -112,12 +114,12 @@ export default function CounterMiniApp() {
             type="button"
             onClick={() => setMiniStage(nextMiniStage(miniStage))}
             title={tx(
-              '押すと 自動 → 序盤 → 中盤 → 終盤 に切り替え（自動はTABを開いた時に更新）',
-              'Click for Auto, Early, Mid, Late (Auto updates when you open TAB)'
+              '押すと 自動 → 序盤 → 中盤 → 終盤 に切り替え（3分たつと自動に戻ります）',
+              'Click for Auto, Early, Mid, Late (goes back to Auto after 3 minutes)'
             )}
             className="px-1.5 rounded border border-dl-border bg-dl-card text-[10px] font-semibold text-dl-amberLight hover:border-dl-amber/60 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {miniStage === 'auto' ? tx(`自動・${stageLabel}`, `Auto·${stageLabel}`) : stageLabel}
+            {miniStage === 'auto' ? tx(`自動・${stageLabel}`, `Auto·${stageLabel}`) : tx(`手動・${stageLabel}`, `Set·${stageLabel}`)}
           </button>
           <button
             type="button"
@@ -154,7 +156,8 @@ export default function CounterMiniApp() {
           </button>
         )}
 
-        {payload?.swap && <SwapSuggestion swap={payload.swap} />}
+        <StreakLine names={payload?.streakNames ?? []} />
+        <SwapStatus swap={payload?.swap} fullSlotsRead={payload?.fullSlotsRead} />
 
         {!payload?.hasEnemies ? (
           <p className="px-2 py-2 text-[11px] text-slate-300 leading-snug">
@@ -163,7 +166,7 @@ export default function CounterMiniApp() {
               'Counter items appear here once a match starts.'
             )}
           </p>
-        ) : payload.items.length === 0 ? (
+        ) : hasNothingToSwap ? null : payload.items.length === 0 ? (
           <p className="px-2 py-2 text-[11px] text-slate-300 leading-snug">
             {tx('おすすめは全部購入済みです。', 'You own every suggested item.')}
           </p>

@@ -12,6 +12,7 @@ import {
   parseMiniPayload,
   parseMiniStage,
   parsePurchased,
+  resolveAutoStage,
   restoreAll,
   serializePurchased,
   togglePurchasedName,
@@ -60,7 +61,7 @@ test('every suggestion has a short purpose, without Japanese in English mode', (
 });
 
 test('bought marks toggle, survive a reload, and expire', () => {
-  const none = { names: [], restored: [] };
+  const none = { names: [], restored: [], givenUp: [] };
   const marked = togglePurchasedName(togglePurchasedName(none, 'Healbane'), 'Metal Skin');
   assert.deepEqual(marked.names, ['Healbane', 'Metal Skin']);
   assert.deepEqual(togglePurchasedName(marked, 'Healbane').names, ['Metal Skin']);
@@ -76,7 +77,7 @@ test('bought marks toggle, survive a reload, and expire', () => {
 });
 
 test('items read from the screen are marked, except those the player put back', () => {
-  const read = addReadItems({ names: ['Healbane'], restored: [] }, ['Healbane', 'Metal Skin']);
+  const read = addReadItems({ names: ['Healbane'], restored: [], givenUp: [] }, ['Healbane', 'Metal Skin']);
   assert.deepEqual(read.names, ['Healbane', 'Metal Skin']);
   assert.equal(addReadItems(read, ['Metal Skin']), read);
 
@@ -94,6 +95,26 @@ test('items read from the screen are marked, except those the player put back', 
   assert.equal(applyScreenItems(read, ['Healbane'], ['Leech']), read);
   // Marks stored by the previous version have no list of restored items
   assert.deepEqual(parsePurchased('{"names":["Healbane"],"updatedAt":1}', 2).restored, []);
+});
+
+test('an item sold to make room is remembered until it is bought again or everything is put back', () => {
+  const start = { names: ['Healbane', 'Grit'], restored: [], givenUp: [] };
+  const sold = applyScreenItems(start, ['Healbane'], ['Grit'], ['Grit']);
+  assert.deepEqual(sold, { names: ['Healbane'], restored: [], givenUp: ['Grit'] });
+  assert.equal(applyScreenItems(sold, ['Healbane']), sold);
+  assert.deepEqual(parsePurchased(serializePurchased(sold, 1), 2), sold);
+  const rebought = applyScreenItems(sold, ['Healbane', 'Grit'], ['Grit']);
+  assert.deepEqual(rebought, { names: ['Healbane', 'Grit'], restored: [], givenUp: [] });
+  assert.deepEqual(restoreAll(sold).givenUp, []);
+});
+
+test('the automatic stage follows TAB and moves on with the number of own items', () => {
+  const slots = (count: number, isFull = false) => ({ names: Array(count).fill('x'), isFull });
+  assert.equal(resolveAutoStage(undefined, slots(0)), 'early');
+  assert.equal(resolveAutoStage('early', slots(5)), 'mid');
+  assert.equal(resolveAutoStage('late', slots(5)), 'late');
+  assert.equal(resolveAutoStage('mid', slots(12)), 'late');
+  assert.equal(resolveAutoStage(undefined, slots(8, true)), 'late');
 });
 
 test('the stage switch cycles and unknown stored values fall back', () => {

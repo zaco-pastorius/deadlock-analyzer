@@ -88,6 +88,7 @@ const seen = (names: string[], extra: Partial<SlotsRead> = {}): SlotsRead => ({
   names,
   components: [],
   traces: [],
+  emptySlots: 6,
   isBarVisible: true,
   isShopOpen: false,
   ...extra,
@@ -178,4 +179,50 @@ test("a teammate's items shown while dead are held back", () => {
   assert.deepEqual(read(seen([...own, 'Decay']), 3).owned, ['Decay', ...own]);
   // A lasting difference means the known items were wrong
   assert.deepEqual(read(seen(teammate), 60).owned, teammate);
+});
+
+test('active items are read at every point of their cooldown', () => {
+  const active = ITEM_ICON_SIGNATURES.filter((s) => s[1] === 1).map((s) => s[0]);
+  for (const turn of [0.05, 0.2, 0.5, 0.75, 0.95]) {
+    for (let start = 0; start < active.length; start += 12) {
+      const names = active.slice(start, start + 12);
+      const rgba = emptySlots();
+      names.forEach((name, slot) => {
+        drawItem(rgba, slot, name);
+        const left = 10 + (slot % 6) * 62;
+        const top = 50 + Math.floor(slot / 6) * 62;
+        for (let y = 0; y < 54; y += 1) {
+          for (let x = 0; x < 54; x += 1) {
+            const angle = (Math.atan2(x - 26.5, 26.5 - y) / (2 * Math.PI) + 1) % 1;
+            if (x - y > 25 || angle < turn) continue;
+            const at = ((top + y) * width + left + x) * 4;
+            rgba.set(rgba.subarray(at, at + 3).map((value) => value * 0.3), at);
+          }
+        }
+      });
+      assert.deepEqual(readOwnItems(rgba, width, height, templates).names, names, `${turn}`);
+    }
+  }
+});
+
+test('only items sold while no slot was free count as given up', () => {
+  let state = NO_OWN_ITEMS;
+  const read = (names: string[], emptySlots: number, isShopOpen = false) => {
+    const result = addOwnItemsRead(state, seen(names, { emptySlots, isShopOpen }));
+    state = result.state;
+    return result.givenUp;
+  };
+  const rest = ITEM_ICON_SIGNATURES.slice(0, 10).map((s) => s[0]);
+  read([...rest, 'Grit', 'Healbane'], 0);
+  read([...rest, 'Grit', 'Healbane'], 0);
+  assert.equal(state.isFull, true);
+  // Two sold in one visit to the shop
+  assert.deepEqual(read([...rest, 'Healbane'], 1, true), ['Grit']);
+  assert.deepEqual(read(rest, 2, true), ['Healbane']);
+  assert.equal(state.isFull, false);
+  read([...rest, 'Leech'], 1);
+  read([...rest, 'Leech'], 1);
+  read(rest, 2);
+  assert.deepEqual(read(rest, 2), []);
+  assert.equal(state.known.includes('Leech'), false);
 });
