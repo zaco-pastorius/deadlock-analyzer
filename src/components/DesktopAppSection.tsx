@@ -396,26 +396,26 @@ export const DesktopAppSection: React.FC = () => {
         </div>
       </div>
 
-      {/* Code signing policy (SignPath Foundation requirement) */}
+      {/* Signing status and privacy */}
       <div
-        id="code-signing-policy"
+        id="signing-and-privacy"
         className="rounded-xl bg-dl-bg/75 border border-dl-border p-3.5 sm:p-4 space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-white">
             <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
             <span>
-              {tx('Code signing policy（コード署名ポリシー）', 'Code signing policy')}
+              {tx('署名とプライバシー', 'Code signing and privacy')}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[11px]">
             <a
-              href="https://github.com/zaco-pastorius/deadlock-analyzer#code-signing-policy"
+              href="https://github.com/zaco-pastorius/deadlock-analyzer#code-signing-and-privacy"
               target="_blank"
               rel="noopener noreferrer"
               className="text-dl-spirit underline hover:text-white inline-flex items-center gap-1"
             >
-              <span>{tx('GitHub ポリシー全文', 'Full Policy on GitHub')}</span>
+              <span>{tx('GitHub の説明（英語）', 'Details on GitHub')}</span>
               <ExternalLink className="w-3 h-3 shrink-0" />
             </a>
             <a
@@ -426,27 +426,6 @@ export const DesktopAppSection: React.FC = () => {
             </a>
           </div>
         </div>
-        <p className="text-[11.5px] text-slate-300 leading-relaxed">
-          Free code signing provided by{' '}
-          <a
-            href="https://signpath.io/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-dl-amberLight underline hover:text-white"
-          >
-            SignPath.io
-          </a>
-          , certificate by{' '}
-          <a
-            href="https://signpath.org/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-dl-amberLight underline hover:text-white"
-          >
-            SignPath Foundation
-          </a>
-          .
-        </p>
         <p className="text-[11.5px] text-slate-400 leading-relaxed">
           {tx(
             'デスクトップアプリ版は利用統計を送信しません。戦績の取得には、PC 内の Steam の設定から見つけたアカウント ID を公開コミュニティ Deadlock API に問い合わせます。ほかの通信は、お知らせ・フォントの読み込みと更新の確認です。Discord へ利用中と伝えるのは、同意した場合だけです。これまでに公開した版には、まだ署名が付いていません。',
