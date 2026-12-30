@@ -44,7 +44,7 @@ interface CatalogItemOption {
 const FALLBACK_CATALOG_ITEMS: CatalogItemOption[] = [
   { key: 'fb-monster-rounds', name: 'モンスターラウンド (Monster Rounds)', enName: 'Monster Rounds', slot: 'weapon', tier: 1, cost: 800 },
   { key: 'fb-extended-mag', name: '基礎拡張マガジン (Extended Magazine)', enName: 'Extended Magazine', slot: 'weapon', tier: 1, cost: 800 },
-  { key: 'fb-healing-rite', name: 'ヒーリングライト (Healing Rite)', enName: 'Healing Rite', slot: 'vitality', tier: 1, cost: 800, isActive: true },
+  { key: 'fb-healing-rite', name: 'ヒーリングリチュアル (Healing Rite)', enName: 'Healing Rite', slot: 'vitality', tier: 1, cost: 800, isActive: true },
   { key: 'fb-extra-stamina', name: 'エクストラスタミナ (Extra Stamina)', enName: 'Extra Stamina', slot: 'vitality', tier: 1, cost: 800 },
   { key: 'fb-mystic-burst', name: 'ミスティックバースト (Mystic Burst)', enName: 'Mystic Burst', slot: 'spirit', tier: 1, cost: 800 },
   { key: 'fb-kinetic-dash', name: 'キネティックダッシュ (Kinetic Dash)', enName: 'Kinetic Dash', slot: 'weapon', tier: 2, cost: 1600 },
@@ -726,7 +726,7 @@ export const ManualMatchForm: React.FC<ManualMatchFormProps> = ({
                     handleAddDraftItem();
                   }
                 }}
-                placeholder={tx('例: Healbane / ヒールベイン / Ricochet...', 'e.g., Healbane / Ricochet / Warp Stone...')}
+                placeholder={tx('例: ヒールベイン / リコシェ / ワープストーン...', 'e.g., Healbane / Ricochet / Warp Stone...')}
                 className="w-full rounded-md bg-dl-panel border border-dl-border pl-8 pr-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-dl-amber focus:outline-none"
               />
             </div>

@@ -829,7 +829,7 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
                   </div>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
                     {tx(
-                      '最大4枠のアクティブスロット争い・操作難度・劣勢時の後追い対策（Metal Skin等）による勝率低下・6,400枠の競合が主因です。FrenzyやScourgeのように低採用でも勝率56〜58%超の穴場も多数あります。',
+                      '最大4枠のアクティブスロット争い・操作難度・劣勢時の後追い対策（メタルスキン等）による勝率低下・6,400枠の競合が主因です。フレンジーやスカージのように低採用でも勝率56〜58%超の穴場も多数あります。',
                       'Active slot competition, reactive defensive buys when behind, and crowded 6,400-soul slots keep pick rates low—yet sleeper picks like Frenzy and Scourge post high win rates in the right matchups.'
                     )}
                   </p>

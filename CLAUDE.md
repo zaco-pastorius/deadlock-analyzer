@@ -150,7 +150,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/data/heroRoleTags.ts`: 解説と Tier 表のロール（M1キャリーなど12種・手書き。スピリットは瞬間火力＝ニューカー、継続・範囲＝キャリー）。診断の採点は別の `HeroRoleKey` を使う
 - **その他コンテンツ**
   - `src/components/HeroMetaTierView.tsx`
-  - `src/components/ItemEncyclopediaView.tsx`
+  - `src/components/ItemEncyclopediaView.tsx`: 日本語の文では、アイテムを公式の日本語名で書く（正本は `src/data/itemNamesJa.ts`。英語名や旧名が混ざるとテストで検出）
   - `src/components/BrokerHolidayItemsSection.tsx`
   - `src/components/MacroTimelineGuideView.tsx`: `/macro`。「時間帯と判断」「バフ・ボス」（`MapObjectivesGuide.tsx`、`#objectives`）「ミクロ」（`MicroGuideSection.tsx`、`#micro`）の3タブ。文言と数値は `src/data/{macroGuideData,objectiveDetailData,leaveLaneData,microGuideData}.ts`。大型パッチ後は `https://api.deadlock-api.com/v1/assets/{generic-data,misc-entities,npc-units}` の値と照合する。各オブジェクトは「やること → もらえるもの → つまり」で説明し、数値を並べるだけにしない。取った側の勝率（`OBJECTIVE_WORTH`）は実戦データの手動集計なので、大型パッチ後に集計し直す
   - `src/components/GuideArticleSection.tsx`

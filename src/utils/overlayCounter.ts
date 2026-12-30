@@ -330,7 +330,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
 
   // ===== Weapon defense =====
   {
-    jaName: 'ラスティッドバレル',
+    jaName: 'コロッシブバレル',
     enName: 'Rusted Barrel',
     cost: 800,
     category: 'spirit',
@@ -434,7 +434,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
   },
   {
     itemId: 3491236900,
-    jaName: 'プレイテッドアーマー',
+    jaName: 'プレートアーマー',
     enName: 'Plated Armor',
     cost: 6400,
     category: 'vitality',
@@ -475,7 +475,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     isFirstBuy: true,
   },
   {
-    jaName: 'エンチャンターズエンブレム',
+    jaName: '妖術師の紋章',
     enName: "Enchanter's Emblem",
     fallbackEnNames: ["Enchanter's Barrier", 'Spirit Armor'],
     cost: 1600,
@@ -488,7 +488,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: '1,600 staple with spirit resist, plus spirit power and cooldown reduction above 65% HP',
   },
   {
-    jaName: 'レストラティブロケット',
+    jaName: 'ヒーリングロケット',
     enName: 'Restorative Locket',
     cost: 1600,
     category: 'vitality',
@@ -500,7 +500,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Charges off nearby enemy ability casts for burst heal and stamina',
   },
   {
-    jaName: 'スピリットサップ',
+    jaName: 'スピリットドレイン',
     enName: 'Spirit Sap',
     cost: 1600,
     category: 'spirit',
@@ -642,7 +642,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: '1,600 active granting bullet/spirit barrier and speed boost to save targets',
   },
   {
-    jaName: 'エンデュアリングスピード',
+    jaName: 'ウィングブーツ',
     enName: 'Enduring Speed',
     cost: 1600,
     category: 'vitality',
@@ -655,7 +655,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
   },
   {
     itemId: 1813726886,
-    jaName: 'スローヘックス',
+    jaName: 'スロウヘックス',
     enName: 'Slowing Hex',
     cost: 1600,
     category: 'spirit',
@@ -667,7 +667,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Locks down enemy movement skills for only 1,600 souls',
   },
   {
-    jaName: 'スローイングバレット',
+    jaName: 'スロウバレット',
     enName: 'Slowing Bullets',
     cost: 1600,
     category: 'weapon',
@@ -847,7 +847,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Ability hits shred enemy bullet resistance to melt frontline tanks',
   },
   {
-    jaName: 'スピリットシュレッダー',
+    jaName: 'ヴァルネラビリティ',
     enName: 'Mystic Vulnerability',
     cost: 1600,
     category: 'spirit',
@@ -883,7 +883,7 @@ const OVERLAY_COUNTER_CATALOG: OverlayCounterCatalogEntry[] = [
     reasonEn: 'Pierces enemy bullet resistance to melt armored late-game tanks',
   },
   {
-    jaName: 'エスカレーティングエクスポージャー',
+    jaName: 'エクスポージャー',
     enName: 'Escalating Exposure',
     cost: 6400,
     category: 'spirit',

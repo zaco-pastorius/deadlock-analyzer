@@ -40,7 +40,7 @@ export const LATE_GAME_CATEGORY_PRINCIPLES_EN: CategoryScalingPrinciple[] = [
     whyScale:
       'Deadlock caps you at 12 slots (including Flex), and Weapon investment scales base gun damage in thresholds. While 800–1,600 items are cost-efficient early, compressing slots into multiplicative Tier 4 powerhouses like Ricochet, Crippling Headshot, or Glass Cannon dramatically lifts late-game DPS.',
     sellCaution:
-      'Selling magazine/velocity staples (Extended Magazine, High-Velocity Mag, Rapid Rounds) without a replacement leaves noticeable downtime in reloads or tracking.',
+      'Selling magazine/velocity staples (Extended Magazine, High-Velocity Rounds, Rapid Rounds) without a replacement leaves noticeable downtime in reloads or tracking.',
     keepOrUpgradeTip:
       'Upgrade directly into higher-tier equivalents (Titanic Magazine, Vampiric Burst, Sharpshooter) or swap only once late-game fights close to shorter range.',
   },
@@ -52,7 +52,7 @@ export const LATE_GAME_CATEGORY_PRINCIPLES_EN: CategoryScalingPrinciple[] = [
     sellCaution:
       'Selling Sprint Boots, Extra Stamina, or Healbane blindly often causes you to arrive late to fights, run out of dashes, or lose anti-heal pressure against enemy drains.',
     keepOrUpgradeTip:
-      'Hand off key jobs before clearing a slot: Winged Boots / Warp Stone / Superior Stamina for mobility, Debuff Remover / Unstoppable for CC, and Inhibitor / Decay for anti-heal.',
+      'Hand off key jobs before clearing a slot: Enduring Speed / Warp Stone / Stamina Mastery for mobility, Dispel Magic / Unstoppable for CC, and Inhibitor / Decay for anti-heal.',
   },
   {
     category: 'spirit',

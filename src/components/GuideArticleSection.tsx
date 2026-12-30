@@ -519,8 +519,8 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {tx(
-                    '人気ビルドを上から順に買うだけでは、回復力の高い敵や強力なスタン・サイレンス持ちに押し切られやすくなります。本ツールの「敵構成カウンター対策」タブを参考に、Healbane・Decay・Debuff Remover・Metal Skin・Knockdown などの対策アイテムを中盤の早い段階で組み込む習慣をつけましょう。',
-                    'Blindly buying a static guide leaves you vulnerable to heavy healing, lockdown, or burst comps. Use the Enemy Counters tab to weave in items like Healbane, Decay, Debuff Remover, Metal Skin, or Knockdown earlier in mid-game.'
+                    '人気ビルドを上から順に買うだけでは、回復力の高い敵や強力なスタン・サイレンス持ちに押し切られやすくなります。本ツールの「敵構成カウンター対策」タブを参考に、ヒールベイン・ディケイ・ディスペルマジック・メタルスキン・ノックダウン などの対策アイテムを中盤の早い段階で組み込む習慣をつけましょう。',
+                    'Blindly buying a static guide leaves you vulnerable to heavy healing, lockdown, or burst comps. Use the Enemy Counters tab to weave in items like Healbane, Decay, Dispel Magic, Metal Skin, or Knockdown earlier in mid-game.'
                   )}
                 </p>
               </div>
