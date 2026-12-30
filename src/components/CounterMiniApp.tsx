@@ -23,6 +23,7 @@ import {
   usePurchasedItems,
   useSharedValue,
 } from '../utils/overlayMini';
+import { HoverTip } from './HoverTip';
 import { ItemAvatar } from './ItemAvatar';
 import { StreakLine, SwapStatus } from './SwapSuggestion';
 
@@ -114,7 +115,7 @@ export default function CounterMiniApp() {
           <button
             type="button"
             onClick={() => setMiniStage(nextMiniStage(miniStage))}
-            title={tx(
+            data-tip={tx(
               '押すと 自動 → 序盤 → 中盤 → 終盤 に切り替え（3分たつと自動に戻ります）',
               'Click for Auto, Early, Mid, Late (goes back to Auto after 3 minutes)'
             )}
@@ -125,7 +126,7 @@ export default function CounterMiniApp() {
           <button
             type="button"
             onClick={handleTogglePanel}
-            title={tx('構成・相性・設定をひらく / しまう', 'Open / close lineup, matchups and settings')}
+            data-tip={tx('構成・相性・設定をひらく / しまう', 'Open / close lineup, matchups and settings')}
             aria-pressed={overlayState.visible}
             className={`px-1.5 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               overlayState.visible
@@ -138,7 +139,7 @@ export default function CounterMiniApp() {
           <button
             type="button"
             onClick={() => void setCounterVisible(false)}
-            title={tx('隠す', 'Hide')}
+            data-tip={tx('隠す', 'Hide')}
             aria-label={tx('隠す', 'Hide')}
             className="p-0.5 rounded text-slate-400 hover:text-white hover:bg-dl-card shrink-0 cursor-pointer"
           >
@@ -150,7 +151,7 @@ export default function CounterMiniApp() {
           <button
             type="button"
             onClick={() => void setOverlayVisible(true)}
-            title={payload.notice}
+            data-tip={payload.notice}
             className="block w-full px-2 py-0.5 text-left text-[10px] text-dl-amberLight bg-dl-amber/10 truncate cursor-pointer"
           >
             {payload.notice}
@@ -214,7 +215,7 @@ export default function CounterMiniApp() {
                   key={item.enName}
                   type="button"
                   onClick={() => togglePurchased(item.enName)}
-                  title={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
+                  data-tip={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
                   aria-label={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
                   className="rounded-md opacity-60 hover:opacity-100 cursor-pointer"
                 >
@@ -225,6 +226,7 @@ export default function CounterMiniApp() {
           </div>
         )}
       </div>
+      <HoverTip />
     </div>
   );
 }

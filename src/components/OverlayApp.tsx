@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { HoverTip } from './HoverTip';
 import { ItemAvatar } from './ItemAvatar';
 import { StreakLine, SwapStatus } from './SwapSuggestion';
 import { InstagramFollowButton } from './InstagramFollowButton';
@@ -2075,14 +2076,12 @@ export default function OverlayApp() {
     .filter((h): h is OverlayHeroOption => Boolean(h))
     .map((h) => (isEn ? h.en : h.ja));
 
-  const scanButtonTitle = isDesktop
-    ? tx(
-        `画面上部バーから敵6人＋自キャラを自動検出 (${overlayState.scanShortcut || 'F8'})`,
-        `Auto-detect 6 enemies + your hero from top HUD (${overlayState.scanShortcut || 'F8'})`
-      )
+  const scanKeyNote = overlayState.scanShortcut ? tx(`（${overlayState.scanShortcut}）`, ` (${overlayState.scanShortcut})`) : '';
+  const scanTip = isDesktop
+    ? tx(`スキャンする${scanKeyNote}`, `Scan${scanKeyNote}`)
     : tx(
-        'コピーしたスクショを自動貼り付け認識（Ctrl+V / ドラッグ&ドロップ / ファイル選択にも対応）',
-        'Auto-read copied screenshot from clipboard (also supports Ctrl+V, drag & drop, or file select)'
+        'スクショを貼り付けてスキャンする（Ctrl+V・ドラッグ・ファイル選択も可）',
+        'Scan a pasted screenshot (Ctrl+V, drag & drop, or file select)'
       );
   const scanStatusBanner = scanStatus && (
     <div
@@ -2166,7 +2165,8 @@ export default function OverlayApp() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              title={tx('サイズ・透明度', 'Size & Opacity')}
+              data-tip={tx('サイズ・透明度', 'Size & Opacity')}
+              aria-label={tx('サイズ・透明度', 'Size & Opacity')}
               onClick={() => {
                 setShowOpacitySlider((v) => !v);
                 setShowHotkeySettings(false);
@@ -2182,7 +2182,8 @@ export default function OverlayApp() {
               type="button"
               aria-expanded={showHotkeySettings}
               aria-controls="overlay-hotkey-settings-panel"
-              title={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
+              data-tip={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
+              aria-label={tx('設定（ホットキー変更）', 'Settings (Hotkeys)')}
               onClick={() => {
                 setShowHotkeySettings((v) => !v);
                 setShowOpacitySlider(false);
@@ -2203,7 +2204,8 @@ export default function OverlayApp() {
             </button>
             <button
               type="button"
-              title={tx('クリック透過切替', 'Toggle Click-Through')}
+              data-tip={tx('クリック透過切替', 'Toggle Click-Through')}
+              aria-label={tx('クリック透過切替', 'Toggle Click-Through')}
               onClick={handleToggleLock}
               className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
                 overlayState.clickThrough
@@ -2219,7 +2221,8 @@ export default function OverlayApp() {
             </button>
             <button
               type="button"
-              title={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
+              data-tip={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
+              aria-label={tx('カウンターの小さい窓を表示 / 非表示', 'Show / hide the small counter window')}
               aria-pressed={overlayState.counterVisible}
               onClick={() => void setCounterVisible(!overlayState.counterVisible)}
               className={`p-1 rounded hover:bg-dl-card transition cursor-pointer ${
@@ -2232,7 +2235,8 @@ export default function OverlayApp() {
             </button>
             <button
               type="button"
-              title={tx('隠す', 'Hide')}
+              data-tip={tx('隠す', 'Hide')}
+              aria-label={tx('隠す', 'Hide')}
               onClick={handleHide}
               className="p-1 rounded text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer"
             >
@@ -2268,7 +2272,7 @@ export default function OverlayApp() {
                     <button
                       key={key}
                       type="button"
-                      title={`${preset.width} × ${preset.height}`}
+                      data-tip={`${preset.width} × ${preset.height}`}
                       onClick={() => handleApplySizePreset(key)}
                       className={`px-2 py-0.5 rounded border font-mono text-[10.5px] font-bold uppercase cursor-pointer transition ${
                         active
@@ -2373,7 +2377,7 @@ export default function OverlayApp() {
                       <button
                         type="button"
                         disabled={!row.value}
-                        title={tx('このホットキーを無効化', 'Disable this shortcut')}
+                        data-tip={tx('このホットキーを無効化', 'Disable this shortcut')}
                         aria-label={tx('このホットキーを無効化', 'Disable this shortcut')}
                         onClick={() => {
                           row.setter('');
@@ -2570,7 +2574,12 @@ export default function OverlayApp() {
                             key={eid}
                             type="button"
                             onClick={() => handleToggleFocusEnemy(eid)}
-                            title={
+                            data-tip={
+                              isFocused
+                                ? tx(`${label} の重点絞り込みを解除`, `Remove ${label} from focus`)
+                                : tx(`${label} を重点対策に絞り込む`, `Focus counters on ${label}`)
+                            }
+                            aria-label={
                               isFocused
                                 ? tx(`${label} の重点絞り込みを解除`, `Remove ${label} from focus`)
                                 : tx(`${label} を重点対策に絞り込む`, `Focus counters on ${label}`)
@@ -2598,7 +2607,11 @@ export default function OverlayApp() {
                             setGridCollapsed(false);
                             handleOpenLineup();
                           }}
-                          title={tx(
+                          data-tip={tx(
+                            '判別できなかった敵です。押すと一覧から選べます',
+                            'Unidentified enemy. Click to pick from the list'
+                          )}
+                          aria-label={tx(
                             '判別できなかった敵です。押すと一覧から選べます',
                             'Unidentified enemy. Click to pick from the list'
                           )}
@@ -2617,7 +2630,7 @@ export default function OverlayApp() {
                       type="button"
                       disabled={isScanning}
                       onClick={() => void handleScanHud()}
-                      title={scanButtonTitle}
+                      data-tip={scanTip}
                       aria-label={tx('スキャン', 'Scan')}
                       className="p-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-dl-spirit shrink-0 cursor-pointer disabled:opacity-50 transition"
                     >
@@ -2626,7 +2639,7 @@ export default function OverlayApp() {
                     <button
                       type="button"
                       onClick={handleOpenLineup}
-                      title={tx('構成をひらく', 'Open lineup')}
+                      data-tip={tx('構成をひらく', 'Open lineup')}
                       aria-label={tx('構成をひらく', 'Open lineup')}
                       aria-expanded={false}
                       className="px-1 min-[350px]:px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
@@ -2702,7 +2715,7 @@ export default function OverlayApp() {
               <button
                 type="button"
                 onClick={handleFoldLineup}
-                title={tx('構成をしまって小さくする', 'Fold the lineup and shrink the overlay')}
+                data-tip={tx('構成をしまって小さくする', 'Fold the lineup and shrink the overlay')}
                 aria-expanded
                 className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
               >
@@ -2742,7 +2755,7 @@ export default function OverlayApp() {
                 type="button"
                 disabled={isScanning}
                 onClick={() => void handleScanHud()}
-                title={scanButtonTitle}
+                data-tip={scanTip}
                 className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[10.5px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
               >
                 <ScanLine className={`w-3 h-3 shrink-0 ${isScanning ? 'animate-pulse' : ''}`} />
@@ -2853,7 +2866,7 @@ export default function OverlayApp() {
                           key={pair}
                           type="button"
                           onClick={() => handleSelectLanePair(pair)}
-                          title={tx(
+                          data-tip={tx(
                             `${meta.label}レーン対面2体を表示（スワップ対応）`,
                             `Show ${meta.label} lane 2 enemies`
                           )}
@@ -2910,7 +2923,7 @@ export default function OverlayApp() {
                         <button
                           type="button"
                           onClick={() => handleToggleFocusEnemy(eid)}
-                          title={
+                          data-tip={
                             isFocused
                               ? tx(
                                   `${label} の重点絞り込みを解除`,
@@ -2941,7 +2954,7 @@ export default function OverlayApp() {
                           )}
                           {leanBadge && (
                             <span
-                              title={leanBadge.title}
+                              data-tip={leanBadge.title}
                               className={`px-1 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
                             >
                               {leanBadge.label}
@@ -2950,7 +2963,7 @@ export default function OverlayApp() {
                           {sig?.isFed && (
                             <span
                               className="text-[9px] leading-none shrink-0"
-                              title={tx('TABで優勢検出', 'Fed in TAB scan')}
+                              data-tip={tx('TABで優勢検出', 'Fed in TAB scan')}
                             >
                               🔥
                             </span>
@@ -2962,7 +2975,7 @@ export default function OverlayApp() {
                             e.stopPropagation();
                             handleToggleEnemy(eid);
                           }}
-                          title={tx(`${label} を外す`, `Remove ${label}`)}
+                          data-tip={tx(`${label} を外す`, `Remove ${label}`)}
                           aria-label={tx(`${label} を外す`, `Remove ${label}`)}
                           className="pr-1.5 pl-0.5 py-0.5 text-slate-400 hover:text-dl-danger cursor-pointer"
                         >
@@ -2976,7 +2989,7 @@ export default function OverlayApp() {
                       key={`unknown-${i}`}
                       type="button"
                       onClick={() => setGridCollapsed(false)}
-                      title={tx(
+                      data-tip={tx(
                         '判別できなかった敵です。押すと一覧から選べます',
                         'Unidentified enemy. Click to pick from the list'
                       )}
@@ -3071,7 +3084,7 @@ export default function OverlayApp() {
                         <button
                           key={h.id}
                           type="button"
-                          title={isEn ? h.en : `${h.ja} (${h.en})`}
+                          data-tip={isEn ? h.en : `${h.ja} (${h.en})`}
                           onClick={() => handleToggleEnemy(h.id)}
                           className={`flex flex-col items-center rounded-lg border py-1 px-0.5 cursor-pointer transition min-w-0 ${
                             active
@@ -3101,7 +3114,8 @@ export default function OverlayApp() {
                         <button
                           key={h.id}
                           type="button"
-                          title={isEn ? h.en : `${h.ja} (${h.en})`}
+                          data-tip={isEn ? h.en : `${h.ja} (${h.en})`}
+                          aria-label={isEn ? h.en : `${h.ja} (${h.en})`}
                           onClick={() => handleToggleEnemy(h.id)}
                           className={`px-1.5 py-1.5 rounded-md border text-[10.5px] truncate cursor-pointer transition ${
                             active
@@ -3140,7 +3154,7 @@ export default function OverlayApp() {
                       onClick={() =>
                         setThreatFilter((prev) => (prev === axis.key ? 'all' : axis.key))
                       }
-                      title={
+                      data-tip={
                         active
                           ? tx('クリックで絞り込み解除', 'Click to clear filter')
                           : tx(
@@ -3266,7 +3280,7 @@ export default function OverlayApp() {
                         key={item.enName}
                         type="button"
                         onClick={() => togglePurchased(item.enName)}
-                        title={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
+                        data-tip={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
                         aria-label={tx(`${item.name} を戻す`, `Put ${item.name} back`)}
                         className="rounded-md opacity-60 hover:opacity-100 cursor-pointer transition"
                       >
@@ -3348,7 +3362,7 @@ export default function OverlayApp() {
                           <button
                             type="button"
                             onClick={() => setGameStage(group.stage)}
-                            title={tx(
+                            data-tip={tx(
                               `${group.label}だけ拡大表示`,
                               `Show only ${group.label}`
                             )}
@@ -3401,7 +3415,7 @@ export default function OverlayApp() {
                                   <button
                                     type="button"
                                     onClick={() => togglePurchased(item.enName)}
-                                    title={tx('購入済みにして消す', 'Mark as bought and hide')}
+                                    data-tip={tx('購入済みにして消す', 'Mark as bought and hide')}
                                     aria-label={tx(
                                       `${item.name} を購入済みにする`,
                                       `Mark ${item.name} as bought`
@@ -3553,7 +3567,7 @@ export default function OverlayApp() {
                                 )}
                                 {leanBadge && (
                                   <span
-                                    title={leanBadge.title}
+                                    data-tip={leanBadge.title}
                                     className={`px-1.5 rounded border text-[8.5px] font-bold leading-tight shrink-0 ${leanBadge.cls}`}
                                   >
                                     {leanBadge.longLabel}
@@ -3562,7 +3576,7 @@ export default function OverlayApp() {
                                 {entry.isFed && (
                                   <span
                                     className="text-[9.5px] shrink-0"
-                                    title={tx('TABで優勢検出', 'Fed in TAB scan')}
+                                    data-tip={tx('TABで優勢検出', 'Fed in TAB scan')}
                                   >
                                     🔥
                                   </span>
@@ -3651,7 +3665,8 @@ export default function OverlayApp() {
                       setEditingNote((v) => !v);
                     }}
                     className="p-1 rounded hover:bg-dl-card text-slate-400 hover:text-white cursor-pointer"
-                    title={tx('編集', 'Edit')}
+                    data-tip={tx('編集', 'Edit')}
+                    aria-label={tx('編集', 'Edit')}
                   >
                     <Pencil className="w-3 h-3" />
                   </button>
@@ -3849,7 +3864,7 @@ export default function OverlayApp() {
               setShowOpacitySlider(false);
               setHotkeyMessage(null);
             }}
-            title={tx('クリックしてホットキーを変更', 'Click to customize hotkeys')}
+            data-tip={tx('クリックしてホットキーを変更', 'Click to customize hotkeys')}
             className={`truncate text-left transition ${
               overlayState.clickThrough
                 ? 'cursor-default'
@@ -3904,7 +3919,7 @@ export default function OverlayApp() {
             <button
               type="button"
               onPointerDown={(e) => handleResizeHandlePointerDown(e, 'SouthEast')}
-              title={tx('ドラッグでサイズ変更', 'Drag to resize')}
+              data-tip={tx('ドラッグでサイズ変更', 'Drag to resize')}
               aria-label={tx('ドラッグでサイズ変更', 'Drag to resize')}
               className="absolute bottom-0.5 right-0.5 w-4 h-4 flex items-end justify-end p-0.5 text-slate-400/75 hover:text-dl-amberLight cursor-nwse-resize z-40 transition"
             >
@@ -3924,6 +3939,7 @@ export default function OverlayApp() {
           </>
         )}
       </div>
+      <HoverTip />
     </div>
   );
 }
