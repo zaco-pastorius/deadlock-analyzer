@@ -6,13 +6,29 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### 管理画面にβ版のダウンロード集計を追加
+- 担当: Claude（スレッド「β版を一部の人に配る」）
+- 状態: 検証中（回数を数える配布リンク `dlaz.win/beta/…` と、デスクトップDLタブの欄）
+- 触るファイル: `worker/index.ts` とそのテスト、`src/admin/{AdminDashboard,BetaDownloads}.tsx`、`wrangler.jsonc`
+- ブランチ: `claude/project-thread-nninuk`
+- 次の一手: PR を出し、ZACO さんの了承後に取り込む
+- 更新: 2026-12-30 13:40 JST
+
+### Deadlock API のアクセス制限（429）を減らす
+- 担当: Claude（スレッド「アクセス制限エラーを減らす」）
+- 状態: 実装中（PR #19 に、読み込んだ戦績の保存と、デスクトップ版で足りない試合の鍵を Deadlock API へ送る機能を追加）
+- 触るファイル: `src/utils/{deadlockApi,playerCache,matchSalts,desktopBridge}.ts` とそのテスト（バージョンは触らない）、`src/App.tsx`、`src/components/{DesktopControlBar,SiteFooter}.tsx`、`src-tauri/src/{steam,lib}.rs`、`public/privacy.html`、`README.md`、`CLAUDE.md`（2-⑤ だけ）
+- ブランチ: `claude/project-thread-radyml`
+- 次の一手: テスト版アプリを作り、ZACO さんが確認する
+- 更新: 2026-12-30 13:43 JST
+
 ### オーバーレイの自分のアイテム読み取りと入れ替え候補を直す
 - 担当: Claude（スレッド「オーバーレイのカウンターを分離する」）
-- 状態: 実装中（クールダウン中のアイテムが読めない、替えるものがない時の表示、売ったものを再びすすめない、連続キル中の敵を優先）
+- 状態: 確認待ち（PR #18。ZACO さんがテスト版で確認後に取り込む）
 - 触るファイル: `src/utils/{itemScanner,itemSwap,overlayMini,overlayCounter,hudScanner}.ts` とそのテスト、`src/components/{OverlayApp,CounterMiniApp,SwapSuggestion}.tsx`、`CLAUDE.md`（バージョンは触らない）
 - ブランチ: `claude/project-thread-3qkx12`
-- 次の一手: PR とテスト版アプリを作り、ZACO さんが確認する
-- 更新: 2026-12-30 12:54 JST
+- 次の一手: テスト版の結果を受けて取り込む
+- 更新: 2026-12-30 13:03 JST
 
 ### オーバーレイのスキャン精度を改善する
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
