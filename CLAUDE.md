@@ -108,7 +108,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/i18n/index.tsx`, `src/i18n/localizeAnalysis.ts`: 日英切替・診断文言ローカライズ
 - **戦績取得・診断・称号 / 勲章**
   - `src/utils/deadlockApi.ts`: Deadlock API 通信・プレイヤー検索（50〜100件）
-  - `src/utils/playerCache.ts`: 戦績の端末内保存。`MatchRecord` を変えたら `CACHE_VERSION` を上げる
+  - `src/utils/playerCache.ts`: 戦績の保存。`MatchRecord` を変えたら `CACHE_VERSION` を上げる
   - `src/utils/deadlockLogic.ts`: 戦績評価・KPI・スコアボード分析
   - `src/utils/awards.ts`: 称号・勲章判定（全42種、ゲームメーカー含む）
   - `src/utils/shareCardGenerator.ts`: 診断シェアカード画像生成
