@@ -16,10 +16,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 保存待ちの試合を自動で確認して表示する
 - 担当: Claude（スレッド「アクセス制限エラーを減らす」）
-- 状態: 実装中（Match ID 検索で API に未保存の試合を、1分ごとに確認する）
+- 状態: 確認待ち（PR #24。検証3点は通過）
 - 触るファイル: `src/App.tsx`、`src/components/{MatchInputSection,MatchWaitNotice}.tsx`、`src/utils/matchWait.ts` とそのテスト、`CLAUDE.md`
 - ブランチ: `claude/project-thread-radyml`
-- 次の一手: PR を出して ZACO さんに確認してもらう
+- 次の一手: ZACO さんの了承後に取り込む
 - 更新: 2026-12-30 17:20 JST
 
 ### オーバーレイのスキャン精度を改善する
