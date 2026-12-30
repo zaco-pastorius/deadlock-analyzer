@@ -6,18 +6,17 @@ import {
   Map as MapIcon,
   Search,
   Shield,
-  Target,
   Users,
 } from 'lucide-react';
 import {
   getMacroGuideData,
-  type DecisionSituationKey,
   type MacroPhaseKey,
   type ObjectiveCategoryFilter,
 } from '../data/macroGuideData';
 import type { MatchRecord } from '../types/deadlock';
 import { formatDurationMMSS, getDurationSeconds } from '../utils/deadlockLogic';
 import { ObjectiveIcon } from './DeadlockIcons';
+import { MacroPlaybook } from './MacroPlaybook';
 import { MapObjectivesGuide } from './MapObjectivesGuide';
 import { MicroGuideSection } from './MicroGuideSection';
 import { useI18n } from '../i18n';
@@ -32,19 +31,6 @@ const OBJECTIVE_FILTERS: { key: ObjectiveCategoryFilter; label: string; enLabel:
   { key: 'early', label: '序盤資源 (0–5分)', enLabel: 'Early (0–5m)' },
   { key: 'mid', label: '中盤バフ・中立', enLabel: 'Mid Buffs & Neutrals' },
   { key: 'major', label: '重要オブジェクト', enLabel: 'Major Objectives' },
-];
-
-const SITUATION_OPTIONS: {
-  key: DecisionSituationKey;
-  label: string;
-  enLabel: string;
-  sub: string;
-  enSub: string;
-}[] = [
-  { key: 'ahead', label: '有利・リード時', enLabel: 'Ahead / Leading', sub: 'スノーボール変換', enSub: 'Snowball Conversion' },
-  { key: 'even', label: '互角・膠着時', enLabel: 'Even / Stalemate', sub: '二択と視界管理', enSub: 'Split Pressure & Vision' },
-  { key: 'behind', label: '不利・逆転狙い', enLabel: 'Behind / Comeback', sub: '事故防止と壺/ボス', enSub: 'Defense & Urn/Boss' },
-  { key: 'respawn', label: 'デス後・復帰時', enLabel: 'Post-Death / Respawn', sub: '動線とロス最小化', enSub: 'Routing & Recovery' },
 ];
 
 type GuideView = 'timeline' | 'objectives' | 'micro';
@@ -79,7 +65,6 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
   const [lanePlayersCount, setLanePlayersCount] = useState<number>(2);
   const [objCategory, setObjCategory] = useState<ObjectiveCategoryFilter>('all');
   const [objSearch, setObjSearch] = useState<string>('');
-  const [situation, setSituation] = useState<DecisionSituationKey>('ahead');
 
   useEffect(() => {
     const onHashChange = () => setView(readViewFromHash());
@@ -103,7 +88,6 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
     objectives,
     soulSharingTiers,
     structureProgression,
-    decisionPlays,
   } = useMemo(() => getMacroGuideData(lang), [lang]);
 
   const activePhase = useMemo(() => {
@@ -142,11 +126,6 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
       return true;
     });
   }, [objectives, objCategory, objSearch]);
-
-  const filteredPlays = useMemo(
-    () => decisionPlays.filter((p) => p.situation === situation),
-    [decisionPlays, situation]
-  );
 
   const selectedMatchMinutes = selectedMatch
     ? Math.max(1, Math.min(40, Math.round(getDurationSeconds(selectedMatch) / 60)))
@@ -897,89 +876,7 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
       )}
 
       {/* 5. Situational Macro Decision Playbook */}
-      {view === 'timeline' && (
-      <div className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-dl-border/80">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-dl-vitality shrink-0" />
-              <h3 className="text-sm sm:text-base font-bold text-white">
-                {tx(
-                  '状況別マクロ判断プレイブック（「この場面どう動く？」）',
-                  'Situational Macro Decision Playbook ("What Should I Do Now?")'
-                )}
-              </h3>
-            </div>
-            <p className="text-xs text-slate-400">
-              {tx(
-                '試合展開ごとの「やるべき正解行動」と「やりがちな悪手」を切り替えて確認できます。',
-                'Switch between game states to review high-value plays and common mistakes to avoid.'
-              )}
-            </p>
-          </div>
-        </div>
-
-        <div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2"
-          role="tablist"
-          aria-label={tx('試合状況フィルター', 'Match situation filter')}
-        >
-          {SITUATION_OPTIONS.map((opt) => {
-            const active = situation === opt.key;
-            return (
-              <button
-                key={opt.key}
-                id={`macro-situation-${opt.key}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSituation(opt.key)}
-                className={`px-3 py-2 rounded-lg border text-left transition cursor-pointer ${
-                  active
-                    ? 'bg-dl-amber text-black border-dl-amber'
-                    : 'bg-dl-card border-dl-border text-slate-300 hover:border-slate-500 hover:text-white'
-                }`}
-              >
-                <div className="text-xs font-bold">{isEn ? opt.enLabel : opt.label}</div>
-                <div className={`text-[11px] ${active ? 'text-black/80' : 'text-slate-400'}`}>
-                  {isEn ? opt.enSub : opt.sub}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {filteredPlays.map((play) => (
-            <article
-              key={play.id}
-              className="bg-dl-card border border-dl-border rounded-lg p-4 space-y-2.5 flex flex-col justify-between"
-            >
-              <div className="space-y-2">
-                <div className="text-[11px] font-mono text-dl-amber">
-                  {tx('状況トリガー', 'Trigger')} · {play.trigger}
-                </div>
-                <h4 className="text-sm font-bold text-white leading-snug">{play.title}</h4>
-                <div className="space-y-1.5 text-xs leading-relaxed pt-1">
-                  <p className="text-slate-200">
-                    <span className="font-bold text-dl-vitality">{tx('正解の判断: ', 'Best Play: ')}</span>
-                    {play.doAction}
-                  </p>
-                  <p className="text-slate-300">
-                    <span className="font-bold text-dl-danger">{tx('避けるべき悪手: ', 'Avoid: ')}</span>
-                    {play.avoidAction}
-                  </p>
-                </div>
-              </div>
-              <p className="pt-2 border-t border-dl-border/70 text-[11px] text-slate-400 leading-relaxed">
-                {tx('理由: ', 'Why: ')}
-                {play.reason}
-              </p>
-            </article>
-          ))}
-        </div>
-      </div>
-      )}
+      {view === 'timeline' && <MacroPlaybook />}
     </section>
   );
 };

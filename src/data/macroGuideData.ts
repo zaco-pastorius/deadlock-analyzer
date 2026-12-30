@@ -5,8 +5,6 @@ export type MacroPhaseKey = 'early' | 'mid_transition' | 'mid_objective' | 'late
 
 export type ObjectiveCategoryFilter = 'all' | 'early' | 'mid' | 'major';
 
-export type DecisionSituationKey = 'ahead' | 'even' | 'behind' | 'respawn';
-
 export interface MacroPhaseSpec {
   key: MacroPhaseKey;
   label: string;
@@ -65,16 +63,6 @@ export interface StructureProgressionItem {
   meaning: string;
   resistanceMechanic: string;
   priorityTip: string;
-}
-
-export interface MacroDecisionPlay {
-  id: string;
-  situation: DecisionSituationKey;
-  title: string;
-  trigger: string;
-  doAction: string;
-  avoidAction: string;
-  reason: string;
 }
 
 export const MACRO_PHASES: MacroPhaseSpec[] = [
@@ -903,138 +891,6 @@ export const STRUCTURE_PROGRESSION_EN: StructureProgressionItem[] = [
   },
 ];
 
-export const MACRO_DECISION_PLAYS: MacroDecisionPlay[] = [
-  {
-    id: 'play-ahead-1',
-    situation: 'ahead',
-    title: 'キルを取ったら「自陣ジャングル」に戻らない',
-    trigger: '中盤で敵を1〜2人倒し、人数有利ができた直後',
-    doAction: '一番近い敵のWalkerへウェーブを押し込んで削るか、敵陣ジャングル・Sinner’sを奪って帰る。',
-    avoidAction: '自陣側の安全地帯に戻ってT1/T2キャンプをゆっくり狩り、敵に復活と防衛準備の時間を与えること。',
-    reason: '敵がいない時間は「相手陣地の資源（タワー・敵キャンプ・Urn）」を奪える唯一のボーナスタイムだからです。',
-  },
-  {
-    id: 'play-ahead-2',
-    situation: 'ahead',
-    title: 'Flexスロット解放のためのWalker優先ローテーション',
-    trigger: '自軍が1本もWalkerを折れておらず、9枠が埋まり始めた12〜18分',
-    doAction: '味方と2〜3人で一番HPが減っている敵Walker側へウェーブを集め、1本目を確実に折り切る。',
-    avoidAction: '意味のない中央お見合いで3人以上同じウェーブを分け合い続けること。',
-    reason: 'Walker 1本＝チーム全員に装備枠＋1。実質6スロット分のステータス差が一気に生まれます。',
-  },
-  {
-    id: 'play-even-1',
-    situation: 'even',
-    title: 'Soul Urnを「囮」にして逆サイドを取る二択',
-    trigger: '10:00 / 15:00 のSoul Urn出現時、正面の集団戦が互角の展開',
-    doAction: '1〜2人がUrn付近の視界とプレッシャーを見せ、機動力の高い味方が逆サイドのWalkerやT3を押し切る。',
-    avoidAction: '相手が5人待ち構えている納品地点へ無策で突っ込み、壺ごと全滅して大差をつけられること。',
-    reason: 'Urnを運ぶ構えを見せるだけで相手は動くしかなくなるため、先にレーンを押しておけば両取りまたは安全交換ができます。',
-  },
-  {
-    id: 'play-even-2',
-    situation: 'even',
-    title: 'ウェーブを押し切って「ミニマップから消える」',
-    trigger: '全レーン膠着中、自分の担当レーンを敵Guardian/Walker前まで押し終えた時',
-    doAction: 'そのまま敵タワー下で長居せず、すぐ視界外へ抜けて他レーン寄り・木箱・中立狩りに移る。',
-    avoidAction: '視界に映ったまま敵タワー前で次のウェーブを待ち、3人ガンクを貰ってデスすること。',
-    reason: 'ミニマップから消えるだけで敵は「ガンクが来るかも」と警戒せざるを得ず、味方全体が安全に動けます。',
-  },
-  {
-    id: 'play-behind-1',
-    situation: 'behind',
-    title: '劣勢時のSoul Urnと非確定ソウル管理',
-    trigger: 'チーム総ソウルで5,000以上負けている展開',
-    doAction: 'サイドの空きウェーブを即処理して自軍から近いショップで使い切り、敵のUrn納品だけは全員で阻止を狙う。',
-    avoidAction: '非確定ソウル（袋）を1,500以上抱えたまま暗い敵陣へ入って落とし、敵に賞金を献上すること。',
-    reason: '敵の壺はメレー1発で落とせるため、負けていても止めやすい目標です。1人の孤立デスをなくすだけでも、敵のMid Boss着手を遅らせられます。',
-  },
-  {
-    id: 'play-behind-2',
-    situation: 'behind',
-    title: 'Mid Bossスティール・時間稼ぎの判断',
-    trigger: '劣勢時に敵がMid Boss（ピット）を触り始めた時',
-    doAction: '単騎で飛び込まず「ウェーブを押し上げて基地を守れる状態」を作り、AOEウルトやノックバックを持つ味方とタイミングを合わせてクリスタル奪取のみ狙う。',
-    avoidAction: '敵5人の中に1人ずつ順番に突っ込んで全滅し、そのままRejuvenator付きでエンドされること。',
-    reason: 'Mid BossはHPを削るより「最後のクリスタルメレー」を邪魔する方が成功率が高く、仮に取られても3分耐えればバフは切れます。',
-  },
-  {
-    id: 'play-respawn-1',
-    situation: 'respawn',
-    title: 'リスポーン直後の動線最適化（木箱・ジップライン）',
-    trigger: 'デス復帰後、または買い物リターン直後',
-    doAction: 'まず最も味方がおらずタワーに迫っているウェーブを確認し、道中の木箱・黄金像を割りながらジップラインブーストで回収に向かう。',
-    avoidAction: '味方がすでに2人いるレーンへジップラインで合流し、ソウルを3人で分ける（1人36%）こと。',
-    reason: '空いているレーン1ウェーブ＋道中の木箱だけで300〜500ソウル差を毎分積み上げられます。',
-  },
-];
-
-export const MACRO_DECISION_PLAYS_EN: MacroDecisionPlay[] = [
-  {
-    id: 'play-ahead-1',
-    situation: 'ahead',
-    title: 'After a Pick, Do Not Retreat to Your Own Jungle',
-    trigger: 'Right after getting 1–2 mid-game picks for a numbers advantage',
-    doAction: 'Shove the nearest wave into an enemy Walker, or invade enemy jungle camps & Sinner’s Sacrifice on your way out.',
-    avoidAction: 'Returning to safe allied T1/T2 camps and giving enemies free time to respawn and reset defenses.',
-    reason: 'Enemy death timers are the only bonus window where you can take contested enemy territory (Walkers, enemy camps, Urn).',
-  },
-  {
-    id: 'play-ahead-2',
-    situation: 'ahead',
-    title: 'Rotate Early to Break Your First Walker (Flex Slot #1)',
-    trigger: '12–18 min mark when all 9 base slots are filling up with 0 enemy Walkers down',
-    doAction: 'Group 2–3 players onto the lowest-HP enemy Walker with a stacked wave and finish it cleanly.',
-    avoidAction: 'Sharing one mid wave across 3+ teammates in a pointless standoff.',
-    reason: 'One Walker unlocks +1 item slot for every ally—creating an immediate 6-item advantage across your team.',
-  },
-  {
-    id: 'play-even-1',
-    situation: 'even',
-    title: 'Use Soul Urn as Bait to Force Cross-Map Trades',
-    trigger: '10:00 / 15:00 Soul Urn spawn during an even game state',
-    doAction: 'Have 1–2 allies threaten Urn vision/pressure while mobile teammates shove the opposite Walker or steal enemy T3 camps.',
-    avoidAction: 'Blindly walking the Urn into 5 waiting enemies at drop-off and getting wiped.',
-    reason: 'Simply threatening Urn forces defenders to rotate—pre-pushed side lanes let you win either the Urn or a free Walker.',
-  },
-  {
-    id: 'play-even-2',
-    situation: 'even',
-    title: 'Shove the Wave and Disappear Off the Minimap',
-    trigger: 'Stalemate phase right after pushing your lane into an enemy Guardian/Walker',
-    doAction: 'Immediately step out of vision to break boxes, farm neutral camps, or threaten a flank on an adjacent lane.',
-    avoidAction: 'Sitting visibly in front of enemy towers waiting for the next wave and dying to a 3-man collapse.',
-    reason: 'Being missing off the minimap creates constant gank threat, giving your teammates breathing room across the map.',
-  },
-  {
-    id: 'play-behind-1',
-    situation: 'behind',
-    title: 'Manage Unsecured Souls & Contest Enemy Urn When Behind',
-    trigger: 'Trailing by 5,000+ team souls',
-    doAction: 'Catch open side waves safely, spend souls immediately at nearby shops, and collapse together to deny enemy Urn delivery.',
-    avoidAction: 'Walking into dark enemy jungle holding 1,500+ Unsecured Souls (bag icon) and feeding a comeback-killing bounty.',
-    reason: 'One melee hit drops the Urn, so it is a realistic objective to stop even when behind. Avoiding isolated deaths also delays the enemy Mid Boss.',
-  },
-  {
-    id: 'play-behind-2',
-    situation: 'behind',
-    title: 'Mid Boss Steal vs. Stall Decision',
-    trigger: 'Enemies start Mid Boss while your team is behind',
-    doAction: 'Push lanes first so base is safe, then coordinate AoE ults/knockbacks strictly for the falling crystal melee steal—never trickle in.',
-    avoidAction: 'Diving into 5 enemies one by one and getting wiped into an instant Rejuvenator push to end the game.',
-    reason: 'Interrupting the final crystal punch has far higher odds than fighting in pit—and even if lost, Rejuvenator expires in 3 minutes.',
-  },
-  {
-    id: 'play-respawn-1',
-    situation: 'respawn',
-    title: 'Optimize Post-Respawn Routing (Boxes & Ziplines)',
-    trigger: 'Right after respawning or returning from a base shop',
-    doAction: 'Check the minimap for an empty lane wave pushing toward your tower, breaking boxes/statues on the way with zipline boost.',
-    avoidAction: 'Ziplining into a lane that already has 2 allies and cutting your share of the wave to 36%.',
-    reason: 'Catching one solo side wave plus boxes along the route easily builds 300–500 souls/min of free recovery income.',
-  },
-];
-
 export function getMacroGuideData(lang: Language) {
   if (lang === 'en') {
     return {
@@ -1043,7 +899,6 @@ export function getMacroGuideData(lang: Language) {
       objectives: MAP_OBJECTIVES_EN,
       soulSharingTiers: SOUL_SHARING_TIERS_EN,
       structureProgression: STRUCTURE_PROGRESSION_EN,
-      decisionPlays: MACRO_DECISION_PLAYS_EN,
     };
   }
   return {
@@ -1052,6 +907,5 @@ export function getMacroGuideData(lang: Language) {
     objectives: MAP_OBJECTIVES,
     soulSharingTiers: SOUL_SHARING_TIERS,
     structureProgression: STRUCTURE_PROGRESSION,
-    decisionPlays: MACRO_DECISION_PLAYS,
   };
 }

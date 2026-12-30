@@ -477,10 +477,10 @@ const PLAY_RULES: Record<string, Rule> = {
         : `This window alone put you about ${num(((avg - mine) * (to - from)) / MIN)} souls behind, so your items arrive late to the next fight.`,
       next: ja
         ? died
-          ? '倒れた後は戦いに戻るより先に、いちばん近いウェーブを取る。ウェーブは30秒ごとに来るので、確実に取り返せる。'
+          ? '倒れた後は戦いに戻るより先に、いちばん近いウェーブを取る。ウェーブは30秒以内に次が来るので、確実に取り返せる。'
           : '戦いを待つ間は立ち止まらず、近くのウェーブかキャンプを1つ取る。「次にどこで何を取るか」を先に決めて動く。'
         : died
-          ? 'After dying, take the nearest wave before looking for a fight. Waves come every 30 seconds, so it is the surest way back.'
+          ? 'After dying, take the nearest wave before looking for a fight. A new wave comes at least every 30 seconds, so it is the surest way back.'
           : 'Never stand still waiting for a fight: take one nearby wave or camp, and decide your next stop before you finish it.',
     };
   },

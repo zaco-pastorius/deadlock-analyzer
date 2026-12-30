@@ -572,7 +572,8 @@ export default function App() {
     const targetUrl = buildRelativePageUrl(activePage, lang, window.location.search, guideHero);
     const currentUrl = `${window.location.pathname}${window.location.search}`;
     if (targetUrl !== currentUrl) {
-      window.history.replaceState(null, '', targetUrl);
+      // `/macro#micro` のような直リンクの行き先を、?lang=en を足すときに落とさない
+      window.history.replaceState(null, '', `${targetUrl}${window.location.hash}`);
     }
   }, [activePage, lang, guideHero]);
 

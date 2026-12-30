@@ -12,8 +12,8 @@ export const LEAVE_LANE_RISKS: { title: LocalizedText; body: LocalizedText }[] =
   {
     title: { ja: 'ウェーブのソウル', en: 'Wave souls' },
     body: {
-      ja: 'ウェーブは30秒ごとに来る。ただし、2人レーンで味方が残って取りきれば、チームの損は1割もない。自分の取り分が減るだけで済む。',
-      en: 'A wave arrives every 30 seconds. But in a duo lane, if your partner stays and clears it, the team loses under 10%. Only your own share drops.',
+      ja: 'ウェーブは30秒ごとに来る（20分からは25秒、35分からは20秒）。ただし、2人レーンで味方が残って取りきれば、チームの損は1割もない。自分の取り分が減るだけで済む。',
+      en: 'A wave arrives every 30 seconds (25 from 20:00, 20 from 35:00). But in a duo lane, if your partner stays and clears it, the team loses under 10%. Only your own share drops.',
     },
   },
   {
