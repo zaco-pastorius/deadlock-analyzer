@@ -38,13 +38,14 @@ function externalReferrer(): string {
 }
 
 /** What the overlay looks like over a match. The windows are drawn from the app itself, placed on a game screenshot. */
-function OverlayPicture({ small = false, className }: { small?: boolean; className: string }) {
+function OverlayPicture({ className }: { className: string }) {
   const { tx, isEn } = useI18n();
   return (
     <img
-      src={`/assets/overlay-${small ? 'mini-' : ''}${isEn ? 'en' : 'ja'}.webp`}
-      width={small ? 1200 : 1300}
-      height={small ? 600 : 1060}
+      src={`/assets/overlay-${isEn ? 'en' : 'ja'}.webp`}
+      width={1300}
+      height={1060}
+      loading="lazy"
       alt={tx(
         '試合の画面に重ねたオーバーレイ。敵6人に合わせて、おすすめのカウンターが並んでいる',
         'The overlay on top of a match, listing suggested counters for the six enemies'
@@ -53,6 +54,86 @@ function OverlayPicture({ small = false, className }: { small?: boolean; classNa
     />
   );
 }
+
+/** `key` names the picture. Each one shows what the app itself drew for that situation. */
+const OVERLAY_FEATURES = [
+  {
+    key: 'next',
+    ja: '敵6人に合わせて、次に買うものを表示',
+    en: 'What to buy next against this team',
+    bodyJa: '敵6人を画面から自動で読み取り、試合の時間帯に合う対策を3つまで出します。',
+    bodyEn: 'It reads the six enemies from your screen and lists up to three counter items for the current stage of the match.',
+  },
+  {
+    key: 'streak',
+    ja: '連続キル中の敵への対策を優先',
+    en: 'Enemies on a kill streak come first',
+    bodyJa: '勢いに乗っている敵を見つけると、その敵に効くアイテムを上に出します。',
+    bodyEn: 'When an enemy is on a kill streak, the items that work against them move up the list.',
+  },
+  {
+    key: 'lane',
+    ja: '対面の2人を自動で見分ける',
+    en: 'Spots your two lane opponents',
+    bodyJa: '画面上部の並びから対面を判定して、印を付けます。レーンを替わった時は、色のボタンで切り替えられます。',
+    bodyEn: 'It works out your lane from the top bar and marks both opponents. If you swap lanes, pick the lane color.',
+  },
+  {
+    key: 'swap',
+    ja: '枠が満杯なら、入れ替え候補を提案',
+    en: 'Suggests a swap when your slots are full',
+    bodyJa: '手放す候補と、代わりに買う対策アイテムを1組だけ出します。替える価値がない時は出しません。',
+    bodyEn: 'It shows one item to give up and the counter to buy instead, and nothing when no swap is worth it.',
+  },
+  {
+    key: 'bought',
+    ja: '買ったアイテムは自動で消える',
+    en: 'Items you buy drop off the list',
+    bodyJa: '自分のアイテム枠を読み取り、買ったものを候補から外して、次の候補に進みます。',
+    bodyEn: 'It reads your own item slots, removes what you bought and moves on to the next suggestion.',
+  },
+  {
+    key: 'tab',
+    ja: 'TABを開くだけで敵のビルドを反映',
+    en: 'Open TAB to factor in enemy builds',
+    bodyJa: 'スコアボードから敵のビルドの傾向を読み取り、候補を選び直します。',
+    bodyEn: 'It reads which way each enemy is building from the scoreboard and updates the suggestions.',
+  },
+] as const;
+
+function FeaturePicture({ feature, className }: { feature: (typeof OVERLAY_FEATURES)[number]; className: string }) {
+  const { tx, isEn } = useI18n();
+  return (
+    <img
+      src={`/assets/overlay-${feature.key}-${isEn ? 'en' : 'ja'}.webp`}
+      width={1200}
+      height={750}
+      loading="lazy"
+      alt={tx(`オーバーレイの画面例：${feature.ja}`, `Overlay example: ${feature.en}`)}
+      className={className}
+    />
+  );
+}
+
+/** Every feature with its picture: swiped sideways on phones, a grid on wider screens. */
+function FeatureCards({ className = '' }: { className?: string }) {
+  const { tx } = useI18n();
+  return (
+    <ul className={`flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 ${className}`}>
+      {OVERLAY_FEATURES.map((feature) => (
+        <li key={feature.key} className="w-[86%] shrink-0 snap-start sm:w-auto rounded-xl overflow-hidden border border-dl-border bg-dl-bg">
+          <FeaturePicture feature={feature} className="block w-full h-auto" />
+          <div className="p-3 space-y-1">
+            <p className="text-sm font-bold text-white leading-snug">{tx(feature.ja, feature.en)}</p>
+            <p className="text-[13px] text-slate-300 leading-relaxed">{tx(feature.bodyJa, feature.bodyEn)}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const FEATURE_TURN_MS = 5000;
 
 const PROMO_FOLDED_KEY = 'dlaz_overlay_promo_folded_v1';
 
@@ -63,7 +144,18 @@ export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void 
   const [folded, setFolded] = useState(() => {
     try { return window.localStorage.getItem(PROMO_FOLDED_KEY) === '1'; } catch { return false; }
   });
+  const [active, setActive] = useState(0);
+  // Moves through the features by itself until the visitor picks one
+  const [isPicked, setIsPicked] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  const [isHeld, setIsHeld] = useState(false);
+  const isTurning = beta !== null && !folded && !isPicked && !isHeld;
+  useEffect(() => {
+    if (!isTurning) return;
+    const timer = window.setInterval(() => setActive((i) => (i + 1) % OVERLAY_FEATURES.length), FEATURE_TURN_MS);
+    return () => window.clearInterval(timer);
+  }, [isTurning]);
   if (!beta) return null;
+  const upcoming = (active + 1) % OVERLAY_FEATURES.length;
 
   const open = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -101,14 +193,40 @@ export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void 
         </h2>
         <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
           {tx(
-            '敵6人を画面から読み取り、次に買うカウンターアイテムを試合中に表示します。',
-            'It reads the six enemies from your screen and shows which counter items to buy next, during the match.'
+            '画面を読み取って、いま必要なことだけを試合中に教えます。',
+            'It reads your screen and tells you what matters right now, during the match.'
           )}
         </p>
-        <ul className="list-disc pl-5 text-sm text-slate-300 space-y-1">
-          <li>{tx('買ったアイテムは、候補から自動で消える', 'Items you buy drop off the list automatically')}</li>
-          <li>{tx('自分のヒーローと敵の相性も分かる', 'See how your hero matches up with each enemy')}</li>
-        </ul>
+        <FeatureCards className="sm:hidden" />
+        <div
+          className="hidden sm:block space-y-2.5"
+          onMouseEnter={() => setIsHeld(true)}
+          onMouseLeave={() => setIsHeld(false)}
+          onFocus={() => setIsHeld(true)}
+          onBlur={() => setIsHeld(false)}
+        >
+          <ul className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
+            {OVERLAY_FEATURES.map((feature, i) => (
+              <li key={feature.key}>
+                <button
+                  type="button"
+                  aria-pressed={i === active}
+                  onClick={() => { setActive(i); setIsPicked(true); }}
+                  className={`w-full h-full px-3 py-2 rounded-lg border text-left text-[13px] font-semibold leading-snug transition cursor-pointer ${
+                    i === active
+                      ? 'border-dl-spirit bg-dl-spirit/15 text-white'
+                      : 'border-dl-border bg-dl-bg/60 text-slate-300 hover:text-white hover:border-dl-spirit/60'
+                  }`}
+                >
+                  {tx(feature.ja, feature.en)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="min-h-[2.75rem] text-sm text-slate-300 leading-relaxed">
+            {tx(OVERLAY_FEATURES[active].bodyJa, OVERLAY_FEATURES[active].bodyEn)}
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
           <a
             id="home-beta-bar"
@@ -123,7 +241,16 @@ export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void 
           </span>
         </div>
       </div>
-      <OverlayPicture small className="block w-full h-auto sm:w-[46%] sm:max-h-72 object-cover" />
+      <div className="hidden sm:block relative w-[46%] shrink-0 aspect-[8/5] self-center">
+        {OVERLAY_FEATURES.map((feature, i) =>
+          // The next picture loads ahead of time, so the change does not flash
+          i === active || i === upcoming ? (
+            <div key={feature.key} aria-hidden={i !== active} className={`absolute inset-0 transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-0'}`}>
+              <FeaturePicture feature={feature} className="block w-full h-full object-cover" />
+            </div>
+          ) : null
+        )}
+      </div>
       <button
         type="button"
         onClick={fold}
@@ -229,6 +356,11 @@ export function BetaSection({ beta }: { beta: PublicBeta }) {
           <OverlayPicture className="block w-full lg:w-80 h-auto rounded-xl border border-dl-border" />
           <p className="text-xs text-slate-400">{tx('試合の画面に重ねた例', 'Example over a match')}</p>
         </div>
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="text-base font-bold text-white">{tx('オーバーレイでできること', 'What the overlay does')}</h4>
+        <FeatureCards />
       </div>
 
       <BetaFeedbackForm version={beta.version} />
