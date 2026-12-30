@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### お知らせに公式Xの紹介を追加する
+- 担当: Claude（スレッド「Xで日本のプレイヤーに広める」）
+- 状態: 検証中（今のお知らせは残し、Xの紹介を1件足す。本番のデータベースには1回だけ追加する）
+- 触るファイル: `src/utils/announcements.ts`、`src/utils/announcements.test.ts`、`src/components/HomeAnnouncementsBar.tsx`、`src/components/SiteFooter.tsx`、`src/components/XLogo.tsx`（新規）、`worker/index.ts`、`worker/index.test.ts`
+- ブランチ: `claude/project-thread-g9fpp2`
+- 次の一手: 検証して本番に入れる
+- 更新: 2026-12-31 01:50 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
