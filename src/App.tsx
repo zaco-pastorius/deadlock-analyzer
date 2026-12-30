@@ -129,7 +129,7 @@ import {
   savePlayer,
   saveRosters,
 } from './utils/playerCache';
-import { loadMatchSaltsEnabled, registerLocalMatches, saveMatchSaltsEnabled } from './utils/matchSalts';
+import { loadMatchSaltsChoice, registerLocalMatches, saveMatchSaltsChoice } from './utils/matchSalts';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import {
@@ -326,7 +326,7 @@ export default function App() {
       return null;
     }
   });
-  const [matchSaltsEnabled, setMatchSaltsEnabled] = useState<boolean>(loadMatchSaltsEnabled);
+  const [matchSaltsChoice, setMatchSaltsChoice] = useState<boolean | null>(loadMatchSaltsChoice);
   const canOfferInstaller = useCanOfferInstaller();
   const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus>('idle');
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
@@ -1675,8 +1675,8 @@ export default function App() {
   }, []);
 
   const handleToggleMatchSalts = useCallback((enabled: boolean) => {
-    saveMatchSaltsEnabled(enabled);
-    setMatchSaltsEnabled(enabled);
+    saveMatchSaltsChoice(enabled);
+    setMatchSaltsChoice(enabled);
   }, []);
 
   const handleToggleMinimizeToTray = useCallback((enabled: boolean) => {
@@ -2190,7 +2190,7 @@ export default function App() {
 
   // Desktop: register matches opened in the game, then fill in the ones that were missing here
   useEffect(() => {
-    if (!isDesktop || !matchSaltsEnabled) return;
+    if (!isDesktop || matchSaltsChoice !== true) return;
     const run = async () => {
       const registered = await registerLocalMatches();
       const missingHere = registered.filter(
@@ -2214,7 +2214,7 @@ export default function App() {
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
-  }, [isDesktop, matchSaltsEnabled]);
+  }, [isDesktop, matchSaltsChoice]);
 
   // Desktop 90-second auto-watch polling for newly finished matches
   useEffect(() => {
@@ -2729,7 +2729,7 @@ export default function App() {
                 autoUpdateEnabled={autoUpdateEnabled}
                 canOfferInstaller={canOfferInstaller}
                 discordActivityChoice={discordActivityChoice}
-                matchSaltsEnabled={matchSaltsEnabled}
+                matchSaltsChoice={matchSaltsChoice}
                 updateStatus={updateStatus}
                 availableUpdate={availableUpdate}
                 updateProgress={updateProgress}

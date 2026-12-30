@@ -19,15 +19,17 @@ export interface LocalMatchSalt {
   metadataSalt: number;
 }
 
-export function loadMatchSaltsEnabled(): boolean {
+/** 初回の確認に答えるまでは null。その間はファイルを読まず、何も送らない */
+export function loadMatchSaltsChoice(): boolean | null {
   try {
-    return window.localStorage.getItem(DESKTOP_MATCH_SALTS_KEY) !== '0';
+    const raw = window.localStorage.getItem(DESKTOP_MATCH_SALTS_KEY);
+    return raw === null ? null : raw === '1';
   } catch {
-    return true;
+    return null;
   }
 }
 
-export function saveMatchSaltsEnabled(enabled: boolean): void {
+export function saveMatchSaltsChoice(enabled: boolean): void {
   try {
     window.localStorage.setItem(DESKTOP_MATCH_SALTS_KEY, enabled ? '1' : '0');
   } catch {
@@ -99,9 +101,9 @@ export async function submitSalts(
 
 let running: Promise<string[]> | null = null;
 
-/** 新しく登録できた試合番号を返す。デスクトップ版以外や、設定がオフのときは何もしない */
+/** 新しく登録できた試合番号を返す。デスクトップ版以外や、利用者が同意していないときは何もしない */
 export function registerLocalMatches(): Promise<string[]> {
-  if (!isTauriDesktop() || !loadMatchSaltsEnabled()) return Promise.resolve([]);
+  if (!isTauriDesktop() || loadMatchSaltsChoice() !== true) return Promise.resolve([]);
   running ??= (async () => {
     try {
       const found = await invoke<LocalMatchSalt[]>('find_opened_match_salts', {

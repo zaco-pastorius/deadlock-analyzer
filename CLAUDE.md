@@ -47,7 +47,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 
 ### ⑤ ゲーム規約・安全性の絶対原則（メモリ読み取り等の禁止）
 - ゲームメモリ読み取り・DLL 注入・キー入力自動送信マクロは **絶対に実装しない**。
-- 許可される手段は「画面キャプチャ画像の解析」「公開 API 参照」「Steam ローカル設定 `loginusers.vdf` 読み取り」「Steam の `appcache/httpcache` から試合番号と取得用の鍵を読む」のみ。鍵は Deadlock API だけに、アカウント情報なしで送る（`matchSalts.ts`）。
+- 許可される手段は「画面キャプチャ画像の解析」「公開 API 参照」「Steam ローカル設定 `loginusers.vdf` 読み取り」「Steam の `appcache/httpcache` から試合番号と取得用の鍵を読む」のみ。鍵は Deadlock API だけに、同意時のみ、アカウント情報なしで送る（`matchSalts.ts`）。
 - 公開文面に「VAC 完全安全」と書かない（Valve の承認はない）。「メモリ読み取りをしない」などの事実だけを書く。
 - 通信先や送る情報を変えたら `privacy.html`・`SiteFooter.tsx`・`README.md` も直す。
 
@@ -163,7 +163,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 ## 6. 現在の状態・申し送り（2026-12-29 時点）
 
 ### 完了済みの直近変更
-- **PR #1〜#12（反映済み）**: 次の試合の目標、1試合診断の5タブ（`SectionSwitch.tsx`）、Discord アクティビティ表示（アイコン対応）。詳細は `docs/HANDOFF.md`・`PROGRESS.md`。
+- **PR #1〜#12（反映済み）**: 次の試合の目標、1試合診断の5タブ（`SectionSwitch.tsx`）、Discord 表示。詳細は `docs/HANDOFF.md`・`PROGRESS.md`。
 - **`baf57ae`（規約点検）**: ストア版（MSIX）の外部更新確認・`.exe` 導線を停止（`is_store_install`）、Discord 表示を初回確認（同意制）へ変更、`privacy.html` 更新、「VAC 完全安全」表記を撤去。
 - **HUD スキャン・オーバーレイ**: 顔絵3種照合・位置自動補正・多数決（1920×1080 実画面18枚で正解、**他解像度は未検証**）。キャプチャ範囲 `640×260` は `capture.rs` と `hudScanner.ts` で揃える。0.75秒ごとの `overlay-auto-tick` で試合開始自動表示・TAB 自動解析（キー入力は読まない）。
 
