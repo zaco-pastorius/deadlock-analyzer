@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { publishSharedValue, readSharedValue, subscribeSharedValue } from './desktopBridge';
+import type { ItemSwap } from './itemSwap';
 import type {
   CounterItemSummary,
   OverlayCounterItem,
@@ -22,6 +23,8 @@ export interface CounterMiniPayload {
   notice: string | null;
   items: (CounterItemSummary & Pick<OverlayCounterItem, 'cost' | 'purposeLabel'>)[];
   purchased: CounterItemSummary[];
+  /** Set while every item slot is full and one item is clearly worth replacing. */
+  swap?: ItemSwap | null;
 }
 
 /** 'auto' follows the stage read from the TAB scoreboard. */
