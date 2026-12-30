@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dl-analyzer-v5';
+const CACHE_NAME = 'dl-analyzer-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -63,7 +63,9 @@ self.addEventListener('fetch', (event) => {
       caches.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
-          if (response && response.ok && response.type === 'basic') {
+          // During a rollout a missing file is answered with the page itself. Keeping that would break the site for good.
+          const isPage = (response.headers.get('content-type') || '').includes('text/html');
+          if (response.ok && response.type === 'basic' && !isPage) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           }

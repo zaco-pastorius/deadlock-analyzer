@@ -2,6 +2,74 @@
 <html lang="ja" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // While a new version is being rolled out, the page and its files can come from different versions, which leaves
+      // the page blank. Wait and load again, longer each time, and stop after a few tries.
+      (function () {
+        var KEY = 'dlaz_load_retry';
+        var WAITS = [1, 2, 4, 8, 15, 30];
+        var busy = false;
+
+        function message(ja, en) {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount > 0) return;
+          var lang = document.documentElement.lang;
+          try { lang = localStorage.getItem('deadlock_analyzer_lang') || lang; } catch (e) {}
+          var query = /[?&]lang=(ja|en)\b/.exec(location.search);
+          if (query) lang = query[1];
+          var note = document.getElementById('load-note') || document.createElement('p');
+          note.id = 'load-note';
+          note.setAttribute('role', 'status');
+          note.style.cssText = 'margin:0;padding:96px 20px;text-align:center;line-height:1.7;font-family:sans-serif;color:#e2e8f0';
+          note.textContent = lang === 'en' ? en : ja;
+          document.body.insertBefore(note, root);
+        }
+
+        function recover() {
+          if (busy) return;
+          busy = true;
+          var tries = 0;
+          var canCount = false;
+          try {
+            var saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+            if (saved && Date.now() - saved.at < 120000) tries = saved.n;
+            sessionStorage.setItem(KEY, JSON.stringify({ n: tries + 1, at: Date.now() }));
+            canCount = true;
+          } catch (e) {}
+          // Without a count there would be no end to it
+          if (!canCount || tries >= WAITS.length) {
+            message('ページを読み込めませんでした。少し待ってから、もう一度開いてください。', 'The page could not be loaded. Please wait a moment and open it again.');
+            return;
+          }
+          message('サイトを更新しています。まもなく表示されます。', 'The site is being updated. It will appear shortly.');
+          setTimeout(function () {
+            var reload = function () { location.reload(); };
+            // An old service worker may have kept a wrong file
+            if (!window.caches) return reload();
+            setTimeout(reload, 2000);
+            caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+            }).then(reload, reload);
+          }, WAITS[tries] * 1000);
+        }
+
+        function isSiteFile(el) {
+          var isFile = el && (el.tagName === 'SCRIPT' || (el.tagName === 'LINK' && el.rel === 'stylesheet'));
+          return isFile && (el.src || el.href || '').indexOf(location.origin + '/assets/') === 0;
+        }
+
+        window.addEventListener('error', function (event) {
+          if (isSiteFile(event.target)) recover();
+        }, true);
+        // A page sent in place of the styles raises no error; the styles are just empty. Load events stop at the document
+        document.addEventListener('load', function (event) {
+          var el = event.target;
+          if (isSiteFile(el) && el.tagName === 'LINK' && !(el.sheet && el.sheet.cssRules.length)) recover();
+        }, true);
+        // A part of the page that loads later, asked for by a page opened before the update
+        window.addEventListener('vite:preloadError', recover);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0c0e12" />
     <title>DLAZ - Deadlock Analyzer | Deadlockの戦績・試合振り返り 無料診断ツール</title>
