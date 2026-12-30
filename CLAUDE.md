@@ -85,7 +85,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 # 1. 型チェック（エラー 0 必須）
 npm run lint
 
-# 2. 単体テスト全件（現在 254 / 254 pass）
+# 2. 単体テスト全件（261件）
 npx tsx --test worker/index.test.ts src/data/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts
 
 # 3. 本番ビルド
@@ -114,6 +114,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/utils/shareCardGenerator.ts`: 診断シェアカード画像生成
   - `src/utils/matchCoaching.ts`, `src/components/MatchCoachingCards.tsx`: 試合で実際に起きたこと（デスの時刻・集団戦・タワー・ソウル差）から出す助言。まとめ・詳細分析・チームの3タブで使い、12人分のデータがない試合は従来の総括を出す。「起きたこと → なぜ大事か → 次の試合」の3段で書く。判定を変えたら `npx tsx scripts/check-match-coaching.ts <試合データのフォルダ>` で偏りを見る
   - `src/utils/damageTaken.ts`, `src/utils/matchCoachingThreat.ts`, `src/components/MatchThreatCard.tsx`: 「誰に、何で削られたか」。試合データの `damage_matrix` を敵別・スキル別に集計し、対処できたか・ビルドか立ち回りかを推定する。内部名の対応は `src/data/abilityClassNames.ts`（新ヒーロー追加時に足す。テストで検出）
+  - `src/utils/deathMap.ts`: デスの地図
   - `src/components/DiagnosisPanel.tsx`, `src/components/AwardCatalog.tsx`, `src/components/AwardRequestForm.tsx`
 - **全44ヒーロー スキルDB・相性・カウンターエンジン**
   - `src/data/heroes.ts`: 全44プレイアブルヒーロー定義

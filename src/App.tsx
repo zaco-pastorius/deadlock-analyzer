@@ -3025,6 +3025,7 @@ export default function App() {
                   dictStatusNote={dictStatusNote}
                   isSyncingDict={isSyncingDict}
                   rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
+                  loadedMatches={matches}
                   heroStatsMap={heroStatsMap}
                   heroItemStats={selectedHeroId ? heroItemStatsByHeroId[selectedHeroId] || null : null}
                   itemMap={itemMap}

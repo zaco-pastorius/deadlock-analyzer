@@ -18,7 +18,7 @@ const from = (heroId: number, total: number, kind: 'bullet' | 'ability' = 'bulle
 });
 const buy = (enName: string, buyTimeS: number): BuildItem => ({ name: enName, enName, buyTimeS });
 
-function report(opts: { deaths: number[]; items?: BuildItem[]; company?: number[]; lang?: 'ja' | 'en'; kind?: 'bullet' | 'ability' }) {
+function report(opts: { deaths: number[]; items?: BuildItem[]; company?: number[]; alliesNear?: number; lang?: 'ja' | 'en'; kind?: 'bullet' | 'ability' }) {
   const player = (heroId: number, team: 0 | 1, deaths: MatchDeathEvent[]): MatchRecord => ({
     id: `p${heroId}`, matchId: '1', accountId: String(heroId), source: 'api', team, orderIndex: 1, timestamp: 1, date: '',
     heroId, hero: `h${heroId}`, result: team === 0 ? 'Loss' : 'Win', durationSec: DUR, duration: DUR / 60,
@@ -30,7 +30,7 @@ function report(opts: { deaths: number[]; items?: BuildItem[]; company?: number[
     })),
   });
   const death = (timeS: number): MatchDeathEvent => ({ timeS, respawnS: 20, killerHeroId: 1, enemySideDepth: 0 });
-  const me = player(13, 0, opts.deaths.map(death));
+  const me = player(13, 0, opts.deaths.map((s) => ({ ...death(s), alliesNear: opts.alliesNear })));
   me.items = opts.items ?? [];
   me.damageFrom = [from(1, 9000, opts.kind), from(3, 3000)];
   // An enemy who falls at the same time means the player was not caught alone
@@ -97,6 +97,12 @@ test('an item that ended the deaths counts as handled', () => {
   assert.match(x.why, /バトルベスト/);
   // Bought at the very end proves nothing
   assert.notEqual(report({ deaths: [500, 1900], items: [buy('Battle Vest', 2000)] }).verdict, 'handled');
+});
+
+test('a death with a teammate near is not a death alone', () => {
+  const deaths = [700, 900, 1300];
+  assert.match(report({ deaths, company: [], lang: 'en' }).why, /while you were alone/);
+  assert.doesNotMatch(report({ deaths, company: [], lang: 'en', alliesNear: 1 }).why, /while you were alone/);
 });
 
 test('dying alone after buying the item points to positioning', () => {

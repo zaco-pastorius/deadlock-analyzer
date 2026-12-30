@@ -95,6 +95,7 @@ interface DiagnosisPanelProps {
   isLoadingRoster: boolean;
   isFetchingApi?: boolean;
   rosterRecords: MatchRecord[] | null;
+  loadedMatches: MatchRecord[];
   heroStatsMap: Record<number, HeroCommunityBenchmark> | null;
   heroItemStats: HeroItemStatsSnapshot | null;
   itemMap?: Record<string, ItemDictionaryEntry> | null;
@@ -193,6 +194,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   isLoadingRoster,
   isFetchingApi = false,
   rosterRecords,
+  loadedMatches,
   heroStatsMap,
   heroItemStats,
   itemMap,
@@ -1015,6 +1017,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <MatchDetailSections
               match={match}
               rosterRecords={rosterRecords}
+              loadedMatches={loadedMatches}
               heroImageMap={heroImageMap}
               section={section}
               onSectionChange={setSection}
