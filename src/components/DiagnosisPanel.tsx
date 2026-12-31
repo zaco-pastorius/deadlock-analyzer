@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BarChart2,
   Check,
@@ -217,6 +217,8 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   const [section, setSection] = useState<string | null>(null);
   const [swapIndex, setSwapIndex] = useState(0);
   const scrollToMetrics = useRef(false);
+  const scrollToTabs = useRef(false);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [buildViewMode, setBuildViewMode] = useState<BuildViewMode>('timeline');
   const [copiedJustNow, setCopiedJustNow] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -246,6 +248,19 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     setSwapIndex(0);
     setActiveTab(tab);
   };
+
+  // The buttons in the summary sit far below the tabs, and the tab they open can be much shorter.
+  // Without this, the page stays where it was and shows what is under the panel instead.
+  const openTabFromSummary = (tab: DiagnosisTabKey) => {
+    scrollToTabs.current = true;
+    openTab(tab);
+  };
+
+  useLayoutEffect(() => {
+    if (!scrollToTabs.current) return;
+    scrollToTabs.current = false;
+    tabsRef.current?.scrollIntoView({ block: 'start' });
+  }, [activeTab]);
 
   // Opening a metric from the summary lands on that metric, not on the top of the tab.
   // A ref callback, because the section can still be loading when the tab opens.
@@ -749,9 +764,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
       {/* Section Tabs (one underlined row). Badge shows on the open tab. */}
       <div
         id="diagnosis-tabs"
+        ref={tabsRef}
         role="tablist"
         aria-label={tx('診断のタブ', 'Diagnosis tabs')}
-        className="flex border-b border-dl-border"
+        className="scroll-mt-32 sm:scroll-mt-20 flex border-b border-dl-border"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -787,7 +803,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           <button
             id="btn-open-team-tab"
             type="button"
-            onClick={() => openTab('team')}
+            onClick={() => openTabFromSummary('team')}
             className="w-full rounded-lg bg-dl-card border border-dl-border hover:border-dl-spirit/60 px-3.5 sm:px-4 py-3 space-y-1.5 text-left transition cursor-pointer"
           >
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -993,14 +1009,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => openTab('build')}
+                onClick={() => openTabFromSummary('build')}
                 className="px-2.5 py-1 rounded bg-dl-panel border border-dl-border text-dl-amber hover:border-dl-amber transition cursor-pointer font-semibold"
               >
                 {tx('ビルドを見る →', 'View Build →')}
               </button>
               <button
                 type="button"
-                onClick={() => openTab('counters')}
+                onClick={() => openTabFromSummary('counters')}
                 className="px-2.5 py-1 rounded bg-dl-panel border border-dl-border text-dl-spirit hover:border-dl-spirit transition cursor-pointer font-semibold"
               >
                 {tx('敵対策を見る →', 'View Counters →')}
