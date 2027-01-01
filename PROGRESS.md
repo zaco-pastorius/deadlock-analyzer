@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### 新しい版が出たら「更新しますか？」とポップアップで聞く
+- 担当: Claude（スレッド「サイトでβ版を公開する」）
+- 状態: 実装中（`.exe` 版だけ。試合中は出さない）
+- 触るファイル: `src/App.tsx`、`src/components/UpdatePromptModal.tsx`（新規）、`src/components/DesktopControlBar.tsx`、`src/utils/desktopBridge.ts`、`src/utils/desktopUpdate.ts`、`src-tauri/src/lib.rs`
+- ブランチ: `claude/project-thread-9yxk2t`
+- 次の一手: 動きを確かめて、次の `.exe` の公開をZACOさんに確認する
+- 更新: 2027-01-02 00:36 JST
+
 ### オーバーレイの構成部分をしまえるようにする
 - 担当: Claude（スレッド「オーバーレイの便利機能を考える」）
 - 状態: 確認待ち（「しまう」で1行のアイコン表示になり、ウィンドウの高さも縮む。push 済み）
