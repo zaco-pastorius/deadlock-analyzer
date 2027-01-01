@@ -47,9 +47,12 @@ jobs:
             This .exe (beta) is for people who always want the newest version. Updates take longer to reach the [Microsoft Store version](https://apps.microsoft.com/detail/9NTXWBSKW220), because Microsoft reviews each one.
 
             ### 新しくなったこと / What's New
+            - **読みやすい文字 / Larger Text**
+              試合の画面とオーバーレイの小さい文字を大きくし、カウンターの説明を最後まで表示します。検索欄も大きくなり、検索すると結果まで移動します。
+              Small text in the match view and the overlay is larger, and counter explanations are shown in full. The search box is bigger, and a search now takes you to the results.
             - **更新のお知らせ / Update Prompt**
-              次の版からは、新しい版が出ると「更新しますか？」とポップアップで聞きます。アプリの画面が見えていない時は、Windows の通知から答えられます。ゲーム中は出しません。
-              From the next version on, the app asks whether to update when a new version is out. If its window is not in view, you can answer from a Windows notification. It never asks while the game is running.
+              1.3.3 からは、新しい版が出ると「更新しますか？」とポップアップで聞きます。アプリの画面が見えていない時は、Windows の通知から答えられます。ゲーム中は出しません。
+              Since 1.3.3, the app asks whether to update when a new version is out. If its window is not in view, you can answer from a Windows notification. It never asks while the game is running.
             - **試合中オーバーレイ / In-Game Overlay**
               敵6人を画面から読み取り、相性と、次に買うカウンターアイテム、入れ替え候補を試合中に表示します。ゲームの画面設定を「ボーダーレスウィンドウ」にすると使えます。1920×1080 以外の画面では、まだ十分に試せていません。
               Recognizes the six enemies from your screen and shows matchups, counter items to buy next, and item swap ideas. Needs borderless window mode. Screens other than 1920×1080 are not well tested yet.
