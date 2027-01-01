@@ -220,14 +220,14 @@ export const DesktopAppSection: React.FC = () => {
           </div>
           <h3 id="desktop-app-heading" className="text-lg sm:text-xl font-bold text-white leading-snug">
             {tx(
-              '新しい機能と修正を、先に試せる Windows 版',
-              'Try new features and fixes first on Windows'
+              '常に最新の版を使いたい方はこちら（β版）',
+              'Always want the newest version? Get this one (beta)'
             )}
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             {tx(
-              'Microsoft Store 版より先に新しい版を出す、試験用の配布です。Web版の全機能に加えて、試合中オーバーレイ、Steam ID の自動検出、試合後の通知が使えます。不具合が残っていることがあるので、ふだん使いには Microsoft Store 版をどうぞ。新しい版が出ると、アプリの中で知らせます。',
-              'This is the early build: new versions come out here before they reach Microsoft Store. It has everything from the web app, plus the in-game overlay, automatic Steam ID detection, and post-match alerts. Some bugs may remain, so use the Microsoft Store version for everyday play. The app tells you when a newer version is out.'
+              '新しい機能や修正を、Microsoft Store 版より先に届けます。新しい版が出るとアプリが知らせ、1クリックで更新できます。アプリの「自動アップデート」をオンにすると、ゲームをしていない時に自動で更新します。試合中オーバーレイも使えます。先に試せるぶん、不具合が残っていることがあります。',
+              'New features and fixes arrive here before they reach Microsoft Store. The app tells you when a newer version is out, and you can update in one click. Turn on "Auto-update" in the app to update by itself while the game is closed. The in-game overlay is included. Because builds come out early, some bugs may remain.'
             )}
           </p>
         </div>

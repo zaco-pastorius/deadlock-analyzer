@@ -187,7 +187,7 @@ export function OverlayPromo({ href, onOpen }: { href: string; onOpen: () => voi
             onClick={open}
             className="text-sm font-semibold text-dl-spirit hover:underline whitespace-nowrap"
           >
-            {tx('新しい版を先に試す (.exe)', 'Try newer builds first (.exe)')}
+            {tx('常に最新の版を使う（.exe・β版）', 'Always the newest version (.exe, beta)')}
           </a>
           <span className="text-xs text-slate-400">
             {tx('Windows 用・Valve 非公式の個人開発ツール', 'For Windows. Unofficial, not made or endorsed by Valve')}

@@ -43,8 +43,8 @@ jobs:
           releaseBody: |
             ## DLAZ - Deadlock Analyzer Windows Desktop App (v__VERSION__)
 
-            この .exe 版は、Microsoft Store 版より先に新しい版を試すための配布です。ふだん使いには [Microsoft Store 版](https://apps.microsoft.com/detail/9NTXWBSKW220) をどうぞ。
-            This .exe comes out ahead of the Microsoft Store version, for people who want to try new builds first. For everyday use, get the [Microsoft Store version](https://apps.microsoft.com/detail/9NTXWBSKW220).
+            常に最新の版を使いたい方向けの .exe 版（β版）です。[Microsoft Store 版](https://apps.microsoft.com/detail/9NTXWBSKW220) は、更新のたびに審査があるため、新しい版が届くまで時間がかかります。
+            This .exe (beta) is for people who always want the newest version. Updates take longer to reach the [Microsoft Store version](https://apps.microsoft.com/detail/9NTXWBSKW220), because Microsoft reviews each one.
 
             ### 新しくなったこと / What's New
             - **試合中オーバーレイ / In-Game Overlay**

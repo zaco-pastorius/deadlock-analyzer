@@ -68,6 +68,7 @@ import {
   getDesktopAppVersion,
   getOverlayState,
   installDesktopUpdate,
+  isDeadlockRunning,
   isStoreInstall,
   isTauriDesktop,
   listenNotificationOpenMatch,
@@ -243,6 +244,9 @@ function loadParamsDescribe(params: string, loaded: { matchId?: string; accountI
   const person = normalizeSteamAccountId(query.get(loaded.matchId ? 'player' : 'account') ?? '');
   return (person.valid ? person.accountId : '') === loaded.accountId;
 }
+
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
+const UPDATE_RETRY_WHILE_PLAYING_MS = 5 * 60 * 1000;
 
 export default function App() {
   const { lang, setLang, tx, isEn, formatHeroName } = useI18n();
@@ -2192,9 +2196,19 @@ export default function App() {
     [availableUpdate, isDesktop, showToast, tx]
   );
 
+  const handleCheckForDesktopUpdateRef = useRef<(opts?: { manual?: boolean }) => Promise<void>>(async () => {});
+  const updateRetryTimerRef = useRef<number | undefined>(undefined);
   const handleCheckForDesktopUpdate = useCallback(
     async (opts?: { manual?: boolean }) => {
       if (!isDesktop || isUpdatingRef.current || (await isStoreInstall())) return;
+      window.clearTimeout(updateRetryTimerRef.current);
+      // An update closes the app, and the overlay with it, so it waits until the game is closed
+      if (!opts?.manual && (await isDeadlockRunning())) {
+        updateRetryTimerRef.current = window.setTimeout(() => {
+          void handleCheckForDesktopUpdateRef.current({ manual: false });
+        }, UPDATE_RETRY_WHILE_PLAYING_MS);
+        return;
+      }
       if (opts?.manual) {
         setUpdateError(null);
       }
@@ -2293,18 +2307,12 @@ export default function App() {
         // ignore storage errors
       }
       if (enabled) {
-        if (availableUpdate && !isUpdatingRef.current) {
-          autoInstallAttemptedVersionRef.current = availableUpdate.latestVersion;
-          void handleInstallDesktopUpdate(availableUpdate, { silent: true });
-        } else if (!availableUpdate && !isUpdatingRef.current) {
-          void handleCheckForDesktopUpdate({ manual: false });
-        }
+        void handleCheckForDesktopUpdate({ manual: false });
       }
     },
-    [availableUpdate, handleCheckForDesktopUpdate, handleInstallDesktopUpdate]
+    [handleCheckForDesktopUpdate]
   );
 
-  const handleCheckForDesktopUpdateRef = useRef(handleCheckForDesktopUpdate);
   useEffect(() => {
     handleCheckForDesktopUpdateRef.current = handleCheckForDesktopUpdate;
   }, [handleCheckForDesktopUpdate]);
@@ -2457,12 +2465,13 @@ export default function App() {
     }, 3_000);
     const periodicUpdateTimer = window.setInterval(() => {
       void handleCheckForDesktopUpdateRef.current({ manual: false });
-    }, 4 * 60 * 60 * 1000);
+    }, UPDATE_CHECK_MS);
 
     return () => {
       disposed = true;
       window.clearTimeout(initialUpdateTimer);
       window.clearInterval(periodicUpdateTimer);
+      window.clearTimeout(updateRetryTimerRef.current);
       if (unlistenTray) unlistenTray();
       if (unlistenTrayUpdate) unlistenTrayUpdate();
       if (unlistenNotif) unlistenNotif();

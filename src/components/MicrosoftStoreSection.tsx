@@ -49,8 +49,8 @@ export const MicrosoftStoreSection: React.FC = () => {
         </p>
         <p className="text-[11.5px] text-slate-400 leading-relaxed">
           {tx(
-            'ふだん使いにはこちらをどうぞ。新しい版を先に試したい方には、下の .exe 版があります。',
-            'This is the version for everyday use. If you want to try newer builds first, use the .exe version below.'
+            '落ち着いた版を使いたい方に。更新のたびに Microsoft の審査があるため、新しい版が届くまで時間がかかります。常に最新の版を使いたい方は、下の .exe 版（β版）をどうぞ。',
+            'For people who prefer a settled version. Microsoft reviews every update, so new versions take longer to arrive here. If you always want the newest version, get the .exe (beta) below.'
           )}
         </p>
       </div>

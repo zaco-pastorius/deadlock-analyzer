@@ -113,6 +113,12 @@ export function isStoreInstall(): Promise<boolean> {
   return storeInstallCheck;
 }
 
+/** True while the game is open, in a match or not. */
+export async function isDeadlockRunning(): Promise<boolean> {
+  if (!isTauriDesktop()) return false;
+  return invoke<boolean>('is_deadlock_running').catch(() => false);
+}
+
 export async function installDesktopUpdate(params: {
   downloadUrl: string;
   version: string;
