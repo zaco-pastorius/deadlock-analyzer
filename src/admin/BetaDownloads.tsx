@@ -81,7 +81,7 @@ export function BetaPanel({ token, days, stats, onReload }: BetaPanelProps) {
       <p className="text-sm text-slate-300">
         {stats.published
           ? tx(`サイトで公開中：v${stats.published.version}（${stats.published.released || '日付なし'}）`, `Public on the site: v${stats.published.version} (${stats.published.released || 'no date'})`)
-          : tx('サイトではまだ公開していません', 'Not public on the site yet')}
+          : tx('β版の配布は、デスクトップ版 (.exe) にまとめました。今のダウンロード数は「デスクトップDL」タブにあります', 'The beta is now the desktop .exe. Its downloads are in the Desktop DL tab')}
         <span className="text-slate-400"> · {range}</span>
       </p>
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">

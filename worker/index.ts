@@ -1328,7 +1328,7 @@ async function handlePublicBetaDownload(req: Request, env: Env): Promise<Respons
     headers: {
       'cache-control': 'no-store',
       'x-robots-tag': 'noindex, nofollow',
-      location: beta ? `${PUBLIC_BETA_BASE}${beta.file}` : `${url.origin}/guide`,
+      location: beta ? `${PUBLIC_BETA_BASE}${beta.file}` : `${url.origin}/guide#guide-desktop-app`,
     },
   });
 }

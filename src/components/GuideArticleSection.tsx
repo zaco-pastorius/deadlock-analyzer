@@ -21,9 +21,9 @@ import type { AppPage } from '../seo/routes';
 import { getAwardCatalog } from '../utils/awards';
 import { AwardCatalogGrid } from './AwardCatalog';
 import { useCanOfferInstaller } from '../utils/useStoreInstall';
-import { BetaSection, usePublicBeta } from './BetaSection';
 import { DesktopAppSection } from './DesktopAppSection';
 import { MicrosoftStoreSection } from './MicrosoftStoreSection';
+import { OverlayGuideSection } from './OverlayPromo';
 import { isTauriDesktop } from '../utils/desktopBridge';
 
 interface GuideArticleSectionProps {
@@ -47,11 +47,11 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
 }) => {
   const { tx, isEn } = useI18n();
   const canOfferInstaller = useCanOfferInstaller();
-  const beta = usePublicBeta();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const hash = window.location.hash;
+    // #beta is the address of the former beta section, which was shared outside the site
+    const hash = window.location.hash === '#beta' ? '#guide-desktop-app' : window.location.hash;
     if (hash === '#guide-awards-catalog' || hash === '#guide-desktop-app' || hash === '#microsoft-store') {
       const targetId = hash.slice(1);
       const el = document.getElementById(targetId);
@@ -119,14 +119,6 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 {tx('Windowsアプリ (.exe)', 'Windows App (.exe)')}
               </a>
             )}
-            {beta && (
-              <a
-                href="#beta"
-                className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-spirit/50 text-dl-spirit font-semibold hover:bg-dl-spirit hover:text-black transition"
-              >
-                {tx('β版を試す', 'Try the beta')}
-              </a>
-            )}
             <a
               href="#guide-awards-catalog"
               className="px-3 py-1.5 rounded-lg bg-dl-amber/15 border border-dl-amber/50 text-dl-amberLight font-semibold hover:bg-dl-amber hover:text-black transition inline-flex items-center gap-1.5"
@@ -161,9 +153,9 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </nav>
         </div>
 
-        {beta && <BetaSection beta={beta} />}
         {!isTauriDesktop() && <MicrosoftStoreSection />}
         {canOfferInstaller && <DesktopAppSection />}
+        {!isTauriDesktop() && <OverlayGuideSection />}
 
         <div className="p-5 sm:p-8 space-y-10">
           {/* Featured Section: Titles & Medals Catalog */}

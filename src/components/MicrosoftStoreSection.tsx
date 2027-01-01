@@ -49,8 +49,8 @@ export const MicrosoftStoreSection: React.FC = () => {
         </p>
         <p className="text-[11.5px] text-slate-400 leading-relaxed">
           {tx(
-            'Store 版には、v1.3.0 から試合中オーバーレイが入っています。下の .exe 版（v1.2.0）には、まだ入っていません。',
-            'The Store version includes the in-game overlay from v1.3.0. The .exe version below (v1.2.0) does not include it yet.'
+            'ふだん使いにはこちらをどうぞ。新しい版を先に試したい方には、下の .exe 版があります。',
+            'This is the version for everyday use. If you want to try newer builds first, use the .exe version below.'
           )}
         </p>
       </div>

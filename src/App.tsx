@@ -141,7 +141,7 @@ import {
 import { decideLatestMatchAction } from './utils/autoWatch';
 import { publicSiteOrigin } from './utils/siteOrigin';
 import { loadMatchSaltsChoice, registerLocalMatches, saveMatchSaltsChoice } from './utils/matchSalts';
-import { BetaTopBar } from './components/BetaSection';
+import { OverlayPromo } from './components/OverlayPromo';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { ConfirmClearModal } from './components/ConfirmClearModal';
 import { DesktopConsentModal } from './components/DesktopConsentModal';
@@ -1867,10 +1867,10 @@ export default function App() {
     }
   }, [isDesktop, lang, setActivePage]);
 
-  const handleOpenBetaGuide = useCallback(() => {
+  const handleOpenExeGuide = useCallback(() => {
     setActivePage('guide');
-    window.history.replaceState(null, '', `${buildRelativePageUrl('guide', lang)}#beta`);
-    window.setTimeout(() => document.getElementById('beta')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    window.history.replaceState(null, '', `${buildRelativePageUrl('guide', lang)}#guide-desktop-app`);
+    window.setTimeout(() => document.getElementById('guide-desktop-app')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }, [lang, setActivePage]);
 
   const handleDetectSteamAccounts = useCallback(
@@ -3032,7 +3032,7 @@ export default function App() {
           />
         ) : (
           <>
-            <BetaTopBar href={`${buildRelativePageUrl('guide', lang)}#beta`} onOpen={handleOpenBetaGuide} />
+            <OverlayPromo href={`${buildRelativePageUrl('guide', lang)}#guide-desktop-app`} onOpen={handleOpenExeGuide} />
             <HomeAnnouncementsBar
               announcements={announcements}
               dismissedMap={dismissedAnnouncements}

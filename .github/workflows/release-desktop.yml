@@ -43,6 +43,9 @@ jobs:
           releaseBody: |
             ## DLAZ - Deadlock Analyzer Windows Desktop App (v__VERSION__)
 
+            この .exe 版は、Microsoft Store 版より先に新しい版を試すための配布です。ふだん使いには [Microsoft Store 版](https://apps.microsoft.com/detail/9NTXWBSKW220) をどうぞ。
+            This .exe comes out ahead of the Microsoft Store version, for people who want to try new builds first. For everyday use, get the [Microsoft Store version](https://apps.microsoft.com/detail/9NTXWBSKW220).
+
             ### 新しくなったこと / What's New
             - **試合中オーバーレイ / In-Game Overlay**
               敵6人を画面から読み取り、相性と、次に買うカウンターアイテム、入れ替え候補を試合中に表示します。ゲームの画面設定を「ボーダーレスウィンドウ」にすると使えます。1920×1080 以外の画面では、まだ十分に試せていません。
