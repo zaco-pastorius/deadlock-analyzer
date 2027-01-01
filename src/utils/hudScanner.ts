@@ -2001,8 +2001,8 @@ const NEW_MATCH_MIN_CONTRADICTIONS = 3;
 
 /**
  * Determines whether a fresh scan belongs to the same match as the locked roster.
- * Every player keeps their top-bar slot for the whole match, so both teams are compared slot by
- * slot. Heroes shared by two matches (common, even on the same team) prove nothing on their own.
+ * Players nearly always keep their top-bar slot, so both teams are compared slot by slot; a pair
+ * that trades places (see findMovedHeroes) is too little to count as a new match. Heroes shared by two matches (common, even on the same team) prove nothing on their own.
  * Dead and unclear portraits never count as evidence of a new match.
  */
 export function isSameMatchAsRoster(
@@ -2050,11 +2050,39 @@ export function canApplyTabScan(roster: LockedMatchRoster | null, scan: HudScanR
 }
 
 /**
+ * Finds locked slots whose hero is clearly standing in another slot now, while a different hero is
+ * clearly in theirs. That takes two clear portraits that agree with each other, so unlike a single
+ * contradicting portrait it is enough to overrule even a strong lock.
+ */
+function findMovedHeroes(
+  lockedSlots: (number | null)[],
+  matches: HudSlotMatch[]
+): HudSlotMatch[] {
+  const clear = matches.filter(
+    (m) =>
+      m.slotIndex >= 0 &&
+      m.slotIndex < 6 &&
+      m.heroId !== null &&
+      !m.isDead &&
+      m.confidence >= CLEAR_MATCH_SCORE
+  );
+  return clear.filter((m) => {
+    const lockedId = lockedSlots[m.slotIndex];
+    return (
+      lockedId !== null &&
+      lockedId !== m.heroId &&
+      clear.some((other) => other.slotIndex !== m.slotIndex && other.heroId === lockedId)
+    );
+  });
+}
+
+/**
  * Safely merges a subsequent same-match scan into a locked roster:
  * - Overwrites a slot locked while alive only when a clear alive match contradicts a weak one,
  *   so a wrong first read can be corrected (manual picks have confidence 1 and are never replaced).
  * - Fills previously empty (null) slots and upgrades tentative dead-matched slots
  *   when a later scan sees those heroes alive (or much more clearly).
+ * - Follows heroes that are clearly in another slot than the locked one, on both teams.
  */
 export function mergeScanIntoLockedRoster(
   roster: LockedMatchRoster,
@@ -2073,6 +2101,13 @@ export function mergeScanIntoLockedRoster(
 
   let allyUpdated = false;
   if (scan.allyMatches) {
+    const movedAllies = findMovedHeroes(nextAllySlots, scan.allyMatches);
+    for (const m of movedAllies) {
+      const previousSlot = nextAllySlots.indexOf(m.heroId);
+      if (previousSlot >= 0) nextAllySlots[previousSlot] = null;
+      nextAllySlots[m.slotIndex] = m.heroId;
+      allyUpdated = true;
+    }
     for (const m of scan.allyMatches) {
       if (m.slotIndex >= 0 && m.slotIndex < 6 && m.heroId !== null && nextAllySlots[m.slotIndex] === null) {
         nextAllySlots[m.slotIndex] = m.heroId;
@@ -2092,6 +2127,18 @@ export function mergeScanIntoLockedRoster(
     nextSelfSlotIndex = scan.selfSlotIndex;
     selfUpdated = true;
   }
+  const movedSelf = (scan.allyMatches ?? []).find(
+    (m) =>
+      m.heroId === nextSelfHeroId &&
+      m.heroId !== null &&
+      !m.isDead &&
+      m.confidence >= CLEAR_MATCH_SCORE &&
+      nextAllySlots[m.slotIndex] === m.heroId
+  );
+  if (movedSelf && nextSelfSlotIndex !== null && movedSelf.slotIndex !== nextSelfSlotIndex) {
+    nextSelfSlotIndex = movedSelf.slotIndex;
+    selfUpdated = true;
+  }
   if (nextSelfSlotIndex === null && nextSelfHeroId !== null) {
     const inferredIdx = nextAllySlots.findIndex((id) => id === nextSelfHeroId);
     if (inferredIdx >= 0) {
@@ -2104,6 +2151,20 @@ export function mergeScanIntoLockedRoster(
     allyUpdated = true;
   }
 
+  let healedCount = 0;
+  for (const m of findMovedHeroes(nextSlots, scan.enemyMatches)) {
+    const previousSlot = nextSlots.indexOf(m.heroId);
+    if (previousSlot >= 0) {
+      nextSlots[previousSlot] = null;
+      nextConfs[previousSlot] = 0;
+      nextFromDead[previousSlot] = false;
+    }
+    nextSlots[m.slotIndex] = m.heroId;
+    nextConfs[m.slotIndex] = m.confidence;
+    nextFromDead[m.slotIndex] = false;
+    healedCount += 1;
+  }
+
   // Confirmed alive heroes must never be duplicated into another slot
   const confirmedUsed = new Set<number>();
   if (nextSelfHeroId !== null) confirmedUsed.add(nextSelfHeroId);
@@ -2114,7 +2175,6 @@ export function mergeScanIntoLockedRoster(
     }
   }
 
-  let healedCount = 0;
   for (const m of scan.enemyMatches) {
     if (m.slotIndex < 0 || m.slotIndex >= 6 || m.heroId === null) continue;
     const curId = nextSlots[m.slotIndex];

@@ -1007,6 +1007,49 @@ test('mergeScanIntoLockedRoster corrects a weak wrong lock but keeps strong and 
   assert.equal(merged.healedCount, 1);
 });
 
+test('mergeScanIntoLockedRoster follows heroes that changed slots after the lineup was locked', () => {
+  const roster = createLockedMatchRoster(
+    makeScan([[19, 0.8], [2, 0.8], [3, 0.8], [7, 0.8], [5, 0.8], [6, 0.8]], 1)
+  );
+  assert.deepEqual(getLaneEnemiesFromRoster(roster), [19, 2]);
+
+  // Two enemies trade places: both are clearly seen in each other's slot
+  const swapped = makeScan([[7, 0.86], [2, 0.8], [3, 0.8], [19, 0.79], [5, 0.8], [6, 0.8]], 1);
+  const merged = mergeScanIntoLockedRoster(roster, swapped);
+  assert.deepEqual(merged.roster.enemySlots, [7, 2, 3, 19, 5, 6]);
+  assert.ok(merged.healedCount > 0);
+  assert.deepEqual(getLaneEnemiesFromRoster(merged.roster), [7, 2]);
+  assert.equal(mergeScanIntoLockedRoster(merged.roster, swapped).healedCount, 0);
+
+  // A wrong strong lock is corrected once that hero is clearly seen in another slot
+  const misread = { ...roster, enemySlots: [19, 2, 3, null, 5, 6] };
+  assert.deepEqual(
+    mergeScanIntoLockedRoster(misread, swapped).roster.enemySlots,
+    [7, 2, 3, 19, 5, 6]
+  );
+
+  // Unclear or dead portraits prove nothing
+  const unclear = makeScan([[7, 0.86], [2, 0.8], [3, 0.8], [19, 0.5], [5, 0.8], [6, 0.8]], 1);
+  assert.deepEqual(mergeScanIntoLockedRoster(roster, unclear).roster.enemySlots, roster.enemySlots);
+  const dead = makeScan([[7, 0.86], [2, 0.8], [3, 0.8], [19, 0.8], [5, 0.8], [6, 0.8]], 1);
+  dead.enemyMatches[3].isDead = true;
+  assert.deepEqual(mergeScanIntoLockedRoster(roster, dead).roster.enemySlots, roster.enemySlots);
+});
+
+test('mergeScanIntoLockedRoster moves the own slot when the own team changed slots', () => {
+  const enemies: [number | null, number][] = [1, 2, 3, 4, 5, 6].map((id) => [id, 0.8]);
+  const roster = createLockedMatchRoster(makeScan(enemies, 1));
+  const later = makeScan(enemies, 4);
+  const allies = later.allyMatches ?? [];
+  [allies[1].heroId, allies[4].heroId] = [allies[4].heroId, allies[1].heroId];
+  later.selfHeroId = 22;
+  const merged = mergeScanIntoLockedRoster(roster, later);
+  assert.equal(merged.roster.selfSlotIndex, 4);
+  assert.equal(merged.selfUpdated, true);
+  assert.deepEqual(merged.roster.allySlots, [21, 25, 23, 24, 22, 26]);
+  assert.deepEqual(getLaneEnemiesFromRoster(merged.roster), [5, 6]);
+});
+
 test('detectSelfHeroSlotIndex ignores a red damage flash and still sees a dark green killstreak card', () => {
   const flash = new Uint8Array(HUD_CANON_W * HUD_CANON_H * 4);
   fillRect(flash, HUD_CANON_W, HUD_CANON_H, 0, 0, HUD_CANON_W, HUD_CANON_H, 110, 38, 52);

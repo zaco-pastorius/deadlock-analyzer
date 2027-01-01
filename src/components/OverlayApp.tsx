@@ -1022,7 +1022,8 @@ export default function OverlayApp() {
             setSelfHeroTouched(true);
             setSelfHeroId(activeRoster.selfHeroId);
           }
-          if (merged.healedCount > 0) {
+          const selfMoved = activeRoster.selfSlotIndex !== lockedRoster.selfSlotIndex;
+          if (merged.healedCount > 0 || (selfMoved && enemyMode === 'lane')) {
             const refreshedEnemies =
               enemyMode === 'lane' && activeRoster.selfSlotIndex !== null
                 ? getLaneEnemiesFromRoster(activeRoster, lanePairOverride)
