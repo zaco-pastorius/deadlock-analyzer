@@ -6,13 +6,13 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
-### オーバーレイのスキャン精度を改善する
+### オーバーレイの「終盤」が早く出るのを直す
 - 担当: Claude（スレッド「オーバーレイのスキャン精度を改善する」）
-- 状態: 確認待ち（TABを開いたら F8 なしでビルド解析する機能を追加して push 済み。試合開始時の自動表示は ZACO さんが動作確認済み）
-- 触るファイル: `src/utils/hudScanner.ts`、`src/utils/hudScanner.test.ts`、`src/components/OverlayApp.tsx`、`src/main.tsx`、`src/components/DesktopControlBar.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`src-tauri/src/capture.rs`、`src-tauri/src/lib.rs`、`CLAUDE.md`
-- ブランチ: `main`
-- 次の一手: 新しいテスト版で ZACO さんが試合中にTABを開いて確認する
-- 更新: 2026-12-28 08:38 JST
+- 状態: 実装中（TABの読み取りと自分のアイテム数から決める時期の境目を、実戦データに合わせて遅くする）
+- 触るファイル: `src/utils/hudScanner.ts`、`src/utils/hudScanner.test.ts`、`src/utils/overlayMini.ts`、`src/utils/overlayMini.test.ts`
+- ブランチ: `claude/project-thread-o3y2u6`
+- 次の一手: `main` に入れて、`v1.3.1` の担当に知らせる
+- 更新: 2027-01-01 22:43 JST
 
 ### オーバーレイの構成部分をしまえるようにする
 - 担当: Claude（スレッド「オーバーレイの便利機能を考える」）
