@@ -21,23 +21,24 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 
 ## 2. 絶対厳守ルール（CRITICAL Constraints）
 
-### ① Microsoft Store 審査中のバージョンロック
-- Submission 1（`1.2.0.0`）が **審査中** です。審査通過まで、以下 **4ファイル** のバージョンは必ず **`1.2.0`** 固定にし、変更しないでください。
+### ① 版の番号と Microsoft Store
+- Store の `1.2.0.0` は審査を通過し、公開済み（2026-12-31）。次は **`1.3.0`**。
+- 番号は次の4ファイルで揃える。Store へ提出したら、審査通過まで変更しない。
   - `package.json`
   - `src-tauri/tauri.conf.json`
   - `src-tauri/Cargo.toml`
   - `src/utils/desktopBridge.ts`（`DESKTOP_APP_VERSION`）
 
-### ② `git tag` (`v*`) / GitHub Release 作成禁止（審査通過まで）
-- `v*` タグを push すると `.github/workflows/release-desktop.yml` と `.github/workflows/build-msix.yml` が自動起動します。
-- MS Store 審査が通るまでは、**`origin main` への通常 push のみ** を行ってください。
+### ② `git tag` (`v*`) / GitHub Release はユーザーの指示があるまで禁止
+- `v*` タグを push すると `release-desktop.yml` が **GitHub Release を公開**し（既存の利用者に更新が届く）、`build-msix.yml` も起動します。
+- MSIX だけなら `build-msix.yml` を手動実行する（公開はされない）。
 
 ### ③ テスト版デスクトップアプリのビルド手順
 - GitHub Actions の **`Build Preview Installer (Artifact Only)`**（`.github/workflows/build-preview-exe.yml`）を手動実行（`workflow_dispatch`）します。
 - CI ワークスペース内だけバージョンを `1.3.0`（指定値）に一時書き換えし、GitHub Release を公開せず `.exe` を Artifact として出力します。
 
-### ④ MS Store 審査通過後の `v1.3.0` リリース手順
-ユーザーから「MS審査通った」「`v1.3.0` を公開して」などの指示が来たら：
+### ④ `v1.3.0` リリース手順
+ユーザーから「`v1.3.0` を公開して」などの指示が来たら：
 1. 上記 4ファイルのバージョンを `1.3.0` に更新
 2. `.github/workflows/release-desktop.yml` のリリースノート文面を最新内容に更新
 3. `origin main` へコミット & push → `v1.3.0` タグを作成して push
@@ -169,7 +170,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 - **HUD スキャン・オーバーレイ**: 顔絵3種照合・位置自動補正・多数決（1920×1080 実画面18枚で正解、**他解像度は未検証**）。キャプチャ範囲 `640×260` は `capture.rs` と `hudScanner.ts` で揃える。0.75秒ごとの `overlay-auto-tick` で試合開始自動表示・TAB 自動解析（キー入力は読まない）。
 
 ### 保留・次のアクション待ち
-- **MS Store `1.2.0.0` 審査通過待ち**: 通過後に `v1.3.0` リリース（セクション 2-④）。
+- **`v1.3.0` の公開待ち**: 準備済み（セクション 2-④）。公開したら `beta-files` の `beta.json` を消す。
 - **名前と旧版の引き継ぎ**: 表示名は「DLAZ - Deadlock Analyzer」（ストア掲載名・`src-tauri/msix/AppxManifest.xml` は予約名一致のため `DLAZ - Match Analyzer for Deadlock` 固定）。旧名からの更新引き継ぎは `src-tauri/windows/` と `wix.upgradeCode`（消すと二重に入る）。
 
 ---

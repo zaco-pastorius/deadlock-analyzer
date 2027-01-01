@@ -375,11 +375,11 @@ export const DesktopAppSection: React.FC = () => {
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <Zap className="w-3.5 h-3.5 text-dl-amber shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
               <span>
                 {tx(
-                  '予定：グローバルホットキー（Alt+D）で開くミニカウンター装備＆ブローカー早見表',
-                  'Planned: Global hotkey (Alt+D) quick counter & Broker cheat sheet popup'
+                  'v1.3.0（実装済）：試合中オーバーレイ（敵6人の読み取り・相性・次に買うカウンターアイテム・入れ替え候補）',
+                  'v1.3.0 (Live): In-game overlay (reads the six enemies; shows matchups, counter items to buy next, and item swaps)'
                 )}
               </span>
             </li>

@@ -129,6 +129,9 @@
             Steam ID 自動検出のために PC 内の <code>config/loginusers.vdf</code> を読み取ります。戦績を取得するため、起動時に検出したアカウントの ID を公開コミュニティ API（Deadlock API）へ問い合わせます。このファイルやアカウント情報が当サイト運営者のサーバーへ送信・保存されることはありません。
           </p>
           <p>
+            試合中オーバーレイは、Deadlock が最前面にある間、またはスキャンの操作をした時に、ゲーム画面の一部（敵味方が並ぶ画面上部と、自分のアイテム欄）を画像として読み取り、ヒーローとアイテムを見分けます。画像の処理は PC 内だけで行い、保存も外部への送信もしません。ゲームのメモリは読みません（バージョン 1.3.0 以降とβ版）。
+          </p>
+          <p>
             アプリの起動時に出る確認画面で「登録する」を選んで決定した場合、または設定「ゲームで開いた試合をAPIに登録」をオンにした場合だけ、まだ収録されていない試合を見られるようにするため、Steam が PC 内に残すファイル（<code>appcache/httpcache</code>）から、ゲーム内で開いた試合の番号・サーバー番号・取得用の鍵を読み取り、Deadlock API に送ります（起動時と約 90 秒ごと、試合の保存を待つ表示が出ている間は約 30 秒ごとに確認し、新しく見つかった場合だけ）。選ばずに確認画面を閉じた場合は、何も読み取らず、送りません。Steam アカウントの情報は付けません。アプリ上部のチェックを外すと、いつでも止められます（バージョン 1.3.0 以降）。
           </p>
           <p>
@@ -188,6 +191,9 @@
           </p>
           <p>
             For automatic Steam ID detection, the app reads Steam&apos;s local <code>config/loginusers.vdf</code> file. To load your match history, it looks up the detected account ID with the public community Deadlock API on launch. This file and your account details are never uploaded to any server operated by this project.
+          </p>
+          <p>
+            While Deadlock is the active window, or when you start a scan, the in-game overlay reads parts of the game screen as images (the top of the screen, where both teams are shown, and your own item slots) to recognize heroes and items. The images are processed only on your PC and are never saved or sent anywhere. The app does not read game memory (from version 1.3.0, and in beta versions).
           </p>
           <p>
             Only if you choose &quot;Register&quot; and confirm in the window shown when the app starts, or turn on the &quot;Register matches opened in game&quot; setting, the app reads files Steam keeps on your PC (<code>appcache/httpcache</code>) for the match number, server number, and download key of matches you opened in the game, and sends them to the Deadlock API, so that matches it has not saved yet can be loaded (checked on launch and about every 90 seconds, or about every 30 seconds while the app is waiting for a match to be saved; sent only when new ones are found). If you close that window without choosing, nothing is read or sent. No Steam account details are attached. You can stop it at any time by clearing the checkbox at the top of the app (from version 1.3.0).

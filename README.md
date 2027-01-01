@@ -24,6 +24,7 @@ Free, bilingual (English / Japanese) post-game analytics tool and Windows deskto
 - **Zero-Copy Steam ID Auto-Detection:** Reads Steam's local `config/loginusers.vdf` on launch to detect logged-in accounts with one-click switching.
 - **System Tray Resident Mode:** Closing the window minimizes quietly to the system tray (toggleable). Left-click restores; right-click menu provides Open / Refresh Latest / Quit.
 - **Automatic Post-Match Watcher & Alerts:** Polls every 90 seconds for newly finished matches and shows a Windows desktop notification with hero, WIN/LOSS, K/D/A, and earned match title.
+- **In-Game Overlay (from version 1.3.0):** Recognizes the six enemies from the game screen and shows matchups, which counter items to buy next, and item swap ideas. Needs borderless window mode; screens other than 1920×1080 are not well tested yet.
 - **No Game Tampering:** No game memory reading, no DLL injection, no DirectX hooks, and no automated input. Valve has not reviewed or approved this app.
 
 ---
@@ -66,6 +67,7 @@ Full policy: https://dlaz.win/privacy.html?lang=en
 
 - **No desktop telemetry:** Anonymous web usage analytics are completely disabled inside the Windows desktop executable.
 - **Steam detection:** Steam's `config/loginusers.vdf` is read locally to find your Steam account IDs. On launch, the detected account ID is looked up with the Deadlock API to load match history. Nothing from this file is uploaded to any server operated by this project.
+- **Screen reading (overlay):** While Deadlock is the active window, or when you start a scan, the overlay reads parts of the game screen as images (the top of the screen and your own item slots). They are processed only on your PC and are never saved or sent anywhere.
 - **Match registration (asks first):** From version 1.3.0, if you agree, the app reads the match number, server number, and download key of matches you opened in the game from files Steam keeps on your PC (`appcache/httpcache`) and sends them to the Deadlock API, so matches it has not saved yet can be loaded. No Steam account details are attached. Clear "Register matches opened in game" at the top of the app to stop it.
 - **Automatic requests:** Match lookups, dictionaries, images, and hero statistics come from the public community Deadlock API (`https://api.deadlock-api.com`, `https://assets.deadlock-api.com`, `https://assets-bucket.deadlock-api.com`), including the 90-second auto-watch, which is on by default and can be turned off. Announcements are loaded from `https://dlaz.win` and fonts from Google Fonts.
 - **Update checks (installer version only):** The app checks `https://api.github.com/repos/zaco-pastorius/deadlock-analyzer/releases/latest` for newer versions and, when approved by the user (or when the opt-in Auto-update toggle is enabled), downloads SHA-256 verified installers solely from `https://github.com/zaco-pastorius/deadlock-analyzer/releases/download/`. From version 1.3.0, the Microsoft Store version is updated only by the Microsoft Store.
@@ -82,7 +84,7 @@ Full policy: https://dlaz.win/privacy.html?lang=en
 - **プライバシーポリシー:** https://dlaz.win/privacy.html
 - **ライセンス:** MIT License（[`LICENSE`](LICENSE)）
 
-Windowsアプリ版は Steam のローカル設定ファイル（`config/loginusers.vdf`）から Steam ID を自動検出し、タスクトレイ常駐・試合終了の自動取得＆デスクトップ通知に対応しています。ゲームのメモリ読み取りや DLL 注入は一切行わず、デスクトップ版では利用統計の送信も無効化しています。
+Windowsアプリ版は Steam のローカル設定ファイル（`config/loginusers.vdf`）から Steam ID を自動検出し、タスクトレイ常駐・試合終了の自動取得＆デスクトップ通知に対応しています。バージョン 1.3.0 からは、敵6人を画面から読み取り、相性と次に買うカウンターアイテムを示す試合中オーバーレイも使えます（画像の処理は PC 内だけで行い、保存も送信もしません）。ゲームのメモリ読み取りや DLL 注入は一切行わず、デスクトップ版では利用統計の送信も無効化しています。
 
 ---
 

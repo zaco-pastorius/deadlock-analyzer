@@ -28,7 +28,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
 - ブランチ: `claude/project-thread-osu5nn`（`main` にはまだ入れない）
 - 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する
-- 更新: 2027-01-01 14:10 JST
+- 更新: 2027-01-01 13:55 JST
 
 ## 待ち
 
