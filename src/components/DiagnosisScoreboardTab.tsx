@@ -14,6 +14,7 @@ import {
 } from '../utils/deadlockLogic';
 import { HeroIcon } from './DeadlockIcons';
 import { useI18n } from '../i18n';
+import { localizeLaneMatchup } from '../i18n/localizeAnalysis';
 
 interface DiagnosisScoreboardTabProps {
   match: MatchRecord;
@@ -64,12 +65,12 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
   onSelectParticipant,
   part,
 }) => {
-  const { tx, isEn, formatHeroName } = useI18n();
+  const { lang, tx, isEn, formatHeroName } = useI18n();
 
-  const laneMatchup = useMemo(
-    () => (rosterRecords ? computeLaneMatchupComparison(match, rosterRecords) : null),
-    [match, rosterRecords]
-  );
+  const laneMatchup = useMemo(() => {
+    if (!rosterRecords) return null;
+    return localizeLaneMatchup(computeLaneMatchupComparison(match, rosterRecords), lang);
+  }, [match, rosterRecords, lang]);
 
   const teams = useMemo(() => {
     if (!rosterRecords || rosterRecords.length === 0) return null;

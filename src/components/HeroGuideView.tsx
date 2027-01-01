@@ -228,9 +228,9 @@ const HeroGuideList: React.FC<Pick<HeroGuideViewProps, 'heroImageMap' | 'onSelec
                   </span>
                   <span className="block text-xs text-slate-300 leading-relaxed">{tx(tagline[0], tagline[1])}</span>
                   <span className="block text-[11px] text-slate-400">
-                    {tx('勝率', 'Win rate')} {stats.winPct}%{' ・ '}
+                    {tx('勝率', 'Win rate')} {stats.winPct}%{tx(' ・ ', ' · ')}
                     {t(DIFFICULTY[stats.complexity - 1])}
-                    {' ・ '}
+                    {tx(' ・ ', ' · ')}
                     {t(TIMING_BADGE[getTimingKind(stats.winByLength)])}
                   </span>
                 </span>
