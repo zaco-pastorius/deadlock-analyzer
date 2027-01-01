@@ -32,11 +32,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### 画面の見やすさを直す（レビューで見つかった所）
 - 担当: Claude（スレッド「サイトとアプリの画面を見やすくする」）。アイテム図鑑だけ Antigravity（差分で受け取り、Claude が取り込む）
-- 状態: 実装中（お知らせと検索欄の見せ方、検索後に結果へ移動、スマホのTier表とアイテム図鑑、診断文の重複。文字の大きさは見た目の案だけ）
-- 触るファイル: `src/components/HomeAnnouncementsBar.tsx`、`OverlayPromo.tsx`、`MatchInputSection.tsx`、`HeroMetaTierView.tsx`、`MacroTimelineGuideView.tsx`、`KpiCards.tsx`、`TrendChartAndHeroTable.tsx`、`ItemEncyclopediaView.tsx`（以上 `src/components/`）、`src/utils/deadlockLogic.ts`（`src/App.tsx` は触らない）
+- 状態: 確認待ち（PR #46。検索欄、検索後の移動、スマホのTier表とアイテム図鑑、診断文の重複、試合の画面とオーバーレイの文字の大きさ）
+- 触るファイル: `src/components/` の `MatchInputSection.tsx`、`HeroMetaTierView.tsx`、`MacroTimelineGuideView.tsx`、`ItemEncyclopediaView.tsx`、`GuideArticleSection.tsx`、`KpiCards.tsx`、`TrendChartAndHeroTable.tsx`、`DiagnosisPanel.tsx`、`DiagnosisScoreboardTab.tsx`、`Match*.tsx`、`SlotLoadoutPanel.tsx`、`SectionSwitch.tsx`、`DeathMapCard.tsx`、`OverlayApp.tsx`（文字の大きさとカウンターの説明だけ）、`src/index.css`、`src/utils/deadlockLogic.ts`（`src/App.tsx` は触らない）
 - ブランチ: `claude/project-thread-96u209`
-- 次の一手: 確認用の画面をZACOさんに見せる
-- 更新: 2027-01-02 01:10 JST
+- 次の一手: ZACOさんの了承後にマージする
+- 更新: 2027-01-02 01:56 JST
 
 ## 待ち
 
