@@ -11,10 +11,11 @@ export interface DetectedSteamAccount {
   timestamp: number;
 }
 
-export const DESKTOP_APP_VERSION = '1.3.2';
+export const DESKTOP_APP_VERSION = '1.3.3';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
+export const DESKTOP_UPDATE_SNOOZE_KEY = 'deadlock_desktop_update_snooze_v1';
 export const DESKTOP_DISCORD_ACTIVITY_KEY = 'deadlock_desktop_discord_activity_v1';
 export const DESKTOP_OVERLAY_OPACITY_KEY = 'deadlock_overlay_opacity_v1';
 export const DESKTOP_OVERLAY_SIZE_KEY = 'deadlock_overlay_size_v2';
@@ -218,6 +219,28 @@ export async function sendDesktopNotification(
   }
 
   return false;
+}
+
+/** Windows notification that stays until answered. The answer arrives through `listenUpdateAnswer`. */
+export async function sendUpdateNotification(
+  title: string,
+  body: string,
+  updateLabel: string,
+  laterLabel: string
+): Promise<void> {
+  if (!isTauriDesktop()) return;
+  await invoke('send_update_notification', { title, body, updateLabel, laterLabel }).catch(() => {});
+}
+
+export type UpdateAnswer = 'update' | 'later' | 'open';
+
+export async function listenUpdateAnswer(handler: (answer: UpdateAnswer) => void): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  try {
+    return await listen<UpdateAnswer>('notification-update-answer', (event) => handler(event.payload));
+  } catch {
+    return () => {};
+  }
 }
 
 export async function listenTrayRefresh(handler: () => void): Promise<() => void> {
