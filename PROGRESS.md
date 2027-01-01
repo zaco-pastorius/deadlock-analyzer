@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### フッターのタブレット崩れと英語表示漏れの修正
+- 担当: Antigravity
+- 状態: 確認待ち（PR #47 作成済み。PR #44・#46 のファイルと重複なし。型チェック・279テスト・ビルド・ローカルブラウザ確認済み）
+- 触るファイル: `src/components/SiteFooter.tsx`、`src/components/DiagnosisScoreboardTab.tsx`、`src/i18n/localizeAnalysis.ts`、`src/i18n/localizeAnalysis.test.ts`、`src/components/HeroGuideView.tsx`、`src/components/HeroMatchupEncyclopediaView.tsx`
+- ブランチ: `fix/footer-tablet-and-en-leaks`
+- 次の一手: PR #47 の確認用サイトで実戦試合（英語モード）と 768px フッターを確認してマージ判断する
+- 更新: 2027-01-02 01:37 JST
+
 ### 新しい版が出たら「更新しますか？」とポップアップで聞く
 - 担当: Claude（スレッド「サイトでβ版を公開する」）
 - 状態: 実装中（`.exe` 版だけ。試合中は出さない）
