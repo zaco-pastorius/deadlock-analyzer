@@ -18,6 +18,7 @@ import {
   sanitizeAnnouncementLinkUrl,
   sortAnnouncements,
   isAnnouncementActive,
+  MS_STORE_LAUNCH_ANNOUNCEMENT_SLUG,
   X_LAUNCH_ANNOUNCEMENT_SLUG,
   type AnnouncementCategory,
   type AnnouncementItem,
@@ -390,10 +391,12 @@ async function ensureAnnouncementsSeeded(db: D1DB) {
   await ensure(db);
   if (seededAnnouncementDbs.has(db)) return;
   // Each group is added once, so a notice deleted in /admin does not come back.
-  const isXLaunch = (seed: AnnouncementItem) => seed.slug === X_LAUNCH_ANNOUNCEMENT_SLUG;
+  const addedLater = [X_LAUNCH_ANNOUNCEMENT_SLUG, MS_STORE_LAUNCH_ANNOUNCEMENT_SLUG];
+  const seedsFor = (slug: string) => DEFAULT_SEED_ANNOUNCEMENTS.filter((s) => s.slug === slug);
   const groups: [string, AnnouncementItem[]][] = [
-    ['announcements_seeded_v1', DEFAULT_SEED_ANNOUNCEMENTS.filter((s) => !isXLaunch(s))],
-    ['announcements_seeded_x_launch', DEFAULT_SEED_ANNOUNCEMENTS.filter(isXLaunch)],
+    ['announcements_seeded_v1', DEFAULT_SEED_ANNOUNCEMENTS.filter((s) => !addedLater.includes(s.slug))],
+    ['announcements_seeded_x_launch', seedsFor(X_LAUNCH_ANNOUNCEMENT_SLUG)],
+    ['announcements_seeded_ms_store', seedsFor(MS_STORE_LAUNCH_ANNOUNCEMENT_SLUG)],
   ];
   for (const [key, seeds] of groups) {
     const meta = await db

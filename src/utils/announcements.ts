@@ -63,7 +63,28 @@ export const ANNOUNCEMENT_TARGET_META: Record<
 
 export const X_LAUNCH_ANNOUNCEMENT_SLUG = 'x-launch-2026';
 
+export const MS_STORE_LAUNCH_ANNOUNCEMENT_SLUG = 'ms-store-launch-2027';
+
 export const DEFAULT_SEED_ANNOUNCEMENTS: AnnouncementItem[] = [
+  {
+    id: -4,
+    slug: MS_STORE_LAUNCH_ANNOUNCEMENT_SLUG,
+    category: 'update',
+    titleJa: 'Microsoft の審査を無事通過し、Windowsアプリ版を Microsoft Store で公開しました！',
+    titleEn: 'Our Windows app passed certification and is now on Microsoft Store!',
+    bodyJa: '無料で、警告画面なしでインストールできます。応援ありがとうございます！',
+    bodyEn: 'It is free and installs without the Windows warning screen. Thank you for your support!',
+    linkUrl: '/api/download/desktop?channel=ms_store',
+    linkLabelJa: 'Microsoft Storeから入手 →',
+    linkLabelEn: 'Get it from Microsoft Store →',
+    pinned: true,
+    published: true,
+    // People reading this in the desktop app already have it
+    target: 'web',
+    expiresAt: null,
+    createdAt: Date.UTC(2027, 0, 1, 5, 0, 0),
+    updatedAt: Date.UTC(2027, 0, 1, 5, 0, 0),
+  },
   {
     id: -3,
     slug: X_LAUNCH_ANNOUNCEMENT_SLUG,
