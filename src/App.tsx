@@ -810,7 +810,7 @@ export default function App() {
     setApiStatus((prev) => (prev.type === 'loading' ? { type: 'idle', message: '' } : prev));
   };
 
-  const selectListMatch = (id: string) => {
+  const selectListMatch = (id: string | null) => {
     setSelectedMatchId(id);
     setViewedParticipant(null);
   };
@@ -826,7 +826,7 @@ export default function App() {
     setCareerHeroStats(createSampleCareerHeroStats());
     setCareerPlayerLabel(null);
     setIsLoadingCareerStats(false);
-    setSelectedMatchId(sample[0]?.id || null);
+    selectListMatch(sample[0]?.id || null);
     setResultFilter('ALL');
     setHeroFilter(null);
     showToast(
@@ -1056,7 +1056,7 @@ export default function App() {
       if (savedIds[0]) knownLatestMatchRef.current.set(accId, savedIds[0]);
       setMatchRosters((prev) => ({ ...savedRosters, ...prev }));
       setMatches(savedMatches);
-      setSelectedMatchId(savedMatches[0]?.id || null);
+      selectListMatch(savedMatches[0]?.id || null);
       setCareerHeroStats(saved.careerStats);
       setCareerPlayerLabel(resolvedPersonaName || saved.personaName || `ID: ${accId}`);
       setResultFilter('ALL');
@@ -2059,9 +2059,13 @@ export default function App() {
       if (!cleanId) return;
       setActivePage('analyzer');
       setMobileMenuOpen(false);
-      const existing = matchesRef.current.find(
-        (m) => String(m.matchId || '') === cleanId || m.id === cleanId
-      );
+      const entered = normalizeSteamAccountId(accountIdRef.current.trim());
+      const ownId = entered.valid ? entered.accountId : null;
+      const isThisMatch = (m: MatchRecord) => String(m.matchId || '') === cleanId || m.id === cleanId;
+      const ownRecord = matchesRef.current.find((m) => isThisMatch(m) && m.accountId === ownId);
+      // Someone else's list can hold the announced match too, seen from their side
+      const existing =
+        ownRecord ?? (announcedMatchIdRef.current === cleanId ? undefined : matchesRef.current.find(isThisMatch));
       if (existing) {
         setResultFilter('ALL');
         setHeroFilter(null);
@@ -2072,7 +2076,21 @@ export default function App() {
             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 80);
       } else if (!isFetchingApiRef.current) {
-        void handleFetchSingleMatchRef.current?.(cleanId, accountIdRef.current.trim());
+        if (ownId && matchesRef.current.length > 0 && !isShowingPlayer(ownId)) {
+          // The sample or another player is on screen: open the player's own list instead of adding to that one
+          void handleFetchAccountHistoryRef.current?.(
+            ownId,
+            refreshLimitFor(matchesRef.current, ownId),
+            personaNameOf(ownId)
+          )?.then(() => {
+            window.setTimeout(() => {
+              const loaded = matchesRef.current.find((m) => isThisMatch(m) && m.accountId === ownId);
+              if (loaded) selectListMatch(loaded.id);
+            }, 80);
+          });
+        } else {
+          void handleFetchSingleMatchRef.current?.(cleanId, accountIdRef.current.trim());
+        }
         window.setTimeout(() => {
           document
             .getElementById('diagnosis-panel-anchor')
