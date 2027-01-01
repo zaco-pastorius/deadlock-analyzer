@@ -289,7 +289,7 @@ export const Spike4800BuildsSection: React.FC<Spike4800BuildsSectionProps> = ({
       <div
         ref={simulatorRef}
         id="spike-4800-simulator"
-        className="rounded-xl bg-dl-card/90 border border-dl-border p-4 sm:p-5 space-y-4"
+        className="below-header rounded-xl bg-dl-card/90 border border-dl-border p-4 sm:p-5 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-dl-border/70">
           <div className="flex items-center gap-2">

@@ -801,7 +801,7 @@ test('resolveDesktopDownloadTarget enforces strict allowlist and prevents open r
   assert.equal(releases.url, 'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/v1.2.0');
 });
 
-test('GET /api/download/desktop records country/region anonymously, redirects 302, and ignores HEAD/bots', async () => {
+test('GET /api/download/desktop records the country but no region, redirects 302, and ignores HEAD/bots/Do Not Track', async () => {
   resetGitHubReleasesCacheForTest();
   const mockGithubFetch: typeof fetch = async () =>
     new Response(JSON.stringify(SAMPLE_GITHUB_RELEASES), {
@@ -832,7 +832,8 @@ test('GET /api/download/desktop records country/region anonymously, redirects 30
   );
   assert.equal(downloadRows.length, 1);
   assert.equal(downloadRows[0].country, 'JP');
-  assert.equal(downloadRows[0].region, 'Tokyo');
+  assert.equal(downloadRows[0].region, '');
+  assert.ok(!JSON.stringify(downloadRows).includes('Tokyo'));
   assert.equal(downloadRows[0].channel, 'exe');
   assert.equal(downloadRows[0].version, 'v1.2.0');
   assert.equal(downloadRows[0].ref, 'x.com');
@@ -857,7 +858,7 @@ test('GET /api/download/desktop records country/region anonymously, redirects 30
   );
   assert.equal(downloadRows.length, 2);
   assert.equal(downloadRows[1].country, 'US');
-  assert.equal(downloadRows[1].region, 'California');
+  assert.equal(downloadRows[1].region, '');
   assert.equal(downloadRows[1].ref, 'reddit.com');
 
   // HEAD request redirects but does NOT inflate download counts
@@ -883,6 +884,48 @@ test('GET /api/download/desktop records country/region anonymously, redirects 30
   );
   assert.equal(resBot.status, 302);
   assert.equal(downloadRows.length, 2);
+
+  // Do Not Track still gets the file, but nothing is recorded
+  const resDnt = await worker.fetch(
+    makeCfReq(
+      'https://dlaz.win/api/download/desktop?channel=exe',
+      { headers: { dnt: '1', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0)' } },
+      { country: 'JP' }
+    ),
+    env
+  );
+  assert.equal(resDnt.status, 302);
+  assert.equal(downloadRows.length, 2);
+  assert.equal(rows.length, 2);
+});
+
+test('award requests can be posted from the desktop app, and from no other outside page', async () => {
+  const { env } = fakeEnv(true);
+  const send = (method: string, origin: string, body?: unknown) =>
+    worker.fetch(
+      new Request('https://dlaz.win/api/award-requests', {
+        method,
+        headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.77' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      env
+    );
+  const app = 'http://tauri.localhost';
+  const preflight = await send('OPTIONS', app);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), app);
+  assert.match(preflight.headers.get('access-control-allow-methods') ?? '', /POST/);
+  assert.equal(preflight.headers.get('access-control-allow-headers'), 'content-type');
+
+  const saved = await send('POST', app, { category: 'title', title: 'テスト', conditionIdea: '条件' });
+  assert.equal(saved.status, 201);
+  assert.equal(saved.headers.get('access-control-allow-origin'), app);
+  // The app must be able to read why a request was refused
+  const refused = await send('POST', app, { category: 'title' });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.headers.get('access-control-allow-origin'), app);
+
+  assert.equal((await send('OPTIONS', 'https://example.com')).headers.get('access-control-allow-origin'), null);
 });
 
 test('beta link: hidden until set, counts opens without touching the public totals, and can be switched off', async () => {
@@ -1030,7 +1073,7 @@ test('beta feedback: validates, limits, hides visitor data, and is managed by th
   resetPublicBetaCacheForTest();
 });
 
-test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and country/region D1 analytics', async () => {
+test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and per-country D1 analytics', async () => {
   resetGitHubReleasesCacheForTest();
   let githubCalls = 0;
   const mockGithubFetch: typeof fetch = async () => {
@@ -1095,7 +1138,8 @@ test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and coun
   assert.equal(data1.tracked.allTimeTotal, 2);
   assert.equal(data1.tracked.periodTotal, 2);
   assert.equal(data1.tracked.countries.length, 2);
-  assert.equal(data1.tracked.regions.length, 2);
+  // Regions are no longer recorded
+  assert.equal(data1.tracked.regions.length, 0);
   assert.equal('vid' in data1.tracked.recent[0], false);
 
   // Second fetch uses cache; ?refresh=1 bypasses cache

@@ -269,6 +269,25 @@ export function buildPageUrl(page: AppPage, lang: SeoLang, hero?: HeroDefinition
   return lang === 'en' ? `${SITE_ORIGIN}${path}?lang=en` : `${SITE_ORIGIN}${path}`;
 }
 
+/** What `/?match=…&player=…` and `/?account=…` load when the analyzer opens */
+export const LOAD_PARAMS = ['match', 'player', 'account'] as const;
+
+export function pickLoadParams(search: string): string {
+  const from = new URLSearchParams(search);
+  const picked = new URLSearchParams();
+  for (const key of LOAD_PARAMS) {
+    const value = from.get(key);
+    if (value) picked.set(key, value);
+  }
+  return picked.toString();
+}
+
+export function dropLoadParams(search: string): string {
+  const params = new URLSearchParams(search);
+  for (const key of LOAD_PARAMS) params.delete(key);
+  return params.toString();
+}
+
 export function buildRelativePageUrl(
   page: AppPage,
   lang: SeoLang,
@@ -278,6 +297,9 @@ export function buildRelativePageUrl(
   const path = pagePath(page, hero);
   const params = new URLSearchParams(currentSearch);
   params.delete('tab');
+  // These belong to one page, so they must not travel to the others
+  if (page !== 'analyzer') for (const key of LOAD_PARAMS) params.delete(key);
+  if (page !== 'items') params.delete('sub');
   if (lang === 'en') {
     params.set('lang', 'en');
   } else {

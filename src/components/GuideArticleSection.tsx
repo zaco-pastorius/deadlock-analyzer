@@ -170,7 +170,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           <section
             id="guide-awards-catalog"
             aria-labelledby="heading-awards-catalog"
-            className="space-y-4 scroll-mt-24 pb-8 border-b border-dl-border/70"
+            className="below-header space-y-4 pb-8 border-b border-dl-border/70"
           >
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-dl-amber/15 border border-dl-amber/40 flex items-center justify-center text-dl-amberLight shrink-0">
@@ -193,7 +193,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </section>
 
           {/* Section 1: How to Use */}
-          <section id="guide-how-to-use" aria-labelledby="heading-how-to-use" className="space-y-4">
+          <section id="guide-how-to-use" aria-labelledby="heading-how-to-use" className="below-header space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-dl-amber/15 border border-dl-amber/40 flex items-center justify-center text-dl-amber shrink-0">
                 <Play className="w-4 h-4" />
@@ -324,7 +324,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </section>
 
           {/* Section 2: Metrics & Analysis Items */}
-          <section id="guide-metrics" aria-labelledby="heading-metrics" className="space-y-4">
+          <section id="guide-metrics" aria-labelledby="heading-metrics" className="below-header space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-dl-spirit/15 border border-dl-spirit/40 flex items-center justify-center text-dl-spirit shrink-0">
                 <LineChart className="w-4 h-4" />
@@ -473,7 +473,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </section>
 
           {/* Section 3: Practical Review Tips */}
-          <section id="guide-review-tips" aria-labelledby="heading-review-tips" className="space-y-4">
+          <section id="guide-review-tips" aria-labelledby="heading-review-tips" className="below-header space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-dl-vitality/15 border border-dl-vitality/40 flex items-center justify-center text-dl-vitality shrink-0">
                 <Lightbulb className="w-4 h-4" />
@@ -568,7 +568,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
           </section>
 
           {/* Section 4: FAQ */}
-          <section id="guide-faq" aria-labelledby="heading-faq" className="space-y-4">
+          <section id="guide-faq" aria-labelledby="heading-faq" className="below-header space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-dl-amber/15 border border-dl-amber/40 flex items-center justify-center text-dl-amber shrink-0">
                 <HelpCircle className="w-4 h-4" />

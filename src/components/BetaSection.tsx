@@ -299,7 +299,7 @@ export function BetaSection({ beta }: { beta: PublicBeta }) {
       id="beta"
       ref={ref}
       aria-labelledby="beta-heading"
-      className="px-5 sm:px-8 py-6 sm:py-7 border-b border-dl-border space-y-5 scroll-mt-32"
+      className="below-header px-5 sm:px-8 py-6 sm:py-7 border-b border-dl-border space-y-5"
     >
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
         <div className="space-y-3 max-w-3xl">

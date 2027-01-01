@@ -24,6 +24,7 @@ import {
   generateSpotlightShareCard,
   type ShareCardResult,
 } from '../utils/shareCardGenerator';
+import { publicSiteOrigin } from '../utils/siteOrigin';
 import { useI18n } from '../i18n';
 
 export type ShareCardMode = 'diagnosis' | 'spotlight';
@@ -75,10 +76,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     let cancelled = false;
     setIsGenerating(true);
     setError(null);
-    const siteHost =
-      typeof window !== 'undefined' && window.location.host
-        ? window.location.host
-        : 'dlaz.win';
+    const siteHost = new URL(publicSiteOrigin()).host;
 
     const task =
       mode === 'spotlight' && effectiveAccountability
@@ -179,7 +177,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     );
   };
 
-  const shareOrigin = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const shareOrigin = publicSiteOrigin();
   const xIntentUrl =
     mode === 'spotlight' && effectiveAccountability
       ? buildSpotlightXShareIntentUrl({
