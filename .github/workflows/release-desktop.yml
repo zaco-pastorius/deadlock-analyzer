@@ -43,21 +43,23 @@ jobs:
           releaseBody: |
             ## DLAZ - Deadlock Analyzer Windows Desktop App (v__VERSION__)
 
-            ### 主な機能 / Key Features
-            - **Steam ID 自動検出（コピペ不要） / Zero-Copy Steam ID Auto-Detection**
-              PC 内の Steam 設定ファイル (`loginusers.vdf`) を読み取り、ログイン中アカウントを自動検出。複数アカウントもワンクリック切替可能。
-            - **タスクトレイ常駐 ＆ 試合終了の自動取得 / System Tray Resident & Auto-Fetch**
-              ウィンドウの `×` ボタンでトレイに常駐し、90 秒ごとに新着試合を自動検知して最新戦績・全12人スコアボード・ビルドを取り込みます。
-            - **試合後の「称号」デスクトップ通知＆クリック連動 / Clickable Post-Match Alerts**
-              新着試合の取得時にヒーロー名・勝敗・K/D/A・獲得称号を Windows 通知でお知らせ。通知（または「診断を開く」ボタン）をクリックすると該当試合の診断画面が開きます。
-            - **アプリ内アップデート＆自動更新（SHA-256検証） / In-App & Auto-Update (SHA-256 Verified)**
-              新着リリースを検知して通知バナーからワンクリック更新可能。設定で自動アップデート（サイレント更新）も切り替えられます。
-            - **新勲章「ゲームメーカー」追加＆全42種 / New "Playmaker" Medal (42 Total)**
-              ユーザー応募から新勲章「ゲームメーカー」（通算20戦以上・チーム内スコア1〜2位率60%以上）を採用。ホーム画面に採用のお知らせバナーも追加しました。
-            - **プレイヤー検索候補を大幅拡大 / Expanded Player Search (50–100 Results)**
-              プレイヤー名検索の初期表示を 12件 → 50件 に拡大し、「もっと表示」から最大100件まで取得できるようになりました。
-            - **超軽量 Tauri v2 ＆ ゲームに干渉しない設計 / Ultra-Light, No Game Tampering**
-              ゲームメモリ読み取り・DLL 注入・自動入力は一切なし。公開 API、画面の画像、Steam のローカル設定だけを使います。
+            ### 新しくなったこと / What's New
+            - **試合中オーバーレイ / In-Game Overlay**
+              敵6人を画面から読み取り、相性と、次に買うカウンターアイテム、入れ替え候補を試合中に表示します。ゲームの画面設定を「ボーダーレスウィンドウ」にすると使えます。1920×1080 以外の画面では、まだ十分に試せていません。
+              Recognizes the six enemies from your screen and shows matchups, counter items to buy next, and item swap ideas. Needs borderless window mode. Screens other than 1920×1080 are not well tested yet.
+            - **試合に合わせた助言 / Match-Specific Coaching**
+              デスの時刻、集団戦、タワー、受けたダメージから、その試合で起きたことと次に試すことを示します。
+              Uses your deaths, team fights, towers, and damage taken to show what happened in the match and what to try next.
+            - **Discord の表示と試合の登録（どちらも任意） / Optional Discord Status & Match Registration**
+              初回の確認で選んだ場合だけ動きます。あとからいつでも止められます。
+              Both run only if you choose them when the app starts, and you can turn them off at any time.
+            - **名前の変更 / New Name**
+              表示名が「DLAZ - Deadlock Analyzer」になりました。1.2.0 からそのまま更新でき、設定も引き継がれます。
+              The app is now called "DLAZ - Deadlock Analyzer". It updates over 1.2.0 and keeps your settings.
+
+            ### 安全性について / How It Works
+            ゲームメモリ読み取り・DLL 注入・自動入力はしません。公開 API、画面の画像、Steam のローカルファイルだけを使い、画面の画像は PC 内だけで処理します。Valve とは関係のない非公式ツールです。
+            No game memory reading, DLL injection, or automated input. It uses public APIs, screen images, and local Steam files, and screen images stay on your PC. This is an unofficial tool, not made or endorsed by Valve.
 
             ### 初回起動時の注意 / First Launch Note (Windows SmartScreen)
             個人開発の未署名アプリのため初回のみ「Windows によって PC が保護されました」と表示される場合があります。

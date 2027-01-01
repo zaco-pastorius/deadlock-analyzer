@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### `v1.3.0`（オーバーレイの正式版）と Microsoft Store 版の更新を準備する
 - 担当: Claude（スレッド「Microsoft Store版を更新する」）
-- 状態: 実装中（Store の `1.2.0.0` は審査を通過して公開済み。ブランチで 1.3.0 の準備だけ進め、公開するかは ZACO さんが決める）
+- 状態: ZACO さんの Store 提出待ち（1.3.0 の準備は `main` に反映。GitHub の Release とタグはまだ作らない。審査通過まで版の番号を変えない）
 - 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
-- ブランチ: `claude/project-thread-osu5nn`（`main` にはまだ入れない）
-- 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する
-- 更新: 2027-01-01 14:10 JST
+- ブランチ: `main`
+- 次の一手: 審査後に、GitHub での公開を ZACO さんに確認する。公開時に `DesktopAppSection.tsx` の「公開準備中」を「実装済」に直す。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）を直す
+- 更新: 2027-01-01 14:15 JST
 
 ## 待ち
 
