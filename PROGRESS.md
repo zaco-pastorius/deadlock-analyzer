@@ -30,6 +30,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: 1.3.1 の MSIX を Store に提出する。GitHub での公開は ZACO さんに確認する。公開したら `release-desktop.yml` の文面と、`MicrosoftStoreSection.tsx` の「.exe 版は v1.2.0」の文を直す
 - 更新: 2027-01-01 21:11 JST
 
+### Microsoft Store 版の入手数を管理画面に出す
+- 担当: Claude（スレッド「Store版のダウンロード数を管理画面に出す」）
+- 状態: 実装中（Microsoft の公式の集計 API を Worker から読む。鍵は Cloudflare のシークレットに置く）
+- 触るファイル: `worker/index.ts`、`worker/msStore.ts`（新規）、`worker/index.test.ts`、`src/admin/AdminDashboard.tsx`、`src/admin/StoreStatsPanel.tsx`（新規）
+- ブランチ: `claude/project-thread-el5n0h`
+- 次の一手: 実装後、ZACOさんが Partner Center で鍵を作る
+- 更新: 2027-01-02 00:40 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
