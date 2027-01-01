@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Download, FlaskConical, X } from 'lucide-react';
+import { MicrosoftStoreButton } from './MicrosoftStoreSection';
 import { useI18n } from '../i18n';
 import { trackEvent } from '../utils/analytics';
 import { isTauriDesktop } from '../utils/desktopBridge';
@@ -175,7 +176,7 @@ export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void 
         onClick={open}
         className="flex items-center justify-between gap-3 rounded-xl border border-dl-spirit/50 bg-dl-spirit/10 hover:bg-dl-spirit/20 px-3.5 sm:px-4 py-2.5 text-sm transition"
       >
-        <span className="font-bold text-white">{tx('試合中オーバーレイ（β版）', 'In-game overlay (beta)')}</span>
+        <span className="font-bold text-white">{tx('試合中オーバーレイ', 'In-game overlay')}</span>
         <span className="font-semibold text-dl-spirit whitespace-nowrap">{tx('試してみる', 'Try it')}</span>
       </a>
     );
@@ -228,22 +229,20 @@ export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+          <MicrosoftStoreButton
+            id="btn-microsoft-store-overlay"
+            className="px-5 py-2.5 rounded-xl bg-dl-spirit hover:brightness-110 text-black font-bold text-sm transition inline-flex items-center gap-2 whitespace-nowrap"
+          />
           <a
             id="home-beta-bar"
             href={href}
             onClick={open}
-            className="px-5 py-2.5 rounded-xl bg-dl-spirit hover:brightness-110 text-black font-bold text-sm transition whitespace-nowrap"
+            className="text-sm font-semibold text-dl-spirit hover:underline whitespace-nowrap"
           >
-            {tx('無料のβ版を試す', 'Try the free beta')}
+            {tx('β版を試す', 'Try the beta')}
           </a>
           <span className="text-xs text-slate-400">
             {tx('Windows 用・Valve 非公式の個人開発ツール', 'For Windows. Unofficial, not made or endorsed by Valve')}
-          </span>
-          <span className="basis-full text-xs text-slate-300">
-            {tx(
-              '正式版（v1.3.0）は Microsoft Store の審査に提出済みです。公開までは、β版で先に使えます。',
-              'The official version (v1.3.0) has been submitted to Microsoft Store. Until it is out, you can use the overlay in the beta.'
-            )}
           </span>
         </div>
       </div>
@@ -311,12 +310,12 @@ export function BetaSection({ beta }: { beta: PublicBeta }) {
         <div className="space-y-3 max-w-3xl">
           <h3 id="beta-heading" className="flex items-center gap-2 text-lg sm:text-xl font-bold text-white leading-snug">
             <FlaskConical className="w-5 h-5 text-dl-spirit shrink-0" />
-            {tx('試合中オーバーレイ、新登場！（β版）', 'New: the in-game overlay (beta)')}
+            {tx('試合中オーバーレイのβ版', 'In-game overlay: beta version')}
           </h3>
           <p className="text-sm text-slate-300 leading-relaxed">
             {tx(
-              '敵6人を画面から読み取り、相性と、次に買うカウンターアイテムを試合中に表示します。オーバーレイ入りの正式版 v1.3.0 は Microsoft Store の審査に提出済みで、まだ公開されていません。公開までは、この試験用のβ版で先に使えます。不具合が残っていることがあるので、安定した版を使いたい方は下の正式版をどうぞ。',
-              'It reads the six enemies from your screen, then shows matchups and which counter items to buy next, during the match. The official version with the overlay, v1.3.0, has been submitted to Microsoft Store and is not out yet. Until then, you can use the overlay in this test build. Expect some bugs. If you want the stable version, use the official download below.'
+              '敵6人を画面から読み取り、相性と、次に買うカウンターアイテムを試合中に表示します。オーバーレイは、Microsoft Store の正式版（v1.3.0 以降）で使えます。β版は、正式版に入る前の修正を先に試したい方のための試験用です。不具合が残っていることがあるので、ふだん使いには Microsoft Store 版をどうぞ。',
+              'It reads the six enemies from your screen, then shows matchups and which counter items to buy next, during the match. The overlay is included in the official version on Microsoft Store (v1.3.0 or later). The beta is a test build for people who want to try fixes before they reach the official version. Expect some bugs. For everyday use, get the Microsoft Store version.'
             )}
           </p>
           <p className="text-[13px] text-slate-400 leading-relaxed">
