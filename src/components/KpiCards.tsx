@@ -9,6 +9,7 @@ interface KpiCardsProps {
 export const KpiCards: React.FC<KpiCardsProps> = ({ kpi }) => {
   const { tx } = useI18n();
   const hasData = kpi.total > 0;
+  if (!hasData) return null;
 
   return (
     <section aria-label={tx('戦績サマリー', 'Match KPI Summary')} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

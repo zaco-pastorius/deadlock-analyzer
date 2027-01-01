@@ -130,85 +130,77 @@ export function OverlayPromo({ href, onOpen }: { href: string; onOpen: () => voi
     );
   }
 
+  const links = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <MicrosoftStoreButton
+        id="btn-microsoft-store-overlay"
+        className="px-3.5 py-1.5 rounded-lg bg-dl-spirit hover:brightness-110 text-black font-bold text-xs transition inline-flex items-center gap-1.5 whitespace-nowrap"
+      />
+      <a
+        id="home-overlay-link"
+        href={href}
+        onClick={open}
+        className="text-xs font-semibold text-dl-spirit hover:underline whitespace-nowrap"
+      >
+        {tx('最新版（.exe・β版）', 'Newest (.exe, beta)')}
+      </a>
+      <span className="text-[11px] text-slate-400">
+        {tx('Windows 用・Valve 非公式の個人開発ツール', 'For Windows. Unofficial, not made or endorsed by Valve')}
+      </span>
+    </div>
+  );
+
   return (
     <section
       id="home-overlay-promo"
       aria-labelledby="home-overlay-promo-heading"
-      className="relative overflow-hidden rounded-2xl border border-dl-spirit/50 bg-dl-panel sm:flex sm:items-stretch"
+      onMouseEnter={() => setIsHeld(true)}
+      onMouseLeave={() => setIsHeld(false)}
+      onFocus={() => setIsHeld(true)}
+      onBlur={() => setIsHeld(false)}
+      className="relative overflow-hidden rounded-xl border border-dl-spirit/50 bg-dl-panel"
     >
-      <div className="flex-1 min-w-0 p-4 sm:p-6 space-y-3">
-        <h2 id="home-overlay-promo-heading" className="pr-10 sm:pr-0 text-xl sm:text-2xl font-bold text-white leading-snug">
-          {tx('試合中オーバーレイ、新登場！', 'New: the in-game overlay')}
-        </h2>
-        <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-          {tx(
-            '画面を読み取って、いま必要なことだけを試合中に教えます。',
-            'It reads your screen and tells you what matters right now, during the match.'
-          )}
-        </p>
-        <FeatureCards className="sm:hidden" />
-        <div
-          className="hidden sm:block space-y-2.5"
-          onMouseEnter={() => setIsHeld(true)}
-          onMouseLeave={() => setIsHeld(false)}
-          onFocus={() => setIsHeld(true)}
-          onBlur={() => setIsHeld(false)}
-        >
-          <ul className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
-            {OVERLAY_FEATURES.map((feature, i) => (
-              <li key={feature.key}>
-                <button
-                  type="button"
-                  aria-pressed={i === active}
-                  onClick={() => { setActive(i); setIsPicked(true); }}
-                  className={`w-full h-full px-3 py-2 rounded-lg border text-left text-[13px] font-semibold leading-snug transition cursor-pointer ${
-                    i === active
-                      ? 'border-dl-spirit bg-dl-spirit/15 text-white'
-                      : 'border-dl-border bg-dl-bg/60 text-slate-300 hover:text-white hover:border-dl-spirit/60'
-                  }`}
-                >
-                  {tx(feature.ja, feature.en)}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="min-h-[2.75rem] text-sm text-slate-300 leading-relaxed">
-            {tx(OVERLAY_FEATURES[active].bodyJa, OVERLAY_FEATURES[active].bodyEn)}
+      <div className="flex items-stretch">
+        <div className="flex-1 min-w-0 p-3 sm:px-5 sm:py-4 space-y-1.5">
+          <h2 id="home-overlay-promo-heading" className="text-sm sm:text-lg font-bold text-white leading-snug">
+            {tx('試合中オーバーレイ、新登場！', 'New: the in-game overlay')}
+          </h2>
+          <p className="min-h-[2.5rem] sm:min-h-0 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            {tx(OVERLAY_FEATURES[active].ja, OVERLAY_FEATURES[active].en)}
           </p>
+          <div className="flex items-center">
+            {OVERLAY_FEATURES.map((feature, i) => (
+              <button
+                key={feature.key}
+                type="button"
+                aria-pressed={i === active}
+                aria-label={tx(feature.ja, feature.en)}
+                onClick={() => { setActive(i); setIsPicked(true); }}
+                className="group py-2 pr-1.5 cursor-pointer"
+              >
+                <span className={`block h-1.5 w-5 sm:w-7 rounded-full transition ${i === active ? 'bg-dl-spirit' : 'bg-slate-600 group-hover:bg-slate-400'}`} />
+              </button>
+            ))}
+          </div>
+          <div className="hidden sm:block">{links}</div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
-          <MicrosoftStoreButton
-            id="btn-microsoft-store-overlay"
-            className="px-5 py-2.5 rounded-xl bg-dl-spirit hover:brightness-110 text-black font-bold text-sm transition inline-flex items-center gap-2 whitespace-nowrap"
-          />
-          <a
-            id="home-overlay-link"
-            href={href}
-            onClick={open}
-            className="text-sm font-semibold text-dl-spirit hover:underline whitespace-nowrap"
-          >
-            {tx('常に最新の版を使う（.exe・β版）', 'Always the newest version (.exe, beta)')}
-          </a>
-          <span className="text-xs text-slate-400">
-            {tx('Windows 用・Valve 非公式の個人開発ツール', 'For Windows. Unofficial, not made or endorsed by Valve')}
-          </span>
+        <div className="relative w-[42%] sm:w-64 shrink-0 aspect-[8/5] self-center">
+          {OVERLAY_FEATURES.map((feature, i) =>
+            // The next picture loads ahead of time, so the change does not flash
+            i === active || i === upcoming ? (
+              <div key={feature.key} aria-hidden={i !== active} className={`absolute inset-0 transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-0'}`}>
+                <FeaturePicture feature={feature} className="block w-full h-full object-cover" />
+              </div>
+            ) : null
+          )}
         </div>
       </div>
-      <div className="hidden sm:block relative w-[46%] shrink-0 aspect-[8/5] self-center">
-        {OVERLAY_FEATURES.map((feature, i) =>
-          // The next picture loads ahead of time, so the change does not flash
-          i === active || i === upcoming ? (
-            <div key={feature.key} aria-hidden={i !== active} className={`absolute inset-0 transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-0'}`}>
-              <FeaturePicture feature={feature} className="block w-full h-full object-cover" />
-            </div>
-          ) : null
-        )}
-      </div>
+      <div className="sm:hidden px-3 pb-3">{links}</div>
       <button
         type="button"
         onClick={fold}
         aria-label={tx('この案内を小さくする', 'Shrink this notice')}
-        className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-dl-bg/85 border border-dl-border text-slate-200 hover:text-white cursor-pointer"
+        className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-dl-bg/85 border border-dl-border text-slate-200 hover:text-white cursor-pointer"
       >
         <X className="w-4 h-4" />
       </button>

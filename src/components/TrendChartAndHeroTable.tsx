@@ -192,6 +192,9 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
   const hoveredMatch = hoveredIdx !== null ? chartMatches[hoveredIdx] : null;
   const isSampleCareer = effectiveScope === 'career' && careerHeroRows[0]?.source === 'sample';
 
+  // Nothing to chart or list before the first search
+  if (matches.length === 0 && careerHeroRows.length === 0 && !isLoadingCareerStats) return null;
+
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Interactive Dual-Axis Trend Chart */}

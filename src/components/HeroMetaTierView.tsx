@@ -503,22 +503,22 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
         <div className="overflow-x-auto border border-dl-border rounded-lg">
           <table id="hero-meta-table" className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-dl-card/90 border-b border-dl-border text-[11px] text-slate-400">
-                <th className="py-2.5 px-3 font-semibold w-14 text-center">Tier</th>
-                <th className="py-2.5 px-3 font-semibold">{tx('ヒーロー / ロール', 'Hero / Role')}</th>
-                <th className="py-2.5 px-3 font-semibold text-right">{tx('勝率', 'Win Rate')}</th>
-                <th className="py-2.5 px-3 font-semibold text-right">{tx('ピック率', 'Pick Rate')}</th>
+              <tr className="bg-dl-card/90 border-b border-dl-border text-[11px] text-slate-400 whitespace-nowrap">
+                <th className="py-2.5 px-2 sm:px-3 font-semibold w-11 sm:w-14 text-center">Tier</th>
+                <th className="py-2.5 px-2 sm:px-3 font-semibold">{tx('ヒーロー / ロール', 'Hero / Role')}</th>
+                <th className="py-2.5 px-2 sm:px-3 font-semibold text-right">{tx('勝率', 'Win Rate')}</th>
+                <th className="py-2.5 pl-2 pr-3 sm:px-3 font-semibold text-right">{tx('ピック率', 'Pick Rate')}</th>
                 <th className="py-2.5 px-3 font-semibold text-right hidden sm:table-cell">
                   {tx('平均K/D/A', 'Avg K/D/A')}
                 </th>
-                <th className="py-2.5 px-3 font-semibold text-right">{tx('Souls/分', 'Souls/m')}</th>
+                <th className="py-2.5 px-3 font-semibold text-right hidden sm:table-cell">{tx('Souls/分', 'Souls/m')}</th>
                 <th className="py-2.5 px-3 font-semibold text-right hidden md:table-cell">
                   {tx('対人Dmg/分', 'Hero Dmg/m')}
                 </th>
                 <th className="py-2.5 px-3 font-semibold text-right hidden lg:table-cell">
                   {tx('対物Dmg/分', 'Obj Dmg/m')}
                 </th>
-                <th className="py-2.5 px-3 font-semibold text-center w-24">
+                <th className="py-2.5 px-3 font-semibold text-center w-24 hidden sm:table-cell">
                   {tx('人気ビルド', 'Top Items')}
                 </th>
               </tr>
@@ -549,7 +549,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                           isOpen ? 'bg-dl-card/95' : 'hover:bg-dl-card/55'
                         }`}
                       >
-                        <td className="py-2.5 px-3 text-center">
+                        <td className="py-2.5 px-2 sm:px-3 text-center">
                           <span
                             className={`inline-flex items-center justify-center w-7 h-6 rounded border font-bold text-xs ${getTierBadgeStyle(
                               row.tierRank
@@ -558,7 +558,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                             {row.tierRank}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-sans">
+                        <td className="py-2.5 px-2 sm:px-3 font-sans w-full max-w-0 sm:w-auto sm:max-w-none">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <HeroIcon
                               heroId={row.heroId}
@@ -567,7 +567,11 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                               size="sm"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-white truncate">{heroDisp}</div>
+                              <div className="font-bold text-white truncate">
+                                {/* Phones have no room for the second name */}
+                                <span className="sm:hidden">{heroDisp.split(' (')[0]}</span>
+                                <span className="hidden sm:inline">{heroDisp}</span>
+                              </div>
                               <div className="text-[10px] text-slate-400 truncate">
                                 {row.roleLabels.join(' / ')}
                               </div>
@@ -575,7 +579,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                           </div>
                         </td>
                         <td
-                          className={`py-2.5 px-3 text-right font-bold ${
+                          className={`py-2.5 px-2 sm:px-3 text-right font-bold ${
                             row.winRatePct >= 51
                               ? 'text-dl-vitality'
                               : row.winRatePct >= 49
@@ -585,14 +589,14 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                         >
                           {row.winRatePct.toFixed(1)}%
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-200">
+                        <td className="py-2.5 pl-2 pr-3 sm:px-3 text-right text-slate-200">
                           {row.pickRatePct.toFixed(1)}%
                         </td>
                         <td className="py-2.5 px-3 text-right text-slate-300 hidden sm:table-cell">
                           {row.avgKills}/{row.avgDeaths}/{row.avgAssists}
                           <span className="text-[10px] text-dl-spirit ml-1">({row.kda})</span>
                         </td>
-                        <td className="py-2.5 px-3 text-right text-dl-amber font-semibold">
+                        <td className="py-2.5 px-3 text-right text-dl-amber font-semibold hidden sm:table-cell">
                           {row.spmBenchmark.toLocaleString()}
                         </td>
                         <td className="py-2.5 px-3 text-right text-dl-spirit hidden md:table-cell">
@@ -601,7 +605,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                         <td className="py-2.5 px-3 text-right text-dl-weapon hidden lg:table-cell">
                           {row.objDmgPerMinBenchmark.toLocaleString()}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-sans">
+                        <td className="py-2.5 px-3 text-center font-sans hidden sm:table-cell">
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-dl-spirit">
                             {isOpen ? (
                               <>

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ClipboardEdit, Globe, Loader2, Monitor, RefreshCw, Search, User, UserCheck } from 'lucide-react';
 import type {
   ItemDictionaryEntry,
@@ -71,6 +71,30 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
   const [fetchLimit, setFetchLimit] = useState<number>(6);
   const [matchIdInput, setMatchIdInput] = useState<string>('');
 
+  // Where to go once the lookup the visitor just asked for has loaded; background refreshes never move the page
+  const resultAnchorRef = useRef<'match-list-anchor' | 'scoreboard-panel-anchor' | null>(null);
+  const sawFetchRef = useRef(false);
+  const goToResultsOf = (anchor: 'match-list-anchor' | 'scoreboard-panel-anchor') => {
+    resultAnchorRef.current = anchor;
+    sawFetchRef.current = false;
+  };
+  useEffect(() => {
+    if (!resultAnchorRef.current) return;
+    if (isSearchingPlayers || apiStatus.type === 'error') {
+      // A name search only lists players; picking one starts its own lookup
+      if (!isFetchingApi) resultAnchorRef.current = null;
+      return;
+    }
+    if (isFetchingApi) {
+      sawFetchRef.current = true;
+      return;
+    }
+    if (!sawFetchRef.current || apiStatus.type !== 'success') return;
+    const anchor = resultAnchorRef.current;
+    resultAnchorRef.current = null;
+    document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
+  }, [isFetchingApi, isSearchingPlayers, apiStatus.type]);
+
   const localizedDictNote = isEn
     ? itemCount > 0
       ? `Dictionary synced (${heroCount} heroes / ${itemCount} shop items · EN/JA ready)`
@@ -118,24 +142,6 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
             <span className="hidden sm:inline">{tx('手入力・Walker/アイテム記録', 'Manual Entry & Walker Timeline')}</span>
           </button>
         </div>
-
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono tabular-nums text-slate-400">
-            {tx(
-              `ヒーロー ${heroCount}件 / アイテム ${itemCount}件`,
-              `Heroes ${heroCount} / Items ${itemCount}`
-            )}
-          </span>
-          <button
-            type="button"
-            disabled={isSyncingDict}
-            onClick={onSyncDictionaries}
-            className="px-2.5 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] text-dl-spirit hover:border-dl-spirit transition flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className={`w-3 h-3 ${isSyncingDict ? 'animate-spin' : ''}`} />
-            {tx('辞書を再同期', 'Resync Dictionary')}
-          </button>
-        </div>
       </div>
 
       {inputMode === 'manual' ? (
@@ -155,26 +161,13 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
         </Suspense>
       ) : (
       <div id="tab-panel-api" className="p-4 sm:p-6 space-y-4">
-        <div className="rounded-lg bg-dl-card/70 border border-dl-border px-4 py-3 text-xs text-slate-300 space-y-1">
-          <p className="leading-relaxed">
-            {isEn ? (
-              <>
-                Fetch recent match history by <strong>Player Name</strong> or Steam ID (32-bit / 64-bit / profile URL), or enter a <strong>Match ID</strong> on the right to inspect the full 12-player scoreboard and builds directly.
-              </>
-            ) : (
-              <>
-                <strong>プレイヤーネーム</strong>または Steam ID（32-bit / 64-bit / URL）での直近履歴取得に加えて、右側の <strong>Match ID</strong> だけでも試合データ（全12人スコアボード・ビルド）を直接診断できます。
-              </>
-            )}
-          </p>
-          <p className="text-[11px] text-slate-400">{localizedDictNote}</p>
-        </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!isFetchingApi) onFetchAccountHistory(accountId.trim(), fetchLimit);
+              if (isFetchingApi) return;
+              goToResultsOf('match-list-anchor');
+              onFetchAccountHistory(accountId.trim(), fetchLimit);
             }}
             className="p-4 rounded-lg bg-dl-card border border-dl-border space-y-3"
           >
@@ -276,7 +269,10 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
                           key={cand.accountId}
                           type="button"
                           disabled={isFetchingApi}
-                          onClick={() => onSelectPlayerCandidate(cand, fetchLimit)}
+                          onClick={() => {
+                            goToResultsOf('match-list-anchor');
+                            onSelectPlayerCandidate(cand, fetchLimit);
+                          }}
                           className="w-full text-left py-2 px-1.5 hover:bg-dl-panel/75 transition flex items-center justify-between gap-2.5 cursor-pointer disabled:opacity-50"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -344,7 +340,9 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!isFetchingApi) onFetchSingleMatch(matchIdInput.trim(), accountId.trim());
+              if (isFetchingApi) return;
+              goToResultsOf('scoreboard-panel-anchor');
+              onFetchSingleMatch(matchIdInput.trim(), accountId.trim());
             }}
             className="p-4 rounded-lg bg-dl-card border border-dl-border space-y-3"
           >
@@ -399,6 +397,38 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
             {apiStatus.message}
           </div>
         )}
+
+        <div className="rounded-lg bg-dl-card/70 border border-dl-border px-4 py-3 text-xs text-slate-300 space-y-1">
+          <p className="leading-relaxed">
+            {isEn ? (
+              <>
+                Fetch recent match history by <strong>Player Name</strong> or Steam ID (32-bit / 64-bit / profile URL), or enter a <strong>Match ID</strong> to inspect the full 12-player scoreboard and builds directly.
+              </>
+            ) : (
+              <>
+                <strong>プレイヤーネーム</strong>または Steam ID（32-bit / 64-bit / URL）での直近履歴取得に加えて、<strong>Match ID</strong> だけでも試合データ（全12人スコアボード・ビルド）を直接診断できます。
+              </>
+            )}
+          </p>
+          <p className="text-[11px] text-slate-400">{localizedDictNote}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-1">
+            <span className="text-[11px] font-mono tabular-nums text-slate-400">
+              {tx(
+                `ヒーロー ${heroCount}件 / アイテム ${itemCount}件`,
+                `Heroes ${heroCount} / Items ${itemCount}`
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={isSyncingDict}
+              onClick={onSyncDictionaries}
+              className="px-2.5 py-1 rounded-md bg-dl-panel border border-dl-border text-[11px] text-dl-spirit hover:border-dl-spirit transition flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={`w-3 h-3 ${isSyncingDict ? 'animate-spin' : ''}`} />
+              {tx('辞書を再同期', 'Resync Dictionary')}
+            </button>
+          </div>
+        </div>
 
         {!isTauri && onOpenDesktopApp && (
           <div className="rounded-lg border border-dl-spirit/35 bg-gradient-to-r from-dl-spirit/10 via-dl-card/70 to-dl-amber/8 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
