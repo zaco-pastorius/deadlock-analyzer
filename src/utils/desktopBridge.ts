@@ -11,7 +11,7 @@ export interface DetectedSteamAccount {
   timestamp: number;
 }
 
-export const DESKTOP_APP_VERSION = '1.3.3';
+export const DESKTOP_APP_VERSION = '1.3.4';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';

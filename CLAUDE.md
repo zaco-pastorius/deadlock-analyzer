@@ -22,7 +22,7 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 ## 2. 絶対厳守ルール（CRITICAL Constraints）
 
 ### ① 版の番号と Microsoft Store
-- Store で公開中なのは `1.3.1.0`（2027-01-02、`5c3aa13`）。`.exe`（β版）は先に進み、今は `1.3.3`。
+- Store で公開中なのは `1.3.1.0`（2027-01-02、`5c3aa13`）。`.exe`（β版）は先に進み、今は `1.3.4`。
 - 番号は Store と .exe で1本の通し。同じ番号で中身の違うものを出さない。次の4ファイルで揃える。
   - `package.json`
   - `src-tauri/tauri.conf.json`
