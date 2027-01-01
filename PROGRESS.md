@@ -24,11 +24,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### `v1.3.0`（オーバーレイの正式版）と Microsoft Store 版の更新を準備する
 - 担当: Claude（スレッド「Microsoft Store版を更新する」）
-- 状態: ZACO さんの Store 提出待ち（1.3.0 の準備は `main` に反映。GitHub の Release とタグはまだ作らない。審査通過まで版の番号を変えない）
-- 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
+- 状態: Microsoft の審査待ち（1.3.0 を 2027-01-01 に提出。通過後は Partner Center の「Publish now」で配信開始。GitHub の Release とタグはまだ作らない。審査通過まで版の番号を変えない）
+- 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`src/components/BetaSection.tsx`、`src/components/MicrosoftStoreSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
 - ブランチ: `main`
-- 次の一手: 審査後に、GitHub での公開を ZACO さんに確認する。公開時に `DesktopAppSection.tsx` の「公開準備中」を「実装済」に直す。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）を直す
-- 更新: 2027-01-01 14:15 JST
+- 次の一手: 審査後に「Publish now」と、GitHub での公開を ZACO さんに確認する。公開時に `DesktopAppSection.tsx` の「提出済み・公開待ち」を「実装済」に直す。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）と、`BetaSection.tsx` の「審査に提出済み」の文を直す
+- 更新: 2027-01-01 19:50 JST
 
 ## 待ち
 
