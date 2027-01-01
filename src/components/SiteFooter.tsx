@@ -75,8 +75,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp, canOff
     <>
       <footer className="mt-10 border-t border-dl-border bg-dl-panel/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
               <p className="text-sm font-bold text-white">
                 DLAZ - Deadlock Analyzer
               </p>
@@ -90,7 +90,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenDesktopApp, canOff
 
             <nav
               aria-label={tx('フッターナビゲーション', 'Footer navigation')}
-              className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs shrink-0"
+              className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs lg:justify-end min-w-0"
             >
               {!canOfferInstaller ? null : onOpenDesktopApp ? (
                 <button

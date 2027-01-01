@@ -404,10 +404,10 @@ export const HeroMatchupEncyclopediaView: React.FC<HeroMatchupEncyclopediaViewPr
                               <span>{HERO_EFFECT_LABELS[e.effect][lang]}</span>
                               <span className="opacity-75 font-mono text-[9px]">
                                 ({EFFECT_DELIVERY_LABELS[e.delivery][isEn ? 'shortEn' : 'shortJa']}
-                                {e.upgradeOnly ? `・${e.upgradeOnly}` : ''}
-                                {e.conditional ? tx('・条件付き', '・Cond') : ''}
-                                {e.interruptsChannel === true ? tx('・中断可', '・Int') : ''}
-                                {e.interruptsChannel === false ? tx('・中断不可', '・NoInt') : ''})
+                                {e.upgradeOnly ? `${tx('・', ' · ')}${e.upgradeOnly}` : ''}
+                                {e.conditional ? tx('・条件付き', ' · Cond') : ''}
+                                {e.interruptsChannel === true ? tx('・中断可', ' · Int') : ''}
+                                {e.interruptsChannel === false ? tx('・中断不可', ' · NoInt') : ''})
                               </span>
                             </span>
                           ))}

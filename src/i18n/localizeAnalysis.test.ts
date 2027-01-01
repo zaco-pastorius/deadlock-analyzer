@@ -245,3 +245,36 @@ test('formatHeroShortNameForLang and getItemQuickTooltipInfo work cleanly in JA 
   assertNoJapanese({ summary: fallbackEn.summary, buyTiming: fallbackEn.buyTiming }, 'getItemQuickTooltipInfo(en fallback)');
 });
 
+test('localizeEnemyCounters translates item, healing, and high-output triggers cleanly in EN', () => {
+  const sampleThreats = [
+    {
+      id: 'sustain',
+      threatTitle: '高回復・サステイン',
+      severity: 'high' as const,
+      triggerSummary: 'ワーデン などの回復が脅威',
+      matchedEnemies: [
+        {
+          hero: 'ウォーデン (Warden)',
+          personaName: 'EnemyWarden',
+          triggers: [
+            'サイフォンブレット (Siphon Bullets)',
+            '回復 22,560',
+            '高火力/影響 (926Dmg/分 · 56,953)',
+          ],
+        },
+      ],
+      counters: [],
+    },
+  ] as Parameters<typeof localizeEnemyCounters>[0];
+
+  assert.equal(localizeEnemyCounters(sampleThreats, 'ja'), sampleThreats);
+  const en = localizeEnemyCounters(sampleThreats, 'en');
+  assert.deepEqual(en[0].matchedEnemies[0].triggers, [
+    'Siphon Bullets',
+    'Healing 22,560',
+    'High Output (926 Dmg/m · 56,953)',
+  ]);
+  assertNoJapanese(en, 'localizeEnemyCounters(triggers)');
+});
+
+
