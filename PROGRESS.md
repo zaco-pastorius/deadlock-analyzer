@@ -30,6 +30,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する
 - 更新: 2027-01-01 14:10 JST
 
+### サイトに Microsoft Store のボタンとお知らせを載せる
+- 担当: Claude（スレッド「サイトにStoreのボタンとお知らせを載せる」）
+- 状態: 実装中（Web 版だけに表示。`DesktopAppSection.tsx` などほかの担当のファイルは触らない）
+- 触るファイル: `src/components/MicrosoftStoreSection.tsx`（新規）、`src/components/GuideArticleSection.tsx`、`src/App.tsx`、`src/utils/announcements.ts`、`src/utils/announcements.test.ts`、`worker/index.ts`、`worker/index.test.ts`
+- ブランチ: `claude/project-thread-621h16`
+- 次の一手: 検証して `main` へ反映する
+- 更新: 2027-01-01 14:05 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
