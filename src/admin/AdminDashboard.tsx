@@ -1136,6 +1136,8 @@ export default function AdminDashboard() {
                       <p className="text-dl-amberLight font-mono text-[11px] pt-1">
                         ⚠ {tx('GitHub API 取得エラー: ', 'GitHub API warning: ')}
                         {desktopStats.github.error}
+                        {desktopStats.github.cached &&
+                          tx('（前回取得できた数字を表示しています）', ' (showing the last numbers received)')}
                       </p>
                     )}
                   </div>

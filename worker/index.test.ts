@@ -134,6 +134,9 @@ function fakeEnv(
       } else if (sql.startsWith('INSERT OR IGNORE INTO app_meta')) {
         const [k, v] = this.args;
         if (!appMeta.has(String(k))) appMeta.set(String(k), String(v));
+      } else if (sql.startsWith('INSERT OR REPLACE INTO app_meta')) {
+        const [k, v] = this.args;
+        appMeta.set(String(k), String(v));
       } else if (
         sql.startsWith('INSERT OR IGNORE INTO announcements') ||
         sql.startsWith('INSERT INTO announcements')
@@ -1158,6 +1161,54 @@ test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and coun
   const data3 = (await res3.json()) as { github: { cached: boolean } };
   assert.equal(githubCalls, 2);
   assert.equal(data3.github.cached, false);
+});
+
+test('GitHub release data is kept in D1, so a refused request still gives the totals and the installer link', async () => {
+  resetGitHubReleasesCacheForTest();
+  let refuse = false;
+  let githubCalls = 0;
+  const mockGithubFetch: typeof fetch = async () => {
+    githubCalls += 1;
+    return refuse
+      ? new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0' } })
+      : new Response(JSON.stringify(SAMPLE_GITHUB_RELEASES), { status: 200 });
+  };
+  const { env } = fakeEnv(true, false, mockGithubFetch);
+  const stats = async (query: string) => {
+    const res = await worker.fetch(
+      new Request(`https://dlaz.win/api/admin/desktop-downloads?${query}`, { headers: { authorization: 'Bearer secret-token' } }),
+      env
+    );
+    return ((await res.json()) as { github: { totalInstallerDownloads: number; cached: boolean; error: string | null } }).github;
+  };
+  const installerLink = async () =>
+    (await worker.fetch(new Request('https://dlaz.win/api/download/desktop?channel=exe', { method: 'HEAD' }), env)).headers.get('location');
+
+  // Nothing saved yet: the refusal is reported, and the link falls back to the release page
+  refuse = true;
+  const empty = await stats('days=30');
+  assert.equal(empty.totalInstallerDownloads, 0);
+  assert.match(empty.error ?? '', /HTTP 403.*rate limit/);
+  assert.match((await installerLink()) ?? '', /\/releases\/latest$/);
+
+  refuse = false;
+  assert.equal((await stats('days=30')).totalInstallerDownloads, 125);
+  githubCalls = 0;
+
+  // Another Worker instance (empty memory) uses the saved copy without asking GitHub
+  resetGitHubReleasesCacheForTest();
+  const saved = await stats('days=30');
+  assert.deepEqual([saved.totalInstallerDownloads, saved.cached, saved.error, githubCalls], [125, true, null, 0]);
+
+  // A forced refresh that GitHub refuses still shows the saved numbers
+  resetGitHubReleasesCacheForTest();
+  refuse = true;
+  const stale = await stats('days=30&refresh=1');
+  assert.deepEqual([stale.totalInstallerDownloads, stale.cached, githubCalls], [125, true, 1]);
+  assert.match(stale.error ?? '', /HTTP 403/);
+  resetGitHubReleasesCacheForTest();
+  assert.match((await installerLink()) ?? '', /\/releases\/download\/.*\.exe$/);
+  resetGitHubReleasesCacheForTest();
 });
 
 test('GET /api/announcements seeds the default notices once, sets CORS for desktop, and supports admin CRUD', async () => {
