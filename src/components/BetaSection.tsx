@@ -239,6 +239,12 @@ export function BetaTopBar({ href, onOpen }: { href: string; onOpen: () => void 
           <span className="text-xs text-slate-400">
             {tx('Windows 用・Valve 非公式の個人開発ツール', 'For Windows. Unofficial, not made or endorsed by Valve')}
           </span>
+          <span className="basis-full text-xs text-slate-300">
+            {tx(
+              '正式版（v1.3.0）は Microsoft Store の審査に提出済みです。公開までは、β版で先に使えます。',
+              'The official version (v1.3.0) has been submitted to Microsoft Store. Until it is out, you can use the overlay in the beta.'
+            )}
+          </span>
         </div>
       </div>
       <div className="hidden sm:block relative w-[46%] shrink-0 aspect-[8/5] self-center">
@@ -309,8 +315,8 @@ export function BetaSection({ beta }: { beta: PublicBeta }) {
           </h3>
           <p className="text-sm text-slate-300 leading-relaxed">
             {tx(
-              '敵6人を画面から読み取り、相性と、次に買うカウンターアイテムを試合中に表示します。オーバーレイはまだ正式版にはなく、試験用のβ版だけで使えます。不具合が残っていることがあるので、安定した版を使いたい方は下の正式版をどうぞ。',
-              'It reads the six enemies from your screen, then shows matchups and which counter items to buy next, during the match. The overlay is only in this test build, not in the official version yet. Expect some bugs. If you want the stable version, use the official download below.'
+              '敵6人を画面から読み取り、相性と、次に買うカウンターアイテムを試合中に表示します。オーバーレイ入りの正式版 v1.3.0 は Microsoft Store の審査に提出済みで、まだ公開されていません。公開までは、この試験用のβ版で先に使えます。不具合が残っていることがあるので、安定した版を使いたい方は下の正式版をどうぞ。',
+              'It reads the six enemies from your screen, then shows matchups and which counter items to buy next, during the match. The official version with the overlay, v1.3.0, has been submitted to Microsoft Store and is not out yet. Until then, you can use the overlay in this test build. Expect some bugs. If you want the stable version, use the official download below.'
             )}
           </p>
           <p className="text-[13px] text-slate-400 leading-relaxed">
