@@ -1028,10 +1028,10 @@ async function recordDesktopDownload(
   }
 ): Promise<void> {
   if (!env.DB) return;
-  const cf = (req as Request & { cf?: { country?: string } }).cf;
+  const cf = (req as Request & { cf?: { country?: string; region?: string; regionCode?: string } }).cf;
   const country = cleanToken(cf?.country, 8)?.toUpperCase() ?? '';
-  // privacy.html promises the country only. The column stays for rows recorded before 2027-01.
-  const region = '';
+  // privacy.html says that the region is kept for downloads of the Windows app, and only there
+  const region = cleanText(cf?.region ?? cf?.regionCode ?? '', 48);
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
   const vid = await computeVisitorHash(req, env, day);

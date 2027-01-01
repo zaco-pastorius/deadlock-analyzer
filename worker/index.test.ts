@@ -801,7 +801,7 @@ test('resolveDesktopDownloadTarget enforces strict allowlist and prevents open r
   assert.equal(releases.url, 'https://github.com/zaco-pastorius/deadlock-analyzer/releases/tag/v1.2.0');
 });
 
-test('GET /api/download/desktop records the country but no region, redirects 302, and ignores HEAD/bots/Do Not Track', async () => {
+test('GET /api/download/desktop records country/region anonymously, redirects 302, and ignores HEAD/bots/Do Not Track', async () => {
   resetGitHubReleasesCacheForTest();
   const mockGithubFetch: typeof fetch = async () =>
     new Response(JSON.stringify(SAMPLE_GITHUB_RELEASES), {
@@ -832,8 +832,7 @@ test('GET /api/download/desktop records the country but no region, redirects 302
   );
   assert.equal(downloadRows.length, 1);
   assert.equal(downloadRows[0].country, 'JP');
-  assert.equal(downloadRows[0].region, '');
-  assert.ok(!JSON.stringify(downloadRows).includes('Tokyo'));
+  assert.equal(downloadRows[0].region, 'Tokyo');
   assert.equal(downloadRows[0].channel, 'exe');
   assert.equal(downloadRows[0].version, 'v1.2.0');
   assert.equal(downloadRows[0].ref, 'x.com');
@@ -858,7 +857,7 @@ test('GET /api/download/desktop records the country but no region, redirects 302
   );
   assert.equal(downloadRows.length, 2);
   assert.equal(downloadRows[1].country, 'US');
-  assert.equal(downloadRows[1].region, '');
+  assert.equal(downloadRows[1].region, 'California');
   assert.equal(downloadRows[1].ref, 'reddit.com');
 
   // HEAD request redirects but does NOT inflate download counts
@@ -1073,7 +1072,7 @@ test('beta feedback: validates, limits, hides visitor data, and is managed by th
   resetPublicBetaCacheForTest();
 });
 
-test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and per-country D1 analytics', async () => {
+test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and country/region D1 analytics', async () => {
   resetGitHubReleasesCacheForTest();
   let githubCalls = 0;
   const mockGithubFetch: typeof fetch = async () => {
@@ -1138,8 +1137,7 @@ test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and per-
   assert.equal(data1.tracked.allTimeTotal, 2);
   assert.equal(data1.tracked.periodTotal, 2);
   assert.equal(data1.tracked.countries.length, 2);
-  // Regions are no longer recorded
-  assert.equal(data1.tracked.regions.length, 0);
+  assert.equal(data1.tracked.regions.length, 2);
   assert.equal('vid' in data1.tracked.recent[0], false);
 
   // Second fetch uses cache; ?refresh=1 bypasses cache
