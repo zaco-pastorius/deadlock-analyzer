@@ -106,7 +106,6 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
   - `src/App.tsx`: メインアプリ・ヘッダー・ナビ・デスクトップ制御・ライブお知らせ統合
   - `src/main.tsx`: エントリ（`/admin` 分岐・WebView2 古い Service Worker キャッシュ自動解除処理を含む）
   - `src/seo/routes.ts`: SPA ルーティング & SEO メタデータ定義
-  - スクロールの行き先には `below-header` クラス（`scroll-padding` は「戻る」がずれる）
   - `src/i18n/index.tsx`, `src/i18n/localizeAnalysis.ts`: 日英切替・診断文言ローカライズ
 - **戦績取得・診断・称号 / 勲章**
   - `src/utils/deadlockApi.ts`: Deadlock API 通信・プレイヤー検索（50〜100件）
