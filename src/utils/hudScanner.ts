@@ -1266,10 +1266,23 @@ const TAB_COLUMN_HALF_W = 19;
 /** Right edges of the two item tiles relative to the column center. */
 const TAB_ITEM_RIGHT_EDGES = [-1.4, 14.8];
 /**
- * Average bar fill (sum of the three bars) that counts as late game. Real scoreboards read 0.60 at
- * 11:05 (about 9k souls each, mid game) and 0.84 at 14:32 (about 12.5k each, late game).
+ * Average bar fill (sum of the three bars) that counts as late game: about 19k souls each, which
+ * teams reach around minute 21. In 120 matches (2026-12-28 to 31) the first 6,400 item came at a
+ * median of 24 minutes and 24k souls (one player in ten: before 16k). Real scoreboards read 0.60 at
+ * 9k souls (11:05) and 0.84 at 12.5k (14:32), so 15k souls fill about 1.0; values above 0.84 are
+ * extrapolated from that.
  */
-const LATE_STAGE_INVESTMENT = 0.72;
+const LATE_STAGE_INVESTMENT = 1.3;
+
+/** Game stage from the TAB averages. `avgInvestment` is null when no investment bar was readable. */
+export function inferTabStage(
+  avgItems: number,
+  avgInvestment: number | null
+): 'early' | 'mid' | 'late' {
+  if (avgItems <= 3.2) return 'early';
+  const isLate = avgInvestment === null ? avgItems > 9 : avgInvestment >= LATE_STAGE_INVESTMENT;
+  return isLate ? 'late' : 'mid';
+}
 
 /** Category of the colored corner that every item tile has at its top right. */
 function classifyItemCorner(r: number, g: number, b: number): ItemCategory | null {
@@ -1454,16 +1467,7 @@ export function analyzeTabScoreboard(
   const maxPower = Math.max(0, ...powers);
   const avgItems = cols.reduce((sum, col) => sum + col.itemCount, 0) / cols.length;
 
-  const inferredStage: 'early' | 'mid' | 'late' =
-    avgItems <= 3.2
-      ? 'early'
-      : hasBars
-        ? avgPower < LATE_STAGE_INVESTMENT
-          ? 'mid'
-          : 'late'
-        : avgItems <= 9
-          ? 'mid'
-          : 'late';
+  const inferredStage = inferTabStage(avgItems, hasBars ? avgPower : null);
 
   const enemySignals: TabEnemyBuildSignal[] = cols.map((col, colIndex) => {
     const { slotIndex } = col;

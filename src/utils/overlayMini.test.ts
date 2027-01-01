@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { CHEAP_ITEMS } from '../data/itemLeaveStats';
 import test from 'node:test';
 import {
   computeOverlayCounterRecommendations,
@@ -108,14 +109,22 @@ test('an item sold to make room is remembered until it is bought again or everyt
   assert.deepEqual(restoreAll(sold).givenUp, []);
 });
 
-test('the automatic stage follows TAB and moves on with the number of own items', () => {
-  const slots = (count: number) => ({ names: Array(count).fill('x') });
+test('the automatic stage follows TAB and moves on with the own items', () => {
+  const cheap = CHEAP_ITEMS.map(([name]) => name);
+  const big = ['Metal Skin', 'Leech', 'Healbane', 'Colossus', 'Boundless Spirit', 'Cheat Death'].filter(
+    (name) => !cheap.includes(name)
+  );
+  const slots = (cheapCount: number, bigCount = 0) => ({
+    names: [...cheap.slice(0, cheapCount), ...big.slice(0, bigCount)],
+  });
+  assert.ok(big.length >= 4);
   assert.equal(resolveAutoStage(undefined, slots(0)), 'early');
   assert.equal(resolveAutoStage('early', slots(5)), 'mid');
   assert.equal(resolveAutoStage('late', slots(5)), 'late');
-  assert.equal(resolveAutoStage('mid', slots(12)), 'late');
-  // Nine slots are full long before the late game
-  assert.equal(resolveAutoStage(undefined, slots(9)), 'mid');
+  // Many cheap items are not the late game
+  assert.equal(resolveAutoStage('mid', slots(12)), 'mid');
+  assert.equal(resolveAutoStage(undefined, slots(9, 3)), 'mid');
+  assert.equal(resolveAutoStage('mid', slots(4, 4)), 'late');
 });
 
 test('the stage switch cycles and unknown stored values fall back', () => {

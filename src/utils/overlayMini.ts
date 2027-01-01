@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { CHEAP_ITEMS } from '../data/itemLeaveStats';
 import { publishSharedValue, readSharedValue, subscribeSharedValue } from './desktopBridge';
 import type { ItemSwap } from './itemSwap';
 import type {
@@ -58,17 +59,23 @@ export function parseMiniPayload(raw: string | null): CounterMiniPayload | null 
   }
 }
 
+/** Items up to 1,600 souls; everything else costs 3,200 or more. */
+const CHEAP_ITEM_NAMES = new Set(CHEAP_ITEMS.map(([name]) => name));
+/** Players hold this many items of 3,200+ at a median of 24 minutes, and rarely before 20. */
+const LATE_BIG_ITEM_COUNT = 4;
+
 /**
- * The stage for 'auto'. The TAB reading may be old or missing, so the player's own number of items
- * can move it on, with the same limits the TAB reading uses.
+ * The stage for 'auto'. The TAB reading may be old or missing, so the player's own items can move
+ * it on. Only the expensive ones count as late: cheap items can fill the slots in the mid game.
  */
 export function resolveAutoStage(
   tabStage: OverlayItemStage | undefined,
   slots: { names: readonly string[] }
 ): OverlayItemStage {
-  const count = slots.names.length;
-  if (count > 9 || tabStage === 'late') return 'late';
-  return count > 3 ? 'mid' : (tabStage ?? 'early');
+  const { names } = slots;
+  const bigCount = names.filter((name) => !CHEAP_ITEM_NAMES.has(name)).length;
+  if (bigCount >= LATE_BIG_ITEM_COUNT || tabStage === 'late') return 'late';
+  return names.length > 3 ? 'mid' : (tabStage ?? 'early');
 }
 
 export interface PurchasedMarks {
