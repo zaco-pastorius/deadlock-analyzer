@@ -30,6 +30,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: 審査後に、GitHub での公開を ZACO さんに確認する。公開時に `DesktopAppSection.tsx` の「公開準備中」を「実装済」に直す。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）を直す
 - 更新: 2027-01-01 14:15 JST
 
+### 全体の見直しで見つかった不具合を直す
+- 担当: Claude（スレッド「見直しで出た不具合を直す」）
+- 状態: 実装中（指摘12件と、ダウンロード記録とプライバシー説明の食い違いを、最新のコードで確かめてから直す。Store へ出す 1.3.0 はこの修正のあとに作り直す）
+- 触るファイル: `src/App.tsx`、`src/seo/routes.ts`、`src/i18n/index.tsx`、`src/index.css`、`src/components/{DiagnosisPanel,GuideArticleSection,HeroMetaTierView,ShareCardModal,AwardRequestForm,DesktopControlBar,SiteFooter}.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`worker/index.ts`、`public/privacy.html`
+- ブランチ: `claude/project-thread-0nbu96`
+- 次の一手: 直して PR を出し、ZACO さんの確認後に `main` へ入れる
+- 更新: 2027-01-01 16:40 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
