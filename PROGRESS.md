@@ -22,6 +22,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### `v1.3.0`（オーバーレイの正式版）と Microsoft Store 版の更新を準備する
+- 担当: Claude（スレッド「Microsoft Store版を更新する」）
+- 状態: 実装中（Store の `1.2.0.0` は審査を通過して公開済み。ブランチで 1.3.0 の準備だけ進め、公開するかは ZACO さんが決める）
+- 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
+- ブランチ: `claude/project-thread-osu5nn`（`main` にはまだ入れない）
+- 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する
+- 更新: 2027-01-01 14:10 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
@@ -29,12 +37,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 状態: 1（二重起動防止）・2（英語エラーの日本語混入）・3（接続失敗と未検出の区別）は PR #13 で `main` 反映済み（1はテスト版で実機確認待ち）。4（スマホ共有リンク位置）・5（スマホのアイテム図鑑の長さ）は未着手（ZACO さんの指示待ち）。一覧は `docs/HANDOFF.md` のセクション 5
 - 次の一手: 1はテスト版で実機確認。4〜5は直すか決まったら着手する
 - 更新: 2026-12-29 23:12 JST
-
-### MS Store `1.2.0.0` の審査
-- 担当: ZACO さん（審査結果の確認）
-- 状態: 審査待ち。通過までバージョン `1.2.0` 固定、`v*` タグ禁止
-- 次の一手: 通過後に `CLAUDE.md` セクション 2-④ の手順で `v1.3.0` をリリースする
-- 更新: 2026-12-28 21:20 JST
 
 ## 最近の完了（新しい順に 10 件まで）
 
