@@ -218,6 +218,28 @@ const PUBLIC_CORS_HEADERS: Record<string, string> = {
   'access-control-allow-headers': 'content-type, accept',
 };
 
+/** The desktop app's own pages. Windows uses the http address; the others cover Tauri's other setups. */
+const DESKTOP_APP_ORIGINS = new Set(['http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost']);
+
+/** Lets the desktop app, and no other outside page, read the answer of a form it posts here. */
+function desktopFormCors(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') ?? '';
+  if (!DESKTOP_APP_ORIGINS.has(origin)) return { vary: 'origin' };
+  return {
+    vary: 'origin',
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+    'access-control-max-age': '86400',
+  };
+}
+
+function withHeaders(res: Response, extra: Record<string, string>): Response {
+  const headers = new Headers(res.headers);
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export function cleanToken(v: unknown, max = 32): string | null {
   if (typeof v !== 'string') return null;
   const s = v.trim().slice(0, max);
@@ -1008,6 +1030,7 @@ async function recordDesktopDownload(
   if (!env.DB) return;
   const cf = (req as Request & { cf?: { country?: string; region?: string; regionCode?: string } }).cf;
   const country = cleanToken(cf?.country, 8)?.toUpperCase() ?? '';
+  // privacy.html says that the region is kept for downloads of the Windows app, and only there
   const region = cleanText(cf?.region ?? cf?.regionCode ?? '', 48);
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
@@ -1052,7 +1075,7 @@ async function handleDesktopDownloadRedirect(req: Request, env: Env): Promise<Re
   );
 
   const ua = req.headers.get('user-agent') ?? '';
-  if (req.method === 'GET' && !isLikelyPreviewBot(ua)) {
+  if (req.method === 'GET' && req.headers.get('dnt') !== '1' && !isLikelyPreviewBot(ua)) {
     const langParam = url.searchParams.get('lang')?.toLowerCase();
     const acceptLang = (req.headers.get('accept-language') ?? '').toLowerCase();
     const lang: 'ja' | 'en' =
@@ -1812,7 +1835,12 @@ export default {
     if (pathname === '/api/download/desktop' && (req.method === 'GET' || req.method === 'HEAD')) {
       return handleDesktopDownloadRedirect(req, env);
     }
-    if (pathname === '/api/award-requests' && req.method === 'POST') return submitAwardRequest(req, env);
+    if (pathname === '/api/award-requests' && req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: desktopFormCors(req) });
+    }
+    if (pathname === '/api/award-requests' && req.method === 'POST') {
+      return withHeaders(await submitAwardRequest(req, env), desktopFormCors(req));
+    }
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'GET') return betaDownloadStats(req, env);

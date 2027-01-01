@@ -199,7 +199,7 @@ export const DesktopAppSection: React.FC = () => {
     <section
       id="guide-desktop-app"
       aria-labelledby="desktop-app-heading"
-      className="px-5 sm:px-8 py-6 sm:py-7 border-b border-dl-border bg-gradient-to-br from-dl-spirit/10 via-dl-panel to-dl-amber/8 space-y-5"
+      className="below-header px-5 sm:px-8 py-6 sm:py-7 border-b border-dl-border bg-gradient-to-br from-dl-spirit/10 via-dl-panel to-dl-amber/8 space-y-5"
     >
       {/* Top Hero */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -399,7 +399,7 @@ export const DesktopAppSection: React.FC = () => {
       {/* Signing status and privacy */}
       <div
         id="signing-and-privacy"
-        className="rounded-xl bg-dl-bg/75 border border-dl-border p-3.5 sm:p-4 space-y-2"
+        className="below-header rounded-xl bg-dl-bg/75 border border-dl-border p-3.5 sm:p-4 space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-white">

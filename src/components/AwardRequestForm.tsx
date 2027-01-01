@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { trackEvent } from '../utils/analytics';
+import { publicSiteOrigin } from '../utils/siteOrigin';
 
 export type AwardRequestCategory = 'title' | 'medal' | 'spicy';
 
@@ -96,7 +97,7 @@ export const AwardRequestForm: React.FC<AwardRequestFormProps> = ({
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/award-requests', {
+      const res = await fetch(`${publicSiteOrigin()}/api/award-requests`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

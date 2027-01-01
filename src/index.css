@@ -57,3 +57,9 @@ body.overlay-window #root {
   background: transparent !important;
   overflow: hidden;
 }
+
+/* For elements we scroll to: stops below the sticky header, whose height App.tsx measures.
+   Not scroll-padding on <html>: in Chrome that shifts the position restored by the back button. */
+.below-header {
+  scroll-margin-top: var(--dl-scroll-offset, 0px);
+}

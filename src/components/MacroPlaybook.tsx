@@ -156,7 +156,7 @@ export const MacroPlaybook: React.FC = () => {
     <div
       ref={sectionRef}
       id="macro-playbook"
-      className="bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4 scroll-mt-24"
+      className="below-header bg-dl-panel border border-dl-border rounded-xl p-4 sm:p-6 space-y-4"
     >
       <div className="space-y-1 pb-3 border-b border-dl-border/80">
         <div className="flex items-center gap-2">

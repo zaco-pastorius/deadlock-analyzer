@@ -160,6 +160,11 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   ) => {
     if (e.key === 'Tab') return;
     e.preventDefault();
+    // Same as in the overlay: Esc leaves the field and is never recorded as a hotkey
+    if (e.key === 'Escape') {
+      e.currentTarget.blur();
+      return;
+    }
     if (e.key === 'Backspace' || e.key === 'Delete') {
       setter('');
       return;

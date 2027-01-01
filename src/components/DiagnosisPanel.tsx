@@ -767,7 +767,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         ref={tabsRef}
         role="tablist"
         aria-label={tx('診断のタブ', 'Diagnosis tabs')}
-        className="scroll-mt-32 sm:scroll-mt-20 flex border-b border-dl-border"
+        className="below-header flex border-b border-dl-border"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -1163,7 +1163,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   <div
                     id="metric-detail-card"
                     ref={metricDetailRef}
-                    className="scroll-mt-32 rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-3"
+                    className="below-header rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="h-7 w-7 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">

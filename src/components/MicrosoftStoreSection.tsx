@@ -31,7 +31,7 @@ export const MicrosoftStoreSection: React.FC = () => {
     <section
       id="microsoft-store"
       aria-labelledby="microsoft-store-heading"
-      className="scroll-mt-32 lg:scroll-mt-20 px-5 sm:px-8 py-6 border-b border-dl-border bg-gradient-to-r from-sky-500/12 via-dl-panel to-dl-panel flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      className="below-header px-5 sm:px-8 py-6 border-b border-dl-border bg-gradient-to-r from-sky-500/12 via-dl-panel to-dl-panel flex flex-col lg:flex-row lg:items-center justify-between gap-4"
     >
       <div className="space-y-2 max-w-3xl">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/45 text-[11px] font-bold text-sky-200">

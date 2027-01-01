@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, Flame, Loader2, Search, SlidersHorizontal, Sparkles, Swords } from 'lucide-react';
 import { formatHeroRoleTag, getHeroRoleTags, HERO_ROLE_TAGS, type HeroRoleTag } from '../data/heroRoleTags';
 import type {
@@ -103,7 +103,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
 
   const [expandedHeroId, setExpandedHeroId] = useState<number | null>(null);
   const [popularItemsCache, setPopularItemsCache] = useState<Record<string, HeroMetaPopularItem[]>>({});
-  const [loadingHeroItemsKey, setLoadingHeroItemsKey] = useState<string | null>(null);
+  const requestedItemKeys = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setStatsByRank((prev) => ({
@@ -226,24 +226,26 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
       return;
     }
     setExpandedHeroId(row.heroId);
+  };
 
-    const cacheKey = `${rankFilter}:${row.heroId}`;
-    if (popularItemsCache[cacheKey]) return;
-
-    setLoadingHeroItemsKey(cacheKey);
+  // Runs for an opened row and again when the rank changes while it is open. It waits for the rank's
+  // own hero stats, because the pick rates are calculated from their match count.
+  const expandedKey = expandedHeroId === null ? null : `${rankFilter}:${expandedHeroId}`;
+  const rankStatsSettled = Boolean(statsByRank[rankFilter]) || (!isLoadingRank && rankError !== null);
+  const expandedHeroMatches = expandedHeroId === null ? undefined : statsByRank[rankFilter]?.[expandedHeroId]?.matches;
+  useEffect(() => {
+    if (!expandedKey || expandedHeroId === null || !rankStatsSettled) return;
+    if (popularItemsCache[expandedKey] || requestedItemKeys.current.has(expandedKey)) return;
+    requestedItemKeys.current.add(expandedKey);
     void fetchHeroPopularItemsFromApi({
-      heroId: row.heroId,
+      heroId: expandedHeroId,
       rankFilter,
       itemMap,
-      heroTotalMatches: row.matches,
-    })
-      .then((items) => {
-        setPopularItemsCache((prev) => ({ ...prev, [cacheKey]: items }));
-      })
-      .finally(() => {
-        setLoadingHeroItemsKey((prev) => (prev === cacheKey ? null : prev));
-      });
-  };
+      heroTotalMatches: expandedHeroMatches,
+    }).then((items) => {
+      setPopularItemsCache((prev) => ({ ...prev, [expandedKey]: items }));
+    });
+  }, [expandedKey, expandedHeroId, rankFilter, rankStatsSettled, expandedHeroMatches, itemMap, popularItemsCache]);
 
   const activeRankMeta = RANK_FILTER_OPTIONS.find((r) => r.key === rankFilter) || RANK_FILTER_OPTIONS[0];
   const activeRankLabel = isEn ? activeRankMeta.enLabel : activeRankMeta.label;
@@ -336,7 +338,10 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    onClick={() => setRankFilter(opt.key)}
+                    onClick={() => {
+                      setRankError(null);
+                      setRankFilter(opt.key);
+                    }}
                     className={`px-2.5 sm:px-3 py-1.5 rounded-lg border text-[11px] sm:text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       isActive
                         ? 'bg-dl-amber text-black border-dl-amber'
@@ -533,7 +538,7 @@ export const HeroMetaTierView: React.FC<HeroMetaTierViewProps> = ({
                   const guideHero = BUILTIN_HEROES.find((h) => h.id === row.heroId);
                   const cacheKey = `${rankFilter}:${row.heroId}`;
                   const popularItems = popularItemsCache[cacheKey];
-                  const isLoadingItems = loadingHeroItemsKey === cacheKey;
+                  const isLoadingItems = popularItems === undefined;
                   const heroDisp = formatHeroName(row.heroName);
 
                   return (

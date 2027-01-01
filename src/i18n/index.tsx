@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BUILTIN_HEROES } from '../data/heroes';
+import { isTauriDesktop, publishSharedValue, subscribeSharedValue } from '../utils/desktopBridge';
 import type { HeroRoleKey, ItemDictionaryEntry, ItemPurposeTag, MatchItemEntry } from '../types/deadlock';
 
 export type Language = 'ja' | 'en';
@@ -167,11 +168,16 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
+    publishSharedValue(LANG_STORAGE_KEY, next);
+  }, []);
+
+  // The overlay windows have no language switch of their own, so they follow the main window.
+  // Browser tabs stay independent.
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    return subscribeSharedValue(LANG_STORAGE_KEY, (value) => {
+      if (value === 'ja' || value === 'en') setLangState(value);
+    });
   }, []);
 
   useEffect(() => {

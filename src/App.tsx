@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -138,9 +138,12 @@ import {
   waitAfterMiss,
   type MatchWait,
 } from './utils/matchWait';
+import { decideLatestMatchAction } from './utils/autoWatch';
+import { publicSiteOrigin } from './utils/siteOrigin';
 import { loadMatchSaltsChoice, registerLocalMatches, saveMatchSaltsChoice } from './utils/matchSalts';
 import { BetaTopBar } from './components/BetaSection';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
+import { ConfirmClearModal } from './components/ConfirmClearModal';
 import { DesktopConsentModal } from './components/DesktopConsentModal';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import {
@@ -175,6 +178,8 @@ import {
   getRouteSeo,
   resolveHeroFromPath,
   buildRelativePageUrl,
+  dropLoadParams,
+  pickLoadParams,
   resolvePageFromLocation,
   type AppPage,
 } from './seo/routes';
@@ -200,11 +205,15 @@ interface ToastState {
 }
 
 /** 保存済みの記録か API から試合を読む。API に未収録なら、この PC に残る鍵を登録して 1 回だけ取り直す */
-async function fetchMatchWithLocalKey(params: Parameters<typeof fetchSingleMatchFromApi>[0]) {
+async function fetchMatchWithLocalKey(
+  params: Parameters<typeof fetchSingleMatchFromApi>[0],
+  /** False once the user has cleared their data: nothing may be written back after that */
+  canSave: () => boolean
+) {
   const request = { ...params, loadSavedRosters };
   const load = async () => {
     const result = await fetchSingleMatchFromApi(request);
-    void saveRosters({ [params.matchId]: result.allPlayerRecords });
+    if (canSave()) void saveRosters({ [params.matchId]: result.allPlayerRecords });
     return result;
   };
   try {
@@ -227,6 +236,14 @@ function refreshLimitFor(shown: MatchRecord[], accountId: string): number {
   return Math.max(10, shown.filter((m) => m.matchId && m.accountId === accountId).length);
 }
 
+/** Whether `/?match=…&player=…` or `/?account=…` still describes what was just loaded */
+function loadParamsDescribe(params: string, loaded: { matchId?: string; accountId: string }): boolean {
+  const query = new URLSearchParams(params);
+  if ((query.get('match') ?? '').trim() !== (loaded.matchId ?? '')) return false;
+  const person = normalizeSteamAccountId(query.get(loaded.matchId ? 'player' : 'account') ?? '');
+  return (person.valid ? person.accountId : '') === loaded.accountId;
+}
+
 export default function App() {
   const { lang, setLang, tx, isEn, formatHeroName } = useI18n();
   const [activePage, setActivePageState] = useState<AppPage>(() =>
@@ -237,6 +254,21 @@ export default function App() {
   const [guideHero, setGuideHero] = useState<HeroDefinition | null>(() =>
     typeof window !== 'undefined' ? resolveHeroFromPath(window.location.pathname) : null
   );
+  // What the address asks the analyzer to load. Kept here while another page is open, and dropped
+  // once other matches are on screen, so a reload does not bring back the earlier ones.
+  const loadParamsRef = useRef<string>(typeof window === 'undefined' ? '' : pickLoadParams(window.location.search));
+  const analyzerUrl = useCallback(
+    () =>
+      buildRelativePageUrl('analyzer', lang, `${dropLoadParams(window.location.search)}&${loadParamsRef.current}`),
+    [lang]
+  );
+  const forgetLoadParams = () => {
+    loadParamsRef.current = '';
+    const rest = dropLoadParams(window.location.search);
+    if (rest !== window.location.search.replace(/^\?/, '')) {
+      window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    }
+  };
   const openHeroGuide = useCallback(
     (hero: HeroDefinition | null) => {
       setActivePageState('heroes');
@@ -246,13 +278,22 @@ export default function App() {
     },
     [lang]
   );
+  const scrollToTopRef = useRef<boolean>(false);
+  // After the new page is in place: scrolling before that spoils the position kept for the back button
+  useLayoutEffect(() => {
+    if (!scrollToTopRef.current) return;
+    scrollToTopRef.current = false;
+    window.scrollTo({ top: 0 });
+  }, [activePage, guideHero]);
   const setActivePage = useCallback(
     (nextPage: AppPage, options?: { replace?: boolean }) => {
       setActivePageState(nextPage);
       setGuideHero(null);
       if (typeof window === 'undefined') return;
-      const targetUrl = buildRelativePageUrl(nextPage, lang, window.location.search);
+      const targetUrl =
+        nextPage === 'analyzer' ? analyzerUrl() : buildRelativePageUrl(nextPage, lang, window.location.search);
       const currentUrl = `${window.location.pathname}${window.location.search}`;
+      const isOtherPage = targetUrl.split('?')[0] !== window.location.pathname;
       if (targetUrl !== currentUrl) {
         if (options?.replace) {
           window.history.replaceState(null, '', targetUrl);
@@ -260,9 +301,26 @@ export default function App() {
           window.history.pushState(null, '', targetUrl);
         }
       }
+      // Back and forward do not come through here: the browser restores their position itself
+      if (isOtherPage && !options?.replace) scrollToTopRef.current = true;
     },
-    [lang]
+    [lang, analyzerUrl]
   );
+  const headerRef = useRef<HTMLElement | null>(null);
+  // The header wraps onto more rows at some widths, so its height is measured instead of assumed
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty('--dl-scroll-offset', `${Math.ceil(header.offsetHeight) + 12}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--dl-scroll-offset');
+    };
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const mobileImportInputRef = useRef<HTMLInputElement | null>(null);
   const [heroMap, setHeroMap] = useState<Record<number, string>>(() => loadHeroCache());
@@ -274,6 +332,9 @@ export default function App() {
   const [itemMap, setItemMap] = useState<Record<string, ItemDictionaryEntry>>(() => loadItemCache());
   const [matches, setMatches] = useState<MatchRecord[]>([]);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  /** Another participant opened from the scoreboard. The list and its totals stay with the list's player. */
+  const [viewedParticipant, setViewedParticipant] = useState<{ listMatchId: string; accountId: string } | null>(null);
+  const [isConfirmingClear, setIsConfirmingClear] = useState<boolean>(false);
   const [accountId, setAccountId] = useState<string>('');
   const [resultFilter, setResultFilter] = useState<'ALL' | 'Win' | 'Loss'>('ALL');
   const [heroFilter, setHeroFilter] = useState<string | null>(null);
@@ -307,6 +368,9 @@ export default function App() {
   const autoRosterAttemptedRef = useRef<Set<string>>(new Set());
   const autoProfileEnrichedRef = useRef<Set<string>>(new Set());
   const careerFetchSeqRef = useRef<number>(0);
+  /** Goes up when a load starts or is called off, so that a late answer can tell it is no longer wanted */
+  const loadSeqRef = useRef<number>(0);
+  const clearSeqRef = useRef<number>(0);
 
   const isDesktop = useMemo(() => isTauriDesktop(), []);
   const [detectedSteamAccounts, setDetectedSteamAccounts] = useState<DetectedSteamAccount[]>([]);
@@ -460,7 +524,9 @@ export default function App() {
   );
   const [isCheckingLatest, setIsCheckingLatest] = useState<boolean>(false);
   const [lastWatchCheckLabel, setLastWatchCheckLabel] = useState<string | null>(null);
-  const lastSeenMatchIdRef = useRef<string | null>(null);
+  /** Newest match loaded or reported per account, whatever is on screen */
+  const knownLatestMatchRef = useRef<Map<string, string>>(new Map());
+  const announcedMatchIdRef = useRef<string | null>(null);
   const pendingNewMatchNotifyRef = useRef<string | null>(null);
   const desktopAppVersionRef = useRef<string>(DESKTOP_APP_VERSION);
   const autoUpdateEnabledRef = useRef<boolean>(autoUpdateEnabled);
@@ -469,7 +535,6 @@ export default function App() {
   const isUpdatingRef = useRef<boolean>(false);
   const accountIdRef = useRef<string>('');
   const matchesRef = useRef<MatchRecord[]>([]);
-  const careerPlayerLabelRef = useRef<string | null>(null);
   const isFetchingApiRef = useRef<boolean>(false);
   const selectedMatchIdRef = useRef<string | null>(null);
   const [matchWait, setMatchWait] = useState<MatchWait | null>(null);
@@ -512,10 +577,6 @@ export default function App() {
   useEffect(() => {
     matchRostersRef.current = matchRosters;
   }, [matchRosters]);
-
-  useEffect(() => {
-    careerPlayerLabelRef.current = careerPlayerLabel;
-  }, [careerPlayerLabel]);
 
   useEffect(() => {
     isFetchingApiRef.current = isFetchingApi;
@@ -612,12 +673,17 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setActivePageState(resolvePageFromLocation(window.location.pathname, window.location.search));
+      const page = resolvePageFromLocation(window.location.pathname, window.location.search);
+      // An older entry can still name a match that is no longer the one on screen
+      if (page === 'analyzer' && pickLoadParams(window.location.search) !== loadParamsRef.current) {
+        window.history.replaceState(null, '', `${analyzerUrl()}${window.location.hash}`);
+      }
+      setActivePageState(page);
       setGuideHero(resolveHeroFromPath(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [analyzerUrl]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -658,9 +724,10 @@ export default function App() {
     void handleSyncDictionaries(false);
 
     const params = new URLSearchParams(window.location.search);
-    const matchParam = params.get('match');
-    const playerParam = params.get('player');
-    const accountParam = params.get('account');
+    const loadParams = new URLSearchParams(loadParamsRef.current);
+    const matchParam = loadParams.get('match');
+    const playerParam = loadParams.get('player');
+    const accountParam = loadParams.get('account');
     const tabParam = params.get('tab');
 
     if (tabParam === 'meta' || tabParam === 'heroes' || tabParam === 'items' || tabParam === 'macro') {
@@ -731,8 +798,23 @@ export default function App() {
     setAccountId(id);
   };
 
+  /** Calls off whatever is still being fetched. Its answer is ignored when it arrives. */
+  const cancelPendingLoads = () => {
+    loadSeqRef.current += 1;
+    setIsFetchingApi(false);
+    setIsSearchingPlayers(false);
+    setApiStatus((prev) => (prev.type === 'loading' ? { type: 'idle', message: '' } : prev));
+  };
+
+  const selectListMatch = (id: string) => {
+    setSelectedMatchId(id);
+    setViewedParticipant(null);
+  };
+
   const handleLoadSample = () => {
     trackEvent('load_sample', lang);
+    cancelPendingLoads();
+    forgetLoadParams();
     careerFetchSeqRef.current += 1;
     updateMatchWait(null);
     const sample = sortMatchesNewestFirst(createSampleMatches());
@@ -753,6 +835,12 @@ export default function App() {
   };
 
   const handleClearData = () => {
+    setIsConfirmingClear(false);
+    cancelPendingLoads();
+    clearSeqRef.current += 1;
+    forgetLoadParams();
+    knownLatestMatchRef.current.clear();
+    setViewedParticipant(null);
     careerFetchSeqRef.current += 1;
     setMatches([]);
     setCareerHeroStats([]);
@@ -775,12 +863,9 @@ export default function App() {
     clearSavedAccountId();
     clearMatchGoals();
     setMatchGoals({});
-    if (window.location.search) {
-      window.history.replaceState(null, '', window.location.pathname || '/');
-    }
     showToast(
       tx('データを消去しました', 'Data Cleared'),
-      tx('すべての試合記録をリセットしました。', 'All loaded match records have been reset.')
+      tx('戦績と、目標・達成履歴を消去しました。', 'Match records, goals, and goal results have been removed.')
     );
   };
 
@@ -812,7 +897,16 @@ export default function App() {
   };
 
   const handleUpdateMatch = (matchId: string, patch: Partial<MatchRecord>) => {
-    setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, ...patch } : m)));
+    if (matches.some((m) => m.id === matchId)) {
+      setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, ...patch } : m)));
+      return;
+    }
+    // A participant opened from the scoreboard is not in the list
+    setMatchRosters((prev) => {
+      const entry = Object.entries(prev).find(([, roster]) => roster.some((p) => p.id === matchId));
+      if (!entry) return prev;
+      return { ...prev, [entry[0]]: entry[1].map((p) => (p.id === matchId ? { ...p, ...patch } : p)) };
+    });
   };
 
   const translateApiProgress = useCallback(
@@ -848,6 +942,11 @@ export default function App() {
       return;
     }
 
+    cancelPendingLoads();
+    const loadSeq = loadSeqRef.current;
+    const isStale = () => loadSeqRef.current !== loadSeq;
+    let careerSeq = -1;
+
     let resolvedAccId = '';
     let wasConverted = false;
     let resolvedPersonaName = knownPersonaName || null;
@@ -874,6 +973,7 @@ export default function App() {
       });
       try {
         const candidates = await searchSteamPlayersByName(trimmedInput, { limit: 50 });
+        if (isStale()) return;
         setIsSearchingPlayers(false);
         if (candidates.length === 0) {
           if (fromSearch) trackSearch('name', trimmedInput, false);
@@ -908,6 +1008,7 @@ export default function App() {
           return;
         }
       } catch (err) {
+        if (isStale()) return;
         setIsSearchingPlayers(false);
         const msg = formatDeadlockApiError(err, lang);
         setApiStatus({
@@ -933,6 +1034,7 @@ export default function App() {
 
     // 前に読み込んだプレイヤーは、保存済みの戦績を先に出してから最新を確認する
     const saved = matches.some((m) => m.accountId === accId) ? null : await loadSavedPlayer(accId);
+    if (isStale()) return;
     const savedAtLabel = saved
       ? new Date(saved.savedAt).toLocaleString(isEn ? 'en-US' : 'ja-JP', {
           month: 'numeric',
@@ -945,6 +1047,9 @@ export default function App() {
     if (saved) {
       const savedIds = savedMatches.flatMap((m) => (m.matchId ? [String(m.matchId)] : []));
       const savedRosters = await loadSavedRosters(savedIds);
+      if (isStale()) return;
+      if (!loadParamsDescribe(loadParamsRef.current, { accountId: accId })) forgetLoadParams();
+      if (savedIds[0]) knownLatestMatchRef.current.set(accId, savedIds[0]);
       setMatchRosters((prev) => ({ ...savedRosters, ...prev }));
       setMatches(savedMatches);
       setSelectedMatchId(savedMatches[0]?.id || null);
@@ -996,7 +1101,8 @@ export default function App() {
         setDictStatusNote(itemRes.note);
       }
 
-      const careerSeq = ++careerFetchSeqRef.current;
+      if (isStale()) return;
+      careerSeq = ++careerFetchSeqRef.current;
       setIsLoadingCareerStats(true);
       const [result, profileMap, fetchedCareerRows] = await Promise.all([
         fetchAccountMatchesFromApi({
@@ -1007,7 +1113,7 @@ export default function App() {
           existingMatches: matches,
           loadSavedRosters,
           onProgress: (msg) => {
-            if (!saved) setApiStatus({ type: 'loading', message: translateApiProgress(msg) });
+            if (!saved && !isStale()) setApiStatus({ type: 'loading', message: translateApiProgress(msg) });
           },
         }),
         resolvedPersonaName
@@ -1018,6 +1124,8 @@ export default function App() {
           heroMap: currentHeroMap,
         }).catch(() => saved?.careerStats ?? ([] as PlayerHeroCareerStats[])),
       ]);
+
+      if (isStale()) return;
 
       const finalPersonaName = resolvedPersonaName || profileMap[result.accountId] || profileMap[accId] || null;
       if (fromSearch) trackSearch('player', accId, true, finalPersonaName ?? '');
@@ -1045,7 +1153,11 @@ export default function App() {
         ? result.matches.map((m) => ({ ...m, personaName: m.personaName || finalPersonaName }))
         : result.matches;
       const nextMatches = sortMatchesNewestFirst(enrichedMatches);
+      if (!loadParamsDescribe(loadParamsRef.current, { accountId: accId })) forgetLoadParams();
+      const newestLoadedId = nextMatches.find((m) => m.matchId)?.matchId;
+      if (newestLoadedId) knownLatestMatchRef.current.set(result.accountId, String(newestLoadedId));
       setMatches(nextMatches);
+      if (!saved && !keepSelection) setViewedParticipant(null);
       // 保存済みの戦績を見ている間に別の試合を選んでいたら、選んだ試合のままにする
       const newestSavedId = savedMatches[0]?.id;
       setSelectedMatchId((prev) =>
@@ -1091,6 +1203,7 @@ export default function App() {
         )
       );
     } catch (err) {
+      if (isStale()) return;
       if (fromSearch && !isDeadlockApiConnectivityError(err)) {
         trackSearch('player', accId, false, resolvedPersonaName ?? '');
       }
@@ -1106,8 +1219,8 @@ export default function App() {
       });
       showToast(tx('API取得エラー', 'API Fetch Error'), msg, true);
     } finally {
-      setIsFetchingApi(false);
-      setIsLoadingCareerStats(false);
+      if (!isStale()) setIsFetchingApi(false);
+      if (careerFetchSeqRef.current === careerSeq) setIsLoadingCareerStats(false);
     }
   };
 
@@ -1157,6 +1270,13 @@ export default function App() {
     }
     const cleanMatchId = parsedMatch.matchId;
 
+    // The automatic re-check calls nothing off, and only clearing the data calls it off
+    if (!waiting) cancelPendingLoads();
+    const loadSeq = loadSeqRef.current;
+    const clearSeq = clearSeqRef.current;
+    const isCleared = () => clearSeqRef.current !== clearSeq;
+    const isStale = () => isCleared() || (!waiting && loadSeqRef.current !== loadSeq);
+
     let accId = '';
     if (rawAccId.trim()) {
       const parsedAcc = normalizeSteamAccountId(rawAccId);
@@ -1196,14 +1316,18 @@ export default function App() {
       }
 
       const maxOrder = matches.reduce((max, m) => Math.max(max, m.orderIndex || 0), 1000);
-      const { match, allPlayerRecords, itemMap: updatedItemMap, matchedByAccountId } = await fetchMatchWithLocalKey({
-        matchId: cleanMatchId,
-        accountId: accId,
-        heroMap: currentHeroMap,
-        itemMap: currentItemMap,
-        orderIndex: maxOrder + 10,
-        savedDataOnly: waiting === 'saved',
-      });
+      const { match, allPlayerRecords, itemMap: updatedItemMap, matchedByAccountId } = await fetchMatchWithLocalKey(
+        {
+          matchId: cleanMatchId,
+          accountId: accId,
+          heroMap: currentHeroMap,
+          itemMap: currentItemMap,
+          orderIndex: maxOrder + 10,
+          savedDataOnly: waiting === 'saved',
+        },
+        () => !isCleared()
+      );
+      if (isStale()) return;
       if (waiting) {
         // 待つのをやめた、または別の取得が動いている。後者は次の確認で、端末に保存した分から出す
         if (matchWaitRef.current !== wait || isFetchingApiRef.current) return;
@@ -1227,7 +1351,8 @@ export default function App() {
       // 待っている間に別の試合を見始めていたら、表示は切り替えない
       const keepView = wait !== null && shouldKeepView(wait, matchesRef.current, selectedMatchIdRef.current);
       if (!keepView) {
-        setSelectedMatchId(match.id);
+        if (!loadParamsDescribe(loadParamsRef.current, { matchId: cleanMatchId, accountId: accId })) forgetLoadParams();
+        selectListMatch(match.id);
         setResultFilter('ALL');
         setHeroFilter(null);
       }
@@ -1265,6 +1390,7 @@ export default function App() {
         )
       );
     } catch (err) {
+      if (isStale()) return;
       if (waiting) {
         if (wait && matchWaitRef.current === wait) updateMatchWait(waitAfterMiss(wait, waiting, err, Date.now()));
         return;
@@ -1289,7 +1415,7 @@ export default function App() {
       });
       showToast(tx('取得エラー', 'Fetch Error'), msg, true);
     } finally {
-      if (!waiting) setIsFetchingApi(false);
+      if (!waiting && !isStale()) setIsFetchingApi(false);
     }
   };
 
@@ -1300,6 +1426,8 @@ export default function App() {
       options?: { silent?: boolean }
     ) => {
       setIsLoadingRoster(true);
+      const clearSeq = clearSeqRef.current;
+      const isCleared = () => clearSeqRef.current !== clearSeq;
       try {
         let currentHeroMap = heroMap;
         let currentItemMap = itemMap;
@@ -1319,15 +1447,19 @@ export default function App() {
         }
 
         const targetMatch = matches.find((m) => m.matchId === matchId);
-        const { allPlayerRecords, itemMap: updatedItemMap } = await fetchMatchWithLocalKey({
-          matchId,
-          accountId: preferredAccountId || '',
-          heroMap: currentHeroMap,
-          itemMap: currentItemMap,
-          orderIndex: targetMatch?.orderIndex || 1000,
-          // 自動の読み込みで Steam の枠を使い切らない。画面のボタンからは取り寄せる
-          savedDataOnly: options?.silent,
-        });
+        const { allPlayerRecords, itemMap: updatedItemMap } = await fetchMatchWithLocalKey(
+          {
+            matchId,
+            accountId: preferredAccountId || '',
+            heroMap: currentHeroMap,
+            itemMap: currentItemMap,
+            orderIndex: targetMatch?.orderIndex || 1000,
+            // 自動の読み込みで Steam の枠を使い切らない。画面のボタンからは取り寄せる
+            savedDataOnly: options?.silent,
+          },
+          () => !isCleared()
+        );
+        if (isCleared()) return;
 
         saveItemCache(updatedItemMap);
         setItemMap(updatedItemMap);
@@ -1346,7 +1478,7 @@ export default function App() {
         }
       } catch (err) {
         const msg = formatDeadlockApiError(err, lang);
-        if (!options?.silent) {
+        if (!options?.silent && !isCleared()) {
           showToast(tx('スコアボード取得エラー', 'Scoreboard Load Error'), msg, true);
         }
       } finally {
@@ -1363,6 +1495,25 @@ export default function App() {
     if (!candidate) return;
 
     const currentForMatch = matches.find((m) => String(m.matchId) === String(matchId));
+    const listPlayerId = currentForMatch?.accountId;
+    const entered = normalizeSteamAccountId(accountId);
+    // The list shows one player's history: open the participant without putting them into it
+    if (
+      currentForMatch &&
+      listPlayerId &&
+      ((entered.valid && entered.accountId === listPlayerId) ||
+        matches.some((m) => m.id !== currentForMatch.id && m.accountId === listPlayerId))
+    ) {
+      setSelectedMatchId(currentForMatch.id);
+      setViewedParticipant(
+        participantAccountId === listPlayerId
+          ? null
+          : { listMatchId: currentForMatch.id, accountId: participantAccountId }
+      );
+      return;
+    }
+
+    // A single match opened by its ID belongs to nobody yet, so the chosen participant becomes its player
     const replacement: MatchRecord = {
       ...candidate,
       orderIndex: currentForMatch?.orderIndex ?? candidate.orderIndex,
@@ -1438,8 +1589,9 @@ export default function App() {
     const query = participantAccountId
       ? `/?match=${encodeURIComponent(matchId)}&player=${encodeURIComponent(participantAccountId)}${langParam}`
       : `/?match=${encodeURIComponent(matchId)}${langParam}`;
-    const shareUrl = `${window.location.origin}${query}`;
+    const shareUrl = `${publicSiteOrigin()}${query}`;
     window.history.replaceState(null, '', query);
+    loadParamsRef.current = pickLoadParams(query.slice(1));
 
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -1484,7 +1636,21 @@ export default function App() {
     () => matches.findIndex((m) => m.id === selectedMatchId),
     [matches, selectedMatchId]
   );
-  const selectedMatch = selectedMatchIndex >= 0 ? matches[selectedMatchIndex] : null;
+  const selectedListMatch = selectedMatchIndex >= 0 ? matches[selectedMatchIndex] : null;
+  const participantMatch = useMemo(() => {
+    if (!viewedParticipant || !selectedListMatch?.matchId || viewedParticipant.listMatchId !== selectedListMatch.id) {
+      return null;
+    }
+    return (
+      matchRosters[selectedListMatch.matchId]?.find((p) => p.accountId === viewedParticipant.accountId) ?? null
+    );
+  }, [viewedParticipant, selectedListMatch, matchRosters]);
+  const selectedMatch = participantMatch ?? selectedListMatch;
+  // Averages and maps over several matches are only meaningful for the player on screen
+  const matchesOfShownPlayer = useMemo(
+    () => (participantMatch ? [participantMatch] : matches),
+    [participantMatch, matches]
+  );
   const selectedHeroId = useMemo(
     () => (selectedMatch ? resolveBuiltinHeroId(selectedMatch.heroId, selectedMatch.hero) : null),
     [selectedMatch]
@@ -1636,6 +1802,7 @@ export default function App() {
         const rawText = await file.text();
         const parsed = parseMatchesBackupJson(rawText, heroMap, itemMap);
         const { merged, addedCount, updatedCount } = mergeImportedMatches(matches, parsed.matches);
+        cancelPendingLoads();
 
         matchWaitRef.current = null;
         setMatchWait(null);
@@ -1794,6 +1961,14 @@ export default function App() {
     void setDiscordActivity(enabled);
   }, []);
 
+  const isShowingPlayer = (playerId: string) => {
+    const list = matchesRef.current;
+    return (list.find((m) => m.id === selectedMatchIdRef.current) ?? list[0])?.accountId === playerId;
+  };
+  /** Never the label above the career table, which can belong to another player */
+  const personaNameOf = (playerId: string) =>
+    matchesRef.current.find((m) => m.accountId === playerId && m.personaName)?.personaName ?? null;
+
   const handleCheckLatestMatch = useCallback(
     async (opts?: { manual?: boolean }) => {
       const trimmed = accountIdRef.current.trim();
@@ -1802,6 +1977,9 @@ export default function App() {
       setIsCheckingLatest(true);
       try {
         const latestMatchId = await fetchLatestMatchIdForAccount(parsed.accountId);
+        // Something else may have been typed or started in the meantime
+        const entered = normalizeSteamAccountId(accountIdRef.current);
+        if (!entered.valid || entered.accountId !== parsed.accountId || isFetchingApiRef.current) return;
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
@@ -1817,19 +1995,35 @@ export default function App() {
           return;
         }
 
-        const prevId = lastSeenMatchIdRef.current;
-        if (prevId && latestMatchId !== prevId) {
-          pendingNewMatchNotifyRef.current = latestMatchId;
+        const action = decideLatestMatchAction({
+          latestMatchId,
+          knownMatchId: knownLatestMatchRef.current.get(parsed.accountId),
+          isListEmpty: matchesRef.current.length === 0,
+          isShowingPlayer: isShowingPlayer(parsed.accountId),
+          manual: Boolean(opts?.manual),
+        });
+        if (action === 'load' || action === 'load-new') {
+          if (action === 'load-new' && announcedMatchIdRef.current !== latestMatchId) {
+            pendingNewMatchNotifyRef.current = latestMatchId;
+          }
           await handleFetchAccountHistoryRef.current?.(
             parsed.accountId,
             refreshLimitFor(matchesRef.current, parsed.accountId),
-            careerPlayerLabelRef.current
+            personaNameOf(parsed.accountId)
           );
-        } else if (!prevId) {
-          await handleFetchAccountHistoryRef.current?.(
-            parsed.accountId,
-            refreshLimitFor(matchesRef.current, parsed.accountId),
-            careerPlayerLabelRef.current
+        } else if (action === 'remember') {
+          knownLatestMatchRef.current.set(parsed.accountId, latestMatchId);
+        } else if (action === 'notify-only') {
+          if (announcedMatchIdRef.current === latestMatchId) return;
+          announcedMatchIdRef.current = latestMatchId;
+          void sendDesktopNotification(
+            tx('新しい試合があります', 'New match available'),
+            tx('クリックすると診断を開きます。', 'Click to open its diagnosis.'),
+            {
+              matchId: latestMatchId,
+              actionLabel: tx('診断を開く', 'Open Match'),
+              onClick: () => handleOpenMatchFromNotification(latestMatchId),
+            }
           );
         } else if (opts?.manual) {
           showToast(
@@ -1867,7 +2061,7 @@ export default function App() {
       if (existing) {
         setResultFilter('ALL');
         setHeroFilter(null);
-        setSelectedMatchId(existing.id);
+        selectListMatch(existing.id);
         window.setTimeout(() => {
           document
             .getElementById('diagnosis-panel-anchor')
@@ -1917,15 +2111,11 @@ export default function App() {
     );
   }, [handleOpenMatchFromNotification, showToast, tx]);
 
-  // Keep lastSeenMatchIdRef synced and fire desktop notification when an auto-detected match finishes loading
+  // Fire a desktop notification when an auto-detected match finishes loading
   useEffect(() => {
     const newest = matches[0];
-    if (!newest?.matchId) {
-      lastSeenMatchIdRef.current = null;
-      return;
-    }
+    if (!newest?.matchId) return;
     const newestId = String(newest.matchId);
-    lastSeenMatchIdRef.current = newestId;
 
     if (pendingNewMatchNotifyRef.current && pendingNewMatchNotifyRef.current === newestId) {
       pendingNewMatchNotifyRef.current = null;
@@ -2294,11 +2484,11 @@ export default function App() {
       );
       if (missingHere.length === 0 || isFetchingApiRef.current) return;
       const player = normalizeSteamAccountId(accountIdRef.current.trim());
-      if (!player.valid) return;
+      if (!player.valid || !isShowingPlayer(player.accountId)) return;
       void handleFetchAccountHistoryRef.current?.(
         player.accountId,
         refreshLimitFor(matchesRef.current, player.accountId),
-        careerPlayerLabelRef.current,
+        personaNameOf(player.accountId),
         false,
         true
       );
@@ -2394,7 +2584,7 @@ export default function App() {
       )}
 
       {/* Top Navigation Bar (Compact on Mobile + Collapsible Utility Drawer) */}
-      <header className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sticky top-0 z-30">
+      <header ref={headerRef} className="border-b border-dl-border bg-dl-panel/95 backdrop-blur sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center gap-2">
           {/* Row 1 on mobile / Left group on xl (never shrinks: the utility group wraps to the next row instead of overlapping) */}
           <div className="flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between xl:justify-start gap-2 md:gap-x-3 min-w-0 xl:shrink-0 xl:max-w-full">
@@ -2627,7 +2817,7 @@ export default function App() {
             <button
               id="btn-clear-data"
               type="button"
-              onClick={handleClearData}
+              onClick={() => setIsConfirmingClear(true)}
               className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-dl-card text-slate-300 hover:text-dl-danger border border-dl-border transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -2689,7 +2879,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    handleClearData();
+                    setIsConfirmingClear(true);
                   }}
                   className="px-3 py-2 rounded-lg text-xs font-medium bg-dl-panel text-slate-300 hover:text-dl-danger border border-dl-border flex items-center justify-center gap-1.5 cursor-pointer"
                 >
@@ -2727,7 +2917,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  handleClearData();
+                  setIsConfirmingClear(true);
                 }}
                 className="w-full px-3 py-2 rounded-lg text-xs font-medium bg-dl-panel text-slate-300 hover:text-dl-danger border border-dl-border flex items-center justify-center gap-1.5 cursor-pointer"
               >
@@ -2984,12 +3174,12 @@ export default function App() {
                 onSave={(goals) => handleSaveGoals(goalAccountId, goals)}
                 onSelectMatch={(mid) => {
                   const target = goalMatches.find((m) => m.matchId === mid);
-                  if (target) setSelectedMatchId(target.id);
+                  if (target) selectListMatch(target.id);
                 }}
               />
             )}
 
-            <div id="scoreboard-panel-anchor" className="scroll-mt-24">
+            <div id="scoreboard-panel-anchor" className="below-header">
               <MatchScoreboardSection
                 match={selectedMatch}
                 rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
@@ -3008,7 +3198,7 @@ export default function App() {
             <KpiCards kpi={kpi} />
 
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div id="match-list-anchor" className="lg:col-span-5 scroll-mt-24 min-w-0">
+              <div id="match-list-anchor" className="below-header lg:col-span-5 min-w-0">
                 <MatchListPanel
                   matches={filteredMatches}
                   totalCount={matches.length}
@@ -3023,24 +3213,24 @@ export default function App() {
                   onImportBackup={(f) => void handleImportBackup(f)}
                   onResultFilterChange={setResultFilter}
                   onClearHeroFilter={() => setHeroFilter(null)}
-                  onSelectMatch={(id) => setSelectedMatchId(id)}
+                  onSelectMatch={selectListMatch}
                   onDeleteMatch={handleDeleteMatch}
                 />
               </div>
 
-              <div id="diagnosis-panel-anchor" className="lg:col-span-7 scroll-mt-24 min-w-0">
+              <div id="diagnosis-panel-anchor" className="below-header lg:col-span-7 min-w-0">
                 <DiagnosisPanel
                   match={selectedMatch}
                   matchIndex={selectedMatchIndex}
                   dictStatusNote={dictStatusNote}
                   isSyncingDict={isSyncingDict}
                   rosterRecords={selectedMatch?.matchId ? matchRosters[selectedMatch.matchId] || null : null}
-                  loadedMatches={matches}
+                  loadedMatches={matchesOfShownPlayer}
                   heroStatsMap={heroStatsMap}
                   heroItemStats={selectedHeroId ? heroItemStatsByHeroId[selectedHeroId] || null : null}
                   itemMap={itemMap}
                   heroImageMap={heroImageMap}
-                  recentAvgRadar={recentAvgRadar}
+                  recentAvgRadar={participantMatch ? null : recentAvgRadar}
                   isLoadingRoster={isLoadingRoster}
                   isFetchingApi={isFetchingApi}
                   onLoadMatchRoster={(mid, aid) => void handleLoadMatchRoster(mid, aid)}
@@ -3056,7 +3246,7 @@ export default function App() {
               </div>
             </section>
 
-            <div id="hero-summary-anchor" className="scroll-mt-24">
+            <div id="hero-summary-anchor" className="below-header">
               <TrendChartAndHeroTable
                 matches={matches}
                 selectedMatchId={selectedMatchId}
@@ -3068,7 +3258,7 @@ export default function App() {
                 matchRosters={matchRosters}
                 activeHeroFilter={heroFilter}
                 heroImageMap={heroImageMap}
-                onSelectMatch={(id) => setSelectedMatchId(id)}
+                onSelectMatch={selectListMatch}
                 onToggleHeroFilter={(hero) =>
                   setHeroFilter((prev) => (prev === hero ? null : hero))
                 }
@@ -3078,6 +3268,10 @@ export default function App() {
           </>
         )}
       </main>
+
+      {isConfirmingClear && (
+        <ConfirmClearModal onConfirm={handleClearData} onClose={() => setIsConfirmingClear(false)} />
+      )}
 
       {consentsToAsk.length > 0 && (
         <DesktopConsentModal
