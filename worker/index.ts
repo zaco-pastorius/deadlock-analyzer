@@ -196,6 +196,9 @@ const initializedDbs = new WeakSet<D1DB>();
 const seededAnnouncementDbs = new WeakSet<D1DB>();
 
 const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000;
+// GitHub limits requests without a token per IP address, and Workers share theirs with other sites, so many requests
+// are refused. The last good answer is kept in D1, where every Worker instance can use it.
+const GITHUB_RELEASES_META_KEY = 'github_releases_v1';
 let githubReleasesCache: { fetchedAt: number; summary: GitHubReleaseSummary } | null = null;
 
 export function resetGitHubReleasesCacheForTest(): void {
@@ -874,11 +877,41 @@ export function summarizeGitHubReleases(raw: unknown): GitHubReleaseSummary {
   return summary;
 }
 
+async function loadSavedGitHubReleases(env: Env): Promise<void> {
+  if (!env.DB) return;
+  try {
+    await ensure(env.DB);
+    const row = await env.DB.prepare('SELECT value FROM app_meta WHERE key = ?')
+      .bind(GITHUB_RELEASES_META_KEY)
+      .all<{ value: string }>();
+    if (!row.results[0]) return;
+    const saved = JSON.parse(row.results[0].value) as NonNullable<typeof githubReleasesCache>;
+    if (!githubReleasesCache || saved.fetchedAt > githubReleasesCache.fetchedAt) githubReleasesCache = saved;
+  } catch {
+    /* the saved copy is only a help; go on and ask GitHub */
+  }
+}
+
+async function saveGitHubReleases(env: Env, entry: NonNullable<typeof githubReleasesCache>): Promise<void> {
+  if (!env.DB) return;
+  try {
+    await ensure(env.DB);
+    await env.DB.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)')
+      .bind(GITHUB_RELEASES_META_KEY, JSON.stringify(entry))
+      .run();
+  } catch {
+    /* the answer itself is still good */
+  }
+}
+
 async function fetchGitHubReleaseStats(
   env: Env,
   forceRefresh = false
 ): Promise<{ summary: GitHubReleaseSummary; fetchedAt: string; cached: boolean; error: string | null }> {
   const now = Date.now();
+  if (!githubReleasesCache || now - githubReleasesCache.fetchedAt >= GITHUB_CACHE_TTL_MS) {
+    await loadSavedGitHubReleases(env);
+  }
   if (!forceRefresh && githubReleasesCache && now - githubReleasesCache.fetchedAt < GITHUB_CACHE_TTL_MS) {
     return {
       summary: githubReleasesCache.summary,
@@ -901,11 +934,13 @@ async function fetchGitHubReleaseStats(
     }
     const res = await fetchImpl(GITHUB_RELEASES_API_URL, { headers, signal: controller.signal });
     if (!res.ok) {
-      throw new Error(`GitHub API HTTP ${res.status}`);
+      const limited = res.headers.get('x-ratelimit-remaining') === '0';
+      throw new Error(`GitHub API HTTP ${res.status}${limited ? ' (rate limit)' : ''}`);
     }
     const raw = await res.json();
     const summary = summarizeGitHubReleases(raw);
     githubReleasesCache = { fetchedAt: now, summary };
+    await saveGitHubReleases(env, githubReleasesCache);
     return {
       summary,
       fetchedAt: new Date(now).toISOString(),
