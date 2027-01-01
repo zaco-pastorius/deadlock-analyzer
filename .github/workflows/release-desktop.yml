@@ -47,6 +47,9 @@ jobs:
             This .exe (beta) is for people who always want the newest version. Updates take longer to reach the [Microsoft Store version](https://apps.microsoft.com/detail/9NTXWBSKW220), because Microsoft reviews each one.
 
             ### 新しくなったこと / What's New
+            - **オーバーレイの修正 / Overlay Fixes**
+              敵の一覧を開いてしまうたびに、大きい窓が縮んでいくことがある不具合を直しました。窓の幅が狭い時に「しまう」ボタンなどが切れるのも直しました。
+              The large overlay window could shrink each time the lineup was opened and folded. That is fixed, along with the Fold button and other text being cut off in a narrow window.
             - **読みやすい文字 / Larger Text**
               試合の画面とオーバーレイの小さい文字を大きくし、カウンターの説明を最後まで表示します。検索欄も大きくなり、検索すると結果まで移動します。
               Small text in the match view and the overlay is larger, and counter explanations are shown in full. The search box is bigger, and a search now takes you to the results.
