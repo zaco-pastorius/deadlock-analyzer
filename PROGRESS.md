@@ -22,24 +22,17 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: ZACOさんの了承後、Partner Center で鍵を作り Cloudflare のシークレット `MS_STORE_*` に登録する。この鍵は掲載内容も変えられるので、集計の読み取り以外に使わない
 - 更新: 2027-01-02 00:46 JST
 
-### 画面の見やすさを直す（レビューで見つかった所）
-- 担当: Claude（スレッド「サイトとアプリの画面を見やすくする」）。アイテム図鑑だけ Antigravity（差分で受け取り、Claude が取り込む）
-- 状態: 確認待ち（PR #46。検索欄、検索後の移動、スマホのTier表とアイテム図鑑、診断文の重複、試合の画面とオーバーレイの文字の大きさ）
-- 触るファイル: `src/components/` の `MatchInputSection.tsx`、`HeroMetaTierView.tsx`、`MacroTimelineGuideView.tsx`、`ItemEncyclopediaView.tsx`、`GuideArticleSection.tsx`、`KpiCards.tsx`、`TrendChartAndHeroTable.tsx`、`DiagnosisPanel.tsx`、`DiagnosisScoreboardTab.tsx`、`Match*.tsx`、`SlotLoadoutPanel.tsx`、`SectionSwitch.tsx`、`DeathMapCard.tsx`、`OverlayApp.tsx`（文字の大きさとカウンターの説明だけ）、`src/index.css`、`src/utils/deadlockLogic.ts`（`src/App.tsx` は触らない）
-- ブランチ: `claude/project-thread-96u209`
-- 次の一手: ZACOさんの了承後にマージする
-- 更新: 2027-01-02 01:56 JST
-
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
 - 担当: 4〜5は未定（1〜3は Antigravity が PR #13 で `main` 反映済み）
-- 状態: 1（二重起動防止）・2（英語エラーの日本語混入）・3（接続失敗と未検出の区別）は PR #13 で `main` 反映済み（1はテスト版で実機確認待ち）。4（スマホ共有リンク位置）・5（スマホのアイテム図鑑の長さ）は未着手（ZACO さんの指示待ち）。一覧は `docs/HANDOFF.md` のセクション 5
+- 状態: 1（二重起動防止）・2（英語エラーの日本語混入）・3（接続失敗と未検出の区別）は PR #13 で `main` 反映済み（1はテスト版で実機確認待ち）。4（スマホ共有リンク位置）は未着手（ZACO さんの指示待ち）。5（スマホのアイテム図鑑の長さ）は PR #46 で `main` 反映済み。一覧は `docs/HANDOFF.md` のセクション 5
 - 次の一手: 1はテスト版で実機確認。4〜5は直すか決まったら着手する
 - 更新: 2026-12-29 23:12 JST
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2027-01-02 02:02 JST Claude: 画面の見やすさを改善（PR #46）。検索欄を大きくし、検索後は結果へ移動。スマホのTier表に勝率、アイテム図鑑は1行の一覧（図鑑は Antigravity）。試合の画面とオーバーレイの文字を拡大。オーバーレイの分は 1.3.3 に入っておらず、次の `.exe` から。実機では未確認
 - 2027-01-02 02:05 JST Claude: `.exe` 版を `v1.3.3` にして公開（PR #44）。新しい版が出ると「更新しますか？」とポップアップで聞く（後ろやトレイにある時はボタン付きの Windows 通知、ゲーム中は出さない）。左上に .exe 版か Store 版かを表示。Windows 通知のボタンは実機で未確認
 - 2027-01-02 01:52 JST Antigravity: タブレット幅（768px）のフッターはみ出し（276px）と英語モードの日本語・記号漏れ（`右レーン` / `9分時点` / `回復` / `Dmg/分` / `・`）を修正してマージ（PR #47、単体テスト279件・ローカルブラウザ4幅確認済み。実戦試合の本番英語確認は未確認）
 - 2027-01-02 01:50 JST Claude: Microsoft Store の `v1.3.1`（`5c3aa13`）が審査を通過して公開。対面と「終盤」の修正入り。掲載画像は日本語・英語とも7枚に差し替え
@@ -49,16 +42,9 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2027-01-01 20:00 JST Claude: 配布中のβ版を 1.2.22（`6a7ece1`、PR #39 まで）に差し替え。Store へ提出した 1.3.0 と同じ内容
 - 2027-01-01 17:13 JST Claude: 全体の見直しで見つかった不具合12件を修正（PR #39）。ダウンロード記録は地域の保存を続け、プライバシーの説明に明記。Do Not Track の人は記録しない。デスクトップ版だけの5件は実機で未確認。Store へ出す 1.3.0 はこの版から作り直す
 - 2027-01-01 14:20 JST Claude: Microsoft Store の審査通過に合わせて、トップとガイドに「Microsoft Storeから入手」ボタン、お知らせに公開の報告を追加（Web 版だけに表示。クリック数は `/admin` のデスクトップDLに出る）。Store 版が 1.3.0 になったら `MicrosoftStoreSection.tsx` の「v1.2.0・オーバーレイなし」の文を直す
-- 2027-01-01 13:32 JST Claude: 配布中のβ版を 1.2.21（`14c9488`、PR #36 まで）に差し替え。1.2.20 との違いは PR #28・#29・#31・#36 など画面側だけで、オーバーレイは同じ
 
 ## 記入テンプレート
 
 ```markdown
 ### 作業名
-- 担当: Antigravity または Claude（スレッド名）
-- 状態: 調査中 / 実装中 / 検証中 / 確認待ち（ひとこと説明）
-- 触るファイル: `path/to/file.ts`
-- ブランチ: `main` またはブランチ名
-- 次の一手: 次にすること
-- 更新: YYYY-MM-DD HH:MM JST
 ```
