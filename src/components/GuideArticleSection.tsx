@@ -23,6 +23,8 @@ import { AwardCatalogGrid } from './AwardCatalog';
 import { useCanOfferInstaller } from '../utils/useStoreInstall';
 import { BetaSection, usePublicBeta } from './BetaSection';
 import { DesktopAppSection } from './DesktopAppSection';
+import { MicrosoftStoreSection } from './MicrosoftStoreSection';
+import { isTauriDesktop } from '../utils/desktopBridge';
 
 interface GuideArticleSectionProps {
   onLoadSample: () => void;
@@ -50,7 +52,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const hash = window.location.hash;
-    if (hash === '#guide-awards-catalog' || hash === '#guide-desktop-app') {
+    if (hash === '#guide-awards-catalog' || hash === '#guide-desktop-app' || hash === '#microsoft-store') {
       const targetId = hash.slice(1);
       const el = document.getElementById(targetId);
       if (el) {
@@ -100,6 +102,14 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
             className="mt-5 flex flex-wrap items-center gap-2 text-xs"
           >
             <span className="text-slate-400 font-medium mr-1">{tx('目次:', 'Contents:')}</span>
+            {!isTauriDesktop() && (
+              <a
+                href="#microsoft-store"
+                className="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/50 text-sky-200 font-semibold hover:bg-sky-400 hover:text-black transition"
+              >
+                {tx('Microsoft Store版', 'Microsoft Store')}
+              </a>
+            )}
             {canOfferInstaller && (
               <a
                 href="#guide-desktop-app"
@@ -152,6 +162,7 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
         </div>
 
         {beta && <BetaSection beta={beta} />}
+        {!isTauriDesktop() && <MicrosoftStoreSection />}
         {canOfferInstaller && <DesktopAppSection />}
 
         <div className="p-5 sm:p-8 space-y-10">

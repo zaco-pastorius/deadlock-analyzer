@@ -6,6 +6,7 @@ import type {
   SteamPlayerSearchCandidate,
 } from '../types/deadlock';
 import { useI18n } from '../i18n';
+import { MicrosoftStoreButton } from './MicrosoftStoreSection';
 
 const ManualMatchForm = lazy(() =>
   import('./ManualMatchForm').then((m) => ({ default: m.ManualMatchForm }))
@@ -405,19 +406,25 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
               <Monitor className="w-4 h-4 text-dl-spirit shrink-0" />
               <span className="leading-snug">
                 {tx(
-                  'Windowsアプリ版 (.exe) なら Steam ID 自動検出・トレイ常駐・通知クリックで診断表示・自動更新に対応！',
-                  'Try the Windows App (.exe) for auto Steam ID detection, tray mode, clickable match alerts & auto-update!'
+                  'Windowsアプリ版なら Steam ID 自動検出・トレイ常駐・通知クリックで診断表示に対応！',
+                  'Try the Windows app for auto Steam ID detection, tray mode & clickable match alerts!'
                 )}
               </span>
             </div>
-            <button
-              id="btn-promo-desktop-app"
-              type="button"
-              onClick={onOpenDesktopApp}
-              className="px-3 py-1 rounded-md bg-dl-spirit/20 border border-dl-spirit/50 text-dl-spirit hover:bg-dl-spirit hover:text-black font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {tx('詳細・無料DL →', 'Details & Free DL →')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <MicrosoftStoreButton
+                id="btn-promo-microsoft-store"
+                className="px-3 py-1 rounded-md bg-sky-400 hover:bg-sky-300 text-black font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap"
+              />
+              <button
+                id="btn-promo-desktop-app"
+                type="button"
+                onClick={onOpenDesktopApp}
+                className="px-3 py-1 rounded-md bg-dl-spirit/20 border border-dl-spirit/50 text-dl-spirit hover:bg-dl-spirit hover:text-black font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {tx('詳細・.exe版 →', 'Details & .exe →')}
+              </button>
+            </div>
           </div>
         )}
       </div>
