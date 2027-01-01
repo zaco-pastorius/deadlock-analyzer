@@ -14,13 +14,21 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### 対面の修正を入れた `v1.3.1` を Microsoft Store に出す
-- 担当: Claude（スレッド「Microsoft Store版を更新する」）
-- 状態: 提出の準備中（1.3.0 は 2027-01-01 に審査を通過して Store で公開中。PR #41 の修正は入っていない。GitHub の Release とタグはまだ作らない）
-- 触るファイル: バージョンの4ファイル、`src/components/DesktopAppSection.tsx`、`src/components/BetaSection.tsx`、`src/components/MicrosoftStoreSection.tsx`、`CLAUDE.md`
-- ブランチ: `claude/project-thread-osu5nn`
-- 次の一手: 1.3.1 の MSIX を Store に提出する。GitHub での公開は ZACO さんに確認する。公開したら `release-desktop.yml` の文面と、`MicrosoftStoreSection.tsx` の「.exe 版は v1.2.0」の文を直す
-- 更新: 2027-01-01 21:11 JST
+### Microsoft Store 版の入手数を管理画面に出す
+- 担当: Claude（スレッド「Store版のダウンロード数を管理画面に出す」）
+- 状態: 確認待ち（PR #45 で `main` 反映済み。鍵が未登録なので、画面は「まだつながっていません」と出る。本物の応答では未確認）
+- 触るファイル: なし（直すときは `worker/msStore.ts`、`src/admin/StoreStatsPanel.tsx`）
+- ブランチ: `main`
+- 次の一手: ZACOさんの了承後、Partner Center で鍵を作り Cloudflare のシークレット `MS_STORE_*` に登録する。この鍵は掲載内容も変えられるので、集計の読み取り以外に使わない
+- 更新: 2027-01-02 00:46 JST
+
+### 画面の見やすさを直す（レビューで見つかった所）
+- 担当: Claude（スレッド「サイトとアプリの画面を見やすくする」）。アイテム図鑑だけ Antigravity（差分で受け取り、Claude が取り込む）
+- 状態: 実装中（お知らせと検索欄の見せ方、検索後に結果へ移動、スマホのTier表とアイテム図鑑、診断文の重複。文字の大きさは見た目の案だけ）
+- 触るファイル: `src/components/HomeAnnouncementsBar.tsx`、`OverlayPromo.tsx`、`MatchInputSection.tsx`、`HeroMetaTierView.tsx`、`MacroTimelineGuideView.tsx`、`KpiCards.tsx`、`TrendChartAndHeroTable.tsx`、`ItemEncyclopediaView.tsx`（以上 `src/components/`）、`src/utils/deadlockLogic.ts`（`src/App.tsx` は触らない）
+- ブランチ: `claude/project-thread-96u209`
+- 次の一手: 確認用の画面をZACOさんに見せる
+- 更新: 2027-01-02 01:10 JST
 
 ## 待ち
 
@@ -33,6 +41,8 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 ## 最近の完了（新しい順に 10 件まで）
 
 - 2027-01-02 02:05 JST Claude: `.exe` 版を `v1.3.3` にして公開（PR #44）。新しい版が出ると「更新しますか？」とポップアップで聞く（後ろやトレイにある時はボタン付きの Windows 通知、ゲーム中は出さない）。左上に .exe 版か Store 版かを表示。Windows 通知のボタンは実機で未確認
+- 2027-01-02 01:52 JST Antigravity: タブレット幅（768px）のフッターはみ出し（276px）と英語モードの日本語・記号漏れ（`右レーン` / `9分時点` / `回復` / `Dmg/分` / `・`）を修正してマージ（PR #47、単体テスト279件・ローカルブラウザ4幅確認済み。実戦試合の本番英語確認は未確認）
+- 2027-01-02 01:50 JST Claude: Microsoft Store の `v1.3.1`（`5c3aa13`）が審査を通過して公開。対面と「終盤」の修正入り。掲載画像は日本語・英語とも7枚に差し替え
 - 2027-01-02 00:30 JST Claude: `.exe` 版を `v1.3.2` にして公開（PR #43）。サイトの「β版」欄をなくし、`.exe` がβ版を兼ねる。自動更新はゲーム中は待ち、更新後に開き直す。別の人の診断が残る・通知で一覧が混ざる不具合も修正。Store に出す 1.3.1（`5c3aa13`）には入っていない。自動更新の実機での動きは未確認
 - 2027-01-01 22:44 JST Claude: オーバーレイの自動の時期が早く「終盤」になる不具合を修正（`994becc`）。TABの境目を敵の平均約1万9千ソウル（21〜22分ごろ、棒の合計1.05）にし、自分のアイテムは3,200以上が4個で終盤にする。1.3.1 に入れる。試合中の動きは実機で未確認
 - 2027-01-01 21:00 JST Claude: オーバーレイの対面が違うヒーローになる不具合を修正。最初に読んだ後で枠が入れ替わった（または読み違えた）時、2体がはっきり別の枠に見えたら直す。自分の枠も同じ。PR #41。β版は 1.2.23（`09a6cae`）に差し替え済み。Store で公開中の 1.3.0 には入っておらず、1.3.1 で直す。試合中の動きは実機で未確認
@@ -40,8 +50,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2027-01-01 17:13 JST Claude: 全体の見直しで見つかった不具合12件を修正（PR #39）。ダウンロード記録は地域の保存を続け、プライバシーの説明に明記。Do Not Track の人は記録しない。デスクトップ版だけの5件は実機で未確認。Store へ出す 1.3.0 はこの版から作り直す
 - 2027-01-01 14:20 JST Claude: Microsoft Store の審査通過に合わせて、トップとガイドに「Microsoft Storeから入手」ボタン、お知らせに公開の報告を追加（Web 版だけに表示。クリック数は `/admin` のデスクトップDLに出る）。Store 版が 1.3.0 になったら `MicrosoftStoreSection.tsx` の「v1.2.0・オーバーレイなし」の文を直す
 - 2027-01-01 13:32 JST Claude: 配布中のβ版を 1.2.21（`14c9488`、PR #36 まで）に差し替え。1.2.20 との違いは PR #28・#29・#31・#36 など画面側だけで、オーバーレイは同じ
-- 2027-01-01 08:13 JST Claude: まとめタブの「敵対策を見る」「ビルドを見る」「チームで詳しく」を押すと、下のヒーロー別成績サマリーが見えてしまう不具合を修正。開いたタブの先頭へ移動する
-- 2026-12-31 01:57 JST Claude: トップページのオーバーレイの宣伝を、6つの機能（次に買う・連続キル・対面・入れ替え・購入済み・TAB）を画像つきで見せる形に広げた。スマホは横スワイプ。ガイドのβ版の案内にも一覧を追加。ブラウザだけに表示
 
 ## 記入テンプレート
 

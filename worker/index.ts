@@ -24,6 +24,7 @@ import {
   type AnnouncementItem,
   type AnnouncementTarget,
 } from '../src/utils/announcements.ts';
+import { msStoreStats, type MsStoreEnv } from './msStore.ts';
 import { summarizeTraffic, type SourceGroupRow } from '../src/utils/trafficSource.ts';
 
 interface D1Result<T> { results: T[] }
@@ -34,7 +35,7 @@ interface D1Stmt {
 }
 interface D1DB { prepare(q: string): D1Stmt; exec(q: string): Promise<unknown> }
 
-export interface Env {
+export interface Env extends MsStoreEnv {
   ASSETS: { fetch(req: Request): Promise<Response> };
   DB?: D1DB;
   ADMIN_TOKEN?: string;
@@ -1244,6 +1245,17 @@ async function desktopDownloadStats(req: Request, env: Env): Promise<Response> {
   });
 }
 
+async function adminStoreStats(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  const params = new URL(req.url).searchParams;
+  const rawDays = params.get('days') ?? '30';
+  const days = Math.min(365, Math.max(1, Number(rawDays) || 30));
+  const since =
+    rawDays === 'all' ? '0000-01-01' : new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+  return json(await msStoreStats(env, since, params.get('refresh') === '1'));
+}
+
 // This repository is public, so the beta's real address and the link's code live only in D1, never in the code.
 const BETA_URL_KEY = 'beta_url';
 const BETA_CODE_KEY = 'beta_code';
@@ -1843,6 +1855,7 @@ export default {
     }
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
+    if (pathname === '/api/admin/store-stats' && req.method === 'GET') return adminStoreStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'GET') return betaDownloadStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'PUT') return saveBetaLink(req, env);
     if (pathname === '/api/beta' && req.method === 'GET') return json({ beta: await readPublicBeta(env) });
