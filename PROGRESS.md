@@ -30,14 +30,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: 審査後に、GitHub での公開を ZACO さんに確認する。公開時に `DesktopAppSection.tsx` の「公開準備中」を「実装済」に直す。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）を直す
 - 更新: 2027-01-01 14:15 JST
 
-### 全体の見直しで見つかった不具合を直す
-- 担当: Claude（スレッド「見直しで出た不具合を直す」）
-- 状態: 実装中（指摘12件と、ダウンロード記録とプライバシー説明の食い違いを、最新のコードで確かめてから直す。Store へ出す 1.3.0 はこの修正のあとに作り直す）
-- 触るファイル: `src/App.tsx`、`src/seo/routes.ts`、`src/i18n/index.tsx`、`src/index.css`、`src/components/{DiagnosisPanel,GuideArticleSection,HeroMetaTierView,ShareCardModal,AwardRequestForm,DesktopControlBar,SiteFooter}.tsx`、`src/utils/desktopBridge.ts`（バージョンは触らない）、`worker/index.ts`、`public/privacy.html`
-- ブランチ: `claude/project-thread-0nbu96`
-- 次の一手: 直して PR を出し、ZACO さんの確認後に `main` へ入れる
-- 更新: 2027-01-01 16:40 JST
-
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
@@ -48,6 +40,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2027-01-01 17:13 JST Claude: 全体の見直しで見つかった不具合12件を修正（PR #39）。ダウンロード記録は地域の保存を続け、プライバシーの説明に明記。Do Not Track の人は記録しない。デスクトップ版だけの5件は実機で未確認。Store へ出す 1.3.0 はこの版から作り直す
 - 2027-01-01 14:20 JST Claude: Microsoft Store の審査通過に合わせて、トップとガイドに「Microsoft Storeから入手」ボタン、お知らせに公開の報告を追加（Web 版だけに表示。クリック数は `/admin` のデスクトップDLに出る）。Store 版が 1.3.0 になったら `MicrosoftStoreSection.tsx` の「v1.2.0・オーバーレイなし」の文を直す
 - 2027-01-01 13:32 JST Claude: 配布中のβ版を 1.2.21（`14c9488`、PR #36 まで）に差し替え。1.2.20 との違いは PR #28・#29・#31・#36 など画面側だけで、オーバーレイは同じ
 - 2027-01-01 08:13 JST Claude: まとめタブの「敵対策を見る」「ビルドを見る」「チームで詳しく」を押すと、下のヒーロー別成績サマリーが見えてしまう不具合を修正。開いたタブの先頭へ移動する
@@ -57,7 +50,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-31 01:35 JST Claude: トップページのいちばん上に「試合中オーバーレイ、新登場！」の宣伝（画像つき・閉じると1行になる）を追加し、ガイドのβ版の案内も上へ移した。ブラウザだけに表示
 - 2026-12-31 01:18 JST Claude: 「受けたダメージ」で、デスが止まった後に買った防具を「対策が間に合った」とほめる誤判定を修正（PR #31）
 - 2026-12-31 01:19 JST Claude: サイト下部に公式X（@DLAZ_zaco）へのリンクを追加。デスクトップ版には次に公開する版から出る（PR #29）
-- 2026-12-31 01:20 JST Claude: β版 1.2.20 を `dlaz.win/guide#beta` で公開（ブラウザだけに表示。アプリの画面とお知らせには出さない）。置き場所は `beta-files` ブランチ。感想・不具合の送信フォームと、`/admin` の「β版」タブを追加（PR #30）
 
 ## 記入テンプレート
 
