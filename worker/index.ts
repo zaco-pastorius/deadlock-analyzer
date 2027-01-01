@@ -880,7 +880,7 @@ export function summarizeGitHubReleases(raw: unknown): GitHubReleaseSummary {
 async function loadSavedGitHubReleases(env: Env): Promise<void> {
   if (!env.DB) return;
   try {
-    await ensure(env.DB);
+    // No ensure() here: its many round trips would hold up the download link on a new Worker instance.
     const row = await env.DB.prepare('SELECT value FROM app_meta WHERE key = ?')
       .bind(GITHUB_RELEASES_META_KEY)
       .all<{ value: string }>();
@@ -895,7 +895,6 @@ async function loadSavedGitHubReleases(env: Env): Promise<void> {
 async function saveGitHubReleases(env: Env, entry: NonNullable<typeof githubReleasesCache>): Promise<void> {
   if (!env.DB) return;
   try {
-    await ensure(env.DB);
     await env.DB.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)')
       .bind(GITHUB_RELEASES_META_KEY, JSON.stringify(entry))
       .run();
