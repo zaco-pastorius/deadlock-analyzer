@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { getFoldedOverlayHeight } from './desktopBridge.ts';
 
 interface WindowConfig {
   label: string;
@@ -18,4 +19,15 @@ test('overlay windows cannot be snapped, while the main window still can', () =>
   assert.equal(maximizable('overlay'), false);
   assert.equal(maximizable('counter'), false);
   assert.equal(maximizable('main'), true);
+});
+
+test('folding the lineup returns to the size before it was opened', () => {
+  // Opened at 528 -> 730; picking enemies then made the lineup 400px tall
+  const opened = { folded: 528, open: 730 };
+  assert.equal(getFoldedOverlayHeight(730, 400, opened), 528);
+  // A resize done while it was open is kept
+  assert.equal(getFoldedOverlayHeight(780, 400, opened), 578);
+  // The lineup was never folded before, so its measured height is used
+  assert.equal(getFoldedOverlayHeight(730, 200, null), 530);
+  assert.equal(getFoldedOverlayHeight(400, 300, null), 320);
 });

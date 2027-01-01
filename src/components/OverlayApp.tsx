@@ -65,6 +65,9 @@ import {
   loadOverlaySizePreference,
   resetOverlayPosition,
   saveOverlayLineupFold,
+  saveOverlayLineupOpened,
+  loadOverlayLineupOpened,
+  getFoldedOverlayHeight,
   saveOverlaySizePreference,
   toggleOverlayVisible,
   setOverlayClickThrough,
@@ -1694,6 +1697,7 @@ export default function OverlayApp() {
       saveOverlaySizePreference(target.width, target.height);
       // The preset is now the folded size, so opening the lineup must not add height on top
       if (loadOverlayLineupFold() !== null) saveOverlayLineupFold(0);
+      saveOverlayLineupOpened(null);
       if (isDesktop) {
         void setOverlayWindowSize(target.width, target.height);
       } else {
@@ -1772,6 +1776,10 @@ export default function OverlayApp() {
     const height = isDesktop ? window.innerHeight : previewSize.height;
     const removed = loadOverlayLineupFold() ?? 0;
     saveOverlayLineupFold(null);
+    saveOverlayLineupOpened({
+      folded: height,
+      open: removed > 0 ? clampOverlaySize(0, height + removed).height : height,
+    });
     setLineupFolded(false);
     if (removed > 0) resizeOverlayHeight(height + removed);
   }, [isDesktop, previewSize.height, resizeOverlayHeight]);
@@ -1783,7 +1791,8 @@ export default function OverlayApp() {
     openLineupHeightRef.current = null;
     const height = isDesktop ? window.innerHeight : previewSize.height;
     const freed = Math.max(0, openHeight - lineupRef.current.offsetHeight);
-    const nextHeight = clampOverlaySize(0, height - freed).height;
+    const nextHeight = getFoldedOverlayHeight(height, freed, loadOverlayLineupOpened());
+    saveOverlayLineupOpened(null);
     saveOverlayLineupFold(Math.max(0, height - nextHeight));
     if (nextHeight < height) resizeOverlayHeight(nextHeight);
   }, [isDesktop, lineupFolded, previewSize.height, resizeOverlayHeight]);
@@ -2149,7 +2158,7 @@ export default function OverlayApp() {
               }`}
             />
             <span data-tauri-drag-region className="text-read font-bold tracking-wide truncate">
-              DLAZ Overlay
+              DLAZ<span className="hidden min-[350px]:inline"> Overlay</span>
             </span>
             {isDesktop && (
               <span
@@ -2712,7 +2721,7 @@ export default function OverlayApp() {
                 ))}
               </select>
               {counterResult.selfRoleLabel && (
-                <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/40 text-[11px] font-semibold text-dl-amberLight shrink-0">
+                <span className="hidden min-[350px]:inline px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/40 text-[11px] font-semibold text-dl-amberLight shrink-0">
                   {counterResult.selfRoleLabel}
                 </span>
               )}
@@ -2827,7 +2836,7 @@ export default function OverlayApp() {
               <span className="truncate">
                 {isDesktop
                   ? tx(
-                      `${overlayState.scanShortcut || 'F8'}: 開始前/中 · ${tabScanHint}: ビルド解析（安全・自動入力なし）`,
+                      `${overlayState.scanShortcut || 'F8'}: 開始前/中 · ${tabScanHint}: ビルド解析`,
                       `${overlayState.scanShortcut || 'F8'}: Pre/In-match · Hold ${tabScanHint}: Build scan`
                     )
                   : tx(
@@ -3081,7 +3090,7 @@ export default function OverlayApp() {
                     {tx('該当するヒーローがいません', 'No matching heroes')}
                   </p>
                 ) : heroViewMode === 'icon' ? (
-                  <div className="grid grid-cols-5 gap-1">
+                  <div className="grid grid-cols-4 min-[350px]:grid-cols-5 gap-1">
                     {filteredHeroes.map((h) => {
                       const active = selectedEnemyIds.includes(h.id);
                       return (

@@ -6,6 +6,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 進行中
 
+### 実機で見つけたオーバーレイの不具合の修正
+- 担当: Claude（スレッド「サイトでβ版を公開する」）
+- 状態: 検証中（構成をしまうたびに大きい窓が縮む、幅300pxで「しまう」とタイトルが切れる、起動直後に一瞬「Microsoft Store版」と出る）
+- 触るファイル: `src/components/OverlayApp.tsx`、`src/components/DesktopControlBar.tsx`、`src/utils/{desktopBridge,useStoreInstall}.ts`（バージョンは触らない）
+- ブランチ: `claude/project-thread-9yxk2t`
+- 次の一手: 次の `.exe` 版に入れる（公開は ZACO さんの了承後）
+- 更新: 2027-01-02 04:35 JST
+
 ### オーバーレイの構成部分をしまえるようにする
 - 担当: Claude（スレッド「オーバーレイの便利機能を考える」）
 - 状態: 確認待ち（「しまう」で1行のアイコン表示になり、ウィンドウの高さも縮む。push 済み）

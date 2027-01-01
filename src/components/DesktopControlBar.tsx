@@ -29,6 +29,7 @@ import {
   type UpdateDownloadProgress,
 } from '../utils/desktopBridge';
 import type { DesktopUpdateInfo } from '../utils/desktopUpdate';
+import { useIsStoreInstall } from '../utils/useStoreInstall';
 import { useI18n } from '../i18n';
 import { InstagramFollowButton } from './InstagramFollowButton';
 
@@ -123,6 +124,7 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
   onTestNotification,
 }) => {
   const { tx } = useI18n();
+  const isStoreCopy = useIsStoreInstall();
   const isBusyUpdating = updateStatus === 'downloading' || updateStatus === 'installing';
   const isCheckingUpdate = updateStatus === 'checking';
   const updateSizeLabel = availableUpdate ? formatMb(availableUpdate.assetSize) : '';
@@ -205,7 +207,9 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-dl-spirit/20 border border-dl-spirit/45 text-[11px] font-bold text-dl-spirit whitespace-nowrap">
             <Monitor className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {canOfferInstaller
+              {isStoreCopy === null
+                ? tx(`Windowsアプリ v${appVersion}`, `Windows app v${appVersion}`)
+                : !isStoreCopy
                 ? tx(`Windowsアプリ .exe版（β版） v${appVersion}`, `Windows app, .exe (beta) v${appVersion}`)
                 : tx(`Windowsアプリ Microsoft Store版 v${appVersion}`, `Windows app, Microsoft Store v${appVersion}`)}
             </span>
