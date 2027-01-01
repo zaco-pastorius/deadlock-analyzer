@@ -717,6 +717,19 @@ export function localizeBuildTimeline(
   };
 }
 
+function localizeCounterTrigger(trigger: string): string {
+  const healMatch = trigger.match(/^回復\s+(.+)$/);
+  if (healMatch) return `Healing ${healMatch[1]}`;
+  const outputMatch = trigger.match(/^高火力\/影響\s*\((\d+)\s*Dmg\/分\s*·\s*(.+)\)$/);
+  if (outputMatch) return `High Output (${outputMatch[1]} Dmg/m · ${outputMatch[2]})`;
+  const formatted = formatItemNameForLang(trigger, 'en')
+    .replace(/Dmg\/分/g, 'Dmg/m')
+    .replace(/回復\s+/g, 'Healing ');
+  return /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(formatted)
+    ? stripNonEnglishHint(formatted)
+    : formatted;
+}
+
 export function localizeEnemyCounters(
   threats: EnemyThreatRecommendation[],
   lang: Language
@@ -734,7 +747,7 @@ export function localizeEnemyCounters(
       matchedEnemies: th.matchedEnemies.map((e) => ({
         ...e,
         hero: formatHeroNameForLang(e.hero, 'en'),
-        triggers: e.triggers.map((t) => formatItemNameForLang(t, 'en')),
+        triggers: e.triggers.map(localizeCounterTrigger),
       })),
       counters: th.counters.map((c) => ({
         ...c,
