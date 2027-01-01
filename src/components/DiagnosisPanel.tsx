@@ -285,7 +285,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <h3 className="text-base font-bold text-white">
               {tx('試合が選択されていません', 'No Match Selected')}
             </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-read text-slate-400 leading-relaxed">
               {tx(
                 '上部の「Deadlock API 連携取得」または「手入力」から戦績を登録するか、サンプル試合データを読み込んでください。',
                 'Fetch match history via API, log a match manually above, or load the sample matches to explore.'
@@ -295,7 +295,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           <button
             type="button"
             onClick={onLoadSample}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-read font-semibold bg-dl-amber text-black hover:bg-dl-amberLight transition cursor-pointer"
           >
             <Download className="w-4 h-4" />
             {tx('サンプル試合データ（5試合分）を読み込む', 'Load Sample Matches (5)')}
@@ -387,7 +387,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
     return (
       <span
         key={`${rawName}-${idx}`}
-        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-medium ${getItemSlotClasses(item, variant)}`}
+        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[12px] font-medium ${getItemSlotClasses(item, variant)}`}
       >
         <ItemIcon
           itemMap={itemMap}
@@ -398,13 +398,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         />
         <span className={variant === 'sold' ? 'line-through decoration-slate-400/70' : ''}>{name}</span>
         {isObj && item.cost ? (
-          <span className="opacity-75 text-[10px] font-mono tabular-nums">{item.cost.toLocaleString()}</span>
+          <span className="opacity-75 text-[11px] font-mono tabular-nums">{item.cost.toLocaleString()}</span>
         ) : null}
         {variant === 'active' && buyStr ? (
-          <span className="text-[10px] opacity-75 font-mono tabular-nums">@{buyStr}</span>
+          <span className="text-[11px] opacity-75 font-mono tabular-nums">@{buyStr}</span>
         ) : null}
         {variant !== 'active' && (buyStr || soldStr) ? (
-          <span className="text-[10px] px-1 py-0.5 rounded bg-black/30 text-slate-300 font-mono tabular-nums">
+          <span className="text-[11px] px-1 py-0.5 rounded bg-black/30 text-slate-300 font-mono tabular-nums">
             {buyStr ? `${buyStr}${tx('買→', '→')}` : ''}
             {soldStr
               ? `${soldStr}${variant === 'upgraded' ? tx('強化', ' upg') : tx('売', ' sold')}`
@@ -450,7 +450,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
   });
 
   const coachingLoading = (
-    <div className="py-4 flex items-center justify-center gap-2 text-xs text-slate-300">
+    <div className="py-4 flex items-center justify-center gap-2 text-read text-slate-300">
       <Loader2 className="w-4 h-4 animate-spin text-dl-spirit" />
       <span>{tx('コーチングを準備中...', 'Preparing coaching...')}</span>
     </div>
@@ -563,7 +563,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <HeroIcon heroId={match.heroId} heroName={match.hero} heroImageMap={heroImageMap} size="md" />
             <div className="min-w-0">
               <h3 id="diag-hero" className="text-lg sm:text-xl font-bold text-white leading-snug">{heroDisp}</h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-read text-slate-400">
                 <strong className={isWin ? 'text-dl-vitality' : 'text-dl-danger'}>{isWin ? 'VICTORY' : 'DEFEAT'}</strong>
                 {' · '}<span className="font-mono">{formatDurationMMSS(match)}</span>
                 {' · '}{diag.heroRole.roleShortLabel}
@@ -576,7 +576,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               id="btn-open-share-card"
               type="button"
               onClick={() => { trackEvent('share_card', lang); setShowShareModal(true); }}
-              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber hover:text-white transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber hover:text-white transition flex items-center gap-1.5 text-read font-semibold cursor-pointer whitespace-nowrap"
             >
               <ImageIcon className="w-3.5 h-3.5" />
               <span>{tx('診断カード画像', 'Share Card PNG')}</span>
@@ -587,7 +587,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               aria-expanded={showMoreMenu}
               aria-controls="diag-more-menu"
               onClick={() => setShowMoreMenu((v) => !v)}
-              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber hover:text-white transition flex items-center gap-1 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="px-3 py-2 rounded-lg bg-dl-card border border-dl-border text-slate-200 hover:border-dl-amber hover:text-white transition flex items-center gap-1 text-read font-semibold cursor-pointer whitespace-nowrap"
             >
               <span>{tx('その他', 'More')}</span>
               {showMoreMenu ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -595,7 +595,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             {showMoreMenu && (
               <div
                 id="diag-more-menu"
-                className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-20 w-72 rounded-lg bg-dl-card border border-dl-border shadow-2xl py-1 text-xs text-slate-200"
+                className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-20 w-72 rounded-lg bg-dl-card border border-dl-border shadow-2xl py-1 text-read text-slate-200"
               >
                 <button id="btn-copy-prompt" type="button" onClick={handleCopy} className={menuItemClass}>
                   {copiedJustNow ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
@@ -657,7 +657,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     )}
                   </span>
                 </button>
-                <p className="px-3 py-2 mt-1 border-t border-dl-border text-[11px] leading-relaxed text-slate-400 font-mono tabular-nums break-words">
+                <p className="px-3 py-2 mt-1 border-t border-dl-border text-[12px] leading-relaxed text-slate-400 font-mono tabular-nums break-words">
                   {tx('記録日時', 'Recorded')}: {match.date}
                   {match.matchId ? ` · Match ID: ${match.matchId}` : ''}
                   {match.accountId
@@ -671,7 +671,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         {matchTitles.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             <AwardBadgeList badges={matchTitles} size="md" />
-            <span className="text-[10px] text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
               {tx('※ ホバー／タップで説明', '* Hover/tap for details')}
             </span>
           </div>
@@ -683,15 +683,15 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-4 px-4 py-3.5">
           {mainStats.map((st) => (
             <div key={st.label} className="min-w-0">
-              <span className="block text-[11px] text-slate-400">{st.label}</span>
+              <span className="block text-[12px] text-slate-400">{st.label}</span>
               <span id={st.id} className="block text-base sm:text-lg font-bold font-mono tabular-nums text-white whitespace-nowrap">
                 {st.value}
               </span>
-              {st.note && <span className="block text-[11px] text-slate-400">{st.note}</span>}
+              {st.note && <span className="block text-[12px] text-slate-400">{st.note}</span>}
             </div>
           ))}
         </div>
-        <div className="px-4 py-2 border-t border-dl-border/70 text-[11px] text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="px-4 py-2 border-t border-dl-border/70 text-[12px] text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1">
           {subStats.map((st) => (
             <span key={st.label} className="whitespace-nowrap">
               {st.label}{' '}
@@ -715,7 +715,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
         {rosterCtx && showLobbyDetail && (
           <div
             id="lobby-rank-bar"
-            className="px-4 py-2.5 border-t border-dl-border/70 space-y-1.5 text-[11px] font-mono tabular-nums"
+            className="px-4 py-2.5 border-t border-dl-border/70 space-y-1.5 text-[12px] font-mono tabular-nums"
           >
             <div className="flex items-center gap-1.5 font-sans font-bold text-dl-spirit">
               <Medal className="w-3.5 h-3.5 shrink-0" />
@@ -781,7 +781,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               onClick={() => {
                 if (!isActive) openTab(tab.key);
               }}
-              className={`px-1 py-2.5 -mb-px border-b-2 text-xs sm:text-[13px] font-semibold transition flex flex-auto items-center justify-center gap-x-1 sm:gap-x-1.5 min-w-0 cursor-pointer whitespace-nowrap ${
+              className={`px-1 py-2.5 -mb-px border-b-2 text-read sm:text-[13px] font-semibold transition flex flex-auto items-center justify-center gap-x-1 sm:gap-x-1.5 min-w-0 cursor-pointer whitespace-nowrap ${
                 isActive
                   ? 'border-dl-amber text-dl-amber'
                   : 'border-transparent text-slate-300 hover:text-white'
@@ -789,7 +789,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             >
               <span>{tab.label}</span>
               {isActive && tab.badge && (
-                <span className="text-[10px] font-mono text-slate-400">{tab.badge}</span>
+                <span className="text-[11px] font-mono text-slate-400">{tab.badge}</span>
               )}
             </button>
           );
@@ -808,16 +808,16 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           >
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-bold border ${VERDICT_TONE_CLASSES[contribution.verdictBadgeTone] ?? VERDICT_TONE_CLASSES.amber}`}
+                className={`px-2 py-0.5 rounded text-[11px] font-bold border ${VERDICT_TONE_CLASSES[contribution.verdictBadgeTone] ?? VERDICT_TONE_CLASSES.amber}`}
               >
                 {contribution.verdictLabel}
               </span>
-              <span className="text-[11px] text-slate-400">{contribution.allyLuckLabel}</span>
-              <span className="ml-auto text-[11px] font-semibold text-dl-spirit whitespace-nowrap">
+              <span className="text-[12px] text-slate-400">{contribution.allyLuckLabel}</span>
+              <span className="ml-auto text-[12px] font-semibold text-dl-spirit whitespace-nowrap">
                 {tx('チームで詳しく →', 'Team details →')}
               </span>
             </span>
-            <span className="block text-xs text-slate-100 leading-relaxed font-medium">
+            <span className="block text-read text-slate-100 leading-relaxed font-medium">
               {contribution.summaryHeadline}
             </span>
           </button>
@@ -828,15 +828,15 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             className="rounded-lg bg-dl-card border border-dl-amber/35 p-3.5 sm:p-4 space-y-3"
           >
             <div className="space-y-2.5">
-              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+              <p className="text-read sm:text-sm font-bold text-white leading-relaxed">
                 {diag.coachingSummary.headline}
               </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[12px]">
                 <div className="rounded-md bg-dl-danger/10 border border-dl-danger/30 px-2.5 py-2 flex items-start gap-2">
                   <Target className="w-3.5 h-3.5 text-dl-danger shrink-0 mt-0.5" />
                   <div>
-                    <span className="block text-[10px] font-bold text-dl-danger">
+                    <span className="block text-[11px] font-bold text-dl-danger">
                       {tx('最重要ボトルネック', 'Primary Bottleneck')}
                     </span>
                     <span className="text-slate-200">{diag.coachingSummary.primaryBottleneck}</span>
@@ -845,7 +845,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 <div className="rounded-md bg-dl-vitality/10 border border-dl-vitality/30 px-2.5 py-2 flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
                   <div className="min-w-0">
-                    <span className="block text-[10px] font-bold text-dl-vitality">
+                    <span className="block text-[11px] font-bold text-dl-vitality">
                       {tx('今試合の明確な強み', 'Key Strengths')}
                     </span>
                     <div className="flex flex-wrap gap-1.5 mt-0.5">
@@ -853,7 +853,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         diag.coachingSummary.strengths.map((s) => (
                           <span
                             key={s}
-                            className="text-[10px] px-1.5 py-0.5 rounded bg-dl-panel border border-dl-vitality/30 text-slate-200"
+                            className="text-[11px] px-1.5 py-0.5 rounded bg-dl-panel border border-dl-vitality/30 text-slate-200"
                           >
                             {s}
                           </span>
@@ -875,10 +875,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <Suspense fallback={coachingLoading}>
               <MatchCoachingCards match={match} rosterRecords={rosterRecords} view="summary">
                 {diag.coachingSummary.winningConditionFocus && (
-                  <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 flex items-start gap-2 text-[11px]">
+                  <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 flex items-start gap-2 text-[12px]">
                     <Compass className="w-3.5 h-3.5 text-dl-spirit shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <span className="block text-[10px] font-bold text-dl-spirit">
+                      <span className="block text-[11px] font-bold text-dl-spirit">
                         {tx('勝率最大化フォーカス・総合方針', 'Win-Rate Focus & Strategy')}
                       </span>
                       <p className="text-slate-100 leading-relaxed mt-0.5">
@@ -889,13 +889,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 )}
                 {diag.coachingSummary.keyTakeaways && diag.coachingSummary.keyTakeaways.length > 0 && (
                   <div className="rounded-md bg-dl-panel/70 border border-dl-border/80 px-3 py-2 space-y-1">
-                    <span className="block text-[10px] font-bold text-dl-amber">
+                    <span className="block text-[11px] font-bold text-dl-amber">
                       {tx(
                         '多角的コーチング総括（デス効率・実戦還元・試合状況の統合所見）',
                         'Multi-Angle Coaching Takeaways'
                       )}
                     </span>
-                    <ul className="space-y-1 text-[11px] text-slate-200 leading-relaxed">
+                    <ul className="space-y-1 text-[12px] text-slate-200 leading-relaxed">
                       {diag.coachingSummary.keyTakeaways.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
                           <span className="text-dl-amber font-bold shrink-0">•</span>
@@ -906,7 +906,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   </div>
                 )}
                 <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
-                  <span className="block text-[10px] font-bold text-dl-amber">
+                  <span className="block text-[11px] font-bold text-dl-amber">
                     {tx(
                       `次の試合で意識すべき時間帯別コーチングプラン（${diag.heroRole.roleShortLabel}向け）`,
                       `Phase-by-Phase Next Match Action Plan (${diag.heroRole.roleShortLabel})`
@@ -918,8 +918,8 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         key={step.phase}
                         className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1"
                       >
-                        <span className="block text-[10px] font-bold text-dl-spirit">{step.phase}</span>
-                        <p className="text-[11px] text-slate-300 leading-relaxed">{step.action}</p>
+                        <span className="block text-[11px] font-bold text-dl-spirit">{step.phase}</span>
+                        <p className="text-[12px] text-slate-300 leading-relaxed">{step.action}</p>
                       </div>
                     ))}
                   </div>
@@ -935,7 +935,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 <div className="h-6 w-6 rounded-md bg-dl-amber/15 border border-dl-amber/30 flex items-center justify-center shrink-0">
                   <BarChart2 className="w-3.5 h-3.5 text-dl-amber" />
                 </div>
-                <span className="text-xs font-bold text-white">
+                <span className="text-read font-bold text-white">
                   {tx('6指標サマリー', '6-Metric Summary')}
                 </span>
               </div>
@@ -946,7 +946,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   scrollToMetrics.current = true;
                   openTab('play', 'metrics');
                 }}
-                className="shrink-0 px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/50 text-[11px] font-bold text-dl-spirit hover:bg-dl-spirit hover:text-black transition cursor-pointer whitespace-nowrap"
+                className="shrink-0 px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/50 text-[12px] font-bold text-dl-spirit hover:bg-dl-spirit hover:text-black transition cursor-pointer whitespace-nowrap"
               >
                 {tx('詳細分析で見る →', 'See details →')}
               </button>
@@ -963,11 +963,11 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   }}
                   className="rounded-md bg-dl-panel/75 hover:bg-dl-panel border border-dl-border/80 hover:border-dl-spirit/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer min-w-0"
                 >
-                  <span className="text-[11px] text-slate-200 font-medium truncate">
+                  <span className="text-[12px] text-slate-200 font-medium truncate">
                     {c.title}
                   </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border shrink-0 ${getGradeBadgeClasses(c.level)}`}
                   >
                     {c.level}
                   </span>
@@ -977,7 +977,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           </div>
 
           {/* Quick Jump Strip to Build, Scoreboard & Counter Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-dl-card/70 border border-dl-border px-3.5 py-2.5 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-dl-card/70 border border-dl-border px-3.5 py-2.5 text-[12px]">
             <div className="flex flex-wrap items-center gap-2 text-slate-300">
               {buildEval.available ? (
                 <>
@@ -1055,26 +1055,26 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Scale className="w-4 h-4 text-dl-spirit shrink-0" />
-                        <h5 className="text-xs font-bold text-white">
+                        <h5 className="text-read font-bold text-white">
                           {tx('攻めと生き残りのバランス', 'Attack and survival balance')}
                         </h5>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${envTone}`}>
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${envTone}`}>
                           {ax.environmentLabel}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getGradeBadgeClasses(ax.postureGrade)}`}
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold border ${getGradeBadgeClasses(ax.postureGrade)}`}
                         >
                           {ax.postureGrade}：{ax.postureLabel}
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[12px]">
                       <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[11px] text-slate-400">
                             {tx('生き残り', 'Survival')}
                           </span>
                           <span className="font-mono font-bold text-dl-vitality">{ax.survivalScore}/100</span>
@@ -1085,7 +1085,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                             style={{ width: `${ax.survivalScore}%` }}
                           />
                         </div>
-                        <p className="text-[10px] font-mono text-slate-300">
+                        <p className="text-[11px] font-mono text-slate-300">
                           {tx(`10分あたり${diag.dpm10.toFixed(1)}回デス`, `${diag.dpm10.toFixed(1)} deaths per 10 min`)}
                           {ax.myDeathSharePct !== null
                             ? tx(`・チーム全体のデスの${ax.myDeathSharePct}%`, ` · ${ax.myDeathSharePct}% of team deaths`)
@@ -1095,7 +1095,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                       <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[11px] text-slate-400">
                             {tx('攻め', 'Attack')}
                           </span>
                           <span className="font-mono font-bold text-dl-amber">{ax.aggressionRiskScore}/100</span>
@@ -1106,28 +1106,28 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                             style={{ width: `${ax.aggressionRiskScore}%` }}
                           />
                         </div>
-                        <p className="text-[10px] font-mono text-slate-300">
+                        <p className="text-[11px] font-mono text-slate-300">
                           {tx('ダメージ・タワー攻め・キルへの参加から計算', 'From damage, tower damage and kill participation')}
                         </p>
                       </div>
 
                       <div className="rounded-md bg-dl-panel/80 border border-dl-border/70 p-2 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[11px] text-slate-400">
                             {tx('倒されるまでに出したダメージ', 'Damage per death')}
                           </span>
                           <span className="font-mono font-bold text-dl-spirit">
                             {Math.round(ax.dmgPerDeathRatio * 100)}%
                           </span>
                         </div>
-                        <p className="text-[10px] font-mono text-slate-200 leading-snug">
+                        <p className="text-[11px] font-mono text-slate-200 leading-snug">
                           {tx(
                             `1回倒されるまでに${diag.dmgPerDeath.toLocaleString()}（目安${ax.heroExpectedDmgPerDeath.toLocaleString()}）`,
                             `${diag.dmgPerDeath.toLocaleString()} per death (target ${ax.heroExpectedDmgPerDeath.toLocaleString()})`
                           )}
                         </p>
                         {ax.hasRosterContext && (
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-[11px] text-slate-400">
                             {tx(
                               `チームのキルの${ax.myKillParticipationPct}%に参加・ダメージの${ax.myDmgSharePct}%を担当`,
                               `Joined ${ax.myKillParticipationPct}% of team kills · ${ax.myDmgSharePct}% of team damage`
@@ -1137,9 +1137,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-200 leading-relaxed">{ax.tradeoffSummary}</p>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">{ax.heroCapabilityNote}</p>
-                    <div className="rounded bg-dl-panel/85 border-l-2 border-dl-amber/80 px-2.5 py-1.5 text-[11px] text-slate-200 leading-relaxed">
+                    <p className="text-read text-slate-200 leading-relaxed">{ax.tradeoffSummary}</p>
+                    <p className="text-[12px] text-slate-400 leading-relaxed">{ax.heroCapabilityNote}</p>
+                    <div className="rounded bg-dl-panel/85 border-l-2 border-dl-amber/80 px-2.5 py-1.5 text-[12px] text-slate-200 leading-relaxed">
                       <span className="font-bold text-dl-amber">{tx('次の試合: ', 'Next match: ')}</span>
                       {ax.tacticalAdvice}
                     </div>
@@ -1152,7 +1152,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     <h4 className="text-sm font-bold text-white">
                       {tx('同じヒーローの平均と比べた評価', 'Compared with the average for this hero')}
                     </h4>
-                    <p className="text-[11px] leading-relaxed text-slate-300">
+                    <p className="text-[12px] leading-relaxed text-slate-300">
                       {tx(
                         `${heroDisp}は${diag.heroRole.roleShortLabel}。${diag.heroRole.roleDescription}`,
                         `${heroDisp}: ${diag.heroRole.roleShortLabel}. ${diag.heroRole.roleDescription}`
@@ -1170,13 +1170,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         <BarChart2 className="w-4 h-4 text-dl-amber" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs sm:text-sm font-bold text-white leading-tight">
+                        <h3 className="text-read sm:text-sm font-bold text-white leading-tight">
                           {tx(
                             '6指標の詳細診断',
                             'Detailed 6-Metric Diagnosis'
                           )}
                         </h3>
-                        <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                        <p className="text-[12px] text-slate-400 mt-0.5 leading-snug">
                           {tx(
                             '各指標の数値根拠・多角的評価ポイント・次戦アクションチェックリストを確認できます。',
                             'Review metric breakdowns, key factors, and next-match action checklists.'
@@ -1202,7 +1202,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                             aria-controls="metric-panel"
                             title={c.title}
                             onClick={() => setActiveMetricIndex(idx)}
-                            className={`min-w-0 rounded-md border px-1.5 py-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                            className={`min-w-0 rounded-md border px-1.5 py-2 flex items-center justify-center gap-1.5 text-[12px] font-semibold whitespace-nowrap transition cursor-pointer ${
                               isActive
                                 ? 'bg-dl-amber/10 border-dl-amber text-dl-amber'
                                 : 'bg-dl-panel/75 border-dl-border text-slate-300 hover:text-white hover:border-slate-500'
@@ -1210,7 +1210,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                           >
                             <span>{metricTabLabels[idx]}</span>
                             <span
-                              className={`px-1 rounded text-[10px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
+                              className={`px-1 rounded text-[11px] font-mono font-bold border ${getGradeBadgeClasses(c.level)}`}
                             >
                               {c.level}
                             </span>
@@ -1238,7 +1238,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                               {c.level}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-white">{c.title}</div>
+                              <div className="text-read font-bold text-white">{c.title}</div>
                               {gradeComment && (
                                 <div className={`mt-0.5 text-base font-bold leading-snug ${getGradeTextClass(c.level)}`}>
                                   {gradeComment}
@@ -1246,11 +1246,11 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                               )}
                             </div>
                           </div>
-                          <div className="text-[11px] font-mono tabular-nums text-dl-amber">
+                          <div className="text-[12px] font-mono tabular-nums text-dl-amber">
                             {c.metricSummary}
                           </div>
                           {c.benchmarkNote && (
-                            <div className="text-[10px] font-mono tabular-nums text-slate-400">
+                            <div className="text-[11px] font-mono tabular-nums text-slate-400">
                               {tx('比較:', 'Bench:')} {c.benchmarkNote}
                             </div>
                           )}
@@ -1269,7 +1269,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 return (
                                   <div
                                     key={sm.label}
-                                    className="rounded bg-dl-panel/85 border border-dl-border/70 px-2 py-1 flex items-center justify-between gap-1.5 text-[10px]"
+                                    className="rounded bg-dl-panel/85 border border-dl-border/70 px-2 py-1 flex items-center justify-between gap-1.5 text-[11px]"
                                   >
                                     <span className="text-slate-400 truncate">{sm.label}</span>
                                     <span className={`font-mono font-semibold tabular-nums shrink-0 ${toneClass}`}>
@@ -1281,14 +1281,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                             </div>
                           )}
 
-                          <p className="text-xs text-slate-300 leading-relaxed">{c.desc}</p>
+                          <p className="text-read text-slate-300 leading-relaxed">{c.desc}</p>
 
                           {c.diagnosisFactors && c.diagnosisFactors.length > 0 && (
                             <div className="rounded bg-dl-panel/70 border border-dl-border/60 px-2.5 py-1.5 space-y-1">
-                              <span className="block text-[10px] font-bold text-slate-300">
+                              <span className="block text-[11px] font-bold text-slate-300">
                                 {tx('多角的評価ポイント', 'Key Factors')}
                               </span>
-                              <ul className="space-y-0.5 text-[10px] text-slate-300 leading-relaxed">
+                              <ul className="space-y-0.5 text-[11px] text-slate-300 leading-relaxed">
                                 {c.diagnosisFactors.map((factor, fIdx) => (
                                   <li key={fIdx} className="flex items-start gap-1.5">
                                     <span className="text-dl-amber shrink-0">▪</span>
@@ -1300,13 +1300,13 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                           )}
                         </div>
 
-                        <div className="rounded bg-dl-panel/85 border-l-2 border-dl-spirit/80 px-2.5 py-2 space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
+                        <div className="rounded bg-dl-panel/85 border-l-2 border-dl-spirit/80 px-2.5 py-2 space-y-1.5 text-[12px] text-slate-200 leading-relaxed">
                           <div>
                             <span className="font-bold text-dl-spirit">{tx('次戦アクション: ', 'Next Action: ')}</span>
                             {c.coachingTip}
                           </div>
                           {c.actionChecklist && c.actionChecklist.length > 0 && (
-                            <ul className="space-y-1 pt-1 border-t border-dl-border/50 text-[10px] text-slate-300">
+                            <ul className="space-y-1 pt-1 border-t border-dl-border/50 text-[11px] text-slate-300">
                               {c.actionChecklist.map((step, sIdx) => (
                                 <li key={sIdx} className="flex items-start gap-1.5">
                                   <Check className="w-3 h-3 text-dl-spirit shrink-0 mt-0.5" />
@@ -1367,7 +1367,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Scale className="w-4 h-4 text-dl-amber shrink-0" />
-                    <h4 className="text-xs font-bold text-white">
+                    <h4 className="text-read font-bold text-white">
                       {contribution.isWin
                         ? tx('勝利寄与度 ＆ 味方運診断', 'Win Contribution & Team Context')
                         : tx('敗北寄与度 ＆ 味方運診断', 'Loss Factors & Team Context')}
@@ -1376,11 +1376,11 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
                       id="contribution-verdict-badge"
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold border ${toneBadgeClass}`}
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold border ${toneBadgeClass}`}
                     >
                       {contribution.verdictLabel}
                     </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-dl-panel border border-dl-border text-slate-300">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-dl-panel border border-dl-border text-slate-300">
                       {contribution.allyLuckLabel}
                     </span>
                   </div>
@@ -1389,7 +1389,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 {/* Score & Self vs Teammate Split Gauge */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-stretch">
                   <div className="sm:col-span-4 rounded-md bg-dl-panel/90 border border-dl-border/80 px-3 py-2 flex flex-col justify-center">
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[11px] text-slate-400">
                       {contribution.isWin
                         ? tx('勝利寄与スコア', 'Win Impact Score')
                         : tx('個人の踏ん張り・貢献度', 'Personal Resilience Score')}
@@ -1401,12 +1401,12 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       >
                         {contribution.contributionScore}
                       </span>
-                      <span className="text-[11px] font-mono text-slate-400">/ {tx('100点', '100')}</span>
+                      <span className="text-[12px] font-mono text-slate-400">/ {tx('100点', '100')}</span>
                     </div>
                   </div>
 
                   <div className="sm:col-span-8 rounded-md bg-dl-panel/90 border border-dl-border/80 px-3 py-2 space-y-1.5 flex flex-col justify-center">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                       <span className="text-dl-amber font-bold">
                         {tx(`あなたの影響 ${contribution.selfImpactPct}%`, `Your Impact ${contribution.selfImpactPct}%`)}
                       </span>
@@ -1424,7 +1424,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         className="bg-dl-spirit h-full transition-all"
                       />
                     </div>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[11px] text-slate-400">
                       {contribution.hasRosterData
                         ? tx(
                             `個人6指標(${contribution.personalScore}点) × チーム内シェア(${contribution.teamRankScore}点) × 味方5人の仕上がり(${contribution.allyQualityScore}点)から算出`,
@@ -1438,7 +1438,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-100 leading-relaxed font-medium">
+                <p className="text-read text-slate-100 leading-relaxed font-medium">
                   {contribution.summaryHeadline}
                 </p>
 
@@ -1450,7 +1450,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       id="contribution-team-ladder"
                       className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-3 space-y-2.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                         <span className="font-bold text-white">
                           {contribution.isWin
                             ? tx('勝利チーム6人の貢献ランキング', 'Winning Team Contribution Ranking (6 Players)')
@@ -1477,7 +1477,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                       {acc.currentPlayerResistanceSummary && (
                         <p
-                          className={`text-[11px] leading-relaxed px-2.5 py-1.5 rounded border ${
+                          className={`text-[12px] leading-relaxed px-2.5 py-1.5 rounded border ${
                             acc.currentPlayerIsCulprit
                               ? 'bg-dl-danger/10 border-dl-danger/35 text-rose-100'
                               : acc.currentPlayerVerdict?.result === 'Loss' &&
@@ -1539,7 +1539,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                     : 'bg-dl-card/55 border-dl-border/70 text-slate-200'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                              <div className="flex items-center justify-between gap-2 text-[12px]">
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <span className={`font-mono tabular-nums font-bold w-4 shrink-0 ${toneText}`}>
                                     #{p.teamRank}
@@ -1558,11 +1558,11 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                       </span>
                                     )}
                                   </span>
-                                  <span className={`text-[9.5px] font-semibold shrink-0 ${toneText}`}>
+                                  <span className={`text-[11px] font-semibold shrink-0 ${toneText}`}>
                                     {p.roleLabel}
                                   </span>
                                 </div>
-                                <span className={`font-mono tabular-nums text-[10px] font-bold shrink-0 ${toneText}`}>
+                                <span className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${toneText}`}>
                                   {isCulprit
                                     ? tx(`負荷${p.burdenScore}`, `Pressure ${p.burdenScore}`)
                                     : contribution.isWin
@@ -1573,7 +1573,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                               <div className="h-1 w-full rounded-full bg-dl-panel overflow-hidden">
                                 <div className={`h-full ${barBg}`} style={{ width: `${meterPct}%` }} />
                               </div>
-                              <div className="text-[9.5px] text-slate-400 truncate font-mono tabular-nums">
+                              <div className="text-[11px] text-slate-400 truncate font-mono tabular-nums">
                                 {p.kills}/{p.deaths}/{p.assists} · {p.primaryReason}
                               </div>
                             </button>
@@ -1584,7 +1584,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   );
                 })()}
 
-                <ul className="space-y-1 text-[11px] text-slate-300 bg-dl-panel/70 rounded-md border border-dl-border/70 px-3 py-2">
+                <ul className="space-y-1 text-[12px] text-slate-300 bg-dl-panel/70 rounded-md border border-dl-border/70 px-3 py-2">
                   {contribution.evidencePoints.map((pt, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
                       <span className="text-dl-amber shrink-0">•</span>
@@ -1593,7 +1593,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   ))}
                 </ul>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                   <p className="text-slate-200 leading-relaxed">
                     <span className="font-bold text-dl-spirit">{tx('判定メモ: ', 'Verdict Note: ')}</span>
                     {contribution.nextMatchAdvice}
@@ -1604,7 +1604,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       type="button"
                       disabled={isLoadingRoster}
                       onClick={() => onLoadMatchRoster(match.matchId as string, match.accountId)}
-                      className="px-2.5 py-1 rounded bg-dl-spirit text-black font-bold text-[10px] hover:opacity-90 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                      className="px-2.5 py-1 rounded bg-dl-spirit text-black font-bold text-[11px] hover:opacity-90 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       {isLoadingRoster ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
                       <span>
@@ -1636,18 +1636,18 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <div id="build-evaluation-section" className="bg-dl-card border border-dl-border rounded-lg p-3.5 sm:p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-xs font-bold text-white">
+                  <h4 className="text-read font-bold text-white">
                     {tx('アイテムビルド自動評価', 'Automated Item Build Evaluation')}
                   </h4>
                   {buildEval.available && (
-                    <span className="text-[11px] text-slate-300 font-medium">
+                    <span className="text-[12px] text-slate-300 font-medium">
                       · {buildEval.archetype}
                     </span>
                   )}
                 </div>
                 <span
                   id="build-eval-grade"
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getGradeBadgeClasses(buildEval.grade)}`}
+                  className={`px-2 py-0.5 rounded text-[11px] font-bold border shrink-0 ${getGradeBadgeClasses(buildEval.grade)}`}
                 >
                   {buildEval.gradeLabel}
                 </span>
@@ -1687,7 +1687,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                           <div className="flex items-center gap-3">
                             <div className="rounded-md bg-dl-panel border border-dl-border px-3 py-1.5 text-center shrink-0">
-                              <span className="block text-[9px] font-semibold text-slate-400">
+                              <span className="block text-[11px] font-semibold text-slate-400">
                                 {tx('ビルド適正度', 'Build Score')}
                               </span>
                               <span
@@ -1701,12 +1701,12 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
                                   id="build-verdict-label"
-                                  className={`px-2 py-0.5 rounded text-[11px] font-bold border ${toneBadge}`}
+                                  className={`px-2 py-0.5 rounded text-[12px] font-bold border ${toneBadge}`}
                                 >
                                   {buildEval.buildVerdictLabel}
                                 </span>
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
+                                  className={`px-1.5 py-0.5 rounded text-[11px] font-mono border ${
                                     buildEval.usedHeroItemApiStats
                                       ? 'bg-dl-vitality/10 text-dl-vitality border-dl-vitality/30'
                                       : 'bg-dl-panel text-slate-400 border-dl-border'
@@ -1717,7 +1717,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                     : tx('構造・経済・ロール基準', 'Structure & Economy Baseline')}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-200 leading-relaxed">
+                              <p className="text-[12px] text-slate-200 leading-relaxed">
                                 {buildEval.buildVerdictSummary}
                               </p>
                             </div>
@@ -1749,10 +1749,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 key={pillar.key}
                                 className="rounded-md bg-dl-panel/90 border border-dl-border/80 px-2.5 py-2 space-y-1"
                               >
-                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <div className="flex items-center justify-between gap-2 text-[12px]">
                                   <span className="font-semibold text-slate-200 truncate">
                                     {pillar.label}
-                                    <span className="ml-1 text-[9px] font-mono text-slate-400">
+                                    <span className="ml-1 text-[11px] font-mono text-slate-400">
                                       ({tx(`比重${pillar.weightPct}%`, `Weight ${pillar.weightPct}%`)})
                                     </span>
                                   </span>
@@ -1763,7 +1763,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 <div className="h-1.5 w-full rounded-full overflow-hidden bg-dl-card border border-dl-border/60">
                                   <div style={{ width: `${pillar.scorePct}%` }} className={`h-full ${barColor}`} />
                                 </div>
-                                <p className="text-[10px] text-slate-400 leading-snug">{pillar.detail}</p>
+                                <p className="text-[11px] text-slate-400 leading-snug">{pillar.detail}</p>
                               </div>
                             );
                           })}
@@ -1771,9 +1771,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       </div>
                     );
                   })()}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
                     <div className="bg-dl-panel rounded-md p-2.5 border border-dl-border/80">
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[11px] text-slate-400">
                         {tx('装備総額 / 変換率', 'Build Value / Efficiency')}
                       </span>
                       <span className="font-mono tabular-nums font-bold text-dl-amber">
@@ -1783,7 +1783,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       </span>
                     </div>
                     <div className="bg-dl-panel rounded-md p-2.5 border border-dl-border/80">
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[11px] text-slate-400">
                         {tx('枠構成 / 売買履歴', 'Items / Trade History')}
                       </span>
                       <span className="font-mono tabular-nums font-bold text-white">
@@ -1794,7 +1794,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       </span>
                     </div>
                     <div className="bg-dl-panel rounded-md p-2.5 border border-dl-border/80">
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[11px] text-slate-400">
                         {tx('ティア内訳', 'Tier Breakdown')}
                       </span>
                       <span className="font-mono tabular-nums font-bold text-slate-200">
@@ -1802,7 +1802,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       </span>
                     </div>
                     <div className="bg-dl-panel rounded-md p-2.5 border border-dl-border/80">
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[11px] text-slate-400">
                         {tx('スパイク到達 / アクティブ', 'Spike Timing / Actives')}
                       </span>
                       <span className="font-mono tabular-nums font-bold text-dl-spirit">
@@ -1833,7 +1833,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                     return (
                       <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                           <span className="text-dl-weapon">
                             Weapon {buildEval.slotCounts.weapon}{tx('枠', '')} ({wPct}%)
                           </span>
@@ -1849,7 +1849,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                           {vPct > 0 && <div style={{ width: `${vPct}%` }} className="bg-dl-vitality h-full" />}
                           {sPct > 0 && <div style={{ width: `${sPct}%` }} className="bg-dl-spirit h-full" />}
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[10px]">
+                        <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px]">
                           <span className={buildEval.hasDefenseOrCounter ? 'text-dl-vitality' : 'text-slate-500'}>
                             {buildEval.hasDefenseOrCounter
                               ? tx('✓ 自衛・耐久対策あり', '✓ Defense / Counter online')
@@ -1887,7 +1887,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         ? 'text-dl-danger'
                         : 'text-dl-amber';
                   return (
-                    <div key={`${ins.title}-${i}`} className={`rounded-md border p-2.5 text-xs space-y-1 ${borderClass}`}>
+                    <div key={`${ins.title}-${i}`} className={`rounded-md border p-2.5 text-read space-y-1 ${borderClass}`}>
                       <div className={`font-bold flex items-center gap-1.5 ${iconColor}`}>
                         {ins.kind === 'good' ? (
                           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -1898,7 +1898,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         )}
                         <span>{ins.title}</span>
                       </div>
-                      <p className="text-[11px] text-slate-300 leading-relaxed">{ins.detail}</p>
+                      <p className="text-[12px] text-slate-300 leading-relaxed">{ins.detail}</p>
                     </div>
                   );
                 })}
@@ -1919,14 +1919,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   open
                   className="rounded-md bg-dl-panel/65 border border-dl-border/80 px-3 py-2"
                 >
-                  <summary className="cursor-pointer text-[11px] font-semibold text-white select-none flex flex-wrap items-center justify-between gap-2">
+                  <summary className="cursor-pointer text-[12px] font-semibold text-white select-none flex flex-wrap items-center justify-between gap-2">
                     <span>
                       {tx(
                         `装備別 客観データチェック（${buildEval.equippedItemStats.length}枠 · 適正◎ ${buildEval.equippedItemStats.filter((s) => s.verdict === 'optimal').length} / 標準 ${buildEval.equippedItemStats.filter((s) => s.verdict === 'standard').length} / 要見直し ${buildEval.equippedItemStats.filter((s) => s.verdict === 'questionable').length}）`,
                         `Per-Item Data Audit (${buildEval.equippedItemStats.length} items · Optimal ${buildEval.equippedItemStats.filter((s) => s.verdict === 'optimal').length} / Standard ${buildEval.equippedItemStats.filter((s) => s.verdict === 'standard').length} / Review ${buildEval.equippedItemStats.filter((s) => s.verdict === 'questionable').length})`
                       )}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">
+                    <span className="text-[11px] font-mono text-slate-400">
                       {buildEval.usedHeroItemApiStats
                         ? tx('勝率は同Tier平均との差で補正', 'Win rate adjusted vs same-Tier avg')
                         : tx('ヒーロー統計読込で勝率比較を表示', 'Load hero API stats for win-rate delta')}
@@ -1943,23 +1943,23 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       return (
                         <div
                           key={`${st.name}-${idx}`}
-                          className="rounded bg-dl-card/85 border border-dl-border/80 px-2.5 py-1.5 space-y-1 text-[11px]"
+                          className="rounded bg-dl-card/85 border border-dl-border/80 px-2.5 py-1.5 space-y-1 text-[12px]"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border text-[10px] font-medium truncate max-w-[215px] ${getSlotAccentClasses(
+                              className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border text-[11px] font-medium truncate max-w-[215px] ${getSlotAccentClasses(
                                 st.slot
                               )}`}
                             >
                               <ItemIcon itemMap={itemMap} name={st.name} slot={st.slot} size="xs" />
                               <span className="truncate">{st.name}</span>
                             </span>
-                            <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${verdictChipClass}`}>
+                            <span className={`px-1.5 py-0.5 rounded border text-[11px] font-bold shrink-0 ${verdictChipClass}`}>
                               {st.verdict === 'optimal' ? tx('○ ', '✓ ') : st.verdict === 'questionable' ? tx('△ ', '! ') : tx('・', '· ')}
                               {st.verdictLabel}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
+                          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400">
                             <span>{st.note}</span>
                             {st.heroWinRatePct !== null && (
                               <span className="font-mono tabular-nums text-slate-300 shrink-0">
@@ -1980,14 +1980,14 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
             <div className="bg-dl-card/70 border border-dl-border rounded-lg p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-xs font-bold text-white">
+                  <p className="text-read font-bold text-white">
                     {tx('購入順タイムライン・装備履歴', 'Purchase Timeline & Item History')}
                   </p>
                   <button
                     type="button"
                     disabled={isSyncingDict}
                     onClick={onSyncDictionaries}
-                    className="px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-[10px] text-dl-spirit hover:border-dl-spirit transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-[11px] text-dl-spirit hover:border-dl-spirit transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3 h-3 ${isSyncingDict ? 'animate-spin' : ''}`} />
                     {tx('アイテム名再解決', 'Resync Item Names')}
@@ -1995,7 +1995,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 </div>
 
                 {/* View Mode Switcher */}
-                <div className="inline-flex rounded-md bg-dl-panel border border-dl-border p-0.5 text-[11px]">
+                <div className="inline-flex rounded-md bg-dl-panel border border-dl-border p-0.5 text-[12px]">
                   <button
                     id="btn-build-view-timeline"
                     type="button"
@@ -2025,9 +2025,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-400">
                 <span>{isEn ? 'Shop item dictionary active' : dictStatusNote}</span>
-                <div className="flex items-center gap-3 text-[10px]">
+                <div className="flex items-center gap-3 text-[11px]">
                   <span className="text-dl-weapon">{tx('武器 (Weapon)', 'Weapon')}</span>
                   <span className="text-dl-vitality">{tx('バイタリティ (Vitality)', 'Vitality')}</span>
                   <span className="text-dl-spirit">{tx('スピリット (Spirit)', 'Spirit')}</span>
@@ -2041,9 +2041,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       {timeline.milestones.map((ms) => (
                         <div
                           key={ms.label}
-                          className="rounded-md bg-dl-panel border border-dl-amber/30 px-2.5 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]"
+                          className="rounded-md bg-dl-panel border border-dl-amber/30 px-2.5 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]"
                         >
-                          <span className="text-[10px] font-bold text-dl-amber whitespace-nowrap">{ms.label}</span>
+                          <span className="text-[11px] font-bold text-dl-amber whitespace-nowrap">{ms.label}</span>
                           <span className="font-mono tabular-nums text-white font-bold whitespace-nowrap">
                             @{formatSecondsMMSS(ms.timeS)}
                           </span>
@@ -2057,9 +2057,9 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     <div className="space-y-3">
                       {timeline.phases.map((phase) => (
                         <div key={phase.phase} className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-[12px]">
                             <span className="font-bold text-dl-spirit">{phase.label}</span>
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[11px] text-slate-400">
                               {tx(`${phase.items.length}件`, `${phase.items.length}`)}
                             </span>
                           </div>
@@ -2067,10 +2067,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                             {phase.items.map((item, idx) => (
                               <div
                                 key={`${phase.phase}-${item.name}-${idx}`}
-                                className="rounded-md bg-dl-panel/85 border border-dl-border/80 px-2 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                                className="rounded-md bg-dl-panel/85 border border-dl-border/80 px-2 py-1.5 flex items-center justify-between gap-2 text-[12px]"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <span className="font-mono tabular-nums text-[11px] font-bold text-dl-amber shrink-0 min-w-[36px]">
+                                  <span className="font-mono tabular-nums text-[12px] font-bold text-dl-amber shrink-0 min-w-[36px]">
                                     {item.buyTimeS !== null ? formatSecondsMMSS(item.buyTimeS) : '--:--'}
                                   </span>
                                   <ItemIcon
@@ -2082,36 +2082,36 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                   />
                                   <span
                                     title={item.cost > 0 ? `${item.name} · ${item.cost.toLocaleString()}` : item.name}
-                                    className={`px-2 py-0.5 rounded border text-[11px] font-medium truncate ${getSlotAccentClasses(
+                                    className={`px-2 py-0.5 rounded border text-[12px] font-medium truncate ${getSlotAccentClasses(
                                       item.slot
                                     )} ${item.status === 'sold' ? 'line-through opacity-75' : ''}`}
                                   >
                                     {shortItemName(item.name)}
                                   </span>
                                   {item.isBroker ? (
-                                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-semibold shrink-0">
+                                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-semibold shrink-0">
                                       {tx('🎁 0ソウル', '🎁 Broker (0)')}
                                     </span>
                                   ) : null}
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   {item.tier > 0 && (
-                                    <span className="text-[10px] font-mono text-slate-400">
+                                    <span className="text-[11px] font-mono text-slate-400">
                                       T{item.tier}
                                     </span>
                                   )}
                                   {item.status === 'active' ? (
-                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-dl-vitality/15 text-dl-vitality border border-dl-vitality/30">
+                                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-dl-vitality/15 text-dl-vitality border border-dl-vitality/30">
                                       {tx('装備中', 'Equipped')}
                                     </span>
                                   ) : item.status === 'upgraded' ? (
-                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/30 font-mono tabular-nums">
+                                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/30 font-mono tabular-nums">
                                       {item.soldTimeS
                                         ? `${formatSecondsMMSS(item.soldTimeS)} ${tx('強化済', 'Upg')}`
                                         : tx('上位強化済', 'Upgraded')}
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-dl-danger/15 text-dl-danger border border-dl-danger/30 font-mono tabular-nums">
+                                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-dl-danger/15 text-dl-danger border border-dl-danger/30 font-mono tabular-nums">
                                       {item.soldTimeS
                                         ? `${formatSecondsMMSS(item.soldTimeS)} ${tx('売却', 'Sold')}`
                                         : tx('途中売却', 'Sold')}
@@ -2125,7 +2125,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400 py-2">
+                    <p className="text-read text-slate-400 py-2">
                       {tx(
                         'この試合のアイテム購入履歴は記録されていません。',
                         'No item purchase history recorded for this match.'
@@ -2136,7 +2136,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               ) : (
                 <div id="build-status-view" className="space-y-3 pt-1">
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 mb-1.5">
+                    <p className="text-[12px] font-semibold text-slate-400 mb-1.5">
                       {tx('最終所持ビルド（装備中）', 'Final Equipped Build')}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -2148,7 +2148,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                   {upgradedItems.length > 0 && (
                     <div className="pt-2 border-t border-dl-border/70">
-                      <p className="text-[11px] font-semibold text-slate-400 mb-1.5">
+                      <p className="text-[12px] font-semibold text-slate-400 mb-1.5">
                         {tx('上位アイテムへアップグレード済み', 'Upgraded to Higher Tier')}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -2159,7 +2159,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                   {soldItems.length > 0 && (
                     <div className="pt-2 border-t border-dl-border/70">
-                      <p className="text-[11px] font-semibold text-slate-400 mb-1.5">
+                      <p className="text-[12px] font-semibold text-slate-400 mb-1.5">
                         {tx('途中売却アイテム', 'Sold Mid-Game Items')}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -2176,12 +2176,12 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <ArrowRightLeft className="w-3.5 h-3.5 text-dl-amber shrink-0" />
-                  <h5 className="text-xs font-bold text-white">
+                  <h5 className="text-read font-bold text-white">
                     {tx('終盤の枠整理・入れ替え候補', 'Late-Game Slot Optimization & Upgrades')}
                   </h5>
                 </div>
                 {buildEval.lateGameReplacements.length > 0 && (
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-dl-amber/15 text-dl-amber border border-dl-amber/30">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-dl-amber/15 text-dl-amber border border-dl-amber/30">
                     {tx(
                       `売却・置換候補 ${buildEval.lateGameReplacements.length}件`,
                       `${buildEval.lateGameReplacements.length} Upgrade Candidates`
@@ -2203,7 +2203,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                           role="tab"
                           aria-selected={idx === shownSwap}
                           onClick={() => setSwapIndex(idx)}
-                          className={`min-w-0 rounded-md border px-2 py-2 flex items-center gap-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                          className={`min-w-0 rounded-md border px-2 py-2 flex items-center gap-1.5 text-[12px] font-semibold transition cursor-pointer ${
                             idx === shownSwap
                               ? 'bg-dl-amber/10 border-dl-amber text-dl-amber'
                               : 'bg-dl-panel/75 border-dl-border text-slate-300 hover:text-white hover:border-slate-500'
@@ -2220,10 +2220,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       key={`${rep.currentItemName}-${idx}`}
                       className="rounded-md bg-dl-panel/85 border border-dl-border p-3 space-y-2.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                            className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${
                               rep.priority === 'high'
                                 ? 'bg-dl-danger/15 text-dl-danger border-dl-danger/35'
                                 : 'bg-dl-amber/15 text-dl-amber border-dl-amber/35'
@@ -2236,18 +2236,18 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-dl-card border border-dl-border text-slate-300 line-through decoration-slate-400/80">
                             <ItemIcon itemMap={itemMap} name={rep.currentItemName} slot={rep.currentCategory} size="xs" />
                             <span>{rep.currentItemName}</span>
-                            <span className="text-[10px] font-mono text-slate-400 no-underline inline-block">
+                            <span className="text-[11px] font-mono text-slate-400 no-underline inline-block">
                               ({rep.currentCost.toLocaleString()})
                             </span>
                           </span>
                           <ArrowRight className="w-3.5 h-3.5 text-dl-amber shrink-0" />
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[11px] text-slate-400">
                             {tx(`推奨代替 ${rep.replacementDetails.length}件`, `${rep.replacementDetails.length} Options`)}
                           </span>
                         </div>
                       </div>
 
-                      <div className="space-y-1.5 text-[11px] leading-relaxed">
+                      <div className="space-y-1.5 text-[12px] leading-relaxed">
                         <p className="text-slate-200">
                           <span className="font-semibold text-dl-spirit">{tx('上位入替の根拠: ', 'Why Upgrade: ')}</span>
                           {rep.reason}
@@ -2259,7 +2259,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                       </div>
 
                       <div className="space-y-1.5 pt-1 border-t border-dl-border/60">
-                        <p className="text-[10px] font-semibold text-slate-400">
+                        <p className="text-[11px] font-semibold text-slate-400">
                           {tx('代替候補ごとの採用根拠', 'Recommended Upgrades')}
                         </p>
                         <div className="space-y-1.5">
@@ -2276,15 +2276,15 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 className="rounded bg-dl-card/70 border border-dl-border/70 px-2.5 py-1.5 flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-2.5"
                               >
                                 <span
-                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-medium shrink-0 self-start ${badgeClasses}`}
+                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[12px] font-medium shrink-0 self-start ${badgeClasses}`}
                                 >
                                   <ItemIcon itemMap={itemMap} name={opt.name} slot={opt.category} size="xs" />
                                   <span>{opt.name}</span>
-                                  <span className="text-[10px] font-mono opacity-80">
+                                  <span className="text-[11px] font-mono opacity-80">
                                     ({opt.cost.toLocaleString()})
                                   </span>
                                 </span>
-                                <span className="text-[11px] text-slate-300 leading-relaxed">
+                                <span className="text-[12px] text-slate-300 leading-relaxed">
                                   {opt.rationale}
                                 </span>
                               </div>
@@ -2296,7 +2296,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-dl-vitality bg-dl-vitality/8 border border-dl-vitality/25 rounded-md px-2.5 py-2">
+                <p className="text-[12px] text-dl-vitality bg-dl-vitality/8 border border-dl-vitality/25 rounded-md px-2.5 py-2">
                   {tx(
                     '終盤の枠整理チェック: 最終装備に売却・入替を急ぐべき低ティア装備（800〜1,600帯）は残っていません。',
                     'Late-game check passed: No low-tier (800–1,600) items remain that urgently need replacing.'
@@ -2305,7 +2305,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               )}
 
               <details id="category-scaling-guide" className="rounded-md bg-dl-panel/60 border border-dl-border/80 px-3 py-2">
-                <summary className="cursor-pointer text-[11px] font-semibold text-dl-amber select-none">
+                <summary className="cursor-pointer text-[12px] font-semibold text-dl-amber select-none">
                   {tx(
                     'ガン・バイタル・スピリット別：なぜ終盤に高い装備へ替えるべきか / 手放すと困る性能一覧',
                     'Category Scaling Guide (Weapon / Vitality / Spirit Late-Game Swaps)'
@@ -2322,7 +2322,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     return (
                       <div
                         key={guide.category}
-                        className={`rounded-md bg-dl-card/80 border p-2.5 space-y-1.5 text-[11px] leading-relaxed ${accentClass}`}
+                        className={`rounded-md bg-dl-card/80 border p-2.5 space-y-1.5 text-[12px] leading-relaxed ${accentClass}`}
                       >
                         <div className="font-bold">{guide.title}</div>
                         <p className="text-slate-200">
@@ -2353,12 +2353,12 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-dl-amber shrink-0" />
-              <h4 className="text-xs font-bold text-white">
+              <h4 className="text-read font-bold text-white">
                 {tx('敵チームのビルド分析・カウンター装備提案', 'Enemy Team Build & Counter-Item Analysis')}
               </h4>
             </div>
             {rosterRecords && enemyCounters.length > 0 && (
-              <div className="flex items-center gap-2 text-[10px] font-mono">
+              <div className="flex items-center gap-2 text-[11px] font-mono">
                 <span className="px-2 py-0.5 rounded bg-dl-danger/15 text-dl-danger border border-dl-danger/35">
                   {tx(`対策優先 ${highSeverityCount}件`, `High Priority: ${highSeverityCount}`)}
                 </span>
@@ -2371,10 +2371,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
           {!match.matchId ? (
             <div className="rounded-lg bg-dl-card border border-dl-border p-5 text-center space-y-2">
-              <p className="text-xs font-semibold text-slate-200">
+              <p className="text-read font-semibold text-slate-200">
                 {tx('Match ID がないデータでは敵ビルドを取得できません', '12-Player Match ID Required for Enemy Counters')}
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-slate-400">
                 {tx(
                   'Steam ID または Match ID から試合を取得すると、敵6人の実際の購入アイテムを解析してカウンター装備を自動提案します。',
                   'Fetch any match by Player Name, Steam ID, or Match ID to analyze enemy items and recommend role-tailored counters.'
@@ -2384,10 +2384,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
           ) : !rosterRecords ? (
             <div className="rounded-lg bg-dl-card border border-dl-spirit/35 p-5 text-center space-y-3">
               <div className="space-y-1">
-                <p className="text-xs font-bold text-white">
+                <p className="text-read font-bold text-white">
                   {tx('敵チームのビルドデータを読み込むと自動提案を表示します', 'Load Enemy Team Builds for Counter Suggestions')}
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[12px] text-slate-400">
                   {tx(
                     `Match ID: ${match.matchId} の全12人分の装備を取得し、敵の回復・銃火力・スキルバースト・CC・機動力を分析します。`,
                     `Fetches all 12 players' items for Match ID ${match.matchId} to detect enemy sustain, gun carries, spirit burst, CC, and mobility.`
@@ -2399,7 +2399,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                 type="button"
                 disabled={isLoadingRoster}
                 onClick={() => onLoadMatchRoster(match.matchId as string, match.accountId)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-dl-spirit text-black hover:opacity-90 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-read font-bold bg-dl-spirit text-black hover:opacity-90 transition cursor-pointer disabled:opacity-50"
               >
                 {isLoadingRoster ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                 <span>
@@ -2410,7 +2410,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
               </button>
             </div>
           ) : enemyCounters.length === 0 ? (
-            <div className="rounded-lg bg-dl-card border border-dl-vitality/30 p-4 text-xs text-dl-vitality">
+            <div className="rounded-lg bg-dl-card border border-dl-vitality/30 p-4 text-read text-dl-vitality">
               {tx(
                 '敵6人のビルドから突出した対策必須脅威は検出されませんでした。汎用的なコア火力・耐久強化を優先してください。',
                 'No extreme single-category enemy threat detected. Prioritize your core damage and defensive scaling.'
@@ -2435,7 +2435,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
                             threat.severity === 'high'
                               ? 'bg-dl-danger/15 text-dl-danger border-dl-danger/40'
                               : 'bg-dl-amber/15 text-dl-amber border-dl-amber/40'
@@ -2443,10 +2443,10 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                         >
                           {threat.severity === 'high' ? tx('対策優先', 'High Priority') : tx('注意', 'Watch')}
                         </span>
-                        <h5 className="text-xs sm:text-sm font-bold text-white">{threat.threatTitle}</h5>
+                        <h5 className="text-read sm:text-sm font-bold text-white">{threat.threatTitle}</h5>
                       </div>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
                           threatSolved
                             ? 'bg-dl-vitality/15 text-dl-vitality border-dl-vitality/35'
                             : 'bg-dl-panel text-slate-300 border-dl-border'
@@ -2460,7 +2460,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                     {/* Counter Recommendations */}
                     <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold text-slate-400">
+                      <p className="text-[11px] font-semibold text-slate-400">
                         {tx(
                           `${diag.heroRole.roleShortLabel}・現在ビルド向けの推奨カウンター候補`,
                           `Recommended Counters for ${diag.heroRole.roleShortLabel}`
@@ -2479,7 +2479,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-medium ${getSlotAccentClasses(
+                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[12px] font-medium ${getSlotAccentClasses(
                                     counter.category
                                   )}`}
                                 >
@@ -2491,28 +2491,28 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                     size="xs"
                                   />
                                   <span>{counter.name}</span>
-                                  <span className="text-[10px] font-mono opacity-80">
+                                  <span className="text-[11px] font-mono opacity-80">
                                     ({counter.cost.toLocaleString()})
                                   </span>
                                 </span>
                                 {counter.alreadyOwned ? (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40 text-[10px] font-bold">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40 text-[11px] font-bold">
                                     <Check className="w-3 h-3" />
                                     {tx('既に装備済み', 'Equipped')}
                                   </span>
                                 ) : (
-                                  <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 text-dl-amber border border-dl-amber/35 text-[10px] font-bold">
+                                  <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 text-dl-amber border border-dl-amber/35 text-[11px] font-bold">
                                     {tx('未所持・導入推奨', 'Recommended')}
                                   </span>
                                 )}
                                 {counter.fitTag && !counter.alreadyOwned && (
-                                  <span className="px-1.5 py-0.5 rounded bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/35 text-[10px] font-semibold">
+                                  <span className="px-1.5 py-0.5 rounded bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/35 text-[11px] font-semibold">
                                     {counter.fitTag}
                                   </span>
                                 )}
                               </div>
                               {counter.heroWinRatePct !== null && counter.heroWinRatePct !== undefined && (
-                                <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                                <span className="text-[11px] font-mono tabular-nums text-slate-400">
                                   {tx(`統計勝率 ${counter.heroWinRatePct}%`, `WR ${counter.heroWinRatePct}%`)}
                                   {counter.wrDeltaVsTierPct !== null && counter.wrDeltaVsTierPct !== undefined
                                     ? ` (${tx('同Tier比', 'vs Tier')} ${counter.wrDeltaVsTierPct >= 0 ? '+' : ''}${counter.wrDeltaVsTierPct}%)`
@@ -2523,7 +2523,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-300 leading-relaxed">{counter.reason}</p>
+                            <p className="text-[12px] text-slate-300 leading-relaxed">{counter.reason}</p>
                           </div>
                         ))}
                       </div>
@@ -2531,19 +2531,19 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
 
                     {/* Matched Enemy Triggers */}
                     <div className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1.5">
-                      <p className="text-[10px] font-semibold text-slate-400">{threat.triggerSummary}</p>
+                      <p className="text-[11px] font-semibold text-slate-400">{threat.triggerSummary}</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {threat.matchedEnemies.map((enemy) => (
                           <div
                             key={`${threat.id}-${enemy.hero}-${enemy.personaName || ''}`}
-                            className="rounded bg-dl-card border border-dl-border px-2 py-1 text-[11px] flex items-center gap-1.5"
+                            className="rounded bg-dl-card border border-dl-border px-2 py-1 text-[12px] flex items-center gap-1.5"
                           >
                             <HeroIcon heroName={enemy.hero} heroImageMap={heroImageMap} size="xs" />
                             <span className="shrink-0 max-w-[45%] truncate font-bold text-white">
                               {formatHeroName(enemy.hero).split(' (')[0]}
                               {enemy.personaName ? ` (${enemy.personaName})` : ''}
                             </span>
-                            <span className="text-slate-400 text-[10px]">· {enemy.triggers.join(' / ')}</span>
+                            <span className="text-slate-400 text-[11px]">· {enemy.triggers.join(' / ')}</span>
                           </div>
                         ))}
                       </div>
@@ -2551,7 +2551,7 @@ export const DiagnosisPanel: React.FC<DiagnosisPanelProps> = ({
                   </div>
                 );
               })}
-              <div className="text-[10px] text-slate-400 leading-relaxed">
+              <div className="text-[11px] text-slate-400 leading-relaxed">
                 {isEn ? (
                   <>
                     Counter picks tailored to your role (<span className="font-bold text-dl-spirit">{diag.heroRole.roleShortLabel}</span>), your Weapon / Vitality / Spirit investment, and Deadlock API hero item win rates.

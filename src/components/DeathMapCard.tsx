@@ -71,12 +71,12 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
   const killer = (d: MappedDeath) =>
     d.killerHeroId ? heroNameById(d.killerHeroId, lang) : tx('タワーや兵士など', 'Tower or troopers');
   const chip = (on: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-bold cursor-pointer transition ${
+    `inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-[12px] font-bold cursor-pointer transition ${
       on ? 'border-dl-spirit bg-dl-spirit/15 text-white' : 'border-dl-border bg-dl-panel/70 text-slate-300 hover:border-slate-500'
     }`;
 
   const details = (d: MappedDeath) => (
-    <span className="min-w-0 flex-1 text-[11px] leading-relaxed">
+    <span className="min-w-0 flex-1 text-[12px] leading-relaxed">
       <span className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-bold text-white">{formatSecondsMMSS(d.timeS)}</span>
         <span className="text-slate-200">{areaLabel(d.area, lang)}</span>
@@ -98,7 +98,7 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
   return (
     <section id="match-death-map" className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="flex items-center gap-1.5 text-xs font-bold text-white">
+        <h4 className="flex items-center gap-1.5 text-read font-bold text-white">
           <MapPin className="w-3.5 h-3.5 shrink-0 text-dl-amber" />
           {tx('倒された場所', 'Where you died')}
         </h4>
@@ -123,8 +123,8 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
         )}
       </div>
 
-      <div className="text-[11px] leading-relaxed text-slate-300">
-        <p className="text-xs font-bold text-white">{note.title}</p>
+      <div className="text-[12px] leading-relaxed text-slate-300">
+        <p className="text-read font-bold text-white">{note.title}</p>
         {note.next && (
           <p>
             <span className="font-bold text-dl-amber">{tx('次の試合: ', 'Next match: ')}</span>
@@ -263,13 +263,13 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
                       {killerIcon(active)}
                       <span className="min-w-0 flex-1">
                         {details(active)}
-                        <span className="block text-[10px] text-slate-400">
+                        <span className="block text-[11px] text-slate-400">
                           {active.match.date} · {formatHeroShortName(active.match.hero)}
                         </span>
                       </span>
                     </>
                   ) : (
-                    <span className="text-[11px] text-slate-400">{tx('点を押すと、その時の状況が出ます。', 'Tap a dot to see what happened.')}</span>
+                    <span className="text-[12px] text-slate-400">{tx('点を押すと、その時の状況が出ます。', 'Tap a dot to see what happened.')}</span>
                   )}
                 </div>
                 <ul className="space-y-1.5">
@@ -279,7 +279,7 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
                         type="button"
                         aria-pressed={area === a.key}
                         onClick={() => setArea(area === a.key ? null : a.key)}
-                        className={`w-full cursor-pointer rounded-md border px-2 py-1.5 text-left text-[11px] space-y-1 ${
+                        className={`w-full cursor-pointer rounded-md border px-2 py-1.5 text-left text-[12px] space-y-1 ${
                           area === a.key ? 'border-dl-spirit bg-dl-spirit/10' : 'border-dl-border bg-dl-panel/70 hover:border-slate-500'
                         }`}
                       >
@@ -315,7 +315,7 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
                       }`}
                     >
                       <span
-                        className="w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center text-[10px] font-bold text-white"
+                        className="w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center text-[11px] font-bold text-white"
                         style={{ borderColor: PHASES[d.phase].color, backgroundColor: d.alone ? SURFACE : PHASES[d.phase].color }}
                       >
                         {d.no}
@@ -329,8 +329,8 @@ export function DeathMapCard({ match, loadedMatches, heroImageMap }: Props) {
               </ol>
             )}
           </div>
-          {shown.length === 0 && <p className="text-[11px] text-slate-400">{tx('当てはまるデスはありません。', 'No deaths match.')}</p>}
-          <p className="text-[10px] text-slate-400 leading-relaxed">
+          {shown.length === 0 && <p className="text-[12px] text-slate-400">{tx('当てはまるデスはありません。', 'No deaths match.')}</p>}
+          <p className="text-[11px] text-slate-400 leading-relaxed">
             {tx(
               `輪だけの点は、約${NEAR_M}m以内に生きている味方がいなかったデスです。${
                 isRecent

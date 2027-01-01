@@ -237,7 +237,7 @@ function HeroAvatar({
   nameEn,
   imageUrl,
   sizeClass = 'w-7 h-7',
-  textClass = 'text-[10px]',
+  textClass = 'text-[11px]',
 }: {
   heroId: number;
   nameEn: string;
@@ -2089,7 +2089,7 @@ export default function OverlayApp() {
       );
   const scanStatusBanner = scanStatus && (
     <div
-      className={`rounded-md border px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 ${
+      className={`rounded-md border px-2 py-1 text-[12px] flex items-center justify-between gap-2 shrink-0 ${
         scanStatus.kind === 'ok'
           ? 'border-dl-vitality/45 bg-dl-vitality/10 text-dl-vitality'
           : scanStatus.kind === 'warn'
@@ -2148,19 +2148,19 @@ export default function OverlayApp() {
                 overlayState.clickThrough ? 'bg-dl-spirit' : 'bg-dl-amber'
               }`}
             />
-            <span data-tauri-drag-region className="text-xs font-bold tracking-wide truncate">
+            <span data-tauri-drag-region className="text-read font-bold tracking-wide truncate">
               DLAZ Overlay
             </span>
             {isDesktop && (
               <span
                 data-tauri-drag-region
-                className="px-1.5 py-0.5 rounded bg-dl-card border border-dl-border text-[9.5px] font-mono text-slate-300 shrink-0"
+                className="px-1.5 py-0.5 rounded bg-dl-card border border-dl-border text-[11px] font-mono text-slate-300 shrink-0"
               >
                 v{appVersion}
               </span>
             )}
             {overlayState.clickThrough && (
-              <span className="px-1.5 py-0.5 rounded bg-dl-spirit/20 border border-dl-spirit/45 text-[10px] font-semibold text-dl-spirit shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-dl-spirit/20 border border-dl-spirit/45 text-[11px] font-semibold text-dl-spirit shrink-0">
                 {tx('透過中', 'Locked')}
               </span>
             )}
@@ -2251,7 +2251,7 @@ export default function OverlayApp() {
 
         {/* Optional Size & Opacity Bar */}
         {showOpacitySlider && (
-          <div className="px-3 py-2 bg-dl-card border-b border-dl-border text-[11px] space-y-1.5 shrink-0">
+          <div className="px-3 py-2 bg-dl-card border-b border-dl-border text-[12px] space-y-1.5 shrink-0">
             <div className="flex items-center gap-2">
               <span className="text-slate-400 shrink-0">{tx('透明度', 'Opacity')}</span>
               <input
@@ -2278,7 +2278,7 @@ export default function OverlayApp() {
                       type="button"
                       data-tip={`${preset.width} × ${preset.height}`}
                       onClick={() => handleApplySizePreset(key)}
-                      className={`px-2 py-0.5 rounded border font-mono text-[10.5px] font-bold uppercase cursor-pointer transition ${
+                      className={`px-2 py-0.5 rounded border font-mono text-[12px] font-bold uppercase cursor-pointer transition ${
                         active
                           ? 'border-dl-amber bg-dl-amber text-black'
                           : 'border-dl-border bg-dl-panel text-slate-200 hover:border-dl-amber/60'
@@ -2289,7 +2289,7 @@ export default function OverlayApp() {
                   );
                 })}
               </div>
-              <span className="text-[10px] text-slate-500 truncate">
+              <span className="text-[11px] text-slate-500 truncate">
                 {tx('枠ドラッグでも調整可', 'or drag border')}
               </span>
             </div>
@@ -2300,7 +2300,7 @@ export default function OverlayApp() {
         {showHotkeySettings && (
           <div
             id="overlay-hotkey-settings-panel"
-            className="px-3 py-2.5 bg-dl-card border-b border-dl-border text-[11px] space-y-2 shrink-0"
+            className="px-3 py-2.5 bg-dl-card border-b border-dl-border text-[12px] space-y-2 shrink-0"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-bold text-slate-100">
@@ -2354,7 +2354,7 @@ export default function OverlayApp() {
                   <div key={row.field} className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={`overlay-hotkey-input-${row.field}`}
-                      className="text-[10.5px] text-slate-300 whitespace-nowrap shrink-0 w-24"
+                      className="text-[12px] text-slate-300 whitespace-nowrap shrink-0 w-24"
                     >
                       {row.label}
                     </label>
@@ -2372,7 +2372,7 @@ export default function OverlayApp() {
                           setRecordingField((prev) => (prev === row.field ? null : prev))
                         }
                         onKeyDown={(e) => handleShortcutKeyDown(e, row.field, row.setter)}
-                        className={`w-full min-w-0 px-2 py-1 rounded bg-dl-panel border font-mono text-[10.5px] placeholder-slate-500 focus:outline-none cursor-pointer transition ${
+                        className={`w-full min-w-0 px-2 py-1 rounded bg-dl-panel border font-mono text-[12px] placeholder-slate-500 focus:outline-none cursor-pointer transition ${
                           isRec
                             ? row.activeBorder
                             : `border-dl-border text-slate-100 ${row.focusCls}`
@@ -2398,7 +2398,7 @@ export default function OverlayApp() {
             </div>
 
             {isDesktop && (
-              <label className="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[12px] text-slate-300 cursor-pointer">
                 <input
                   id="overlay-auto-show"
                   type="checkbox"
@@ -2410,7 +2410,7 @@ export default function OverlayApp() {
               </label>
             )}
             {isDesktop && (
-              <label className="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[12px] text-slate-300 cursor-pointer">
                 <input
                   id="overlay-auto-tab"
                   type="checkbox"
@@ -2422,7 +2422,7 @@ export default function OverlayApp() {
               </label>
             )}
             {isDesktop && (
-              <label className="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[12px] text-slate-300 cursor-pointer">
                 <input
                   id="overlay-auto-items"
                   type="checkbox"
@@ -2441,7 +2441,7 @@ export default function OverlayApp() {
                   type="button"
                   disabled={isSavingHotkeys}
                   onClick={handleResetDefaultHotkeys}
-                  className="px-2 py-1 rounded border border-dl-border bg-dl-panel text-[10.5px] text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
+                  className="px-2 py-1 rounded border border-dl-border bg-dl-panel text-[12px] text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
                 >
                   {tx('初期値', 'Defaults')}
                 </button>
@@ -2450,7 +2450,7 @@ export default function OverlayApp() {
                     id="btn-overlay-reset-pos"
                     type="button"
                     onClick={handleResetPosition}
-                    className="px-2 py-1 rounded border border-dl-border bg-dl-panel text-[10.5px] text-slate-300 hover:text-white hover:border-dl-amber/60 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition"
+                    className="px-2 py-1 rounded border border-dl-border bg-dl-panel text-[12px] text-slate-300 hover:text-white hover:border-dl-amber/60 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>{tx('位置リセット', 'Reset Pos')}</span>
@@ -2462,13 +2462,13 @@ export default function OverlayApp() {
                 type="button"
                 disabled={isSavingHotkeys}
                 onClick={() => void handleSaveHotkeys()}
-                className="px-3 py-1 rounded bg-dl-amber hover:bg-dl-amberLight text-black font-bold text-[10.5px] cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
+                className="px-3 py-1 rounded bg-dl-amber hover:bg-dl-amberLight text-black font-bold text-[12px] cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
               >
                 {isSavingHotkeys ? tx('保存中...', 'Saving...') : tx('保存', 'Save')}
               </button>
             </div>
 
-            <p className="text-[9.5px] text-slate-400 leading-snug">
+            <p className="text-[11px] text-slate-400 leading-snug">
               {tx(
                 '枠をクリックしてキーを押すだけ（Escでキャンセル・×またはBSで無効）',
                 'Click a box & press keys (Esc cancels · × or Backspace disables)'
@@ -2478,7 +2478,7 @@ export default function OverlayApp() {
             {(hotkeyMessage || overlayState.shortcutsError) && (
               <p
                 role="status"
-                className={`text-[10.5px] font-semibold leading-snug ${
+                className={`text-[12px] font-semibold leading-snug ${
                   hotkeyMessage?.kind === 'ok' && !overlayState.shortcutsError
                     ? 'text-emerald-400'
                     : 'text-dl-danger'
@@ -2491,7 +2491,7 @@ export default function OverlayApp() {
         )}
 
         {/* 3-Tab Navigation */}
-        <div className="flex items-center border-b border-dl-border bg-dl-panel/60 text-xs shrink-0">
+        <div className="flex items-center border-b border-dl-border bg-dl-panel/60 text-read shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('counter')}
@@ -2514,7 +2514,7 @@ export default function OverlayApp() {
           >
             <span>{tx('相性', 'Matchups')}</span>
             {matchupSummary && matchupSummary.hardCount > 0 && (
-              <span className="px-1 rounded-full bg-dl-danger/25 border border-dl-danger/50 text-[9px] font-mono text-rose-300">
+              <span className="px-1 rounded-full bg-dl-danger/25 border border-dl-danger/50 text-[11px] font-mono text-rose-300">
                 {matchupSummary.hardCount}
               </span>
             )}
@@ -2534,7 +2534,7 @@ export default function OverlayApp() {
 
         {/* Body */}
         {activeTab === 'counter' ? (
-          <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
+          <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-read">
             {/* Lineup: your hero, enemies, scan, and threat meter. Folds into one row of icons. */}
             <div ref={lineupRef} className="flex flex-col gap-2 shrink-0">
               <input
@@ -2554,9 +2554,9 @@ export default function OverlayApp() {
                           nameEn={activeSelfHero.en}
                           imageUrl={activeSelfHero.imageUrl}
                           sizeClass="w-6 h-6"
-                          textClass="text-[9px]"
+                          textClass="text-[11px]"
                         />
-                        <span className="hidden min-[350px]:inline text-[9.5px] text-slate-500 shrink-0">vs</span>
+                        <span className="hidden min-[350px]:inline text-[11px] text-slate-500 shrink-0">vs</span>
                         <span className="min-[350px]:hidden w-px h-4 bg-slate-500 shrink-0" />
                       </>
                     )}
@@ -2599,7 +2599,7 @@ export default function OverlayApp() {
                               nameEn={h.en}
                               imageUrl={h.imageUrl}
                               sizeClass="w-6 h-6"
-                              textClass="text-[9px]"
+                              textClass="text-[11px]"
                             />
                           </button>
                         );
@@ -2619,13 +2619,13 @@ export default function OverlayApp() {
                             '判別できなかった敵です。押すと一覧から選べます',
                             'Unidentified enemy. Click to pick from the list'
                           )}
-                          className="h-6 px-1 rounded-md border border-dashed border-dl-amber/60 bg-dl-amber/10 text-[10px] font-bold text-dl-amberLight cursor-pointer shrink-0"
+                          className="h-6 px-1 rounded-md border border-dashed border-dl-amber/60 bg-dl-amber/10 text-[11px] font-bold text-dl-amberLight cursor-pointer shrink-0"
                         >
                           ?{unknownEnemyCount > 1 ? `×${unknownEnemyCount}` : ''}
                         </button>
                       )}
                       {selectedEnemyIds.length === 0 && unknownEnemyCount === 0 && (
-                        <span className="text-[10.5px] text-slate-400 truncate">
+                        <span className="text-[12px] text-slate-400 truncate">
                           {tx('敵はまだ未設定です', 'No enemies set yet')}
                         </span>
                       )}
@@ -2646,7 +2646,7 @@ export default function OverlayApp() {
                       data-tip={tx('構成をひらく', 'Open lineup')}
                       aria-label={tx('構成をひらく', 'Open lineup')}
                       aria-expanded={false}
-                      className="px-1 min-[350px]:px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+                      className="px-1 min-[350px]:px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[12px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       <ChevronDown className="w-3 h-3" />
                       <span className="hidden min-[350px]:inline">{tx('構成', 'Lineup')}</span>
@@ -2664,14 +2664,14 @@ export default function OverlayApp() {
                   nameEn={activeSelfHero.en}
                   imageUrl={activeSelfHero.imageUrl}
                   sizeClass="w-6 h-6"
-                  textClass="text-[9px]"
+                  textClass="text-[11px]"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-md bg-dl-card border border-dl-border flex items-center justify-center text-[10px] text-slate-400 shrink-0">
+                <span className="w-6 h-6 rounded-md bg-dl-card border border-dl-border flex items-center justify-center text-[11px] text-slate-400 shrink-0">
                   ?
                 </span>
               )}
-              <span className="text-[11px] text-slate-400 shrink-0">
+              <span className="text-[12px] text-slate-400 shrink-0">
                 {tx('自キャラ', 'You')}
               </span>
               <select
@@ -2702,7 +2702,7 @@ export default function OverlayApp() {
                     }
                   }
                 }}
-                className="flex-1 min-w-0 bg-dl-card border border-dl-border rounded px-1.5 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-dl-amber"
+                className="flex-1 min-w-0 bg-dl-card border border-dl-border rounded px-1.5 py-1 text-[12px] text-slate-100 focus:outline-none focus:border-dl-amber"
               >
                 <option value="">{tx('未指定（全候補）', 'Any (All items)')}</option>
                 {allHeroes.map((h) => (
@@ -2712,7 +2712,7 @@ export default function OverlayApp() {
                 ))}
               </select>
               {counterResult.selfRoleLabel && (
-                <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/40 text-[10px] font-semibold text-dl-amberLight shrink-0">
+                <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/40 text-[11px] font-semibold text-dl-amberLight shrink-0">
                   {counterResult.selfRoleLabel}
                 </span>
               )}
@@ -2721,7 +2721,7 @@ export default function OverlayApp() {
                 onClick={handleFoldLineup}
                 data-tip={tx('構成をしまって小さくする', 'Fold the lineup and shrink the overlay')}
                 aria-expanded
-                className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[10.5px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+                className="px-1.5 py-1 rounded-md border border-dl-border bg-dl-card text-[12px] text-slate-200 hover:border-dl-amber/50 inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
               >
                 <ChevronUp className="w-3 h-3" />
                 <span>{tx('しまう', 'Fold')}</span>
@@ -2730,7 +2730,7 @@ export default function OverlayApp() {
 
             {/* Mode / Scan / View Switch / Clear */}
             <div className="flex items-center justify-between gap-1.5 flex-wrap shrink-0">
-              <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
+              <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[12px]">
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('team')}
@@ -2760,7 +2760,7 @@ export default function OverlayApp() {
                 disabled={isScanning}
                 onClick={() => void handleScanHud()}
                 data-tip={scanTip}
-                className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[10.5px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
+                className="px-2 py-1 rounded-md border border-dl-spirit/60 bg-dl-spirit/15 hover:bg-dl-spirit/25 text-[12px] font-bold text-dl-spirit inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition whitespace-nowrap"
               >
                 <ScanLine className={`w-3 h-3 shrink-0 ${isScanning ? 'animate-pulse' : ''}`} />
                 <span>
@@ -2774,7 +2774,7 @@ export default function OverlayApp() {
                       : tx('貼り付け / Ctrl+V', 'Paste / Scan')}
                 </span>
               </button>
-              <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[11px]">
+              <div className="inline-flex rounded-md border border-dl-border bg-dl-panel p-0.5 text-[12px]">
                 <button
                   type="button"
                   onClick={() => setHeroViewMode('icon')}
@@ -2799,7 +2799,7 @@ export default function OverlayApp() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 ml-auto text-[11px]">
+              <div className="flex items-center gap-1.5 ml-auto text-[12px]">
                 <span className="font-mono tabular-nums text-slate-400">
                   {selectedEnemyIds.length}/{maxSelect}
                 </span>
@@ -2823,7 +2823,7 @@ export default function OverlayApp() {
             </div>
 
             {/* Compact Passive Scan Hint */}
-            <div className="flex items-center justify-between gap-2 px-1 text-[9.5px] text-slate-400 shrink-0">
+            <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-slate-400 shrink-0">
               <span className="truncate">
                 {isDesktop
                   ? tx(
@@ -2854,7 +2854,7 @@ export default function OverlayApp() {
 
             {/* Locked Roster & Lane-Color Swap Strip */}
             {lockedRoster && (
-              <div className="flex items-center justify-between gap-1.5 rounded-md border border-dl-amber/35 bg-dl-panel/90 px-2 py-1 text-[10px] shrink-0">
+              <div className="flex items-center justify-between gap-1.5 rounded-md border border-dl-amber/35 bg-dl-panel/90 px-2 py-1 text-[11px] shrink-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <Lock className="w-3 h-3 text-dl-amberLight shrink-0" />
                   <span className="font-semibold text-slate-200 whitespace-nowrap">
@@ -2874,7 +2874,7 @@ export default function OverlayApp() {
                             `${meta.label}レーン対面2体を表示（スワップ対応）`,
                             `Show ${meta.label} lane 2 enemies`
                           )}
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded border text-[9.5px] font-bold cursor-pointer transition ${
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded border text-[11px] font-bold cursor-pointer transition ${
                             isActive
                               ? meta.activeCls
                               : 'border-dl-border/70 bg-dl-card/60 text-slate-400 hover:text-slate-200'
@@ -2890,7 +2890,7 @@ export default function OverlayApp() {
                 <button
                   type="button"
                   onClick={handleUnlockRoster}
-                  className="text-[9.5px] text-slate-400 hover:text-dl-amberLight underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="text-[11px] text-slate-400 hover:text-dl-amberLight underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tx('構成解除', 'Unlock')}
                 </button>
@@ -2914,7 +2914,7 @@ export default function OverlayApp() {
                     return (
                       <div
                         key={eid}
-                        className={`inline-flex items-center rounded-full border text-[10.5px] transition ${
+                        className={`inline-flex items-center rounded-full border text-[12px] transition ${
                           isFocused
                             ? 'bg-dl-amber/20 border-dl-amber text-dl-amberLight ring-1 ring-dl-amber/40'
                             : sig?.isFed
@@ -2966,7 +2966,7 @@ export default function OverlayApp() {
                           )}
                           {sig?.isFed && (
                             <span
-                              className="text-[9px] leading-none shrink-0"
+                              className="text-[11px] leading-none shrink-0"
                               data-tip={tx('TABで優勢検出', 'Fed in TAB scan')}
                             >
                               🔥
@@ -2998,14 +2998,14 @@ export default function OverlayApp() {
                         'Unidentified enemy. Click to pick from the list'
                       )}
                       aria-label={tx('判別できなかった敵を選ぶ', 'Pick the unidentified enemy')}
-                      className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 rounded-full border border-dashed border-dl-amber/60 bg-dl-amber/10 text-[10.5px] font-bold text-dl-amberLight cursor-pointer hover:bg-dl-amber/20"
+                      className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 rounded-full border border-dashed border-dl-amber/60 bg-dl-amber/10 text-[12px] font-bold text-dl-amberLight cursor-pointer hover:bg-dl-amber/20"
                     >
                       ?
                     </button>
                   ))}
                 </div>
                 {focusedNames.length > 0 ? (
-                  <div className="flex items-center justify-between gap-2 px-1 text-[10px]">
+                  <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
                     <span className="inline-flex items-center gap-1 text-dl-amberLight truncate">
                       <Crosshair className="w-3 h-3 shrink-0" />
                       <span className="truncate">
@@ -3022,7 +3022,7 @@ export default function OverlayApp() {
                   </div>
                 ) : (
                   selectedEnemyIds.length >= 2 && (
-                    <div className="px-1 text-[9.5px] text-slate-500 truncate">
+                    <div className="px-1 text-[11px] text-slate-500 truncate">
                       {tx(
                         'キャラをクリックで重点対策に絞り込み',
                         'Tap a chip to focus counters'
@@ -3042,7 +3042,7 @@ export default function OverlayApp() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={tx('敵を検索（例: ヘイズ / haze）', 'Search enemy hero...')}
-                  className="w-full pl-7 pr-6 py-1 rounded-md border border-dl-border bg-dl-panel text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-amber"
+                  className="w-full pl-7 pr-6 py-1 rounded-md border border-dl-border bg-dl-panel text-[12px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-dl-amber"
                 />
                 {searchQuery && (
                   <button
@@ -3057,7 +3057,7 @@ export default function OverlayApp() {
               <button
                 type="button"
                 onClick={() => setGridCollapsed((v) => !v)}
-                className="px-2 py-1 rounded-md border border-dl-border bg-dl-panel hover:bg-dl-card text-[11px] text-slate-300 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                className="px-2 py-1 rounded-md border border-dl-border bg-dl-panel hover:bg-dl-card text-[12px] text-slate-300 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
               >
                 {gridCollapsed ? (
                   <>
@@ -3077,7 +3077,7 @@ export default function OverlayApp() {
             {!gridCollapsed && (
               <div className="max-h-[126px] overflow-y-auto pr-0.5 shrink-0">
                 {filteredHeroes.length === 0 ? (
-                  <p className="text-center text-[11px] text-slate-500 py-3">
+                  <p className="text-center text-[12px] text-slate-500 py-3">
                     {tx('該当するヒーローがいません', 'No matching heroes')}
                   </p>
                 ) : heroViewMode === 'icon' ? (
@@ -3101,9 +3101,9 @@ export default function OverlayApp() {
                             nameEn={h.en}
                             imageUrl={h.imageUrl}
                             sizeClass="w-7 h-7"
-                            textClass="text-[10px]"
+                            textClass="text-[11px]"
                           />
-                          <span className="text-[9.5px] leading-tight mt-0.5 w-full truncate text-center px-0.5">
+                          <span className="text-[11px] leading-tight mt-0.5 w-full truncate text-center px-0.5">
                             {isEn ? h.en : h.ja}
                           </span>
                         </button>
@@ -3121,7 +3121,7 @@ export default function OverlayApp() {
                           data-tip={isEn ? h.en : `${h.ja} (${h.en})`}
                           aria-label={isEn ? h.en : `${h.ja} (${h.en})`}
                           onClick={() => handleToggleEnemy(h.id)}
-                          className={`px-1.5 py-1.5 rounded-md border text-[10.5px] truncate cursor-pointer transition ${
+                          className={`px-1.5 py-1.5 rounded-md border text-[12px] truncate cursor-pointer transition ${
                             active
                               ? 'border-dl-amber bg-dl-amber text-black font-bold'
                               : 'border-dl-border bg-dl-panel hover:bg-dl-card text-slate-200'
@@ -3138,7 +3138,7 @@ export default function OverlayApp() {
 
             {/* Danger Mini Meter (click an axis to filter counters) */}
             <div className="rounded-lg border border-dl-border bg-dl-panel px-2.5 py-1.5 space-y-1 shrink-0">
-              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+              <div className="flex items-center justify-between gap-2 text-[12px]">
                 <span className="text-slate-400">
                   {focusedNames.length > 0
                     ? tx('重点対象の危険度', 'Focused Threat')
@@ -3172,7 +3172,7 @@ export default function OverlayApp() {
                           : 'hover:bg-dl-card/70'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] mb-0.5">
+                      <div className="flex items-center justify-between text-[11px] mb-0.5">
                         <span
                           className={`truncate ${
                             active ? 'text-dl-amberLight font-semibold' : 'text-slate-400'
@@ -3201,15 +3201,15 @@ export default function OverlayApp() {
             {/* Counter Recommendations */}
             <div className="flex-1 min-h-0 flex flex-col border-t border-dl-border pt-1.5 overflow-hidden">
               <div className="flex items-center justify-between gap-2 mb-1 shrink-0">
-                <span className="text-[11px] font-bold text-slate-100 truncate">
+                <span className="text-[12px] font-bold text-slate-100 truncate">
                   {tx('おすすめカウンター', 'Recommended Counters')}
                 </span>
                 {readNoteText ? (
-                  <span className="text-[10px] font-bold text-dl-vitality truncate" role="status">
+                  <span className="text-[11px] font-bold text-dl-vitality truncate" role="status">
                     ✓ {readNoteText}
                   </span>
                 ) : selectedEnemyIds.length > 0 && (
-                  <span className="text-[10px] text-slate-400 truncate">
+                  <span className="text-[11px] text-slate-400 truncate">
                     {counterResult.excludedCount > 0
                       ? tx(
                           `非適合 ${counterResult.excludedCount}件を除外`,
@@ -3237,7 +3237,7 @@ export default function OverlayApp() {
                       key={tab.key}
                       type="button"
                       onClick={() => setGameStage(tab.key)}
-                      className={`py-0.5 px-1 rounded text-[10px] font-semibold cursor-pointer transition flex items-center justify-center gap-0.5 truncate ${
+                      className={`py-0.5 px-1 rounded text-[11px] font-semibold cursor-pointer transition flex items-center justify-center gap-0.5 truncate ${
                         active ? activeCls : 'border border-transparent text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -3261,7 +3261,7 @@ export default function OverlayApp() {
                       key={pill.key}
                       type="button"
                       onClick={() => setThreatFilter(pill.key)}
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${
+                      className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${
                         active
                           ? 'bg-dl-amber text-black border-dl-amber'
                           : 'bg-dl-panel border-dl-border text-slate-300 hover:border-dl-amber/50 hover:text-white'
@@ -3275,7 +3275,7 @@ export default function OverlayApp() {
 
               {purchasedItems.length > 0 && (
                 <div className="flex items-center gap-1 mb-1 shrink-0">
-                  <span className="text-[10px] text-slate-400 whitespace-nowrap shrink-0">
+                  <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
                     {tx(`購入済み ${purchasedItems.length}件`, `Bought ${purchasedItems.length}`)}
                   </span>
                   <div className="flex-1 min-w-0 flex flex-wrap gap-1">
@@ -3295,7 +3295,7 @@ export default function OverlayApp() {
                   <button
                     type="button"
                     onClick={restoreAllPurchased}
-                    className="text-[10px] text-slate-400 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="text-[11px] text-slate-400 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {tx('全部戻す', 'Put all back')}
                   </button>
@@ -3311,14 +3311,14 @@ export default function OverlayApp() {
 
               <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
                 {selectedEnemyIds.length === 0 ? (
-                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 leading-relaxed">
+                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[12px] text-slate-400 leading-relaxed">
                     {tx(
                       '敵ヒーローを選ぶと、序盤・中盤・終盤ごとの優先カウンターアイテムが表示されます。',
                       'Pick enemy heroes to see prioritized Early, Mid, and Late game counter items.'
                     )}
                   </div>
                 ) : counterResult.stages.length === 0 ? (
-                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[11px] text-slate-400 space-y-2">
+                  <div className="rounded-lg border border-dl-border/80 bg-dl-panel/70 p-3 text-[12px] text-slate-400 space-y-2">
                     <p>
                       {tx(
                         '条件に一致する適合アイテムが見つかりませんでした。',
@@ -3331,7 +3331,7 @@ export default function OverlayApp() {
                           <button
                             type="button"
                             onClick={() => setGameStage('all')}
-                            className="px-2 py-0.5 rounded border border-dl-vitality/50 bg-dl-vitality/15 text-dl-vitality text-[10.5px] font-semibold cursor-pointer hover:bg-dl-vitality/25"
+                            className="px-2 py-0.5 rounded border border-dl-vitality/50 bg-dl-vitality/15 text-dl-vitality text-[12px] font-semibold cursor-pointer hover:bg-dl-vitality/25"
                           >
                             {tx('全時間帯に戻す', 'All stages')}
                           </button>
@@ -3340,7 +3340,7 @@ export default function OverlayApp() {
                           <button
                             type="button"
                             onClick={() => setThreatFilter('all')}
-                            className="px-2 py-0.5 rounded border border-dl-amber/50 bg-dl-amber/15 text-dl-amberLight text-[10.5px] font-semibold cursor-pointer hover:bg-dl-amber/25"
+                            className="px-2 py-0.5 rounded border border-dl-amber/50 bg-dl-amber/15 text-dl-amberLight text-[12px] font-semibold cursor-pointer hover:bg-dl-amber/25"
                           >
                             {tx('絞り込みを解除', 'Reset filter')}
                           </button>
@@ -3349,7 +3349,7 @@ export default function OverlayApp() {
                           <button
                             type="button"
                             onClick={() => setFocusedEnemyIds([])}
-                            className="px-2 py-0.5 rounded border border-dl-border bg-dl-card text-slate-200 text-[10.5px] font-semibold cursor-pointer hover:border-dl-amber/50"
+                            className="px-2 py-0.5 rounded border border-dl-border bg-dl-card text-slate-200 text-[12px] font-semibold cursor-pointer hover:border-dl-amber/50"
                           >
                             {tx('全員に戻す', 'Show all enemies')}
                           </button>
@@ -3372,11 +3372,11 @@ export default function OverlayApp() {
                             )}
                             className="w-full flex items-center justify-between gap-2 px-1 py-0.5 rounded hover:bg-dl-panel/80 cursor-pointer transition"
                           >
-                            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold">
+                            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold">
                               <span className={`w-1.5 h-1.5 rounded-full ${accent.dot}`} />
                               <span className={accent.text}>{group.label}</span>
                             </span>
-                            <span className="text-[9.5px] font-mono text-slate-400">
+                            <span className="text-[11px] font-mono text-slate-400">
                               {group.costHint}
                             </span>
                           </button>
@@ -3385,7 +3385,7 @@ export default function OverlayApp() {
                         {group.items.map((item, idx) => (
                           <div
                             key={`${group.stage}-${item.enName}`}
-                            title={item.reason}
+                            title={`${tx('対象:', 'vs')} ${item.matchedEnemyNames.join(', ')}`}
                             className={`rounded-lg border px-2 py-1.5 flex items-start gap-2 ${
                               item.isFirstBuy
                                 ? 'border-dl-amber/70 bg-dl-amber/8'
@@ -3400,20 +3400,20 @@ export default function OverlayApp() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center justify-between gap-1.5">
                                 <div className="flex items-center gap-1 min-w-0">
-                                  <span className={`font-mono text-[10px] font-bold shrink-0 ${accent.text}`}>
+                                  <span className={`font-mono text-[11px] font-bold shrink-0 ${accent.text}`}>
                                     #{idx + 1}
                                   </span>
-                                  <span className="font-bold text-[11.5px] text-slate-100 truncate">
+                                  <span className="font-bold text-[12px] text-slate-100 truncate">
                                     {item.name}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <span
-                                    className={`px-1 rounded border text-[9px] font-mono font-bold ${accent.badge}`}
+                                    className={`px-1 rounded border text-[11px] font-mono font-bold ${accent.badge}`}
                                   >
                                     T{item.tier}
                                   </span>
-                                  <span className="font-mono tabular-nums text-[10px] text-dl-amberLight">
+                                  <span className="font-mono tabular-nums text-[11px] text-dl-amberLight">
                                     {item.cost.toLocaleString()}
                                   </span>
                                   <button
@@ -3432,28 +3432,25 @@ export default function OverlayApp() {
                               </div>
                               <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                                 {item.isFirstBuy && (
-                                  <span className="px-1.5 py-0.2 rounded bg-dl-amber/25 border border-dl-amber/60 text-[9px] font-bold text-dl-amberLight shrink-0">
+                                  <span className="px-1.5 py-0.2 rounded bg-dl-amber/25 border border-dl-amber/60 text-[11px] font-bold text-dl-amberLight shrink-0">
                                     {tx('最初に買う', 'First Buy')}
                                   </span>
                                 )}
                                 {item.boostedByStreak && (
-                                  <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-[9px] font-bold text-emerald-200 shrink-0">
+                                  <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-[11px] font-bold text-emerald-200 shrink-0">
                                     {tx('連続キル対策', 'Streak')}
                                   </span>
                                 )}
                                 {item.boostedByTab && (
-                                  <span className="px-1.5 py-0.2 rounded bg-dl-spirit/20 border border-dl-spirit/50 text-[9px] font-bold text-dl-spirit shrink-0">
+                                  <span className="px-1.5 py-0.2 rounded bg-dl-spirit/20 border border-dl-spirit/50 text-[11px] font-bold text-dl-spirit shrink-0">
                                     {tx('TAB反映', 'TAB Boost')}
                                   </span>
                                 )}
-                                <span className="px-1.5 py-0.2 rounded bg-dl-card border border-dl-border/70 text-[9.5px] text-slate-200">
+                                <span className="px-1.5 py-0.2 rounded bg-dl-card border border-dl-border/70 text-[11px] text-slate-200">
                                   {item.typeLabel}
                                 </span>
-                                <span className="text-[10px] text-slate-400 truncate">
-                                  {tx('対象:', 'vs')} {item.matchedEnemyNames.join(', ')}
-                                </span>
                               </div>
-                              <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                              <p className="text-[12px] text-slate-300 mt-0.5 leading-snug">
                                 {item.reason}
                               </p>
                             </div>
@@ -3468,9 +3465,9 @@ export default function OverlayApp() {
           </div>
         ) : activeTab === 'matchup' ? (
           /* Matchups Tab */
-          <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-xs">
+          <div className="flex-1 min-h-0 flex flex-col p-2.5 gap-2 overflow-hidden text-read">
             {!selfHeroId || selectedEnemyIds.length === 0 || !matchupSummary ? (
-              <div className="rounded-lg border border-dl-border bg-dl-panel p-3.5 text-[11px] text-slate-300 space-y-2 leading-relaxed">
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-3.5 text-[12px] text-slate-300 space-y-2 leading-relaxed">
                 <p className="font-bold text-slate-100">
                   {tx('対面相性をチェック', 'Check Hero Matchups')}
                 </p>
@@ -3483,7 +3480,7 @@ export default function OverlayApp() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('counter')}
-                  className="px-2.5 py-1 rounded-md border border-dl-amber/60 bg-dl-amber/15 text-dl-amberLight text-[11px] font-semibold cursor-pointer hover:bg-dl-amber/25"
+                  className="px-2.5 py-1 rounded-md border border-dl-amber/60 bg-dl-amber/15 text-dl-amberLight text-[12px] font-semibold cursor-pointer hover:bg-dl-amber/25"
                 >
                   {tx('カウンタータブへ', 'Go to Counters')}
                 </button>
@@ -3499,26 +3496,26 @@ export default function OverlayApp() {
                         nameEn={activeSelfHero.en}
                         imageUrl={activeSelfHero.imageUrl}
                         sizeClass="w-7 h-7"
-                        textClass="text-[9px]"
+                        textClass="text-[11px]"
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="text-[11.5px] font-bold text-slate-100 truncate">
+                      <div className="text-[12px] font-bold text-slate-100 truncate">
                         {matchupSummary.selfHeroName}
                       </div>
-                      <div className="text-[9.5px] text-slate-400 truncate">
+                      <div className="text-[11px] text-slate-400 truncate">
                         {matchupSummary.selfRoleLabel}
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 text-[10px] font-mono shrink-0">
-                    <span className="px-1.5 py-0.5 rounded bg-dl-danger/20 border border-dl-danger/50 text-rose-300 font-bold">
+                  <div className="flex items-center gap-1 text-[11px] tabular-nums shrink-0">
+                    <span className="px-1 py-0.5 rounded bg-dl-danger/20 border border-dl-danger/50 text-rose-300 font-bold">
                       {tx('不利', 'Hard')} {matchupSummary.hardCount}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/45 text-dl-amberLight font-bold">
+                    <span className="px-1 py-0.5 rounded bg-dl-amber/15 border border-dl-amber/45 text-dl-amberLight font-bold">
                       {tx('互角', 'Even')} {matchupSummary.evenCount}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-dl-vitality/15 border border-dl-vitality/45 text-dl-vitality font-bold">
+                    <span className="px-1 py-0.5 rounded bg-dl-vitality/15 border border-dl-vitality/45 text-dl-vitality font-bold">
                       {tx('有利', 'Fav')} {matchupSummary.favoredCount}
                     </span>
                   </div>
@@ -3557,11 +3554,11 @@ export default function OverlayApp() {
                               nameEn={heroOpt?.en || entry.enemyName}
                               imageUrl={heroOpt?.imageUrl}
                               sizeClass="w-6 h-6"
-                              textClass="text-[9px]"
+                              textClass="text-[11px]"
                             />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1 min-w-0">
-                                <span className="font-bold text-[11.5px] text-slate-100 truncate">
+                                <span className="font-bold text-[12px] text-slate-100 truncate">
                                   {entry.enemyName}
                                 </span>
                                 {lockedRoster && laneEnemyIdSet.has(entry.enemyId) && (
@@ -3579,20 +3576,20 @@ export default function OverlayApp() {
                                 )}
                                 {entry.isFed && (
                                   <span
-                                    className="text-[9.5px] shrink-0"
+                                    className="text-[11px] shrink-0"
                                     data-tip={tx('TABで優勢検出', 'Fed in TAB scan')}
                                   >
                                     🔥
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[9.5px] text-slate-400 truncate">
+                              <div className="text-[11px] text-slate-400 truncate">
                                 {entry.enemyRoleLabel}
                               </div>
                             </div>
                           </div>
                           <span
-                            className={`px-1.5 py-0.5 rounded border text-[9.5px] font-bold shrink-0 ${verdictCls}`}
+                            className={`px-1.5 py-0.5 rounded border text-[11px] font-bold shrink-0 ${verdictCls}`}
                           >
                             {verdictLabel}
                           </span>
@@ -3621,10 +3618,10 @@ export default function OverlayApp() {
                           </div>
                         )}
 
-                        <p className="text-[10px] text-slate-300 leading-snug">{entry.reason}</p>
+                        <p className="text-[11px] text-slate-300 leading-snug">{entry.reason}</p>
 
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="text-[9.5px] text-slate-400 truncate">
+                          <span className="text-[11px] text-slate-400 truncate">
                             {entry.keyCounterName
                               ? `${tx('推奨:', 'Key:')} ${entry.keyCounterName}${
                                   entry.keyCounterCost
@@ -3639,7 +3636,7 @@ export default function OverlayApp() {
                               setFocusedEnemyIds([entry.enemyId]);
                               setActiveTab('counter');
                             }}
-                            className="px-2 py-0.5 rounded border border-dl-amber/55 bg-dl-amber/15 hover:bg-dl-amber/25 text-[9.5px] font-bold text-dl-amberLight shrink-0 cursor-pointer transition"
+                            className="px-2 py-0.5 rounded border border-dl-amber/55 bg-dl-amber/15 hover:bg-dl-amber/25 text-[11px] font-bold text-dl-amberLight shrink-0 cursor-pointer transition"
                           >
                             {tx('対策', 'Counters')}
                           </button>
@@ -3653,11 +3650,11 @@ export default function OverlayApp() {
           </div>
         ) : (
           /* Mini Stats Tab */
-          <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2.5 text-xs">
+          <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2.5 text-read">
             {/* Pinned 1-line Reflection */}
             <div className="rounded-lg border border-dl-amber/40 bg-dl-panel p-2.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-dl-amberLight">
+                <span className="inline-flex items-center gap-1 text-[12px] font-bold text-dl-amberLight">
                   <Pin className="w-3 h-3" />
                   <span>{tx('直近試合の反省メモ', '1-Line Focus Note')}</span>
                 </span>
@@ -3677,7 +3674,7 @@ export default function OverlayApp() {
                   <button
                     type="button"
                     onClick={handleTogglePinned}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer border ${
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer border ${
                       lessonPinned
                         ? 'bg-dl-amber/20 border-dl-amber/45 text-dl-amberLight'
                         : 'bg-dl-card border-dl-border text-slate-400'
@@ -3698,20 +3695,20 @@ export default function OverlayApp() {
                       '次の試合で意識することを1行メモ（空で自動に戻す）',
                       'One-line reminder (leave empty for auto diagnosis)'
                     )}
-                    className="w-full px-2 py-1 rounded bg-dl-card border border-dl-border text-[11px] text-slate-100 focus:outline-none focus:border-dl-amber"
+                    className="w-full px-2 py-1 rounded bg-dl-card border border-dl-border text-[12px] text-slate-100 focus:outline-none focus:border-dl-amber"
                   />
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => setEditingNote(false)}
-                      className="px-2 py-0.5 rounded text-[10.5px] text-slate-400 hover:text-white cursor-pointer"
+                      className="px-2 py-0.5 rounded text-[12px] text-slate-400 hover:text-white cursor-pointer"
                     >
                       {tx('キャンセル', 'Cancel')}
                     </button>
                     <button
                       type="button"
                       onClick={handleSaveCustomNote}
-                      className="px-2 py-0.5 rounded bg-dl-amber text-black text-[10.5px] font-bold cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-dl-amber text-black text-[12px] font-bold cursor-pointer"
                     >
                       {tx('保存', 'Save')}
                     </button>
@@ -3719,7 +3716,7 @@ export default function OverlayApp() {
                 </div>
               ) : lessonPinned ? (
                 <>
-                  <p className="text-[11.5px] text-slate-100 leading-snug">
+                  <p className="text-[12px] text-slate-100 leading-snug">
                     {displayedReflection ||
                       tx(
                         '試合データを取得すると、次試合の意識ポイントがここに表示されます。',
@@ -3727,11 +3724,11 @@ export default function OverlayApp() {
                       )}
                   </p>
                   {displayedReflectionSource && (
-                    <div className="text-[10px] text-slate-400">{displayedReflectionSource}</div>
+                    <div className="text-[11px] text-slate-400">{displayedReflectionSource}</div>
                   )}
                 </>
               ) : (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[12px] text-slate-500">
                   {tx('メモは非表示中です（「ピン留め」で再表示）', 'Note hidden (click Pin to show)')}
                 </p>
               )}
@@ -3740,13 +3737,13 @@ export default function OverlayApp() {
             {/* Today Summary */}
             <div className="grid grid-cols-3 gap-1.5 text-center">
               <div className="rounded-lg border border-dl-border bg-dl-panel p-2">
-                <div className="text-[10px] text-slate-400">{tx('今日', 'Today')}</div>
+                <div className="text-[11px] text-slate-400">{tx('今日', 'Today')}</div>
                 <div className="font-mono font-bold tabular-nums text-sm text-slate-100 mt-0.5">
                   {snapshot ? `${snapshot.todayWins}W-${snapshot.todayLosses}L` : '0W-0L'}
                 </div>
               </div>
               <div className="rounded-lg border border-dl-border bg-dl-panel p-2">
-                <div className="text-[10px] text-slate-400">{tx('勝率', 'Win Rate')}</div>
+                <div className="text-[11px] text-slate-400">{tx('勝率', 'Win Rate')}</div>
                 <div className="font-mono font-bold tabular-nums text-sm text-dl-vitality mt-0.5">
                   {snapshot?.todayWinRatePct !== null && snapshot?.todayWinRatePct !== undefined
                     ? `${snapshot.todayWinRatePct}%`
@@ -3754,7 +3751,7 @@ export default function OverlayApp() {
                 </div>
               </div>
               <div className="rounded-lg border border-dl-border bg-dl-panel p-2">
-                <div className="text-[10px] text-slate-400">{tx('連勝/連敗', 'Streak')}</div>
+                <div className="text-[11px] text-slate-400">{tx('連勝/連敗', 'Streak')}</div>
                 <div
                   className={`font-mono font-bold tabular-nums text-sm mt-0.5 ${
                     snapshot?.streakType === 'win'
@@ -3777,11 +3774,11 @@ export default function OverlayApp() {
             {snapshot?.latestMatch ? (
               <div className="rounded-lg border border-dl-border bg-dl-panel p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-slate-200">
+                  <span className="text-[12px] font-bold text-slate-200">
                     {tx('直近試合', 'Latest Match')}
                   </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
                       snapshot.latestMatch.result === 'Win'
                         ? 'bg-dl-vitality/20 text-dl-vitality border border-dl-vitality/40'
                         : 'bg-dl-danger/20 text-dl-danger border border-dl-danger/40'
@@ -3807,7 +3804,7 @@ export default function OverlayApp() {
                     <div className="text-[12px] font-bold text-slate-100 truncate">
                       {isEn ? snapshot.latestMatch.heroNameEn : snapshot.latestMatch.heroNameJa}
                     </div>
-                    <div className="text-[10.5px] text-slate-400 font-mono">
+                    <div className="text-[12px] text-slate-400 font-mono">
                       {snapshot.latestMatch.durationMin}m • {snapshot.latestMatch.kills}/
                       {snapshot.latestMatch.deaths}/{snapshot.latestMatch.assists}
                     </div>
@@ -3821,7 +3818,7 @@ export default function OverlayApp() {
                       (label) => (
                         <span
                           key={label}
-                          className="px-2 py-0.5 rounded-full bg-dl-card border border-dl-border text-[10px] text-slate-200"
+                          className="px-2 py-0.5 rounded-full bg-dl-card border border-dl-border text-[11px] text-slate-200"
                         >
                           {label}
                         </span>
@@ -3831,7 +3828,7 @@ export default function OverlayApp() {
                 )}
               </div>
             ) : (
-              <div className="rounded-lg border border-dl-border bg-dl-panel p-3 text-[11px] text-slate-400 leading-relaxed">
+              <div className="rounded-lg border border-dl-border bg-dl-panel p-3 text-[12px] text-slate-400 leading-relaxed">
                 {tx(
                   'まだ戦績データが同期されていません。メイン画面で試合を読み込むと自動で反映されます。',
                   'No matches synced yet. Load your match history in the main window to sync automatically.'
@@ -3843,7 +3840,7 @@ export default function OverlayApp() {
               <button
                 type="button"
                 onClick={() => void showMainWindow()}
-                className="w-full py-2 rounded-lg bg-dl-card border border-dl-border hover:border-dl-spirit text-[11.5px] font-semibold text-slate-200 hover:text-dl-spirit transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 rounded-lg bg-dl-card border border-dl-border hover:border-dl-spirit text-[12px] font-semibold text-slate-200 hover:text-dl-spirit transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>{tx('メイン画面を開く', 'Open Main Window')}</span>
@@ -3856,7 +3853,7 @@ export default function OverlayApp() {
 
         {/* Footer Hotkey Hint */}
         <footer
-          className={`pl-3 py-1 bg-dl-panel/80 border-t border-dl-border flex items-center justify-between text-[10px] text-slate-400 font-mono shrink-0 ${
+          className={`pl-3 py-1 bg-dl-panel/80 border-t border-dl-border flex items-center justify-between text-[11px] text-slate-400 font-mono shrink-0 ${
             overlayState.clickThrough ? 'pr-3' : 'pr-6'
           }`}
         >

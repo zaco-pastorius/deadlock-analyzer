@@ -58,17 +58,17 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
             {activeAccountLabel && (
               <span
                 id="active-account-badge"
-                className="px-2 py-0.5 rounded bg-dl-spirit/15 border border-dl-spirit/30 text-[10px] font-mono tabular-nums text-dl-spirit"
+                className="px-2 py-0.5 rounded bg-dl-spirit/15 border border-dl-spirit/30 text-[11px] font-mono tabular-nums text-dl-spirit"
               >
                 {activeAccountLabel}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-read text-slate-400">
             {tx('直近の試合（#1 最新）から過去へ並んでいます', 'Sorted newest (#1 Latest) to oldest')}
           </p>
         </div>
-        <span id="match-count-badge" className="text-xs font-mono tabular-nums text-slate-300 shrink-0 pt-0.5">
+        <span id="match-count-badge" className="text-read font-mono tabular-nums text-slate-300 shrink-0 pt-0.5">
           {matches.length === totalCount
             ? tx(`${totalCount} 試合`, `${totalCount} matches`)
             : tx(`${matches.length} / ${totalCount} 試合`, `${matches.length} / ${totalCount}`)}
@@ -84,7 +84,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
               type="button"
               disabled={isFetchingApi}
               onClick={onRefreshLatest}
-              className="px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/40 text-[11px] font-semibold text-dl-spirit hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="px-2.5 py-1 rounded-md bg-dl-spirit/15 border border-dl-spirit/40 text-[12px] font-semibold text-dl-spirit hover:bg-dl-spirit hover:text-black transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <RefreshCw className={`w-3 h-3 ${isFetchingApi ? 'animate-spin' : ''}`} />
               <span>{tx('最新戦績を更新', 'Refresh Latest')}</span>
@@ -96,7 +96,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
               type="button"
               disabled={totalCount === 0}
               onClick={onExportBackup}
-              className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] font-medium text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[12px] font-medium text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
               title={tx('記録データをJSONファイルに書き出し（PC・スマホ間の引き継ぎ用）', 'Export recorded matches to JSON backup')}
             >
               <Download className="w-3 h-3 text-dl-amber" />
@@ -123,7 +123,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                 id="btn-import-backup"
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] font-medium text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 rounded-md bg-dl-card border border-dl-border text-[12px] font-medium text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title={tx('JSONバックアップファイルから復元・統合', 'Restore or merge matches from JSON backup')}
               >
                 <Upload className="w-3 h-3 text-dl-vitality" />
@@ -142,7 +142,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
               key={f}
               type="button"
               onClick={() => onResultFilterChange(f)}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1 text-[12px] font-semibold rounded-md transition cursor-pointer whitespace-nowrap ${
                 resultFilter === f
                   ? 'bg-dl-card text-white border border-dl-border'
                   : 'text-slate-400 hover:text-slate-200'
@@ -161,7 +161,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
           <button
             type="button"
             onClick={onClearHeroFilter}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-dl-amber/15 text-dl-amber border border-dl-amber/30 text-[11px] font-medium hover:bg-dl-amber/25 transition cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-dl-amber/15 text-dl-amber border border-dl-amber/30 text-[12px] font-medium hover:bg-dl-amber/25 transition cursor-pointer"
           >
             <span>{formatHeroName(heroFilter)}</span>
             <X className="w-3 h-3" />
@@ -171,7 +171,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
 
       <div id="match-list-container" className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
         {matches.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-dl-border p-8 text-center text-xs text-slate-400 leading-relaxed">
+          <div className="rounded-lg border border-dashed border-dl-border p-8 text-center text-read text-slate-400 leading-relaxed">
             {totalCount === 0 ? (
               <>
                 {tx('まだ試合データがありません。', 'No matches loaded yet.')}
@@ -214,7 +214,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <span
-                        className={`text-[11px] font-mono tabular-nums font-bold shrink-0 ${
+                        className={`text-[12px] font-mono tabular-nums font-bold shrink-0 ${
                           index === 0 ? 'text-dl-amberLight' : 'text-slate-400'
                         }`}
                       >
@@ -225,7 +225,7 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                         ·
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-bold shrink-0 ${
+                        className={`px-1.5 py-0.5 rounded text-[11px] sm:text-[12px] font-bold shrink-0 ${
                           isWin
                             ? 'bg-dl-vitality/15 text-dl-vitality border border-dl-vitality/30'
                             : 'bg-dl-danger/15 text-dl-danger border border-dl-danger/30'
@@ -244,12 +244,12 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                         <span className="hidden sm:inline">{heroDisp}</span>
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
+                    <span className="text-[12px] font-mono tabular-nums text-slate-400 shrink-0">
                       {formatDurationMMSS(m)}
                     </span>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                  <div className="mt-2 flex items-center justify-between gap-2 text-read font-mono tabular-nums">
                     <div className="flex items-center gap-2 sm:gap-2.5 text-slate-300">
                       <span className="font-semibold text-white whitespace-nowrap">
                         {m.kills}/{<span className="text-dl-danger">{m.deaths}</span>}/{m.assists}
@@ -261,10 +261,10 @@ export const MatchListPanel: React.FC<MatchListPanelProps> = ({
                     </div>
                     <div className="text-dl-amber font-semibold whitespace-nowrap">
                       {m.souls.toLocaleString()}{' '}
-                      <span className="text-[10px] text-slate-400 font-normal">({spm}/m)</span>
+                      <span className="text-[11px] text-slate-400 font-normal">({spm}/m)</span>
                     </div>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] text-slate-400 font-mono tabular-nums">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:text-[12px] text-slate-400 font-mono tabular-nums">
                     <span className="whitespace-nowrap">{m.date}</span>
                     {m.matchId ? <span className="whitespace-nowrap">Match {m.matchId}</span> : null}
                     {m.accountId ? <span className="whitespace-nowrap">ID {m.accountId}</span> : null}

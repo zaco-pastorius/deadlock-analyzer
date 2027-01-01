@@ -60,7 +60,7 @@ function AttackTip({ tip, damageText }: { tip: Tip; damageText: string }) {
     <div
       id="attack-tip"
       role="tooltip"
-      className="fixed z-[100] pointer-events-none rounded-md bg-dl-bg border border-slate-500 shadow-xl px-2.5 py-2 space-y-1 text-[11px] leading-relaxed"
+      className="fixed z-[100] pointer-events-none rounded-md bg-dl-bg border border-slate-500 shadow-xl px-2.5 py-2 space-y-1 text-[12px] leading-relaxed"
       style={{
         width: TIP_WIDTH,
         left,
@@ -74,7 +74,7 @@ function AttackTip({ tip, damageText }: { tip: Tip; damageText: string }) {
       <p className="text-slate-300">
         {tx(`${enemy.name}から ${damageText}（${enemy.name}の${part.pct}%）`, `${damageText} from ${enemy.name} (${part.pct}% of their damage)`)}
       </p>
-      {part.text && <p className="text-[10px] text-slate-400">{part.text}</p>}
+      {part.text && <p className="text-[11px] text-slate-400">{part.text}</p>}
     </div>,
     document.body
   );
@@ -127,7 +127,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
         <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-2 py-2 flex items-center gap-2">
           <HeroIcon heroId={e.heroId} heroName={e.name} heroImageMap={heroImageMap} size="md" />
           <span className="min-w-0 flex-1 space-y-1">
-            <span className="flex items-center justify-between gap-x-2 text-[11px]">
+            <span className="flex items-center justify-between gap-x-2 text-[12px]">
               <span className="font-bold text-white truncate">{e.name}</span>
               <span
                 className="flex shrink-0 items-center gap-0.5 text-dl-danger"
@@ -174,7 +174,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
           {e.parts
             .filter((p) => p.pct >= 1)
             .map((p) => (
-              <li key={p.key} className="flex items-start gap-2 text-[11px] leading-relaxed">
+              <li key={p.key} className="flex items-start gap-2 text-[12px] leading-relaxed">
                 <span
                   className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md"
                   style={{ backgroundColor: KINDS[kindOf(p)].color }}
@@ -192,7 +192,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
                       style={{ width: `${(100 * barsOf(e, p)) / maxHit}%`, backgroundColor: KINDS[kindOf(p)].color }}
                     />
                   </span>
-                  {p.text && <span className="block text-[10px] text-slate-400">{p.text}</span>}
+                  {p.text && <span className="block text-[11px] text-slate-400">{p.text}</span>}
                 </span>
               </li>
             ))}
@@ -203,20 +203,20 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
 
   return (
     <section id="match-threat" className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5">
-      <h4 className="flex items-center gap-1.5 text-xs font-bold text-white">
+      <h4 className="flex items-center gap-1.5 text-read font-bold text-white">
         <Crosshair className="w-3.5 h-3.5 shrink-0 text-dl-amber" />
         {tx('誰に、何で削られたか', 'Who hurt you, and with what')}
       </h4>
       <div className="flex items-start gap-2.5">
         <HeroIcon heroId={main.heroId} heroName={main.name} heroImageMap={heroImageMap} size="md" />
         <div className="min-w-0 flex-1 space-y-1">
-          <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${verdict.style}`}>
+          <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-bold ${verdict.style}`}>
             {tx(verdict.ja, verdict.en)}
           </span>
-          <p className="text-xs font-bold text-white">{report.title}</p>
+          <p className="text-read font-bold text-white">{report.title}</p>
         </div>
       </div>
-      <div className="space-y-1.5 text-[11px] leading-relaxed text-slate-300">
+      <div className="space-y-1.5 text-[12px] leading-relaxed text-slate-300">
         <p>{report.what}</p>
         <p>
           <span className="font-bold text-slate-100">{tx('対処できていたか: ', 'Did you handle it: ')}</span>
@@ -229,7 +229,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
       </div>
       <div className="border-t border-dl-border/70 pt-2.5 space-y-3">
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold text-white">{tx('いちばん痛かった攻撃', 'What hurt the most')}</p>
+          <p className="text-[12px] font-bold text-white">{tx('いちばん痛かった攻撃', 'What hurt the most')}</p>
           <ol className="grid grid-cols-3 gap-1.5">
             {hits.slice(0, 3).map(({ e, p }) => (
               <li key={`${e.heroId}-${p.key}`} className="min-w-0 flex">
@@ -256,7 +256,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
                       className="absolute -bottom-1 -right-3 pointer-events-none"
                     />
                   </span>
-                  <span className="w-full text-[10px] leading-tight">
+                  <span className="w-full text-[11px] leading-tight">
                     <span className="block text-slate-400">{e.name}</span>
                     <span className="block font-bold text-slate-100">{p.label}</span>
                   </span>
@@ -266,8 +266,8 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
           </ol>
         </div>
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold text-white">{tx('敵ごとの合計', 'Total from each enemy')}</p>
-          <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] text-slate-300">
+          <p className="text-[12px] font-bold text-white">{tx('敵ごとの合計', 'Total from each enemy')}</p>
+          <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] text-slate-300">
             {KIND_ORDER.filter((k) => report.enemies.some((e) => e.parts.some((p) => kindOf(p) === k))).map((k) => (
               <li key={k} className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: KINDS[k].color }} />
@@ -279,7 +279,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
               {tx('倒された回数', 'Times they killed you')}
             </li>
           </ul>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[11px] text-slate-400">
             {tx(
               'バーが長いほど痛かった相手です。縦線1つ分が、あなたの体力満タン1本分。敵を押すと、攻撃の名前と説明が開きます。',
               'Longer bar, more damage. Each vertical line is one of your full health bars. Tap an enemy for the name and details of each attack.'
@@ -287,7 +287,7 @@ export function ThreatCard({ match, report, heroImageMap }: Props) {
           </p>
           <div className="grid sm:grid-cols-2 gap-1.5 items-start">{report.enemies.map(enemyRow)}</div>
         </div>
-        <p className="text-[10px] text-slate-400 leading-relaxed">
+        <p className="text-[11px] text-slate-400 leading-relaxed">
           {tx(
             'ダメージは試合データの実際の値です。原因の判定は、対策アイテムを買った時刻と、倒された時の人数・場所からの推定です。スキルを避けたかどうかはデータに残りません。',
             'Damage is taken directly from the match data. The cause is an estimate from when you bought protection and from the numbers and place at each death. The data does not record dodged skills.'

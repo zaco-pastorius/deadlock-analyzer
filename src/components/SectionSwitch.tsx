@@ -49,7 +49,7 @@ export function SectionSwitch<K extends string>({ idPrefix, ariaLabel, sections,
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(key)}
-            className={`min-w-0 rounded-lg border px-1 py-2.5 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-1 sm:gap-x-2 text-[11px] sm:text-[13px] font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`min-w-0 rounded-lg border px-1 py-2.5 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-1 sm:gap-x-2 text-[12px] sm:text-[13px] font-bold whitespace-nowrap transition cursor-pointer ${
               isActive
                 ? 'bg-dl-spirit border-dl-spirit text-black'
                 : 'bg-dl-card border-dl-border text-slate-200 hover:text-white hover:border-dl-spirit/60'
@@ -57,7 +57,7 @@ export function SectionSwitch<K extends string>({ idPrefix, ariaLabel, sections,
           >
             <Icon className="w-4 h-4 shrink-0" />
             {label}
-            {note && <span className={`text-[10px] sm:basis-full ${isActive ? 'text-black/80' : noteClass ?? 'text-slate-400'}`}>{note}</span>}
+            {note && <span className={`text-[11px] sm:basis-full ${isActive ? 'text-black/80' : noteClass ?? 'text-slate-400'}`}>{note}</span>}
           </button>
         );
       })}

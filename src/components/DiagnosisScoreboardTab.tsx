@@ -145,10 +145,10 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
         className="rounded-xl bg-dl-card border border-dl-border p-5 text-center space-y-2"
       >
         <Users className="w-6 h-6 text-dl-spirit mx-auto" />
-        <p className="text-xs font-bold text-white">
+        <p className="text-read font-bold text-white">
           {tx('全12人スコアボード ＆ 対面レーン戦診断', '12-Player Scoreboard & Lane Matchup')}
         </p>
-        <p className="text-[11px] text-slate-400 leading-relaxed max-w-md mx-auto">
+        <p className="text-[12px] text-slate-400 leading-relaxed max-w-md mx-auto">
           {tx(
             'この試合は手入力またはサンプルデータのため12人メタデータがありません。上部の「Deadlock API 連携取得」からプレイヤー名・Steam ID・Match IDで試合を読み込むと、全12人スコアボードと対面ヒーローとのLH/Deny・ソウル差タイムラインが表示されます。',
             'This match is a manual or sample record without 12-player API metadata. Load any match via Player Name, Steam ID, or Match ID above to view the full 12-player scoreboard and lane opponent timeline.'
@@ -166,13 +166,13 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
       >
         <Users className="w-6 h-6 text-dl-spirit mx-auto" />
         <div className="space-y-1">
-          <p className="text-xs font-bold text-white">
+          <p className="text-read font-bold text-white">
             {tx(
               `Match ID ${match.matchId} の全12人データを取得しますか？`,
               `Load full 12-player roster for Match ID ${match.matchId}?`
             )}
           </p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[12px] text-slate-400">
             {tx(
               'Team A vs Team B 全12人のKDA・ソウル・ヒーロー一覧と、自動特定した対面敵ヒーローとのレーン戦タイムラインを表示できます。',
               'Displays Team A vs Team B KDA, souls, and heroes plus auto-detected lane opponent LH/Deny and soul-diff timeline.'
@@ -184,7 +184,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
           type="button"
           disabled={isLoadingRoster}
           onClick={() => onLoadMatchRoster(match.matchId!, match.accountId)}
-          className="px-4 py-2 rounded-lg bg-dl-spirit text-black font-bold text-xs hover:bg-sky-300 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-lg bg-dl-spirit text-black font-bold text-read hover:bg-sky-300 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           {isLoadingRoster ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -206,7 +206,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
     return (
       <div className="rounded-lg bg-dl-card border border-dl-border overflow-hidden">
         <div
-          className={`px-3 py-2 border-b border-dl-border/70 flex items-center justify-between text-[11px] font-bold ${
+          className={`px-3 py-2 border-b border-dl-border/70 flex items-center justify-between text-[12px] font-bold ${
             won ? 'bg-dl-vitality/10 text-dl-vitality' : 'bg-dl-danger/10 text-dl-danger'
           }`}
         >
@@ -222,8 +222,8 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[11px]">
-            <thead className="bg-dl-panel/70 text-[10px] text-slate-400 border-b border-dl-border/60">
+          <table className="w-full text-left text-[12px]">
+            <thead className="bg-dl-panel/70 text-[11px] text-slate-400 border-b border-dl-border/60">
               <tr>
                 <th className="py-1.5 px-2.5">{tx('ヒーロー / プレイヤー', 'Hero / Player')}</th>
                 <th className="py-1.5 px-1.5 text-center">K/D/A</th>
@@ -268,17 +268,17 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
                           <div className="font-semibold text-white truncate flex items-center gap-1">
                             <span className="truncate">{formatHeroName(p.hero)}</span>
                             {isSelf && (
-                              <span className="px-1 py-0.2 rounded bg-dl-amber text-black text-[9px] font-bold shrink-0">
+                              <span className="px-1 py-0.2 rounded bg-dl-amber text-black text-[11px] font-bold shrink-0">
                                 {tx('自分', 'YOU')}
                               </span>
                             )}
                             {isOpp && (
-                              <span className="px-1 py-0.2 rounded bg-dl-danger/80 text-white text-[9px] font-bold shrink-0">
+                              <span className="px-1 py-0.2 rounded bg-dl-danger/80 text-white text-[11px] font-bold shrink-0">
                                 {tx('対面', 'LANE')}
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 truncate">
+                          <div className="text-[11px] text-slate-400 truncate">
                             {p.personaName || (p.accountId ? `ID ${p.accountId}` : '—')}
                           </div>
                         </div>
@@ -320,10 +320,10 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
             <div className="flex items-center gap-2">
               <Swords className="w-4 h-4 text-dl-amber shrink-0" />
               <div>
-                <h4 className="text-xs sm:text-sm font-bold text-white">
+                <h4 className="text-read sm:text-sm font-bold text-white">
                   {tx('対面レーン戦診断（自動特定）', 'Auto-Detected Lane Matchup Diagnosis')}
                 </h4>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   {laneMatchup.laneLabel} · {tx('判定時点:', 'Snapshot:')} {laneMatchup.snapshotMinuteLabel}
                   {laneMatchup.firstGuardianFallSec
                     ? ` · ${tx('初Guardian破壊', '1st Guardian')} ${formatSecondsMMSS(laneMatchup.firstGuardianFallSec)}`
@@ -332,7 +332,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
               </div>
             </div>
             <span
-              className={`px-2 py-0.5 rounded border text-[11px] font-bold font-mono tabular-nums ${
+              className={`px-2 py-0.5 rounded border text-[12px] font-bold font-mono tabular-nums ${
                 laneMatchup.verdict === 'win'
                   ? 'border-dl-vitality/45 bg-dl-vitality/15 text-dl-vitality'
                   : laneMatchup.verdict === 'loss'
@@ -348,17 +348,17 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
           {/* Ally vs Enemy Lane Players */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="rounded-lg bg-dl-panel/75 border border-dl-vitality/30 p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] font-bold text-dl-vitality">
+              <div className="flex items-center justify-between text-[11px] font-bold text-dl-vitality">
                 <span>{tx('味方レーン', 'Your Lane')}</span>
                 <span className="font-mono">{laneMatchup.allySouls10m.toLocaleString()}</span>
               </div>
               {laneMatchup.allies.map((row) => (
-                <div key={row.accountId} className="flex items-center justify-between gap-2 text-[11px]">
+                <div key={row.accountId} className="flex items-center justify-between gap-2 text-[12px]">
                   <span className="text-white font-semibold truncate">
                     {formatHeroName(row.hero)}
                     {row.isCurrent ? ` (${tx('自分', 'You')})` : ''}
                   </span>
-                  <span className="font-mono tabular-nums text-slate-300 shrink-0 text-[10px]">
+                  <span className="font-mono tabular-nums text-slate-300 shrink-0 text-[11px]">
                     {row.souls10m.toLocaleString()} · LH {row.lh10m}/{row.denies10m}
                   </span>
                 </div>
@@ -366,14 +366,14 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
             </div>
 
             <div className="rounded-lg bg-dl-panel/75 border border-dl-danger/30 p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] font-bold text-dl-danger">
+              <div className="flex items-center justify-between text-[11px] font-bold text-dl-danger">
                 <span>{tx('対面の敵ヒーロー', 'Lane Opponents')}</span>
                 <span className="font-mono">{laneMatchup.enemySouls10m.toLocaleString()}</span>
               </div>
               {laneMatchup.enemies.map((row) => (
-                <div key={row.accountId} className="flex items-center justify-between gap-2 text-[11px]">
+                <div key={row.accountId} className="flex items-center justify-between gap-2 text-[12px]">
                   <span className="text-white font-semibold truncate">{formatHeroName(row.hero)}</span>
-                  <span className="font-mono tabular-nums text-slate-300 shrink-0 text-[10px]">
+                  <span className="font-mono tabular-nums text-slate-300 shrink-0 text-[11px]">
                     {row.souls10m.toLocaleString()} · LH {row.lh10m}/{row.denies10m}
                   </span>
                 </div>
@@ -384,7 +384,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
           {/* Soul & LH/Deny Diff Timeline vs Primary Lane Opponent */}
           {primaryOpponent && laneTimeline.length > 0 && (
             <div className="rounded-lg bg-dl-panel/80 border border-dl-border/70 p-2.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                 <span className="font-semibold text-dl-spirit flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5" />
                   {tx(
@@ -392,7 +392,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
                     `Soul & LH/Deny Gap Timeline vs ${formatHeroName(primaryOpponent.hero)}`
                   )}
                 </span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[11px] text-slate-400">
                   {tx('緑=有利 / 赤=不利', 'Green = Ahead · Red = Behind')}
                 </span>
               </div>
@@ -407,16 +407,16 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
                         : 'border-dl-danger/35 bg-dl-danger/10'
                     }`}
                   >
-                    <div className="text-[9.5px] text-slate-400">{pt.label}</div>
+                    <div className="text-[11px] text-slate-400">{pt.label}</div>
                     <div
-                      className={`text-[11px] font-bold ${
+                      className={`text-[12px] font-bold ${
                         pt.soulDiff >= 0 ? 'text-dl-vitality' : 'text-dl-danger'
                       }`}
                     >
                       {pt.soulDiff >= 0 ? '+' : ''}
                       {pt.soulDiff.toLocaleString()}
                     </div>
-                    <div className="text-[9px] text-slate-300 mt-0.5">
+                    <div className="text-[11px] text-slate-300 mt-0.5">
                       LH {pt.lhDiff >= 0 ? `+${pt.lhDiff}` : pt.lhDiff} · D{' '}
                       {pt.denyDiff >= 0 ? `+${pt.denyDiff}` : pt.denyDiff}
                     </div>
@@ -427,14 +427,14 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
           )}
 
           {!isEn && laneMatchup.summaryText && (
-            <p className="text-[11px] text-slate-300 leading-relaxed">{laneMatchup.summaryText}</p>
+            <p className="text-[12px] text-slate-300 leading-relaxed">{laneMatchup.summaryText}</p>
           )}
         </div>
       )}
 
       {/* 2. Team A vs Team B 12-Player Scoreboard */}
       {part === 'scores' && <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-read">
           <div className="flex items-center gap-1.5 font-bold text-white">
             <Users className="w-4 h-4 text-dl-spirit" />
             <span>
@@ -444,7 +444,7 @@ export const DiagnosisScoreboardTab: React.FC<DiagnosisScoreboardTabProps> = ({
               )}
             </span>
           </div>
-          <span className="text-[10.5px] text-slate-400">
+          <span className="text-[12px] text-slate-400">
             {tx('プレイヤー行をクリックで診断対象を切替', 'Click any player to inspect their diagnosis')}
           </span>
         </div>
