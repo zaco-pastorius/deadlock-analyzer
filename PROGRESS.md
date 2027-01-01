@@ -30,14 +30,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する
 - 更新: 2027-01-01 14:10 JST
 
-### サイトに Microsoft Store のボタンとお知らせを載せる
-- 担当: Claude（スレッド「サイトにStoreのボタンとお知らせを載せる」）
-- 状態: 実装中（Web 版だけに表示。`DesktopAppSection.tsx` などほかの担当のファイルは触らない）
-- 触るファイル: `src/components/MicrosoftStoreSection.tsx`（新規）、`src/components/GuideArticleSection.tsx`、`src/App.tsx`、`src/utils/announcements.ts`、`src/utils/announcements.test.ts`、`worker/index.ts`、`worker/index.test.ts`
-- ブランチ: `claude/project-thread-621h16`
-- 次の一手: 検証して `main` へ反映する
-- 更新: 2027-01-01 14:05 JST
-
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
@@ -48,6 +40,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ## 最近の完了（新しい順に 10 件まで）
 
+- 2027-01-01 14:20 JST Claude: Microsoft Store の審査通過に合わせて、トップとガイドに「Microsoft Storeから入手」ボタン、お知らせに公開の報告を追加（Web 版だけに表示。クリック数は `/admin` のデスクトップDLに出る）。Store 版が 1.3.0 になったら `MicrosoftStoreSection.tsx` の「v1.2.0・オーバーレイなし」の文を直す
 - 2027-01-01 13:32 JST Claude: 配布中のβ版を 1.2.21（`14c9488`、PR #36 まで）に差し替え。1.2.20 との違いは PR #28・#29・#31・#36 など画面側だけで、オーバーレイは同じ
 - 2027-01-01 08:13 JST Claude: まとめタブの「敵対策を見る」「ビルドを見る」「チームで詳しく」を押すと、下のヒーロー別成績サマリーが見えてしまう不具合を修正。開いたタブの先頭へ移動する
 - 2026-12-31 01:57 JST Claude: トップページのオーバーレイの宣伝を、6つの機能（次に買う・連続キル・対面・入れ替え・購入済み・TAB）を画像つきで見せる形に広げた。スマホは横スワイプ。ガイドのβ版の案内にも一覧を追加。ブラウザだけに表示
@@ -57,7 +50,6 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 2026-12-31 01:18 JST Claude: 「受けたダメージ」で、デスが止まった後に買った防具を「対策が間に合った」とほめる誤判定を修正（PR #31）
 - 2026-12-31 01:19 JST Claude: サイト下部に公式X（@DLAZ_zaco）へのリンクを追加。デスクトップ版には次に公開する版から出る（PR #29）
 - 2026-12-31 01:20 JST Claude: β版 1.2.20 を `dlaz.win/guide#beta` で公開（ブラウザだけに表示。アプリの画面とお知らせには出さない）。置き場所は `beta-files` ブランチ。感想・不具合の送信フォームと、`/admin` の「β版」タブを追加（PR #30）
-- 2026-12-31 01:05 JST Claude: SignPath の審査に落ちたため、README とサイトから「無料署名を使っている」と読める説明を外した。未署名の案内とプライバシーの説明は残した（PR #28）
 
 ## 記入テンプレート
 

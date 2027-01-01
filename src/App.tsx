@@ -1684,11 +1684,13 @@ export default function App() {
   const handleOpenDesktopAppGuide = useCallback(() => {
     setMobileMenuOpen(false);
     setActivePage('guide');
+    // In the browser the Microsoft Store section comes first, with the .exe right below it
+    const sectionId = isDesktop ? 'guide-desktop-app' : 'microsoft-store';
     if (typeof window !== 'undefined') {
-      const targetUrl = `${buildRelativePageUrl('guide', lang)}#guide-desktop-app`;
+      const targetUrl = `${buildRelativePageUrl('guide', lang)}#${sectionId}`;
       window.history.replaceState(null, '', targetUrl);
       window.setTimeout(() => {
-        const el = document.getElementById('guide-desktop-app');
+        const el = document.getElementById(sectionId);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
@@ -1696,7 +1698,7 @@ export default function App() {
         }
       }, 60);
     }
-  }, [lang, setActivePage]);
+  }, [isDesktop, lang, setActivePage]);
 
   const handleOpenBetaGuide = useCallback(() => {
     setActivePage('guide');

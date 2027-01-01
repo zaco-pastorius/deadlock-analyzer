@@ -1116,7 +1116,7 @@ test('GET /api/admin/desktop-downloads returns GitHub cumulative totals and coun
   assert.equal(data3.github.cached, false);
 });
 
-test('GET /api/announcements seeds X + Instagram + Playmaker once, sets CORS for desktop, and supports admin CRUD', async () => {
+test('GET /api/announcements seeds the default notices once, sets CORS for desktop, and supports admin CRUD', async () => {
   const { env } = fakeEnv();
   const auth = { authorization: 'Bearer secret-token', 'content-type': 'application/json' };
 
@@ -1212,7 +1212,7 @@ test('GET /api/announcements seeds X + Instagram + Playmaker once, sets CORS for
   assert.ok(createdId > 0);
   assert.equal(createdData.announcement.target, 'desktop');
 
-  // Desktop sees 4 notices, Web sees 3 notices
+  // Desktop sees 4 notices, Web sees 4 notices (the Store one is web only, the new one desktop only)
   const deskList = (await (
     await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=desktop'), env)
   ).json()) as { announcements: { id: number }[] };
@@ -1220,7 +1220,7 @@ test('GET /api/announcements seeds X + Instagram + Playmaker once, sets CORS for
     await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env)
   ).json()) as { announcements: { id: number }[] };
   assert.equal(deskList.announcements.length, 4);
-  assert.equal(webList.announcements.length, 3);
+  assert.equal(webList.announcements.length, 4);
 
   // PATCH hide announcement -> disappears from public desktop endpoint
   const patchRes = await worker.fetch(
@@ -1241,8 +1241,8 @@ test('GET /api/announcements seeds X + Instagram + Playmaker once, sets CORS for
   const adminAll = (await (
     await worker.fetch(new Request('https://dlaz.win/api/admin/announcements', { headers: auth }), env)
   ).json()) as { announcements: { id: number }[]; counts: { total: number; active: number; draft: number } };
-  assert.equal(adminAll.counts.total, 4);
-  assert.equal(adminAll.counts.active, 3);
+  assert.equal(adminAll.counts.total, 5);
+  assert.equal(adminAll.counts.active, 4);
   assert.equal(adminAll.counts.draft, 1);
 
   for (const item of adminAll.announcements) {
@@ -1262,12 +1262,19 @@ test('GET /api/announcements seeds X + Instagram + Playmaker once, sets CORS for
   assert.equal(afterDeleteAll.announcements.length, 0);
 });
 
-test('a database seeded before the X notice gets only that notice, and deleted ones stay deleted', async () => {
+test('a database seeded before the X and Store notices gets only those, and deleted ones stay deleted', async () => {
   const { env } = fakeEnv();
   await env.DB!.prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)').bind('announcements_seeded_v1', '1').run();
   const res = await worker.fetch(new Request('https://dlaz.win/api/announcements?platform=web'), env);
   const { announcements } = (await res.json()) as { announcements: { slug: string }[] };
-  assert.deepEqual(announcements.map((a) => a.slug), ['x-launch-2026']);
+  assert.deepEqual(announcements.map((a) => a.slug), ['ms-store-launch-2027', 'x-launch-2026']);
+});
+
+test('the Store notice link redirects to the Store page', async () => {
+  const { env } = fakeEnv();
+  const res = await worker.fetch(new Request('https://dlaz.win/api/download/desktop?channel=ms_store'), env);
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), 'https://apps.microsoft.com/detail/9NTXWBSKW220');
 });
 
 
