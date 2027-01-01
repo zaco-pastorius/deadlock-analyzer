@@ -32,11 +32,11 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ### Microsoft Store 版の入手数を管理画面に出す
 - 担当: Claude（スレッド「Store版のダウンロード数を管理画面に出す」）
-- 状態: 実装中（Microsoft の公式の集計 API を Worker から読む。鍵は Cloudflare のシークレットに置く）
-- 触るファイル: `worker/index.ts`、`worker/msStore.ts`（新規）、`worker/index.test.ts`、`src/admin/AdminDashboard.tsx`、`src/admin/StoreStatsPanel.tsx`（新規）
-- ブランチ: `claude/project-thread-el5n0h`
-- 次の一手: 実装後、ZACOさんが Partner Center で鍵を作る
-- 更新: 2027-01-02 00:40 JST
+- 状態: 確認待ち（PR #45 で `main` 反映済み。鍵が未登録なので、画面は「まだつながっていません」と出る。本物の応答では未確認）
+- 触るファイル: なし（直すときは `worker/msStore.ts`、`src/admin/StoreStatsPanel.tsx`）
+- ブランチ: `main`
+- 次の一手: ZACOさんの了承後、Partner Center で鍵を作り Cloudflare のシークレット `MS_STORE_*` に登録する。この鍵は掲載内容も変えられるので、集計の読み取り以外に使わない
+- 更新: 2027-01-02 00:46 JST
 
 ## 待ち
 
