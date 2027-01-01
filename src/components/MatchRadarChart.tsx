@@ -112,14 +112,14 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dl-border/70">
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-dl-spirit shrink-0" />
-          <h4 className="text-xs sm:text-sm font-bold text-white">
+          <h4 className="text-read sm:text-sm font-bold text-white">
             {tx(
               '5大指標レーダーチャート ＆ オブジェクト奪取スピード',
               '5-Axis Performance Radar & Objective Speed'
             )}
           </h4>
         </div>
-        <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${speedBadge.cls}`}>
+        <span className={`px-2 py-0.5 rounded border text-[11px] font-bold ${speedBadge.cls}`}>
           {tx('Walker速度: ', 'Walker Pace: ')}
           {speedBadge.label}
         </span>
@@ -224,7 +224,7 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
           </svg>
 
           {recentAvgRadar && (
-            <div className="flex flex-wrap items-center justify-center gap-3 text-[10px] font-medium -mt-1">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] font-medium -mt-1">
               <span className="inline-flex items-center gap-1.5 text-dl-amberLight">
                 <span className="w-2.5 h-2.5 rounded-sm bg-dl-amber/70 border border-dl-amber inline-block" />
                 {tx('今回の試合', 'This Match')}
@@ -246,12 +246,12 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
               const delta = showDelta ? axis.score - (avgAxis?.score ?? 0) : 0;
               return (
                 <div key={`bar-${axis.key}`} className="space-y-0.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="text-slate-300 font-medium truncate">{axisMeta[axis.key].full}</span>
                     <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
                       {showDelta && (
                         <span
-                          className={`text-[10px] px-1 rounded ${
+                          className={`text-[11px] px-1 rounded ${
                             delta > 0
                               ? 'text-dl-vitality bg-dl-vitality/10'
                               : delta < 0
@@ -291,7 +291,7 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
           </div>
 
           {/* Objective Timeline & Key Structure Stats */}
-          <div className="rounded-lg bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1.5 text-[11px]">
+          <div className="rounded-lg bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1.5 text-[12px]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-200">
               <span className="inline-flex items-center gap-1">
                 <Target className="w-3 h-3 text-dl-amber" />
@@ -326,7 +326,7 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
             </div>
 
             {walkerTimes.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-dl-border/50 text-[10px] text-slate-300">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-dl-border/50 text-[11px] text-slate-300">
                 <Clock className="w-3 h-3 text-dl-amber shrink-0" />
                 <span className="text-slate-400">{tx('Walker破壊タイムライン:', 'Walker Timeline:')}</span>
                 {walkerTimes.map((t, i) => (
@@ -339,7 +339,7 @@ export const MatchRadarChart: React.FC<MatchRadarChartProps> = ({
                 ))}
               </div>
             ) : (
-              <p className="text-[10px] text-slate-400 pt-0.5">
+              <p className="text-[11px] text-slate-400 pt-0.5">
                 {tx(
                   'スロット枠の「詳細編集」からWalker破壊時間・Midボス・Patron最終形態時間を記録すると奪取スピード精度が上がります。',
                   'Use "Edit Obj" in the slot panel to record Walker destruction times, Mid Boss claims, and Patron phase-2 time.'

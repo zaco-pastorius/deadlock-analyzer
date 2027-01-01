@@ -192,6 +192,9 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
   const hoveredMatch = hoveredIdx !== null ? chartMatches[hoveredIdx] : null;
   const isSampleCareer = effectiveScope === 'career' && careerHeroRows[0]?.source === 'sample';
 
+  // Nothing to chart or list before the first search
+  if (matches.length === 0 && careerHeroRows.length === 0 && !isLoadingCareerStats) return null;
+
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Interactive Dual-Axis Trend Chart */}
@@ -204,7 +207,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 'Souls/min & KDA Trend (Newest Left)'
               )}
             </h2>
-            <p className="text-xs text-slate-400 hidden sm:block">
+            <p className="text-read text-slate-400 hidden sm:block">
               {tx(
                 'バーをクリックすると該当試合の詳細診断を表示します（最大直近12試合）',
                 'Click any bar to inspect that match diagnosis (up to last 12 matches)'
@@ -212,7 +215,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex items-center gap-3 text-[11px] text-slate-300">
+            <div className="hidden sm:flex items-center gap-3 text-[12px] text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-xs bg-dl-amber inline-block" />
                 {tx('Souls/分', 'Souls/m')}
@@ -227,7 +230,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
               type="button"
               aria-expanded={showTrendChart}
               onClick={() => setShowTrendChart((v) => !v)}
-              className="md:hidden px-2 py-1 rounded-md bg-dl-card border border-dl-border text-[11px] text-dl-spirit font-semibold inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+              className="md:hidden px-2 py-1 rounded-md bg-dl-card border border-dl-border text-[12px] text-dl-spirit font-semibold inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
             >
               <span>{showTrendChart ? tx('閉じる', 'Hide') : tx('グラフを開く', 'Show')}</span>
               {showTrendChart ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -237,7 +240,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
 
         <div className={showTrendChart ? 'block' : 'hidden md:block'}>
         {chartMatches.length === 0 ? (
-          <div className="h-60 flex items-center justify-center rounded-lg border border-dashed border-dl-border text-xs text-slate-400">
+          <div className="h-60 flex items-center justify-center rounded-lg border border-dashed border-dl-border text-read text-slate-400">
             {tx(
               '試合データが記録されると推移グラフが表示されます',
               'Trend chart appears once match data is loaded'
@@ -246,7 +249,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
         ) : (
           <div className="relative flex-1 min-h-[240px]">
             {hoveredMatch && hoveredIdx !== null && (
-              <div className="mb-2 px-3 py-1.5 rounded-md bg-dl-card border border-dl-border text-[11px] font-mono tabular-nums flex flex-wrap items-center justify-between gap-2">
+              <div className="mb-2 px-3 py-1.5 rounded-md bg-dl-card border border-dl-border text-[12px] font-mono tabular-nums flex flex-wrap items-center justify-between gap-2">
                 <span className="font-sans font-semibold text-white">
                   {hoveredIdx === 0 ? tx('#1 最新', '#1 Latest') : `#${hoveredIdx + 1}`} ·{' '}
                   {formatHeroName(hoveredMatch.hero)} (
@@ -385,23 +388,23 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 {tx('ヒーロー別成績サマリー', 'Hero Performance Summary')}
               </h2>
               {isLoadingCareerStats ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/30">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/30">
                   <Loader2 className="w-3 h-3 animate-spin" />
                   {tx('通算取得中', 'Syncing all-time')}
                 </span>
               ) : effectiveScope === 'career' ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-dl-amber/15 text-dl-amberLight border border-dl-amber/35">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dl-amber/15 text-dl-amberLight border border-dl-amber/35">
                   {isSampleCareer
                     ? tx('サンプル通算', 'Sample All-Time')
                     : tx('全試合通算', 'All-Time Career')}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-dl-card text-slate-300 border border-dl-border">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dl-card text-slate-300 border border-dl-border">
                   {tx('読み込み済のみ', 'Loaded Only')}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-read text-slate-400 mt-0.5">
               {tx(
                 'ヒーロー行を選ぶと下に通算傾向とアドバイスを表示します',
                 'Select a hero row to view career tendencies & tailored advice below'
@@ -410,7 +413,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
           </div>
 
           {hasCareerRows && (
-            <div className="inline-flex rounded-lg bg-dl-bg border border-dl-border p-0.5 text-[11px]">
+            <div className="inline-flex rounded-lg bg-dl-bg border border-dl-border p-0.5 text-[12px]">
               <button
                 id="btn-hero-scope-career"
                 type="button"
@@ -441,7 +444,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
 
         {/* Career totals mini strip */}
         {activeRows.length > 0 && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-dl-card/70 border border-dl-border/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="mb-3 px-3 py-2 rounded-lg bg-dl-card/70 border border-dl-border/80 flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div className="flex items-center gap-3 font-mono tabular-nums">
               <span className="text-slate-300">
                 <span className="text-slate-400 font-sans mr-1">{tx('合計', 'Total')}</span>
@@ -455,7 +458,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 {summaryTotals.heroCount} {tx('ヒーロー', 'heroes')}
               </span>
             </div>
-            <div className="text-[10px] text-slate-400 truncate max-w-[180px]">
+            <div className="text-[11px] text-slate-400 truncate max-w-[180px]">
               {effectiveScope === 'career' && careerPlayerLabel
                 ? careerPlayerLabel
                 : formatTotalHours(summaryTotals.totalSec, isEn)}
@@ -467,13 +470,13 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
           id="profile-medals-bar"
           className="mb-3 px-3 py-2 rounded-lg bg-dl-bg/75 border border-dl-amber/25 flex flex-wrap items-center gap-2"
         >
-          <span className="text-[10px] font-bold text-dl-amberLight uppercase tracking-wide shrink-0">
+          <span className="text-[11px] font-bold text-dl-amberLight uppercase tracking-wide shrink-0">
             {tx('プロフィール勲章', 'Profile Medals')}
           </span>
           {profileMedals.length > 0 ? (
             <AwardBadgeList badges={profileMedals} size="sm" />
           ) : (
-            <span className="text-[10px] text-slate-500">
+            <span className="text-[11px] text-slate-500">
               {tx('データ追加で自動解放', 'Play or load more games to unlock')}
             </span>
           )}
@@ -481,7 +484,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
             id="btn-open-award-catalog-profile"
             type="button"
             onClick={() => setCatalogModalScope('profile')}
-            className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+            className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <Award className="w-3 h-3 shrink-0" />
             <span>
@@ -496,7 +499,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
         <div className="overflow-x-auto max-h-[290px] overflow-y-auto rounded-lg border border-dl-border/50">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 bg-dl-panel z-10">
-              <tr className="border-b border-dl-border text-[10px] sm:text-[11px] text-slate-400">
+              <tr className="border-b border-dl-border text-[11px] sm:text-[12px] text-slate-400">
                 <th className="py-2 px-1.5 sm:px-2 font-semibold whitespace-nowrap">{tx('ヒーロー', 'Hero')}</th>
                 <th className="py-2 px-1.5 sm:px-2 text-center font-semibold whitespace-nowrap">{tx('通算', 'Games')}</th>
                 <th className="py-2 px-1.5 sm:px-2 text-center font-semibold whitespace-nowrap">{tx('勝率', 'WR')}</th>
@@ -504,7 +507,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 <th className="py-2 px-1.5 sm:px-2 text-right font-semibold whitespace-nowrap">{tx('Souls/分', 'Souls/m')}</th>
               </tr>
             </thead>
-            <tbody id="hero-table-body" className="divide-y divide-dl-border/60 text-[11px] sm:text-xs font-mono tabular-nums">
+            <tbody id="hero-table-body" className="divide-y divide-dl-border/60 text-[12px] sm:text-read font-mono tabular-nums">
               {activeRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center font-sans text-slate-400">
@@ -545,7 +548,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                           </span>
                           {isFiltered && (
                             <span
-                              className="hidden sm:inline px-1.5 py-0.2 rounded text-[9px] bg-dl-spirit/20 text-dl-spirit font-semibold shrink-0"
+                              className="hidden sm:inline px-1.5 py-0.2 rounded text-[11px] bg-dl-spirit/20 text-dl-spirit font-semibold shrink-0"
                               title={tx('試合一覧を絞り込み中', 'Filtering match list')}
                             >
                               {tx('絞込', 'Filter')}
@@ -574,7 +577,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
         </div>
 
         {!hasCareerRows && loadedHeroRows.length > 0 && !isLoadingCareerStats && (
-          <p className="mt-2.5 text-[11px] text-slate-400">
+          <p className="mt-2.5 text-[12px] text-slate-400">
             {tx(
               '※ プレイヤー名またはSteam IDで取得すると、全試合通算のヒーロー別戦績が自動表示されます。',
               '* Fetch via Steam player name or ID to load your full all-time career hero stats automatically.'
@@ -603,11 +606,11 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                   <h3 id="selected-hero-insight-name" className="text-lg font-bold text-white truncate">
                     {formatHeroName(selectedRow.hero)}
                   </h3>
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/30">
+                  <span className="px-2 py-0.5 rounded-md text-[12px] font-semibold bg-dl-spirit/15 text-dl-spirit border border-dl-spirit/30">
                     {heroInsight.roleLabel}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                    className={`px-2 py-0.5 rounded-md text-[12px] font-semibold border ${
                       heroInsight.confidenceTier === 'high'
                         ? 'bg-dl-vitality/15 text-dl-vitality border-dl-vitality/30'
                         : heroInsight.confidenceTier === 'medium'
@@ -622,7 +625,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   {heroMedals.length > 0 && (
                     <>
-                      <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                      <span className="text-[11px] font-bold text-slate-400 shrink-0">
                         {tx('ヒーロー勲章:', 'Hero Medals:')}
                       </span>
                       <AwardBadgeList badges={heroMedals} size="md" />
@@ -632,14 +635,14 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                     id="btn-open-award-catalog-hero"
                     type="button"
                     onClick={() => setCatalogModalScope('hero')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[10px] font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dl-amber/40 bg-dl-amber/10 text-dl-amberLight hover:bg-dl-amber hover:text-black text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Award className="w-3 h-3 shrink-0" />
                     <span>{tx('ヒーロー勲章一覧', 'Hero Medals List')}</span>
                   </button>
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-300">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-read font-mono tabular-nums text-slate-300">
                   <span>
                     <strong className="text-white">{selectedRow.games}</strong>
                     {tx('戦', 'G')} ({selectedRow.wins}
@@ -675,7 +678,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                   id="btn-filter-selected-hero"
                   type="button"
                   onClick={() => onToggleHeroFilter(selectedRow.hero)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-read font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
                     activeHeroFilter === selectedRow.hero
                       ? 'bg-dl-amber text-black border-dl-amber'
                       : 'bg-dl-card text-slate-200 border-dl-border hover:border-dl-amber/60'
@@ -698,7 +701,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                   id="btn-copy-hero-career-prompt"
                   type="button"
                   onClick={() => onCopyPrompt(heroInsight.aiCoachingPrompt)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-dl-card border border-dl-amber/40 text-dl-amberLight hover:bg-dl-amber hover:text-black transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-read font-semibold bg-dl-card border border-dl-amber/40 text-dl-amberLight hover:bg-dl-amber hover:text-black transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>{tx('AI相談プロンプト', 'Copy AI Prompt')}</span>
@@ -713,10 +716,10 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
             <div className="lg:col-span-5 space-y-4">
               <div className="bg-dl-card/70 border border-dl-border rounded-xl p-4">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wide">
+                  <h4 className="text-read font-bold text-white uppercase tracking-wide">
                     {tx('同ヒーロー平均との6軸比較', '6-Axis vs Hero Average')}
                   </h4>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[11px] text-slate-400">
                     {tx('中央線 = 同ヒーロー平均', 'Center line = hero avg')}
                   </span>
                 </div>
@@ -741,7 +744,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                             : 'text-slate-300';
                     return (
                       <div key={m.key}>
-                        <div className="flex items-center justify-between text-[11px] mb-1">
+                        <div className="flex items-center justify-between text-[12px] mb-1">
                           <span className="text-slate-200 font-medium">{m.label}</span>
                           <div className="font-mono tabular-nums flex items-center gap-2">
                             <span className="text-white font-semibold">{m.playerValueText}</span>
@@ -768,22 +771,22 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
               </div>
 
               {/* Extra Career Metrics Chips */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-read">
                 <div className="bg-dl-card/60 border border-dl-border/80 rounded-lg p-2.5">
-                  <div className="text-[10px] text-slate-400">{tx('平均Deny / 試合', 'Denies / Game')}</div>
+                  <div className="text-[11px] text-slate-400">{tx('平均Deny / 試合', 'Denies / Game')}</div>
                   <div className="font-mono font-bold text-white mt-0.5 tabular-nums">
                     {selectedRow.deniesPerMatch.toFixed(1)}
                   </div>
                 </div>
                 <div className="bg-dl-card/60 border border-dl-border/80 rounded-lg p-2.5">
-                  <div className="text-[10px] text-slate-400">{tx('平均オブジェクトDmg', 'Avg Obj Dmg')}</div>
+                  <div className="text-[11px] text-slate-400">{tx('平均オブジェクトDmg', 'Avg Obj Dmg')}</div>
                   <div className="font-mono font-bold text-dl-amber mt-0.5 tabular-nums">
                     {selectedRow.avgObj.toLocaleString()}
                   </div>
                 </div>
                 {selectedRow.damagePerSoul !== null && (
                   <div className="bg-dl-card/60 border border-dl-border/80 rounded-lg p-2.5">
-                    <div className="text-[10px] text-slate-400">{tx('ソウル効率火力', 'Dmg / Soul')}</div>
+                    <div className="text-[11px] text-slate-400">{tx('ソウル効率火力', 'Dmg / Soul')}</div>
                     <div className="font-mono font-bold text-dl-spirit mt-0.5 tabular-nums">
                       {selectedRow.damagePerSoul.toFixed(2)}
                     </div>
@@ -791,11 +794,11 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 )}
                 {selectedRow.accuracyPct !== null && (
                   <div className="bg-dl-card/60 border border-dl-border/80 rounded-lg p-2.5">
-                    <div className="text-[10px] text-slate-400">{tx('射撃精度 / クリ率', 'Accuracy / Crit')}</div>
+                    <div className="text-[11px] text-slate-400">{tx('射撃精度 / クリ率', 'Accuracy / Crit')}</div>
                     <div className="font-mono font-bold text-white mt-0.5 tabular-nums">
                       {selectedRow.accuracyPct.toFixed(1)}%
                       {selectedRow.critShotRatePct !== null && (
-                        <span className="text-slate-400 text-[11px] font-normal">
+                        <span className="text-slate-400 text-[12px] font-normal">
                           {' '}
                           / {selectedRow.critShotRatePct.toFixed(1)}%
                         </span>
@@ -805,11 +808,11 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 )}
                 {selectedRow.damageTakenPerMin !== null && (
                   <div className="bg-dl-card/60 border border-dl-border/80 rounded-lg p-2.5">
-                    <div className="text-[10px] text-slate-400">{tx('被ダメ / 軽減 (/分)', 'Taken / Mit (/m)')}</div>
+                    <div className="text-[11px] text-slate-400">{tx('被ダメ / 軽減 (/分)', 'Taken / Mit (/m)')}</div>
                     <div className="font-mono font-bold text-slate-200 mt-0.5 tabular-nums">
                       {selectedRow.damageTakenPerMin.toLocaleString()}
                       {selectedRow.damageMitigatedPerMin !== null && (
-                        <span className="text-dl-vitality text-[11px]">
+                        <span className="text-dl-vitality text-[12px]">
                           {' '}
                           / {selectedRow.damageMitigatedPerMin.toLocaleString()}
                         </span>
@@ -819,13 +822,13 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 )}
                 {selectedRow.mvpRatedMatches > 0 && (
                   <div className="bg-dl-card/60 border border-dl-border/80 rounded-lg p-2.5">
-                    <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <div className="text-[11px] text-slate-400 flex items-center gap-1">
                       <Award className="w-3 h-3 text-dl-amber" />
                       {tx('MVP Top3率', 'MVP Top 3')}
                     </div>
                     <div className="font-mono font-bold text-dl-amberLight mt-0.5 tabular-nums">
                       {Math.round((selectedRow.mvpTop3 / selectedRow.mvpRatedMatches) * 100)}%
-                      <span className="text-[10px] text-slate-400 font-normal ml-1">
+                      <span className="text-[11px] text-slate-400 font-normal ml-1">
                         (#1: {selectedRow.mvpRank1})
                       </span>
                     </div>
@@ -837,7 +840,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
               {heroInsight.recentForm && (
                 <div className="bg-dl-card/70 border border-dl-border rounded-xl p-3.5">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span className="text-read font-bold text-white flex items-center gap-1.5">
                       {heroInsight.recentForm.trend === 'rising' ? (
                         <TrendingUp className="w-4 h-4 text-dl-vitality" />
                       ) : heroInsight.recentForm.trend === 'cooling' ? (
@@ -848,7 +851,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                       {tx('通算 vs 直近フォーム', 'Career vs Recent Form')}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         heroInsight.recentForm.trend === 'rising'
                           ? 'bg-dl-vitality/15 text-dl-vitality'
                           : heroInsight.recentForm.trend === 'cooling'
@@ -863,7 +866,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                           : tx('安定', 'Steady')}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-read text-slate-300 leading-relaxed">
                     {heroInsight.recentForm.summary}
                   </p>
                 </div>
@@ -876,17 +879,17 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
               <div className="bg-gradient-to-r from-dl-amber/12 via-dl-card to-dl-card border border-dl-amber/35 rounded-xl p-4">
                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
                   <Sparkles className="w-4 h-4 text-dl-amberLight shrink-0" />
-                  <span className="text-[11px] font-semibold text-dl-amberLight uppercase tracking-wider">
+                  <span className="text-[12px] font-semibold text-dl-amberLight uppercase tracking-wider">
                     {tx('通算プレイスタイル傾向', 'Career Playstyle Tendency')}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[12px] text-slate-400">
                     · {heroInsight.combatStyleLabel} / {heroInsight.siegeCapabilityLabel}
                   </span>
                 </div>
                 <h4 id="hero-playstyle-title" className="text-base font-bold text-white">
                   {heroInsight.playstyleTitle}
                 </h4>
-                <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                <p className="text-read text-slate-300 mt-1.5 leading-relaxed">
                   {heroInsight.playstyleSummary}
                 </p>
               </div>
@@ -894,11 +897,11 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
               {/* Strengths & Weaknesses */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div className="bg-dl-card/70 border border-dl-vitality/25 rounded-xl p-3.5">
-                  <h4 className="text-xs font-bold text-dl-vitality flex items-center gap-1.5 mb-2">
+                  <h4 className="text-read font-bold text-dl-vitality flex items-center gap-1.5 mb-2">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     {tx('通算の強み', 'Proven Strengths')}
                   </h4>
-                  <ul className="space-y-2 text-xs text-slate-200 leading-relaxed">
+                  <ul className="space-y-2 text-read text-slate-200 leading-relaxed">
                     {heroInsight.strengths.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-dl-vitality mt-0.5 shrink-0">+</span>
@@ -909,11 +912,11 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                 </div>
 
                 <div className="bg-dl-card/70 border border-dl-danger/25 rounded-xl p-3.5">
-                  <h4 className="text-xs font-bold text-dl-danger flex items-center gap-1.5 mb-2">
+                  <h4 className="text-read font-bold text-dl-danger flex items-center gap-1.5 mb-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     {tx('改善ポイント・課題', 'Key Bottlenecks')}
                   </h4>
-                  <ul className="space-y-2 text-xs text-slate-200 leading-relaxed">
+                  <ul className="space-y-2 text-read text-slate-200 leading-relaxed">
                     {heroInsight.weaknesses.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-dl-danger mt-0.5 shrink-0">!</span>
@@ -926,7 +929,7 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
 
               {/* Concrete Advice */}
               <div className="bg-dl-card/70 border border-dl-border rounded-xl p-4">
-                <h4 className="text-xs font-bold text-white mb-3 flex items-center gap-1.5">
+                <h4 className="text-read font-bold text-white mb-3 flex items-center gap-1.5">
                   <Compass className="w-4 h-4 text-dl-amberLight" />
                   {tx('勝率を伸ばすための具体的アドバイス', 'Tailored Coaching Advice')}
                 </h4>
@@ -936,12 +939,12 @@ export const TrendChartAndHeroTable: React.FC<TrendChartAndHeroTableProps> = ({
                       key={idx}
                       className="flex items-start gap-3 p-2.5 rounded-lg bg-dl-bg/70 border border-dl-border/70"
                     >
-                      <span className="w-5 h-5 rounded-full bg-dl-amber/20 text-dl-amberLight border border-dl-amber/40 text-[11px] font-mono font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-5 h-5 rounded-full bg-dl-amber/20 text-dl-amberLight border border-dl-amber/40 text-[12px] font-mono font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-white">{adv.title}</div>
-                        <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{adv.detail}</p>
+                        <div className="text-read font-bold text-white">{adv.title}</div>
+                        <p className="text-read text-slate-300 mt-0.5 leading-relaxed">{adv.detail}</p>
                       </div>
                     </div>
                   ))}

@@ -229,10 +229,10 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
           className="rounded-lg border border-dashed border-dl-border/80 bg-dl-bg/70 px-2 py-2 flex flex-col items-center justify-center text-center min-h-[66px] sm:min-h-[74px] select-none"
         >
           <Lock className="w-3.5 h-3.5 text-slate-500 mb-1" />
-          <span className="text-[10px] font-mono font-bold text-slate-400">
+          <span className="text-[11px] font-mono font-bold text-slate-400">
             Flex {cell.flexNo}
           </span>
-          <span className="text-[9px] text-slate-500 leading-tight mt-0.5">
+          <span className="text-[11px] text-slate-500 leading-tight mt-0.5">
             {tx(`敵Walker ${cell.flexNo}本目で解放`, `Unlock at Walker #${cell.flexNo}`)}
           </span>
         </div>
@@ -298,7 +298,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
           canEdit || item ? 'cursor-pointer' : ''
         }`}
       >
-        <div className="flex items-center justify-between gap-1 text-[9px] font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-1 text-[11px] font-mono tabular-nums">
           <span
             className={`font-bold ${
               isFlex ? 'text-dl-vitality' : 'text-slate-400'
@@ -308,7 +308,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
           </span>
           <div className="flex items-center gap-1 min-w-0">
             {isFlex && cell.unlockTimeS !== null && (
-              <span className="text-[9px] text-dl-vitality/90 truncate">
+              <span className="text-[11px] text-dl-vitality/90 truncate">
                 {formatSecondsMMSS(cell.unlockTimeS)}
               </span>
             )}
@@ -331,10 +331,10 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
               size="sm"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] sm:text-[11px] font-semibold text-white leading-tight truncate">
+              <div className="text-[11px] sm:text-[12px] font-semibold text-white leading-tight truncate">
                 {formatItemName(item)}
               </div>
-              <div className="flex items-center gap-1.5 text-[9px] font-mono tabular-nums text-slate-400 mt-0.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-400 mt-0.5">
                 {item.cost ? <span>{item.cost.toLocaleString()}</span> : null}
                 {isFlex && typeof item.buyTimeS === 'number' && (
                   <span>· {formatSecondsMMSS(item.buyTimeS)}</span>
@@ -343,7 +343,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-[10px] text-slate-500 font-mono">
+          <div className="flex-1 flex items-center justify-center text-[11px] text-slate-500 font-mono">
             {isFlex
               ? tx('解放済・未装備', 'Open (Empty)')
               : tx('空き枠', 'Empty')}
@@ -365,16 +365,16 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <ObjectiveIcon objectiveId="walker" name="Walker" size="sm" />
           <div className="min-w-0">
-            <h4 className="text-xs sm:text-sm font-bold text-white leading-tight flex items-center gap-1.5 flex-wrap">
+            <h4 className="text-read sm:text-sm font-bold text-white leading-tight flex items-center gap-1.5 flex-wrap">
               <span>{tx('装備スロット状況（基本9枠 ＋ Flex3枠）', 'Item Slot Loadout (9 Base + 3 Flex)')}</span>
               {loadout.inferred && (
-                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-[9px] font-normal text-slate-400">
+                <span className="px-1.5 py-0.5 rounded bg-dl-panel border border-dl-border text-[11px] font-normal text-slate-400">
                   {tx('装備数から推定', 'Inferred from items')}
                 </span>
               )}
             </h4>
             {detailsVisible && (
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[11px] text-slate-400">
                 {tx(
                   '敵Walker破壊でFlex枠が解放。アイテムをタップで正式名・簡易効果を表示（ドラッグまたは詳細から移動可能）。',
                   'Enemy Walker kills unlock Flex slots. Tap an item for full name & quick summary (drag or use Move to swap slots).'
@@ -391,20 +391,20 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
               type="button"
               aria-expanded={showObjectives}
               onClick={() => setShowObjectives((v) => !v)}
-              className="px-2 py-0.5 rounded border border-dl-border text-[11px] text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+              className="px-2 py-0.5 rounded border border-dl-border text-[12px] text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
             >
               <span>{tx('オブジェクト・編集', 'Objectives & Edit')}</span>
               {showObjectives ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
           )}
-          <span className="px-2 py-0.5 rounded bg-dl-panel border border-dl-amber/40 text-[11px] font-mono font-bold text-dl-amber tabular-nums">
+          <span className="px-2 py-0.5 rounded bg-dl-panel border border-dl-amber/40 text-[12px] font-mono font-bold text-dl-amber tabular-nums">
             {loadout.activeCount} / {totalCapacity} {tx('枠', 'slots')}
           </span>
           {canEdit && match.slotLayout && (
             <button
               type="button"
               onClick={handleResetLayout}
-              className="px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-[10px] text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer"
+              className="px-2 py-0.5 rounded bg-dl-panel border border-dl-border text-[11px] text-slate-300 hover:text-white hover:border-slate-500 transition inline-flex items-center gap-1 cursor-pointer"
               title={tx('スロット配置を初期順に戻す', 'Reset slot order')}
             >
               <RotateCcw className="w-3 h-3" />
@@ -417,7 +417,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
       {/* Enemy Walker Count Selector (0-3) + Objective Stats Strip */}
       <div className={`${detailsVisible ? 'flex' : 'hidden'} flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-dl-panel/75 border border-dl-border/70 rounded-lg p-2.5`}>
         <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-300">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
             <Unlock className="w-3 h-3 text-dl-amber" />
             <span>{tx('破壊した敵Walker数（Flex解放数）', 'Enemy Walkers Destroyed (Flex Unlocked)')}</span>
           </div>
@@ -431,7 +431,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                   type="button"
                   disabled={!canEdit}
                   onClick={() => handleSelectWalkerCount(cnt)}
-                  className={`px-2 py-1 rounded-md border text-[11px] font-mono font-bold transition cursor-pointer whitespace-nowrap disabled:cursor-default ${
+                  className={`px-2 py-1 rounded-md border text-[12px] font-mono font-bold transition cursor-pointer whitespace-nowrap disabled:cursor-default ${
                     active
                       ? 'bg-dl-amber text-black border-dl-amber'
                       : 'bg-dl-card border-dl-border text-slate-300 hover:border-slate-500 hover:text-white'
@@ -445,7 +445,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
         </div>
 
         {/* Compact Objective KPI Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
           <span className="px-2 py-1 rounded bg-dl-card border border-dl-border text-slate-200 inline-flex items-center gap-1">
             <Shield className="w-3 h-3 text-dl-spirit" />
             {tx('Guardian', 'Guardian')}:{' '}
@@ -474,7 +474,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
               id="btn-toggle-obj-editor"
               type="button"
               onClick={() => setShowObjEditor((v) => !v)}
-              className={`px-2 py-1 rounded border text-[10px] font-sans font-semibold transition inline-flex items-center gap-1 cursor-pointer ${
+              className={`px-2 py-1 rounded border text-[11px] font-sans font-semibold transition inline-flex items-center gap-1 cursor-pointer ${
                 showObjEditor
                   ? 'bg-dl-spirit/20 border-dl-spirit text-dl-spirit'
                   : 'bg-dl-card border-dl-border text-slate-300 hover:border-dl-spirit hover:text-dl-spirit'
@@ -491,14 +491,14 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
       {detailsVisible && showObjEditor && canEdit && (
         <div
           id="obj-detail-editor"
-          className="rounded-lg bg-dl-panel border border-dl-spirit/35 p-3 space-y-2.5 text-[11px]"
+          className="rounded-lg bg-dl-panel border border-dl-spirit/35 p-3 space-y-2.5 text-[12px]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-dl-spirit flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />
               {tx('オブジェクト詳細タイムライン・スタッツ編集', 'Edit Objective Timeline & Stats')}
             </span>
-            <span className="text-[10px] text-slate-400">
+            <span className="text-[11px] text-slate-400">
               {tx('分 または mm:ss で入力', 'Enter minutes or mm:ss')}
             </span>
           </div>
@@ -508,7 +508,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
               const enabled = wIdx < loadout.flexSlots;
               return (
                 <label key={`wtime-${wIdx}`} className="block space-y-1">
-                  <span className={`text-[10px] ${enabled ? 'text-slate-300' : 'text-slate-500'}`}>
+                  <span className={`text-[11px] ${enabled ? 'text-slate-300' : 'text-slate-500'}`}>
                     {tx(`Walker ${wIdx + 1}本目 破壊時間`, `Walker #${wIdx + 1} Destroy Time`)}
                   </span>
                   <input
@@ -518,7 +518,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     key={`${match.id}-w-${wIdx}-${walkerTimes[wIdx] ?? ''}`}
                     placeholder={enabled ? '14:30' : '—'}
                     onBlur={(e) => handleUpdateWalkerTime(wIdx, e.target.value)}
-                    className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-xs font-mono text-white placeholder-slate-500 disabled:opacity-40 focus:outline-none focus:border-dl-amber"
+                    className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-read font-mono text-white placeholder-slate-500 disabled:opacity-40 focus:outline-none focus:border-dl-amber"
                   />
                 </label>
               );
@@ -527,7 +527,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
 
           <div className="grid grid-cols-3 gap-2 pt-1">
             <label className="block space-y-1">
-              <span className="text-[10px] text-slate-300">{tx('敵Guardian破壊', 'Enemy Guardians')}</span>
+              <span className="text-[11px] text-slate-300">{tx('敵Guardian破壊', 'Enemy Guardians')}</span>
               <select
                 value={typeof match.guardianKills === 'number' ? match.guardianKills : 0}
                 onChange={(e) =>
@@ -536,7 +536,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     objectiveSource: 'manual',
                   })
                 }
-                className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-xs font-mono text-white focus:outline-none focus:border-dl-amber"
+                className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-read font-mono text-white focus:outline-none focus:border-dl-amber"
               >
                 {[0, 1, 2, 3].map((n) => (
                   <option key={n} value={n}>
@@ -547,7 +547,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
             </label>
 
             <label className="block space-y-1">
-              <span className="text-[10px] text-slate-300">{tx('Midボス獲得数', 'Mid Boss Claims')}</span>
+              <span className="text-[11px] text-slate-300">{tx('Midボス獲得数', 'Mid Boss Claims')}</span>
               <input
                 type="number"
                 min={0}
@@ -559,12 +559,12 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     objectiveSource: 'manual',
                   })
                 }
-                className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-xs font-mono text-white focus:outline-none focus:border-dl-amber"
+                className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-read font-mono text-white focus:outline-none focus:border-dl-amber"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="text-[10px] text-slate-300">{tx('Patron最終形態', 'Patron Final Time')}</span>
+              <span className="text-[11px] text-slate-300">{tx('Patron最終形態', 'Patron Final Time')}</span>
               <input
                 type="text"
                 defaultValue={formatMinDisplay(match.patronFinalFormTimeS)}
@@ -576,7 +576,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     objectiveSource: 'manual',
                   })
                 }
-                className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-dl-amber"
+                className="w-full rounded bg-dl-card border border-dl-border px-2 py-1 text-read font-mono text-white placeholder-slate-500 focus:outline-none focus:border-dl-amber"
               />
             </label>
           </div>
@@ -585,7 +585,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
 
       {/* Move Hint Banner when a slot is selected */}
       {selectedSlotIdx !== null && (
-        <div className="rounded-md bg-dl-amber/15 border border-dl-amber/40 px-2.5 py-1.5 text-[11px] text-dl-amberLight flex items-center justify-between gap-2">
+        <div className="rounded-md bg-dl-amber/15 border border-dl-amber/40 px-2.5 py-1.5 text-[12px] text-dl-amberLight flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
             {tx(
@@ -596,7 +596,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
           <button
             type="button"
             onClick={() => setSelectedSlotIdx(null)}
-            className="text-[10px] underline cursor-pointer shrink-0"
+            className="text-[11px] underline cursor-pointer shrink-0"
           >
             {tx('キャンセル', 'Cancel')}
           </button>
@@ -605,7 +605,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
 
       {/* 9 Base Slots (3x3 Grid) */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+        <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
           <span>{tx('基本スロット (9枠 · 初期解放)', 'BASE SLOTS (9 · Always Open)')}</span>
           <span>
             {9 - loadout.emptyBase} / 9 {tx('装備中', 'filled')}
@@ -618,7 +618,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
 
       {/* 3 Flex Slots (1x3 Grid) */}
       <div className="space-y-1.5 pt-2 border-t border-dl-border/70">
-        <div className="flex items-center justify-between text-[10px] font-mono">
+        <div className="flex items-center justify-between text-[11px] font-mono">
           <span className="text-dl-vitality font-bold flex items-center gap-1">
             <Unlock className="w-3 h-3" />
             {tx('FLEXスロット (敵Walker破壊で最大3枠)', 'FLEX SLOTS (Up to 3 via Enemy Walkers)')}
@@ -641,7 +641,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
           id="broker-slots-section"
           className="space-y-1.5 pt-2 border-t border-emerald-500/30"
         >
-          <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
             <span className="text-emerald-300 font-bold flex items-center gap-1">
               <Gift className="w-3 h-3 text-rose-300" />
               {tx(
@@ -687,10 +687,10 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[10.5px] font-bold text-white leading-tight truncate">
+                    <div className="text-[12px] font-bold text-white leading-tight truncate">
                       {label}
                     </div>
-                    <div className="flex items-center gap-1 mt-0.5 text-[9px] font-mono">
+                    <div className="flex items-center gap-1 mt-0.5 text-[11px] font-mono">
                       <span className={cat.text}>T{tierNum}</span>
                       {unlockMin && <span className="text-slate-400">{unlockMin}</span>}
                       <span className="text-emerald-300 font-semibold">0</span>
@@ -705,14 +705,14 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
 
       {/* Actionable Flex Feedback */}
       {loadout.emptyFlexUnlocked > 0 && loadout.activeCount > 0 && (
-        <div className="rounded-md bg-dl-amber/10 border border-dl-amber/30 px-2.5 py-1.5 text-[11px] text-amber-200 leading-snug">
+        <div className="rounded-md bg-dl-amber/10 border border-dl-amber/30 px-2.5 py-1.5 text-[12px] text-amber-200 leading-snug">
           {isEn
             ? `Flex Slot Alert: ${loadout.emptyFlexUnlocked} unlocked Flex slot(s) remain unused (${loadout.filledFlex}/${loadout.flexSlots} filled). Spend surplus souls on counter or power-spike items.`
             : `Flex枠の余剰検知：解放済みFlexスロットが ${loadout.emptyFlexUnlocked}枠 空いたままです（${loadout.filledFlex}/${loadout.flexSlots}使用）。余剰ソウルでカウンター装備や中盤スパイク枠を埋めましょう。`}
         </div>
       )}
       {loadout.overflow.length > 0 && (
-        <div className="rounded-md bg-dl-danger/10 border border-dl-danger/35 px-2.5 py-1.5 text-[11px] text-rose-200 leading-snug">
+        <div className="rounded-md bg-dl-danger/10 border border-dl-danger/35 px-2.5 py-1.5 text-[12px] text-rose-200 leading-snug">
           {isEn
             ? `${loadout.overflow.length} equipped item(s) exceed the current ${totalCapacity}-slot cap (${loadout.flexSlots} Walkers). Increase the Walker count above if more Flex slots were unlocked.`
             : `装備アイテムのうち ${loadout.overflow.length}個 が現在の解放上限（${totalCapacity}枠・Walker ${loadout.flexSlots}本）を超過しています。実際に破壊した敵Walker本数を選択してください。`}
@@ -794,12 +794,12 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                       {primaryTitle}
                     </h5>
                     {secondaryTitle && (
-                      <p className="text-[11px] text-slate-400 break-words">
+                      <p className="text-[12px] text-slate-400 break-words">
                         {secondaryTitle}
                       </p>
                     )}
                     <p
-                      className={`text-[10px] font-mono mt-0.5 ${
+                      className={`text-[11px] font-mono mt-0.5 ${
                         isBrokerModal ? 'text-emerald-300' : 'text-dl-amberLight'
                       }`}
                     >
@@ -818,7 +818,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
                 {(it.slot || brokerMeta?.slot) && (
                   <span className={`px-2 py-0.5 rounded border font-semibold ${cat.border} ${cat.bg} ${cat.text}`}>
                     {formatSlotLabel(it.slot || brokerMeta?.slot || '')}
@@ -859,7 +859,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                   {info.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-2 py-0.5 rounded-full bg-dl-card/90 border border-dl-border text-[10px] text-slate-200"
+                      className="px-2 py-0.5 rounded-full bg-dl-card/90 border border-dl-border text-[11px] text-slate-200"
                     >
                       {formatPurposeTag(tag)}
                     </span>
@@ -868,11 +868,11 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
               )}
 
               <div className="rounded-lg bg-dl-card/75 border border-dl-border/80 p-3 space-y-1.5">
-                <div className="text-[10px] font-semibold text-slate-400">
+                <div className="text-[11px] font-semibold text-slate-400">
                   {tx('簡易効果・用途', 'Quick Summary')}
                 </div>
-                <p className="text-xs text-slate-200 leading-relaxed">{info.summary}</p>
-                <p className="text-[10px] text-slate-400 font-mono">
+                <p className="text-read text-slate-200 leading-relaxed">{info.summary}</p>
+                <p className="text-[11px] text-slate-400 font-mono">
                   {tx('取得目安:', 'Typical timing:')} {info.buyTiming}
                 </p>
               </div>
@@ -886,7 +886,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                       setSelectedSlotIdx(inspectedCell.index);
                       closeModal();
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-dl-amber text-black text-xs font-bold hover:bg-dl-amberLight transition inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-dl-amber text-black text-read font-bold hover:bg-dl-amberLight transition inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <ArrowLeftRight className="w-3.5 h-3.5" />
                     <span>{tx('別スロットへ移動', 'Move to another slot')}</span>
@@ -895,7 +895,7 @@ export const SlotLoadoutPanel: React.FC<SlotLoadoutPanelProps> = ({
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border text-xs font-semibold text-slate-200 hover:text-white transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-dl-card border border-dl-border text-read font-semibold text-slate-200 hover:text-white transition cursor-pointer"
                 >
                   {tx('閉じる', 'Close')}
                 </button>

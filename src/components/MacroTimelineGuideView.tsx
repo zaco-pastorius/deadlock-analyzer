@@ -261,8 +261,8 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                     : 'bg-dl-card border-dl-border text-slate-300 hover:border-slate-500 hover:text-white'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                  <span className="truncate">{phase.label}</span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs font-bold">
+                  <span className="sm:truncate">{phase.label}</span>
                   <span
                     className={`font-mono tabular-nums text-[11px] shrink-0 ${
                       isCurrent ? 'text-black/80' : 'text-dl-amber'
@@ -272,7 +272,7 @@ export const MacroTimelineGuideView: React.FC<MacroTimelineGuideViewProps> = ({
                   </span>
                 </div>
                 <p
-                  className={`mt-1 text-[11px] line-clamp-1 ${
+                  className={`mt-1 text-[11px] sm:line-clamp-1 ${
                     isCurrent ? 'text-black/80 font-medium' : 'text-slate-400'
                   }`}
                 >

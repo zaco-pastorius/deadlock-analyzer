@@ -93,10 +93,10 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
           <Target className="w-4 h-4 text-dl-amber shrink-0" />
           <h2 className="text-sm font-bold text-white">{tx('次の試合の目標', 'Next Match Goals')}</h2>
           {playerLabel && (
-            <span className="text-[11px] text-slate-400 truncate max-w-[12rem]">{playerLabel}</span>
+            <span className="text-[12px] text-slate-400 truncate max-w-[12rem]">{playerLabel}</span>
           )}
           {streak >= 2 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-dl-amber/15 px-2 py-0.5 text-[11px] font-semibold text-dl-amberLight">
+            <span className="inline-flex items-center gap-1 rounded-full bg-dl-amber/15 px-2 py-0.5 text-[12px] font-semibold text-dl-amberLight">
               <Flame className="w-3 h-3" />
               {tx(`${streak}試合連続達成`, `${streak}-match streak`)}
             </span>
@@ -106,7 +106,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
           <button
             type="button"
             onClick={openEditor}
-            className="px-3 py-1.5 rounded-lg border border-dl-border bg-dl-card text-xs font-semibold text-slate-200 hover:border-dl-amber hover:text-dl-amber transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-dl-border bg-dl-card text-read font-semibold text-slate-200 hover:border-dl-amber hover:text-dl-amber transition cursor-pointer"
           >
             {goals.length > 0 ? tx('目標を変更', 'Edit Goals') : tx('目標を決める', 'Set Goals')}
           </button>
@@ -115,7 +115,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
 
       {draft ? (
         <div className="space-y-3">
-          <p className="text-xs text-slate-400">
+          <p className="text-read text-slate-400">
             {tx(
               `最大${MAX_ACTIVE_GOALS}つまで選べます。最初の数値は、直近の平均より約1割良い値です。`,
               `Pick up to ${MAX_ACTIVE_GOALS}. Targets start about 10% better than your recent average.`
@@ -132,7 +132,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
                     selected ? 'border-dl-amber bg-dl-amber/10' : 'border-dl-border bg-dl-card'
                   }`}
                 >
-                  <label className="flex items-start gap-2 text-xs cursor-pointer">
+                  <label className="flex items-start gap-2 text-read cursor-pointer">
                     <input
                       type="checkbox"
                       checked={selected}
@@ -142,14 +142,14 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
                     />
                     <span>
                       <span className="block font-semibold text-white">{metricLabel(def.key)}</span>
-                      <span className="block text-[11px] text-slate-400">
+                      <span className="block text-[12px] text-slate-400">
                         {tx('直近の平均', 'Recent avg')}{' '}
                         {average === null ? '--' : formatGoalValue(def.key, average)}
                       </span>
                     </span>
                   </label>
                   {selected && (
-                    <div className="flex items-center gap-2 pl-6 text-xs text-slate-300">
+                    <div className="flex items-center gap-2 pl-6 text-read text-slate-300">
                       {def.direction === 'max' ? tx('', '≤') : tx('', '≥')}
                       <input
                         type="number"
@@ -176,14 +176,14 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
               type="button"
               disabled={!draftValid}
               onClick={() => save(draftGoals)}
-              className="px-3 py-1.5 rounded-lg bg-dl-amber text-xs font-bold text-dl-bg hover:bg-dl-amberLight transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-lg bg-dl-amber text-read font-bold text-dl-bg hover:bg-dl-amberLight transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {tx('この目標にする', 'Save Goals')}
             </button>
             <button
               type="button"
               onClick={() => setDraft(null)}
-              className="px-3 py-1.5 rounded-lg border border-dl-border text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-dl-border text-read font-semibold text-slate-300 hover:text-white transition cursor-pointer"
             >
               {tx('キャンセル', 'Cancel')}
             </button>
@@ -191,7 +191,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
               <button
                 type="button"
                 onClick={() => save([])}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-dl-danger hover:underline cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-read font-semibold text-dl-danger hover:underline cursor-pointer"
               >
                 {tx('目標をやめる', 'Turn Off Goals')}
               </button>
@@ -206,14 +206,14 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
                 {goals.map((g) => (
                   <span
                     key={g.metric}
-                    className="rounded-lg border border-dl-border bg-dl-card px-2.5 py-1 text-xs text-slate-300"
+                    className="rounded-lg border border-dl-border bg-dl-card px-2.5 py-1 text-read text-slate-300"
                   >
                     {metricLabel(g.metric)}{' '}
                     <strong className="font-mono text-white">{targetLabel(g)}</strong>
                   </span>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-slate-400">
                 {tx(
                   'これから始まる試合を取得すると、自動で判定します。',
                   'Matches that start from now on are checked automatically once loaded.'
@@ -221,7 +221,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
               </p>
             </div>
           ) : (
-            <p className="text-xs text-slate-400">
+            <p className="text-read text-slate-400">
               {tx(
                 '目標を決めておくと、次の試合で達成できたかを自動で判定します。',
                 'Set a goal and your next match will be checked against it automatically.'
@@ -231,7 +231,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
 
           {latest && (
             <div className="rounded-lg border border-dl-border bg-dl-card p-2.5 space-y-2">
-              <p className="text-xs text-slate-300">
+              <p className="text-read text-slate-300">
                 {tx('最新の判定', 'Latest result')}: {formatHeroName(latest.hero)}{' '}
                 <strong
                   className={isFullyAchieved(latest) ? 'text-dl-vitality' : 'text-dl-amberLight'}
@@ -244,7 +244,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
               </p>
               <ul className="flex flex-wrap gap-x-4 gap-y-1">
                 {latest.outcomes.map((o) => (
-                  <li key={o.metric} className="flex items-center gap-1.5 text-xs text-slate-300">
+                  <li key={o.metric} className="flex items-center gap-1.5 text-read text-slate-300">
                     {o.achieved ? (
                       <Check
                         className="w-3.5 h-3.5 text-dl-vitality"
@@ -268,7 +268,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
               </ul>
               {results.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="mr-1 text-[11px] text-slate-400">
+                  <span className="mr-1 text-[12px] text-slate-400">
                     {tx('履歴（新しい順）', 'History (newest first)')}
                   </span>
                   {results.slice(0, HISTORY_SHOWN).map((r) => {
@@ -283,7 +283,7 @@ export const MatchGoalsCard: React.FC<MatchGoalsCardProps> = ({
                         onClick={() => onSelectMatch(r.matchId)}
                         title={label}
                         aria-label={label}
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-mono font-semibold ${
+                        className={`rounded px-1.5 py-0.5 text-[12px] font-mono font-semibold ${
                           isFullyAchieved(r)
                             ? 'bg-dl-vitality/20 text-dl-vitality'
                             : 'bg-dl-bg text-slate-300'

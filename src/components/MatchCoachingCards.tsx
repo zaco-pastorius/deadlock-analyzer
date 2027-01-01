@@ -30,7 +30,7 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
   if (!coaching) return <>{children}</>;
 
   const details = (x: CoachingInsight) => (
-    <div className="space-y-1.5 text-[11px] leading-relaxed">
+    <div className="space-y-1.5 text-[12px] leading-relaxed">
       <p className="text-slate-300">
         <span className="font-bold text-slate-100">{tx('なぜ大事か: ', 'Why it matters: ')}</span>
         {x.why}
@@ -47,23 +47,23 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
     return (
       <div id="match-coaching-summary" className="space-y-2.5">
         <div className="rounded-md bg-dl-spirit/10 border border-dl-spirit/35 px-3 py-2 space-y-1">
-          <span className="block text-[10px] font-bold text-dl-spirit">{tx('試合の流れ', 'How the match went')}</span>
-          <p className="text-xs font-bold text-white">{coaching.story.title}</p>
-          <p className="text-[11px] text-slate-200 leading-relaxed">{coaching.story.body}</p>
+          <span className="block text-[11px] font-bold text-dl-spirit">{tx('試合の流れ', 'How the match went')}</span>
+          <p className="text-read font-bold text-white">{coaching.story.title}</p>
+          <p className="text-[12px] text-slate-200 leading-relaxed">{coaching.story.body}</p>
         </div>
         <div className={`grid grid-cols-1 gap-2 ${picks.length > 1 ? 'md:grid-cols-2' : ''}`}>
           {picks.map((x) => {
             const { Icon, text, border } = TONES[x.tone];
             return (
               <div key={x.id} className={`rounded-md bg-dl-panel/70 border ${border} px-3 py-2 space-y-1.5`}>
-                <span className={`flex items-center gap-1.5 text-[10px] font-bold ${text}`}>
+                <span className={`flex items-center gap-1.5 text-[11px] font-bold ${text}`}>
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   {x.tone === 'improve'
                     ? tx('次に直すならここ', 'Fix this first')
                     : tx('良かったところ', 'What went well')}
                 </span>
-                <p className="text-xs font-bold text-white">{x.title}</p>
-                <p className="text-[11px] text-slate-200 leading-relaxed">{x.what}</p>
+                <p className="text-read font-bold text-white">{x.title}</p>
+                <p className="text-[12px] text-slate-200 leading-relaxed">{x.what}</p>
                 {details(x)}
               </div>
             );
@@ -71,17 +71,17 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
         </div>
         {coaching.plan.length > 0 && (
           <div className="pt-2 border-t border-dl-border/70 space-y-1.5">
-            <span className="block text-[10px] font-bold text-dl-amber">{tx('次の試合のプラン', 'Plan for your next match')}</span>
+            <span className="block text-[11px] font-bold text-dl-amber">{tx('次の試合のプラン', 'Plan for your next match')}</span>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               {coaching.plan.map((step) => (
                 <div key={step.phase} className="rounded-md bg-dl-panel/80 border border-dl-border/80 p-2.5 space-y-1">
-                  <span className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                  <span className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                     <span className="font-bold text-dl-spirit">{tx(PHASE_LABELS[step.phase][0], PHASE_LABELS[step.phase][1])}</span>
                     <span className="text-slate-400">
                       {step.fromHeroPlan ? tx('ヒーローの動き方', 'Hero plan') : tx('この試合の反省', 'From this match')}
                     </span>
                   </span>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">{step.text}</p>
+                  <p className="text-[12px] text-slate-300 leading-relaxed">{step.text}</p>
                 </div>
               ))}
             </div>
@@ -99,12 +99,12 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
       className="rounded-lg bg-dl-card border border-dl-border p-3.5 space-y-2.5"
     >
       <div className="space-y-0.5">
-        <h4 className="text-xs font-bold text-white">
+        <h4 className="text-read font-bold text-white">
           {view === 'play'
             ? tx('この試合の自分の動き', 'What you did in this match')
             : tx('この試合のチームの動き', 'What your team did in this match')}
         </h4>
-        <p className="text-[10px] text-slate-400">
+        <p className="text-[11px] text-slate-400">
           {tx('押すと、理由と次の試合でやることが開きます。', 'Tap one to see why it matters and what to do next.')}
         </p>
       </div>
@@ -116,8 +116,8 @@ export function MatchCoachingCards({ match, rosterRecords, view, children }: Pro
               <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-3 py-2 flex items-start gap-2">
                 <Icon className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${text}`} />
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="block text-xs font-bold text-white">{x.title}</span>
-                  <span className="block text-[11px] text-slate-300 leading-relaxed">{x.what}</span>
+                  <span className="block text-read font-bold text-white">{x.title}</span>
+                  <span className="block text-[12px] text-slate-300 leading-relaxed">{x.what}</span>
                 </span>
                 <ChevronDown className="w-4 h-4 shrink-0 text-slate-400 transition group-open:rotate-180" />
               </summary>

@@ -215,11 +215,11 @@ export const GuideArticleSection: React.FC<GuideArticleSectionProps> = ({
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {isEn ? (
                     <>
-                      Enter a <strong>Steam player name</strong>, <strong>32-bit / 64-bit Steam ID</strong>, or profile URL in the lookup panel to fetch your last 6–20 matches sorted newest first. To inspect a single game, enter a <strong>Match ID</strong> on the right to pull the full 12-player scoreboard directly.
+                      Enter a <strong>Steam player name</strong>, <strong>32-bit / 64-bit Steam ID</strong>, or profile URL in the lookup panel to fetch your last 6–20 matches sorted newest first. To inspect a single game, enter a <strong>Match ID</strong> below it to pull the full 12-player scoreboard directly.
                     </>
                   ) : (
                     <>
-                      「Deadlock API 連携取得」パネルに <strong>Steam のプレイヤー名</strong>、<strong>32-bit / 64-bit Steam ID</strong>、またはプロフィール URL を入力して「検索 / 取得」を押すと、直近 6〜20 試合を新しい順で自動取得します。特定の1試合だけを調べたい場合は、右側の <strong>Match ID</strong> 入力欄から直接スコアボードとビルドを呼び出せます。
+                      「Deadlock API 連携取得」パネルに <strong>Steam のプレイヤー名</strong>、<strong>32-bit / 64-bit Steam ID</strong>、またはプロフィール URL を入力して「検索」を押すと、直近 6〜20 試合を新しい順で自動取得します。特定の1試合だけを調べたい場合は、その下の <strong>Match ID</strong> 入力欄から直接スコアボードとビルドを呼び出せます。
                     </>
                   )}
                 </p>

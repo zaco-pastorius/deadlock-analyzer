@@ -4,6 +4,10 @@
   --font-sans: "Plus Jakarta Sans", "Noto Sans JP", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Small body text on the match page and in the overlay (1px above text-xs) */
+  --text-read: 13px;
+  --text-read--line-height: calc(1 / 0.75);
+
   --color-dl-bg: #0c0e12;
   --color-dl-panel: #141820;
   --color-dl-card: #1a202b;

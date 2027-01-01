@@ -379,14 +379,63 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
       : item.enName && item.enName.toLowerCase() !== item.jaName.toLowerCase()
         ? item.enName
         : null;
+    const winRateColorClass =
+      item.globalWinRatePct === null
+        ? 'text-white'
+        : item.globalWinRatePct >= 52
+          ? 'text-dl-vitality'
+          : item.globalWinRatePct < 47
+            ? 'text-dl-danger'
+            : 'text-white';
+    const rowAriaLabel =
+      item.globalWinRatePct !== null
+        ? tx(
+            `${primaryTitle}（${item.cost.toLocaleString()}ソウル・勝率${item.globalWinRatePct}%）の詳細を開く`,
+            `Open details for ${primaryTitle} (${item.cost.toLocaleString()} souls, ${item.globalWinRatePct}% win rate)`
+          )
+        : tx(
+            `${primaryTitle}（${item.cost.toLocaleString()}ソウル）の詳細を開く`,
+            `Open details for ${primaryTitle} (${item.cost.toLocaleString()} souls)`
+          );
 
     return (
-      <article
-        key={item.id}
-        id={`item-card-${item.id}`}
-        onClick={() => setSelectedItem(item)}
-        className={`min-w-0 bg-dl-card/90 hover:bg-dl-card border border-dl-border hover:border-slate-500 border-l-4 ${slotMeta.borderAccent} rounded-xl p-4 space-y-3 transition cursor-pointer flex flex-col justify-between`}
-      >
+      <React.Fragment key={item.id}>
+        {/* Mobile / Tablet Compact Row (< 1024px) */}
+        <button
+          type="button"
+          onClick={() => setSelectedItem(item)}
+          aria-label={rowAriaLabel}
+          className={`flex lg:hidden items-center gap-2.5 w-full min-w-0 min-h-[48px] px-2.5 py-2 bg-dl-card/90 hover:bg-dl-card border border-dl-border hover:border-slate-500 focus-visible:border-dl-amber focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dl-amber border-l-4 ${slotMeta.borderAccent} rounded-lg transition cursor-pointer text-left`}
+        >
+          <ItemIcon
+            itemMap={itemMap}
+            itemId={item.id}
+            name={item.displayName}
+            imageUrl={item.imageUrl}
+            slot={item.slot}
+            size="md"
+          />
+          <span className="min-w-0 flex-1 truncate text-xs font-bold text-white">
+            {primaryTitle}
+          </span>
+          <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-300">
+            {item.cost.toLocaleString()}
+          </span>
+          {item.globalWinRatePct !== null && (
+            <span
+              className={`shrink-0 whitespace-nowrap font-mono tabular-nums text-xs font-bold min-w-[3rem] text-right ${winRateColorClass}`}
+            >
+              {item.globalWinRatePct}%
+            </span>
+          )}
+        </button>
+
+        {/* Desktop Full Card (>= 1024px) */}
+        <article
+          id={`item-card-${item.id}`}
+          onClick={() => setSelectedItem(item)}
+          className={`hidden lg:flex min-w-0 bg-dl-card/90 hover:bg-dl-card border border-dl-border hover:border-slate-500 border-l-4 ${slotMeta.borderAccent} rounded-xl p-4 space-y-3 transition cursor-pointer flex-col justify-between`}
+        >
         <div className="space-y-3">
           {/* Card Header */}
           <div className="flex items-start justify-between gap-3">
@@ -438,15 +487,7 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
                     {tx('採用', 'PR')} {item.pickRatePct}%
                   </div>
                 )}
-                <div
-                  className={`text-xs font-bold ${
-                    item.globalWinRatePct >= 52
-                      ? 'text-dl-vitality'
-                      : item.globalWinRatePct < 47
-                        ? 'text-dl-danger'
-                        : 'text-white'
-                  }`}
-                >
+                <div className={`text-xs font-bold ${winRateColorClass}`}>
                   {tx('勝率', 'WR')} {item.globalWinRatePct}%
                 </div>
                 {item.avgBuyTimeS !== null && (
@@ -608,7 +649,8 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
             ))}
           </div>
         )}
-      </article>
+        </article>
+      </React.Fragment>
     );
   };
 
@@ -981,23 +1023,23 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
                 )}
               </div>
             ) : groupedByTier ? (
-              <div className="space-y-6">
+              <div className="space-y-4 lg:space-y-6">
                 {groupedByTier.map(([tierNum, tierItems]) => (
-                  <div key={tierNum} className="space-y-3">
+                  <div key={tierNum} className="space-y-2 lg:space-y-3">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-dl-border/70">
                       <h3 className="text-sm font-bold text-white">{getTierHeadingLabel(tierNum, lang)}</h3>
                       <span className="text-[11px] font-mono text-slate-400">
                         {tx(`${tierItems.length}件`, `${tierItems.length} items`)}
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 lg:gap-3.5">
                       {tierItems.map(renderItemCard)}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 lg:gap-3.5">
                 {filteredItems.map(renderItemCard)}
               </div>
             )}
@@ -1045,6 +1087,13 @@ export const ItemEncyclopediaView: React.FC<ItemEncyclopediaViewProps> = ({ item
                     ) : (
                       <span className="px-2 py-0.5 rounded border border-dl-border bg-dl-card text-slate-300">
                         {tx('パッシブ装備', 'Passive')}
+                      </span>
+                    )}
+                    {isEn && (
+                      <span
+                        className={`px-2 py-0.5 rounded border font-semibold ${getAdoptionBadgeMeta(selectedItem, lang).badgeClass}`}
+                      >
+                        {getAdoptionBadgeMeta(selectedItem, lang).label}
                       </span>
                     )}
                   </div>

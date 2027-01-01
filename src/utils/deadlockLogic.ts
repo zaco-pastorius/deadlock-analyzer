@@ -595,6 +595,11 @@ function formatPctDiffLabel(ratio: number, invertBetter = false): string {
   return `平均より +${rawPct}% 多`;
 }
 
+/** The same label without 「平均比」, for sentences that already say what it is compared with. */
+function pctOnly(label: string): string {
+  return label.replace('平均比 ', '');
+}
+
 function getRoleSoulTips(role: HeroRoleKey): { sTip: string; aTip: string; bTip: string } {
   switch (role) {
     case 'gun_carry':
@@ -1043,7 +1048,7 @@ export function evaluateMatch(
         '3,200/6,400装備の節目を買った直後は中立キャンプを打ち切り、必ず味方の交戦かWalkerプッシュへ1アクション繋いでから次のファームへ戻ってください。',
       subMetrics: soulSubMetrics,
       diagnosisFactors: [
-        `ソウル収集は平均比 ${soulPctNote} なのに、対人(${dmgPctNote})・${kpText}・対物(${objPctNote})の実戦還元率 ${soulConversionPct}% が大幅不足`,
+        `ソウル収集は平均比 ${pctOnly(soulPctNote)} なのに、対人(${dmgPctNote})・${kpText}・対物(${objPctNote})の実戦還元率 ${soulConversionPct}% が大幅不足`,
         isHeavyNeutralCage
           ? `中立比率${neutralSoulSharePct !== null ? ` ${neutralSoulSharePct}% (${finalNeutralKills}体)` : `序盤${earlyNeutralKillsVal}体`}と裏ファーム偏重が顕著`
           : '高ソウル帯を活かした集団戦合流やオブジェクト変換タイミングが遅れています',
@@ -1097,7 +1102,7 @@ export function evaluateMatch(
       coachingTip: soulTips.sTip,
       subMetrics: soulSubMetrics,
       diagnosisFactors: [
-        `統計平均比 ${soulPctNote} の高速ファームと実戦還元 ${soulConversionPct}% を両立`,
+        `統計平均比 ${pctOnly(soulPctNote)} の高速ファームと実戦還元 ${soulConversionPct}% を両立`,
         lhRatio >= 0.95 ? `LHペース ${lhPerMin}/分 とウェーブ処理の取りこぼしが少ない` : 'キル関与・中立回転で経済リードを構築',
       ],
       actionChecklist: [
@@ -1116,7 +1121,7 @@ export function evaluateMatch(
       coachingTip: soulTips.aTip,
       subMetrics: soulSubMetrics,
       diagnosisFactors: [
-        `経済ペースは平均比 ${soulPctNote}、実戦還元率は ${soulConversionPct}%`,
+        `経済ペースは平均比 ${pctOnly(soulPctNote)}、実戦還元率は ${soulConversionPct}%`,
         lhRatio < 0.85 ? `LH密度(${lhPerMin}/分 vs 平均${lhBench})を上げるとさらに安定します` : 'ウェーブ処理と合流バランスが安定圏内',
       ],
       actionChecklist: [
@@ -1154,7 +1159,7 @@ export function evaluateMatch(
     gapScores.push({
       key: 'farm',
       severity: isSupportProfile ? 3 : heroRole.role === 'gun_carry' || heroRole.role === 'objective_pusher' ? 7 : 5,
-      label: `ソウル効率の伸び悩み (${spm.toLocaleString()}/分 / ${heroShortName}平均比 ${soulPctNote})`,
+      label: `ソウル効率の伸び悩み (${spm.toLocaleString()}/分 / ${heroShortName}平均比 ${pctOnly(soulPctNote)})`,
       fix: soulTips.bTip,
     });
   } else {
@@ -1180,7 +1185,7 @@ export function evaluateMatch(
     gapScores.push({
       key: 'farm',
       severity: severeEconCollapse ? 10 : 8,
-      label: `深刻なファーム遅れ (${spm.toLocaleString()}/分 / ${heroShortName}平均比 ${soulPctNote})`,
+      label: `深刻なファーム遅れ (${spm.toLocaleString()}/分 / ${heroShortName}平均比 ${pctOnly(soulPctNote)})`,
       fix: soulTips.bTip,
     });
   }
@@ -1466,7 +1471,7 @@ export function evaluateMatch(
       benchmarkNote: combatBenchContextNote,
       desc: lowKillConversion
         ? `${heroShortName}平均(${dmgBench.toLocaleString()}/分)を上回る分速 ${heroDmgPerMin.toLocaleString()} Dmgを出せていますが、キル(${m.kills})が平均期待値(${expectedKillsByHero.toFixed(1)})より控えめで削り切りが課題です。`
-        : `${heroShortName}平均(${dmgBench.toLocaleString()}/分)比 ${dmgPctNote} の分速 ${heroDmgPerMin.toLocaleString()} Dmg（計 ${m.playerDamage.toLocaleString()} / 1死あたり ${dmgPerDeath.toLocaleString()}）で十分な戦闘圧を発揮できています。`,
+        : `${heroShortName}平均(${dmgBench.toLocaleString()}/分)比 ${pctOnly(dmgPctNote)} の分速 ${heroDmgPerMin.toLocaleString()} Dmg（計 ${m.playerDamage.toLocaleString()} / 1死あたり ${dmgPerDeath.toLocaleString()}）で十分な戦闘圧を発揮できています。`,
       coachingTip: lowKillConversion
         ? 'HPを削った敵を逃がさないよう、スロウヘックス / ノックダウン / ワープストーン 等のキャッチ手段を1つ加えるとキル直結率が上がります。'
         : heroRole.role === 'spirit_burst'
@@ -1616,7 +1621,7 @@ export function evaluateMatch(
     gapScores.push({
       key: 'combat',
       severity: isSupportProfile ? 3 : heroRole.role === 'spirit_burst' || heroRole.role === 'gun_carry' ? 7 : 5,
-      label: `対人ダメージ不足 (${heroDmgPerMin.toLocaleString()}/分 / ${heroShortName}平均比 ${dmgPctNote})`,
+      label: `対人ダメージ不足 (${heroDmgPerMin.toLocaleString()}/分 / ${heroShortName}平均比 ${pctOnly(dmgPctNote)})`,
       fix: 'コア装備完成タイミングに合わせて積極的に小規模戦・Walker防衛へ合流する',
     });
   } else {
@@ -1640,9 +1645,9 @@ export function evaluateMatch(
       metricSummary: `${heroDmgPerMin.toLocaleString()}/分 · 1死あたり ${dmgPerDeath.toLocaleString()}`,
       benchmarkNote: combatBenchContextNote,
       desc: isAfkFarmLowCombat
-        ? `分速 ${spm.toLocaleString()} ソウルとファームは十分なのに、対人火力は${heroShortName}平均（${dmgBench.toLocaleString()}/分）比 ${dmgPctNote} に激減しています。中立やサイドに籠もって集団戦にほとんど顔を出せていません。`
+        ? `分速 ${spm.toLocaleString()} ソウルとファームは十分なのに、対人火力は${heroShortName}平均（${dmgBench.toLocaleString()}/分）比 ${pctOnly(dmgPctNote)} に激減しています。中立やサイドに籠もって集団戦にほとんど顔を出せていません。`
         : keptLowDeaths
-          ? `デス自体は抑えられていますが（10分${dpm10.toFixed(2)}死 / 1死あたり ${dmgPerDeath.toLocaleString()} Dmg）、${heroShortName}平均（${dmgBench.toLocaleString()}/分）比 ${dmgPctNote} に留まっています。${
+          ? `デス自体は抑えられていますが（10分${dpm10.toFixed(2)}死 / 1死あたり ${dmgPerDeath.toLocaleString()} Dmg）、${heroShortName}平均（${dmgBench.toLocaleString()}/分）比 ${pctOnly(dmgPctNote)} に留まっています。${
               isAdvantagePassive
                 ? '味方が主導権を握れている展開でもリスクを取りに行けず、結果的に味方任せになっています。'
                 : '安全を優先しすぎてスキル回転・ポーク参加が不足した状態です。'
@@ -1676,10 +1681,10 @@ export function evaluateMatch(
       key: 'combat',
       severity: !keptLowDeaths && severeNoImpact ? 10 : isAfkFarmLowCombat ? 8 : keptLowDeaths ? 6 : 8,
       label: isAfkFarmLowCombat
-        ? `ファーム偏重による対人火力不足 (${heroDmgPerMin.toLocaleString()}/分 / 平均比 ${dmgPctNote})`
+        ? `ファーム偏重による対人火力不足 (${heroDmgPerMin.toLocaleString()}/分 / 平均比 ${pctOnly(dmgPctNote)})`
         : keptLowDeaths
-          ? `安全志向による火力参加不足 (${heroDmgPerMin.toLocaleString()}/分 / 平均比 ${dmgPctNote})`
-          : `著しい対人火力不足 (${heroDmgPerMin.toLocaleString()}/分 / 平均比 ${dmgPctNote})`,
+          ? `安全志向による火力参加不足 (${heroDmgPerMin.toLocaleString()}/分 / 平均比 ${pctOnly(dmgPctNote)})`
+          : `著しい対人火力不足 (${heroDmgPerMin.toLocaleString()}/分 / 平均比 ${pctOnly(dmgPctNote)})`,
       fix: keptLowDeaths
         ? '低デスを保てる範囲でウルト・主力スキルCDごとの集団戦合流を増やす'
         : '戦闘開始直後に落ちない立ち位置を徹底し、中盤以降の集団戦へ確実に火力を参加させる',
@@ -1739,12 +1744,12 @@ export function evaluateMatch(
       level: dpm10 >= 2.25 ? 'B' : 'A',
       metricSummary: `Obj ${m.objectiveDamage.toLocaleString()} · 回復 ${m.healing.toLocaleString()}`,
       benchmarkNote: `${heroShortName}期待Obj 約${expectedObjDmg.toLocaleString()} (${heroBenchmark.objDmgPerMinBenchmark}/分 · ${objPctNote})`,
-      desc: `回復 ${m.healing.toLocaleString()}（${healPerMin.toLocaleString()}/分）で味方を支えつつ、オブジェクトDmgも ${m.objectiveDamage.toLocaleString()}（${heroShortName}期待値比 ${objPctNote}）を記録しています。`,
+      desc: `回復 ${m.healing.toLocaleString()}（${healPerMin.toLocaleString()}/分）で味方を支えつつ、オブジェクトDmgも ${m.objectiveDamage.toLocaleString()}（${heroShortName}期待値比 ${pctOnly(objPctNote)}）を記録しています。`,
       coachingTip: '味方キャリーがGuardian/Walkerを殴る背後で回復とCCを構えつつ、敵位置が割れている時は通常射撃で削りに参加すると押し切りが早まります。',
       subMetrics: objSubMetrics,
       diagnosisFactors: [
         `回復支援量 ${m.healing.toLocaleString()}（${healPerMin.toLocaleString()}/分）により味方のシージ継続時間を確保`,
-        `対物 ${m.objectiveDamage.toLocaleString()} Dmg（${heroShortName}期待値比 ${objPctNote}）`,
+        `対物 ${m.objectiveDamage.toLocaleString()} Dmg（${heroShortName}期待値比 ${pctOnly(objPctNote)}）`,
       ],
       actionChecklist: [
         '味方ガンナーがタワーを削る背後で回復スキルと敵エンゲージ迎撃用CCを構える',
@@ -1858,7 +1863,7 @@ export function evaluateMatch(
       metricSummary: `${m.objectiveDamage.toLocaleString()} Dmg (総Dmg比 ${objRatio}%)`,
       benchmarkNote: `${heroShortName}期待値 約${expectedObjDmg.toLocaleString()} (${heroBenchmark.objDmgPerMinBenchmark}/分 · ${objPctNote})`,
       desc: highKillsLowObj
-        ? `対ヒーローDmg ${m.playerDamage.toLocaleString()}・${m.kills}キルに対してオブジェクトDmgが ${m.objectiveDamage.toLocaleString()}（${heroShortName}期待値 約${expectedObjDmg.toLocaleString()} 比 ${objPctNote}）しかありません。「勝った戦いをタワー破壊に変換できていない」典型的な課題です。`
+        ? `対ヒーローDmg ${m.playerDamage.toLocaleString()}・${m.kills}キルに対してオブジェクトDmgが ${m.objectiveDamage.toLocaleString()}（${heroShortName}期待値 約${expectedObjDmg.toLocaleString()} 比 ${pctOnly(objPctNote)}）しかありません。「勝った戦いをタワー破壊に変換できていない」典型的な課題です。`
         : isAfkFarmLowObj
           ? `分速 ${spm.toLocaleString()} ソウルとリソースを十分確保できているにもかかわらず、対物ダメージは ${m.objectiveDamage.toLocaleString()} Dmg（${objPctNote}）と対人・対物の両方でマップ圧を出せていません。`
           : isDisadvantagedEnv && heroRole.siegeCapability === 'high'
@@ -1872,7 +1877,7 @@ export function evaluateMatch(
             : '「敵を2人倒したら次の15秒は必ず最寄りのGuardian/Walkerを殴る」を次戦の固定ルールにしてください。対物圧が増えるだけで敵の行動範囲を縛れます。',
       subMetrics: objSubMetrics,
       diagnosisFactors: [
-        `対物 ${m.objectiveDamage.toLocaleString()} Dmg は期待値 約${expectedObjDmg.toLocaleString()} 比 ${objPctNote}`,
+        `対物 ${m.objectiveDamage.toLocaleString()} Dmg は期待値 約${expectedObjDmg.toLocaleString()} 比 ${pctOnly(objPctNote)}`,
         highKillsLowObj
           ? `${m.kills}キル分の人数有利をオブジェクト削りではなく中立ファームや帰還で消費しています`
           : isAfkFarmLowObj
