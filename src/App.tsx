@@ -1200,7 +1200,7 @@ export default function App() {
       const shortageNote =
         result.totalAvailableCount < limit
           ? tx(
-              `（API側に保存されている履歴自体が ${result.totalAvailableCount} 件のみのため全件を表示中。未収録試合は右側のMatch IDから直接取得できます）`,
+              `（API側に保存されている履歴自体が ${result.totalAvailableCount} 件のみのため全件を表示中。未収録試合は検索欄の下のMatch IDから直接取得できます）`,
               ` (Only ${result.totalAvailableCount} match(es) available in API history; missing matches can be fetched directly via Match ID.)`
             )
           : '';
