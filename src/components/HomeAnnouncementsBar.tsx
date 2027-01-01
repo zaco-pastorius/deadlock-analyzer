@@ -5,8 +5,6 @@ import {
   Bell,
   CheckCheck,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   ExternalLink,
   Instagram,
@@ -114,154 +112,133 @@ export const HomeAnnouncementsBar: React.FC<HomeAnnouncementsBarProps> = ({
 }) => {
   const { isEn, tx } = useI18n();
   const [expanded, setExpanded] = useState(false);
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  // Trial layout for comparing on the preview site (?notice=b): one large notice at a time
-  const isLarge = new URLSearchParams(location.search).get('notice') === 'b';
 
   const visible = announcements.filter((item) => !isAnnouncementDismissed(item, dismissedMap));
   if (visible.length === 0) return null;
 
-  const current = Math.min(page, visible.length - 1);
-  const shown = isLarge ? [visible[current]] : expanded ? visible : visible.slice(0, 2);
+  const shown = expanded ? visible : visible.slice(0, 2);
+  const hiddenCount = visible.length - shown.length;
 
   return (
     <section
       id="home-announcements-bar"
       aria-label={tx('お知らせ', 'Announcements')}
-      className="rounded-xl border border-dl-amber/40 bg-dl-panel overflow-hidden"
+      className="space-y-2"
     >
-      <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-1.5 bg-dl-amber/10 border-b border-dl-amber/25 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-bold text-dl-amberLight">
-          <Megaphone className="w-3.5 h-3.5 shrink-0" />
-          {tx(`お知らせ ${visible.length}件`, `Announcements (${visible.length})`)}
-        </span>
-        <div className="flex items-center gap-1">
-          {isLarge && visible.length > 1 && (
-            <>
+      {shown.map((item) => {
+        const visual = CATEGORY_VISUALS[item.category] ?? CATEGORY_VISUALS.info;
+        const Icon = noticeIcon(item, visual);
+        const title = isEn ? item.titleEn || item.titleJa : item.titleJa;
+        const body = isEn ? item.bodyEn || item.bodyJa : item.bodyJa;
+        const linkLabel = isEn
+          ? item.linkLabelEn || item.linkLabelJa || tx('詳細を見る →', 'Details →')
+          : item.linkLabelJa || item.linkLabelEn || '詳細を見る →';
+        const internalRoute = item.linkUrl ? parseInternalAnnouncementRoute(item.linkUrl) : null;
+        const isNew = isAnnouncementNew(item);
+
+        return (
+          <div
+            key={item.slug || item.id}
+            role="status"
+            className={`rounded-xl border px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${visual.bannerCls}`}
+          >
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold whitespace-nowrap shrink-0 ${visual.badgeCls}`}
+              >
+                <Icon className="w-3 h-3 shrink-0" />
+                <span>{isEn ? ANNOUNCEMENT_CATEGORY_META[item.category].en : ANNOUNCEMENT_CATEGORY_META[item.category].ja}</span>
+              </span>
+              {item.pinned && (
+                <span
+                  title={tx('ピン留め', 'Pinned')}
+                  className="inline-flex items-center text-dl-amberLight shrink-0"
+                >
+                  <Pin className="w-3 h-3" />
+                </span>
+              )}
+              {isNew && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-[9.5px] font-mono font-bold text-emerald-200 leading-none shrink-0">
+                  NEW
+                </span>
+              )}
+              <div className="min-w-0 leading-snug">
+                <span className="font-semibold text-slate-100">{title}</span>
+                {body && (
+                  <span className="text-slate-300/90 ml-1.5 text-[11.5px]">{body}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              {item.linkUrl &&
+                (internalRoute ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateInternal(internalRoute)}
+                    className={`px-2.5 py-1 rounded-md border font-semibold transition cursor-pointer whitespace-nowrap text-[11px] ${visual.ctaCls}`}
+                  >
+                    {linkLabel}
+                  </button>
+                ) : (
+                  <a
+                    href={item.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`px-2.5 py-1 rounded-md border font-semibold transition cursor-pointer whitespace-nowrap text-[11px] inline-flex items-center gap-1 ${visual.ctaCls}`}
+                  >
+                    <span>{linkLabel}</span>
+                    <ExternalLink className="w-3 h-3 opacity-80 shrink-0" />
+                  </a>
+                ))}
               <button
                 type="button"
-                aria-label={tx('前のお知らせ', 'Previous announcement')}
-                onClick={() => setPage((current + visible.length - 1) % visible.length)}
-                className="p-1 text-slate-300 hover:text-white cursor-pointer"
+                aria-label={tx('お知らせを閉じる', 'Dismiss announcement')}
+                onClick={() => onDismiss(item)}
+                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
-              <span className="font-mono text-slate-300">{current + 1}/{visible.length}</span>
-              <button
-                type="button"
-                aria-label={tx('次のお知らせ', 'Next announcement')}
-                onClick={() => setPage((current + 1) % visible.length)}
-                className="p-1 text-slate-300 hover:text-white cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </>
-          )}
-          {!isLarge && visible.length > 2 && (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((prev) => !prev)}
-              className="inline-flex items-center gap-1 px-1.5 py-1 text-slate-300 hover:text-white cursor-pointer"
-            >
-              {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              {expanded ? tx('折りたたむ', 'Show less') : tx(`他 ${visible.length - 2} 件`, `${visible.length - 2} more`)}
-            </button>
-          )}
+            </div>
+          </div>
+        );
+      })}
+
+      {(hiddenCount > 0 || (expanded && visible.length > 2)) && (
+        <div className="flex items-center justify-end gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-dl-border bg-dl-panel/80 text-slate-300 hover:text-white hover:border-dl-amber/50 transition cursor-pointer"
+          >
+            {expanded ? (
+              <>
+                <ChevronUp className="w-3 h-3" />
+                <span>{tx('折りたたむ', 'Show less')}</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3 h-3" />
+                <span>
+                  {tx(
+                    `他 ${hiddenCount} 件のお知らせを表示`,
+                    `Show ${hiddenCount} more announcement${hiddenCount > 1 ? 's' : ''}`
+                  )}
+                </span>
+              </>
+            )}
+          </button>
           {onOpenAllModal && (
             <button
               type="button"
               onClick={onOpenAllModal}
-              className="px-1.5 py-1 text-slate-300 hover:text-dl-amberLight transition cursor-pointer"
+              className="px-2 py-1 text-slate-400 hover:text-dl-amberLight transition cursor-pointer"
             >
-              {tx('一覧', 'View all')}
+              {tx('一覧を見る', 'View all')}
             </button>
           )}
         </div>
-      </div>
-      <ul className="divide-y divide-dl-border/70">
-        {shown.map((item) => {
-          const visual = CATEGORY_VISUALS[item.category] ?? CATEGORY_VISUALS.info;
-          const Icon = noticeIcon(item, visual);
-          const title = isEn ? item.titleEn || item.titleJa : item.titleJa;
-          const body = isEn ? item.bodyEn || item.bodyJa : item.bodyJa;
-          const linkLabel = isEn
-            ? item.linkLabelEn || item.linkLabelJa || tx('詳細を見る →', 'Details →')
-            : item.linkLabelJa || item.linkLabelEn || '詳細を見る →';
-          const internalRoute = item.linkUrl ? parseInternalAnnouncementRoute(item.linkUrl) : null;
-          const key = item.slug || String(item.id);
-          const isOpen = isLarge || openKey === key;
-          const cta = item.linkUrl ? (
-            internalRoute ? (
-              <button
-                type="button"
-                onClick={() => onNavigateInternal(internalRoute)}
-                className={`px-2.5 py-1 rounded-md border font-semibold transition cursor-pointer whitespace-nowrap text-[11px] ${visual.ctaCls}`}
-              >
-                {linkLabel}
-              </button>
-            ) : (
-              <a
-                href={item.linkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`px-2.5 py-1 rounded-md border font-semibold transition cursor-pointer whitespace-nowrap text-[11px] inline-flex items-center gap-1 ${visual.ctaCls}`}
-              >
-                <span>{linkLabel}</span>
-                <ExternalLink className="w-3 h-3 opacity-80 shrink-0" />
-              </a>
-            )
-          ) : null;
-
-          return (
-            <li key={key} className="px-3.5 sm:px-4 py-1.5">
-              <div className="flex items-center gap-2.5">
-                <span
-                  title={isEn ? ANNOUNCEMENT_CATEGORY_META[item.category].en : ANNOUNCEMENT_CATEGORY_META[item.category].ja}
-                  className={`inline-flex items-center justify-center w-6 h-6 rounded-full border shrink-0 ${visual.badgeCls}`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                </span>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  disabled={isLarge || !body}
-                  onClick={() => setOpenKey(isOpen ? null : key)}
-                  className={`flex-1 min-w-0 py-1 text-left font-semibold text-slate-100 enabled:cursor-pointer enabled:hover:text-white ${
-                    isLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-[13px]'
-                  }`}
-                >
-                  {/* The clamp needs a box without padding, or the cut line shows through */}
-                  <span className={isOpen ? 'block' : 'line-clamp-3 sm:line-clamp-1'}>
-                    {isAnnouncementNew(item) && (
-                      <span className="mr-1.5 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-[10px] font-mono font-bold text-emerald-200">
-                        NEW
-                      </span>
-                    )}
-                    {title}
-                  </span>
-                </button>
-                {cta && <span className="hidden sm:block shrink-0">{cta}</span>}
-                <button
-                  type="button"
-                  aria-label={tx('お知らせを閉じる', 'Dismiss announcement')}
-                  onClick={() => onDismiss(item)}
-                  className="p-1.5 -mr-1.5 rounded-md text-slate-400 hover:text-white hover:bg-dl-card transition cursor-pointer shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              {isOpen && (
-                <div className="pl-[2.125rem] pb-1.5 space-y-2 text-xs text-slate-300 leading-relaxed">
-                  {body && <p>{body}</p>}
-                  {cta && <div className="sm:hidden">{cta}</div>}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      )}
     </section>
   );
 };
