@@ -27,7 +27,7 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 状態: 実装中（Store の `1.2.0.0` は審査を通過して公開済み。ブランチで 1.3.0 の準備だけ進め、公開するかは ZACO さんが決める）
 - 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
 - ブランチ: `claude/project-thread-osu5nn`（`main` にはまだ入れない）
-- 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する
+- 次の一手: ZACO さんの決定を待って、`CLAUDE.md` セクション 2-④ の手順で公開する。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）を直す
 - 更新: 2027-01-01 13:55 JST
 
 ## 待ち
