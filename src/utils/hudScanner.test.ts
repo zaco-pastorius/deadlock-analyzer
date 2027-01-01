@@ -1125,10 +1125,11 @@ test('a mint souls badge marks an enemy on a kill streak', () => {
 
 test('the TAB stage turns late only once the enemies can afford 6,400 items', () => {
   assert.equal(inferTabStage(1, 0.05), 'early');
-  // Fills read from real scoreboards at 11:05 and 14:32
-  assert.equal(inferTabStage(8.3, 0.6), 'mid');
+  // Fills read from real scoreboards at 11:05, 14:47 and 14:32
+  assert.equal(inferTabStage(8.3, 0.59), 'mid');
+  assert.equal(inferTabStage(6.3, 0.62), 'mid');
   assert.equal(inferTabStage(9, 0.84), 'mid');
-  assert.equal(inferTabStage(9.5, 1.35), 'late');
+  assert.equal(inferTabStage(8, 1.1), 'late');
   // No readable bar: item counts decide
   assert.equal(inferTabStage(9, null), 'mid');
   assert.equal(inferTabStage(9.5, null), 'late');

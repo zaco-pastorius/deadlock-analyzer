@@ -1266,13 +1266,13 @@ const TAB_COLUMN_HALF_W = 19;
 /** Right edges of the two item tiles relative to the column center. */
 const TAB_ITEM_RIGHT_EDGES = [-1.4, 14.8];
 /**
- * Average bar fill (sum of the three bars) that counts as late game: about 19k souls each, which
- * teams reach around minute 21. In 120 matches (2026-12-28 to 31) the first 6,400 item came at a
- * median of 24 minutes and 24k souls (one player in ten: before 16k). Real scoreboards read 0.60 at
- * 9k souls (11:05) and 0.84 at 12.5k (14:32), so 15k souls fill about 1.0; values above 0.84 are
- * extrapolated from that.
+ * Average bar fill (sum of the three bars) that counts as late game. The bars follow the game's
+ * `cost_bonuses` table (`percent_on_graph`), which flattens as more is spent in one category: 3,200
+ * souls fill 30%, 6,400 fill 48%. Filling them that way from the items held in 120 matches
+ * (2026-12-28 to 31), teams pass 1.05 at a median of minute 21 to 22, with about 19k souls each.
+ * Real scoreboards read 0.59 at 11:05, 0.84 at 14:32 and 0.62 at 14:47, all mid game.
  */
-const LATE_STAGE_INVESTMENT = 1.3;
+const LATE_STAGE_INVESTMENT = 1.05;
 
 /** Game stage from the TAB averages. `avgInvestment` is null when no investment bar was readable. */
 export function inferTabStage(
