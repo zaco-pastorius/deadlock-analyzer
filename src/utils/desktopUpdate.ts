@@ -25,6 +25,28 @@ export interface DesktopUpdateInfo {
   notes: string;
 }
 
+/** How long "Later" keeps the update question away. A newer version asks again at once. */
+export const UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000;
+
+export function snoozeUpdate(version: string, now: number): string {
+  return JSON.stringify({ version, until: now + UPDATE_SNOOZE_MS });
+}
+
+export function isUpdateSnoozed(saved: string | null, version: string, now: number): boolean {
+  try {
+    const parsed = JSON.parse(saved ?? 'null') as { version?: unknown; until?: unknown } | null;
+    // `until` too far ahead means the PC clock was wrong when it was saved
+    return (
+      parsed?.version === version &&
+      typeof parsed.until === 'number' &&
+      now < parsed.until &&
+      parsed.until <= now + UPDATE_SNOOZE_MS
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function parseSemver(raw: string): [number, number, number] | null {
   const cleaned = String(raw || '')
     .trim()
