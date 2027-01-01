@@ -12,6 +12,7 @@ import { HomeAnnouncementsBar } from '../components/HomeAnnouncementsBar';
 import type { TrafficInsights } from '../utils/trafficSource';
 import { BetaPanel, type BetaStats } from './BetaDownloads';
 import { SearchLogPanel, type SearchStats } from './SearchLog';
+import { StoreStatsPanel } from './StoreStatsPanel';
 import { ChangeBadge, TaggedLinkBuilder, TrafficInsightsPanel } from './TrafficInsights';
 
 interface PeriodTotals {
@@ -1094,6 +1095,12 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
+                  <StoreStatsPanel
+                    token={token}
+                    days={desktopDays}
+                    clicks={desktopStats.tracked.channels.find((c) => c.k === 'ms_store')?.n ?? 0}
+                  />
+
                   {/* Data Source & Accuracy Notice */}
                   <div className="rounded-xl bg-dl-panel/80 border border-dl-border p-3.5 text-[11.5px] text-slate-300 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1120,8 +1127,8 @@ export default function AdminDashboard() {
                       </li>
                       <li>
                         {tx(
-                          'Microsoft Store：ストア経由の実際のインストール数・国別データは Microsoft Partner Center 側で確認できます。',
-                          'Microsoft Store: Direct Store installs and per-country metrics are reported in Microsoft Partner Center.'
+                          'Microsoft Store：ストア経由の入手数・インストール数は、Microsoft の集計を上の「Microsoft Store 版」に表示します。',
+                          'Microsoft Store: Acquisitions and installs counted by Microsoft are shown in the Microsoft Store section above.'
                         )}
                       </li>
                     </ul>
