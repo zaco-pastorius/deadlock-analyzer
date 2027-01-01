@@ -38,6 +38,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: ZACOさんの了承後、Partner Center で鍵を作り Cloudflare のシークレット `MS_STORE_*` に登録する。この鍵は掲載内容も変えられるので、集計の読み取り以外に使わない
 - 更新: 2027-01-02 00:46 JST
 
+### 画面の見やすさを直す（レビューで見つかった所）
+- 担当: Claude（スレッド「サイトとアプリの画面を見やすくする」）。アイテム図鑑だけ Antigravity（差分で受け取り、Claude が取り込む）
+- 状態: 実装中（お知らせと検索欄の見せ方、検索後に結果へ移動、スマホのTier表とアイテム図鑑、診断文の重複。文字の大きさは見た目の案だけ）
+- 触るファイル: `src/components/HomeAnnouncementsBar.tsx`、`OverlayPromo.tsx`、`MatchInputSection.tsx`、`HeroMetaTierView.tsx`、`MacroTimelineGuideView.tsx`、`KpiCards.tsx`、`TrendChartAndHeroTable.tsx`、`ItemEncyclopediaView.tsx`（以上 `src/components/`）、`src/utils/deadlockLogic.ts`（`src/App.tsx` は触らない）
+- ブランチ: `claude/project-thread-96u209`
+- 次の一手: 確認用の画面をZACOさんに見せる
+- 更新: 2027-01-02 01:10 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
