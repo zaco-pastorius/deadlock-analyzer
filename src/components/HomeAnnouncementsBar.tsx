@@ -229,15 +229,18 @@ export const HomeAnnouncementsBar: React.FC<HomeAnnouncementsBarProps> = ({
                   disabled={isLarge || !body}
                   onClick={() => setOpenKey(isOpen ? null : key)}
                   className={`flex-1 min-w-0 py-1 text-left font-semibold text-slate-100 enabled:cursor-pointer enabled:hover:text-white ${
-                    isLarge ? 'text-sm sm:text-base' : `text-xs sm:text-[13px] ${isOpen ? '' : 'line-clamp-2 sm:line-clamp-1'}`
+                    isLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-[13px]'
                   }`}
                 >
-                  {isAnnouncementNew(item) && (
-                    <span className="mr-1.5 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-[10px] font-mono font-bold text-emerald-200">
-                      NEW
-                    </span>
-                  )}
-                  {title}
+                  {/* The clamp needs a box without padding, or the cut line shows through */}
+                  <span className={isOpen ? 'block' : 'line-clamp-3 sm:line-clamp-1'}>
+                    {isAnnouncementNew(item) && (
+                      <span className="mr-1.5 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-[10px] font-mono font-bold text-emerald-200">
+                        NEW
+                      </span>
+                    )}
+                    {title}
+                  </span>
                 </button>
                 {cta && <span className="hidden sm:block shrink-0">{cta}</span>}
                 <button
