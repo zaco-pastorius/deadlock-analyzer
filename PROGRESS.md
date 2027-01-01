@@ -22,13 +22,13 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
-### `v1.3.0`（オーバーレイの正式版）と Microsoft Store 版の更新を準備する
+### 対面の修正を入れた `v1.3.1` を Microsoft Store に出す
 - 担当: Claude（スレッド「Microsoft Store版を更新する」）
-- 状態: Microsoft の審査待ち（1.3.0 を 2027-01-01 に提出。通過後は Partner Center の「Publish now」で配信開始。GitHub の Release とタグはまだ作らない。審査通過まで版の番号を変えない）
-- 触るファイル: バージョンの4ファイル、`.github/workflows/release-desktop.yml`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`src/components/DesktopAppSection.tsx`、`src/components/BetaSection.tsx`、`src/components/MicrosoftStoreSection.tsx`、`README.md`、`CLAUDE.md`、`docs/HANDOFF.md`
-- ブランチ: `main`
-- 次の一手: 審査後に「Publish now」と、GitHub での公開を ZACO さんに確認する。公開時に `DesktopAppSection.tsx` の「提出済み・公開待ち」を「実装済」に直す。Store で 1.3.0 の公開を確認したら、`MicrosoftStoreSection.tsx` の「Store は v1.2.0 でオーバーレイなし」の文（日英）と、`BetaSection.tsx` の「審査に提出済み」の文を直す
-- 更新: 2027-01-01 19:50 JST
+- 状態: 提出の準備中（1.3.0 は 2027-01-01 に審査を通過して Store で公開中。PR #41 の修正は入っていない。GitHub の Release とタグはまだ作らない）
+- 触るファイル: バージョンの4ファイル、`src/components/DesktopAppSection.tsx`、`src/components/BetaSection.tsx`、`src/components/MicrosoftStoreSection.tsx`、`CLAUDE.md`
+- ブランチ: `claude/project-thread-osu5nn`
+- 次の一手: 1.3.1 の MSIX を Store に提出する。GitHub での公開は ZACO さんに確認する。公開したら `release-desktop.yml` の文面と、`MicrosoftStoreSection.tsx` の「.exe 版は v1.2.0」の文を直す
+- 更新: 2027-01-01 21:11 JST
 
 ## 待ち
 

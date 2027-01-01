@@ -378,8 +378,8 @@ export const DesktopAppSection: React.FC = () => {
               <Zap className="w-3.5 h-3.5 text-dl-amber shrink-0 mt-0.5" />
               <span>
                 {tx(
-                  'v1.3.0（Microsoft Store に提出済み・公開待ち）：試合中オーバーレイ（敵6人の読み取り・相性・次に買うカウンターアイテム・入れ替え候補）',
-                  'v1.3.0 (Submitted to Microsoft Store, not out yet): In-game overlay (reads the six enemies; shows matchups, counter items to buy next, and item swaps)'
+                  'v1.3.0（Microsoft Store 版で公開中）：試合中オーバーレイ（敵6人の読み取り・相性・次に買うカウンターアイテム・入れ替え候補）',
+                  'v1.3.0 (Live on Microsoft Store): In-game overlay (reads the six enemies; shows matchups, counter items to buy next, and item swaps)'
                 )}
               </span>
             </li>
