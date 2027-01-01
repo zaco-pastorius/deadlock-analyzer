@@ -6,8 +6,11 @@ import {
   compareSemver,
   extractSha256Hex,
   isNewerVersion,
+  isUpdateSnoozed,
   parseSemver,
   selectWindowsInstallerAsset,
+  snoozeUpdate,
+  UPDATE_SNOOZE_MS,
 } from './desktopUpdate.ts';
 
 test('parseSemver, compareSemver, and isNewerVersion handle v-prefixes and prerelease suffixes', () => {
@@ -93,4 +96,16 @@ test('checkForDesktopUpdate detects newer verified releases and ignores same/old
   const same = await checkForDesktopUpdate('1.1.0', fakeFetch);
   assert.equal(same.hasUpdate, false);
   assert.equal(same.update, null);
+});
+
+test('"Later" quiets one version for a day, and a newer version asks at once', () => {
+  const now = 1_800_000_000_000;
+  const saved = snoozeUpdate('1.3.3', now);
+  assert.equal(isUpdateSnoozed(saved, '1.3.3', now + 1000), true);
+  assert.equal(isUpdateSnoozed(saved, '1.3.3', now + UPDATE_SNOOZE_MS), false);
+  assert.equal(isUpdateSnoozed(saved, '1.3.4', now + 1000), false);
+  assert.equal(isUpdateSnoozed(saved, '1.3.3', now - UPDATE_SNOOZE_MS), false);
+  for (const broken of [null, '', 'x', '{}', '{"version":"1.3.3"}']) {
+    assert.equal(isUpdateSnoozed(broken, '1.3.3', now), false);
+  }
 });

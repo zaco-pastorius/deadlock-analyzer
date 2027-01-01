@@ -58,6 +58,7 @@ import {
   DEFAULT_OVERLAY_STATE,
   DESKTOP_APP_VERSION,
   DESKTOP_AUTO_UPDATE_KEY,
+  DESKTOP_UPDATE_SNOOZE_KEY,
   DESKTOP_AUTO_WATCH_KEY,
   DESKTOP_DISCORD_ACTIVITY_KEY,
   DESKTOP_MINIMIZE_TO_TRAY_KEY,
@@ -75,9 +76,12 @@ import {
   listenOverlayStateChanged,
   listenTrayCheckUpdate,
   listenTrayRefresh,
+  listenUpdateAnswer,
   listenUpdateDownloadProgress,
   resetOverlayPosition,
   sendDesktopNotification,
+  sendUpdateNotification,
+  type UpdateAnswer,
   setDesktopMinimizeToTray,
   setDiscordActivity,
   setOverlayClickThrough,
@@ -94,6 +98,8 @@ import {
 } from './utils/overlaySnapshot';
 import {
   checkForDesktopUpdate,
+  isUpdateSnoozed,
+  snoozeUpdate,
   type DesktopUpdateInfo,
 } from './utils/desktopUpdate';
 import {
@@ -146,6 +152,7 @@ import { OverlayPromo } from './components/OverlayPromo';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { ConfirmClearModal } from './components/ConfirmClearModal';
 import { DesktopConsentModal } from './components/DesktopConsentModal';
+import { UpdatePromptModal } from './components/UpdatePromptModal';
 import { DesktopControlBar, type DesktopUpdateStatus } from './components/DesktopControlBar';
 import {
   AnnouncementsModal,
@@ -243,6 +250,14 @@ function loadParamsDescribe(params: string, loaded: { matchId?: string; accountI
   if ((query.get('match') ?? '').trim() !== (loaded.matchId ?? '')) return false;
   const person = normalizeSteamAccountId(query.get(loaded.matchId ? 'player' : 'account') ?? '');
   return (person.valid ? person.accountId : '') === loaded.accountId;
+}
+
+function readUpdateSnooze(): string | null {
+  try {
+    return window.localStorage.getItem(DESKTOP_UPDATE_SNOOZE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
@@ -428,6 +443,7 @@ export default function App() {
   const [availableUpdate, setAvailableUpdate] = useState<DesktopUpdateInfo | null>(null);
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [isAskingToUpdate, setIsAskingToUpdate] = useState(false);
   const [overlayState, setOverlayState] = useState<OverlayState>(DEFAULT_OVERLAY_STATE);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(() =>
     loadCachedAnnouncements(isDesktop ? 'desktop' : 'web')
@@ -2245,26 +2261,17 @@ export default function App() {
             autoUpdateEnabledRef.current &&
             autoInstallAttemptedVersionRef.current !== upd.latestVersion;
 
-          if (notifiedUpdateVersionRef.current !== upd.latestVersion) {
-            notifiedUpdateVersionRef.current = upd.latestVersion;
+          if (shouldAutoInstall) {
             void sendDesktopNotification(
               tx(
                 `アップデート v${upd.latestVersion} が来ています`,
                 `Update v${upd.latestVersion} is available`
               ),
-              shouldAutoInstall
-                ? tx(
-                    '自動アップデートを開始しました。完了後に再起動します。',
-                    'Starting automatic update. The app will restart shortly.'
-                  )
-                : tx(
-                    `v${currentVer} → v${upd.latestVersion} へワンクリックで更新できます。`,
-                    `Upgrade from v${currentVer} to v${upd.latestVersion} in one click.`
-                  )
+              tx(
+                '自動アップデートを開始しました。完了後に再起動します。',
+                'Starting automatic update. The app will restart shortly.'
+              )
             );
-          }
-
-          if (shouldAutoInstall) {
             autoInstallAttemptedVersionRef.current = upd.latestVersion;
             showToast(
               tx(`自動アップデート開始 (v${upd.latestVersion})`, `Starting Auto-Update (v${upd.latestVersion})`),
@@ -2274,14 +2281,18 @@ export default function App() {
               )
             );
             void handleInstallDesktopUpdate(upd, { silent: true });
-          } else if (opts?.manual) {
-            showToast(
-              tx('アップデートが見つかりました', 'Update Available'),
-              tx(
-                `v${upd.latestVersion} が公開されています。バナーから更新できます。`,
-                `Version v${upd.latestVersion} is ready to install from the banner.`
-              )
-            );
+          } else if (opts?.manual || !isUpdateSnoozed(readUpdateSnooze(), upd.latestVersion, Date.now())) {
+            setIsAskingToUpdate(true);
+            // In the tray or behind another window the question would go unseen
+            if (!document.hasFocus() && notifiedUpdateVersionRef.current !== upd.latestVersion) {
+              notifiedUpdateVersionRef.current = upd.latestVersion;
+              void sendUpdateNotification(
+                tx('新しい版があります。更新しますか？', 'A new version is ready. Update now?'),
+                `v${currentVer} → v${upd.latestVersion}`,
+                tx('更新する', 'Update'),
+                tx('あとで', 'Later')
+              );
+            }
           }
         } else {
           setAvailableUpdate(null);
@@ -2314,6 +2325,35 @@ export default function App() {
     },
     [handleInstallDesktopUpdate, isDesktop, showToast, tx]
   );
+
+  const handlePostponeUpdate = () => {
+    setIsAskingToUpdate(false);
+    notifiedUpdateVersionRef.current = null;
+    if (!availableUpdate) return;
+    try {
+      window.localStorage.setItem(
+        DESKTOP_UPDATE_SNOOZE_KEY,
+        snoozeUpdate(availableUpdate.latestVersion, Date.now())
+      );
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleUpdateAnswerRef = useRef<(answer: UpdateAnswer) => void>(() => {});
+  handleUpdateAnswerRef.current = (answer) => {
+    if (isUpdatingRef.current) return;
+    if (answer === 'later') {
+      handlePostponeUpdate();
+      return;
+    }
+    setIsAskingToUpdate(true);
+    if (answer !== 'update') return;
+    // The notification may be answered long after it came, in the middle of a match
+    void isDeadlockRunning().then((isPlaying) => {
+      if (!isPlaying) void handleInstallDesktopUpdate(availableUpdate, { silent: false });
+    });
+  };
 
   const handleToggleAutoUpdate = useCallback(
     (enabled: boolean) => {
@@ -2409,6 +2449,7 @@ export default function App() {
     let unlistenTrayUpdate: (() => void) | null = null;
     let unlistenNotif: (() => void) | null = null;
     let unlistenProgress: (() => void) | null = null;
+    let unlistenUpdateAnswer: (() => void) | null = null;
     let unlistenOverlay: (() => void) | null = null;
     let disposed = false;
 
@@ -2471,6 +2512,11 @@ export default function App() {
       else unlistenNotif = fn;
     });
 
+    void listenUpdateAnswer((answer) => handleUpdateAnswerRef.current(answer)).then((fn) => {
+      if (disposed) fn();
+      else unlistenUpdateAnswer = fn;
+    });
+
     void listenUpdateDownloadProgress((progress) => {
       setUpdateProgress(progress);
     }).then((fn) => {
@@ -2494,6 +2540,7 @@ export default function App() {
       if (unlistenTrayUpdate) unlistenTrayUpdate();
       if (unlistenNotif) unlistenNotif();
       if (unlistenProgress) unlistenProgress();
+      if (unlistenUpdateAnswer) unlistenUpdateAnswer();
       if (unlistenOverlay) unlistenOverlay();
     };
     // Run once on desktop startup
@@ -3298,6 +3345,18 @@ export default function App() {
 
       {isConfirmingClear && (
         <ConfirmClearModal onConfirm={handleClearData} onClose={() => setIsConfirmingClear(false)} />
+      )}
+
+      {isAskingToUpdate && availableUpdate && consentsToAsk.length === 0 && (
+        <UpdatePromptModal
+          appVersion={desktopAppVersion}
+          update={availableUpdate}
+          status={updateStatus}
+          progress={updateProgress}
+          error={updateError}
+          onInstall={() => void handleInstallDesktopUpdate(availableUpdate, { silent: false })}
+          onLater={handlePostponeUpdate}
+        />
       )}
 
       {consentsToAsk.length > 0 && (

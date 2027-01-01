@@ -204,7 +204,11 @@ export const DesktopControlBar: React.FC<DesktopControlBarProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-dl-spirit/20 border border-dl-spirit/45 text-[11px] font-bold text-dl-spirit whitespace-nowrap">
             <Monitor className="w-3.5 h-3.5 shrink-0" />
-            <span>{tx(`Windowsアプリモード v${appVersion}`, `Desktop Mode v${appVersion}`)}</span>
+            <span>
+              {canOfferInstaller
+                ? tx(`Windowsアプリ .exe版（β版） v${appVersion}`, `Windows app, .exe (beta) v${appVersion}`)
+                : tx(`Windowsアプリ Microsoft Store版 v${appVersion}`, `Windows app, Microsoft Store v${appVersion}`)}
+            </span>
           </span>
           {lastWatchCheckLabel && (
             <span className="text-[11px] font-mono text-slate-400">

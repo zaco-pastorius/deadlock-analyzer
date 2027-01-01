@@ -641,6 +641,53 @@ fn send_match_notification(
         .map_err(|e| e.to_string())
 }
 
+/// Asks about a new version in a notification that stays on screen until it is answered.
+/// The answer ("update", "later", or "open" for a click elsewhere) goes to the main window.
+#[tauri::command]
+fn send_update_notification(
+    app: AppHandle,
+    title: String,
+    body: String,
+    update_label: String,
+    later_label: String,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri_winrt_notification::{Scenario, Toast};
+
+        let app_handle = app.clone();
+        let toast = Toast::new(&app.config().identifier)
+            .title(&title)
+            .text1(&body)
+            .scenario(Scenario::Reminder)
+            .add_button(&update_label, "update")
+            .add_button(&later_label, "later")
+            .on_activated(move |action| {
+                let answer = match action.as_deref() {
+                    Some("update") => "update",
+                    Some("later") => "later",
+                    _ => "open",
+                };
+                if answer != "later" {
+                    reveal_main_window(&app_handle);
+                }
+                let _ = app_handle.emit_to("main", "notification-update-answer", answer);
+                Ok(())
+            });
+        if toast.show().is_ok() {
+            return Ok(());
+        }
+    }
+
+    let _ = (update_label, later_label);
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -679,7 +726,8 @@ pub fn run() {
             is_store_install,
             is_deadlock_running,
             install_desktop_update,
-            send_match_notification
+            send_match_notification,
+            send_update_notification
         ])
         .setup(|app| {
             // Never abort startup if another app already owns the default global shortcut.
