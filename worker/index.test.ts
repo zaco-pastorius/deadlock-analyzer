@@ -19,6 +19,8 @@ import worker, {
   type Env,
 } from './index.ts';
 
+import { resetMsStoreCacheForTest, type MsStoreStats } from './msStore.ts';
+
 const INDEX_HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 interface MockRequestRow {
@@ -1319,4 +1321,72 @@ test('the Store notice link redirects to the Store page', async () => {
   assert.equal(res.headers.get('location'), 'https://apps.microsoft.com/detail/9NTXWBSKW220');
 });
 
+test('GET /api/admin/store-stats reads Microsoft Store counts without exposing the key', async () => {
+  resetMsStoreCacheForTest();
+  const { env } = fakeEnv();
+  const get = async (query: string, authed = true) =>
+    worker.fetch(
+      new Request(`https://dlaz.win/api/admin/store-stats${query}`, {
+        headers: authed ? { authorization: 'Bearer secret-token' } : {},
+      }),
+      env
+    );
+  assert.equal((await get('', false)).status, 401);
+  assert.equal(((await (await get('')).json()) as MsStoreStats).configured, false);
 
+  const today = new Date().toISOString().slice(0, 10);
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  let signInOk = false;
+  let installsOk = false;
+  Object.assign(env, {
+    MS_STORE_TENANT_ID: 'tenant-1',
+    MS_STORE_CLIENT_ID: 'client-1',
+    MS_STORE_CLIENT_SECRET: 'top-secret',
+    FETCH_MS_STORE: (async (input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      calls.push({ url, init });
+      if (url.hostname === 'login.microsoftonline.com') {
+        return signInOk
+          ? Response.json({ access_token: 'tok' })
+          : Response.json({ error_description: 'AADSTS7000215: Invalid client secret for app client-1' }, { status: 401 });
+      }
+      if (url.pathname.endsWith('/installs')) {
+        if (!installsOk) return new Response('', { status: 500 });
+        return Response.json({ Value: [{ date: today, market: 'JP', packageVersion: '1.3.0.0', successfulInstallCount: 4 }] });
+      }
+      return Response.json({
+        Value: [
+          { date: '2026-12-31', market: 'JP', acquisitionQuantity: 2 },
+          { date: today, market: 'JP', acquisitionQuantity: 3 },
+          { date: today, market: 'US', acquisitionQuantity: 5 },
+        ],
+      });
+    }) as typeof fetch,
+  });
+
+  const deniedText = await (await get('')).text();
+  assert.match(deniedText, /AADSTS7000215/);
+  assert.doesNotMatch(deniedText, /top-secret|client-1|tenant-1/);
+
+  // One report failing leaves the other readable, and is asked for again next time
+  signInOk = true;
+  const half = (await (await get('?days=all')).json()) as MsStoreStats;
+  assert.equal(half.acquisitions?.allTime, 10);
+  assert.match(half.installs?.error ?? '', /HTTP 500/);
+
+  installsOk = true;
+  const full = (await (await get('?days=all')).json()) as MsStoreStats;
+  assert.equal(full.installs?.period, 4);
+  assert.deepEqual(full.installs?.versions, [{ k: '1.3.0.0', n: 4 }]);
+  assert.deepEqual(full.acquisitions?.countries, [{ k: 'JP', n: 5 }, { k: 'US', n: 5 }]);
+
+  const store = calls.filter((c) => c.url.hostname === 'manage.devcenter.microsoft.com');
+  assert.equal(store[0].url.searchParams.get('startDate'), '12/30/2026');
+  assert.ok(store.every((c) => (c.init?.method ?? 'GET') === 'GET' && c.url.pathname.startsWith('/v1.0/my/analytics/')));
+
+  const before = calls.length;
+  await get('?days=7');
+  assert.equal(calls.length, before, 'answers from the cache');
+  await get('?days=7&refresh=1');
+  assert.equal(calls.length, before + 3);
+});
