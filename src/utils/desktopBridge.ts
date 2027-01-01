@@ -11,7 +11,7 @@ export interface DetectedSteamAccount {
   timestamp: number;
 }
 
-export const DESKTOP_APP_VERSION = '1.3.1';
+export const DESKTOP_APP_VERSION = '1.3.2';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
@@ -111,6 +111,12 @@ export function isStoreInstall(): Promise<boolean> {
   if (!isTauriDesktop()) return Promise.resolve(false);
   storeInstallCheck ??= invoke<boolean>('is_store_install').catch(() => false);
   return storeInstallCheck;
+}
+
+/** True while the game is open, in a match or not. */
+export async function isDeadlockRunning(): Promise<boolean> {
+  if (!isTauriDesktop()) return false;
+  return invoke<boolean>('is_deadlock_running').catch(() => false);
 }
 
 export async function installDesktopUpdate(params: {

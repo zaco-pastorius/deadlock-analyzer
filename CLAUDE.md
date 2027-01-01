@@ -22,8 +22,8 @@ Antigravity と Claude Pro（Claude Code / Claude.ai Projects）で**並行作�
 ## 2. 絶対厳守ルール（CRITICAL Constraints）
 
 ### ① 版の番号と Microsoft Store
-- Store で公開中なのは `1.3.0.0`（2027-01-01）。次の更新 `1.3.1`（PR #41 の対面の修正入り）を準備中。
-- 番号は次の4ファイルで揃える。Store へ提出したら、審査通過まで変更しない。
+- Store で公開中なのは `1.3.0.0`（2027-01-01）。次は `1.3.1`（`5c3aa13` から作成）。`.exe`（β版）は先に進み、今は `1.3.2`。
+- 番号は Store と .exe で1本の通し。同じ番号で中身の違うものを出さない。次の4ファイルで揃える。
   - `package.json`
   - `src-tauri/tauri.conf.json`
   - `src-tauri/Cargo.toml`
@@ -169,7 +169,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 - **HUD スキャン・オーバーレイ**: 顔絵3種照合・位置自動補正・多数決（1920×1080 実画面18枚で正解、**他解像度は未検証**）。キャプチャ範囲 `640×260` は `capture.rs` と `hudScanner.ts` で揃える。0.75秒ごとの `overlay-auto-tick` で試合開始自動表示・TAB 自動解析（キー入力は読まない）。
 
 ### 保留・次のアクション待ち
-- **`v1.3.1`**: Store の次の更新。Store の 1.3.0 には PR #41 の修正がない。GitHub 公開はまだで、`.exe` 版は v1.2.0 のまま。公開したら `beta-files` の `beta.json` を消す。
+- **配り方**: サイトの `.exe`（GitHub Release）がβ版を兼ね、常に最新。別の「β版」欄と `beta-files` はやめた。自動更新はゲーム中は待つ。
 - **名前と旧版の引き継ぎ**: 表示名は「DLAZ - Deadlock Analyzer」（ストア掲載名・`src-tauri/msix/AppxManifest.xml` は予約名一致のため `DLAZ - Match Analyzer for Deadlock` 固定）。旧名からの更新引き継ぎは `src-tauri/windows/` と `wix.upgradeCode`（消すと二重に入る）。
 
 ---

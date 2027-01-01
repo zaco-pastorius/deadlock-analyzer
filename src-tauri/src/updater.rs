@@ -228,7 +228,8 @@ pub fn download_and_install_update(
 
         let mode_flag = if silent { "/S" } else { "/P" };
         Command::new(&dest_path)
-            .args([mode_flag, "/UPDATE"])
+            // /R starts the new version once it is installed
+            .args([mode_flag, "/UPDATE", "/R"])
             .spawn()
             .map_err(|e| format!("Failed to launch update installer: {e}"))?;
 

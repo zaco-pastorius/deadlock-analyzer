@@ -106,4 +106,14 @@ Var DlazExitCode
     !insertmacro DLAZ_CREATE_SHORTCUT "$SMPROGRAMS"
     !insertmacro DLAZ_CREATE_SHORTCUT "$DESKTOP"
   ${EndIf}
+
+  ; The updater in v1.2.0 and in betas up to v1.2.23 promises a restart but does not ask the
+  ; installer for one (/R), so the app would stay closed
+  ${If} $UpdateMode = 1
+    ${GetOptions} $CMDLINE "/R" $DlazValue
+    ${If} ${Errors}
+      Call RunMainBinary
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
 !macroend

@@ -1010,7 +1010,7 @@ test('public beta: follows beta.json, hides without it, counts apart from the te
 
   // Nothing published yet
   assert.equal(await beta(), null);
-  assert.equal((await download()).headers.get('location'), 'https://dlaz.win/guide');
+  assert.equal((await download()).headers.get('location'), 'https://dlaz.win/guide#guide-desktop-app');
 
   resetPublicBetaCacheForTest();
   reply = () => new Response(JSON.stringify(good));

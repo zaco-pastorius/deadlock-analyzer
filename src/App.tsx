@@ -68,6 +68,7 @@ import {
   getDesktopAppVersion,
   getOverlayState,
   installDesktopUpdate,
+  isDeadlockRunning,
   isStoreInstall,
   isTauriDesktop,
   listenNotificationOpenMatch,
@@ -141,7 +142,7 @@ import {
 import { decideLatestMatchAction } from './utils/autoWatch';
 import { publicSiteOrigin } from './utils/siteOrigin';
 import { loadMatchSaltsChoice, registerLocalMatches, saveMatchSaltsChoice } from './utils/matchSalts';
-import { BetaTopBar } from './components/BetaSection';
+import { OverlayPromo } from './components/OverlayPromo';
 import { useCanOfferInstaller } from './utils/useStoreInstall';
 import { ConfirmClearModal } from './components/ConfirmClearModal';
 import { DesktopConsentModal } from './components/DesktopConsentModal';
@@ -243,6 +244,9 @@ function loadParamsDescribe(params: string, loaded: { matchId?: string; accountI
   const person = normalizeSteamAccountId(query.get(loaded.matchId ? 'player' : 'account') ?? '');
   return (person.valid ? person.accountId : '') === loaded.accountId;
 }
+
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
+const UPDATE_RETRY_WHILE_PLAYING_MS = 5 * 60 * 1000;
 
 export default function App() {
   const { lang, setLang, tx, isEn, formatHeroName } = useI18n();
@@ -806,7 +810,7 @@ export default function App() {
     setApiStatus((prev) => (prev.type === 'loading' ? { type: 'idle', message: '' } : prev));
   };
 
-  const selectListMatch = (id: string) => {
+  const selectListMatch = (id: string | null) => {
     setSelectedMatchId(id);
     setViewedParticipant(null);
   };
@@ -822,7 +826,7 @@ export default function App() {
     setCareerHeroStats(createSampleCareerHeroStats());
     setCareerPlayerLabel(null);
     setIsLoadingCareerStats(false);
-    setSelectedMatchId(sample[0]?.id || null);
+    selectListMatch(sample[0]?.id || null);
     setResultFilter('ALL');
     setHeroFilter(null);
     showToast(
@@ -1052,7 +1056,7 @@ export default function App() {
       if (savedIds[0]) knownLatestMatchRef.current.set(accId, savedIds[0]);
       setMatchRosters((prev) => ({ ...savedRosters, ...prev }));
       setMatches(savedMatches);
-      setSelectedMatchId(savedMatches[0]?.id || null);
+      selectListMatch(savedMatches[0]?.id || null);
       setCareerHeroStats(saved.careerStats);
       setCareerPlayerLabel(resolvedPersonaName || saved.personaName || `ID: ${accId}`);
       setResultFilter('ALL');
@@ -1867,10 +1871,10 @@ export default function App() {
     }
   }, [isDesktop, lang, setActivePage]);
 
-  const handleOpenBetaGuide = useCallback(() => {
+  const handleOpenExeGuide = useCallback(() => {
     setActivePage('guide');
-    window.history.replaceState(null, '', `${buildRelativePageUrl('guide', lang)}#beta`);
-    window.setTimeout(() => document.getElementById('beta')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    window.history.replaceState(null, '', `${buildRelativePageUrl('guide', lang)}#guide-desktop-app`);
+    window.setTimeout(() => document.getElementById('guide-desktop-app')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }, [lang, setActivePage]);
 
   const handleDetectSteamAccounts = useCallback(
@@ -2055,9 +2059,13 @@ export default function App() {
       if (!cleanId) return;
       setActivePage('analyzer');
       setMobileMenuOpen(false);
-      const existing = matchesRef.current.find(
-        (m) => String(m.matchId || '') === cleanId || m.id === cleanId
-      );
+      const entered = normalizeSteamAccountId(accountIdRef.current.trim());
+      const ownId = entered.valid ? entered.accountId : null;
+      const isThisMatch = (m: MatchRecord) => String(m.matchId || '') === cleanId || m.id === cleanId;
+      const ownRecord = matchesRef.current.find((m) => isThisMatch(m) && m.accountId === ownId);
+      // Someone else's list can hold the announced match too, seen from their side
+      const existing =
+        ownRecord ?? (announcedMatchIdRef.current === cleanId ? undefined : matchesRef.current.find(isThisMatch));
       if (existing) {
         setResultFilter('ALL');
         setHeroFilter(null);
@@ -2068,7 +2076,21 @@ export default function App() {
             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 80);
       } else if (!isFetchingApiRef.current) {
-        void handleFetchSingleMatchRef.current?.(cleanId, accountIdRef.current.trim());
+        if (ownId && matchesRef.current.length > 0 && !isShowingPlayer(ownId)) {
+          // The sample or another player is on screen: open the player's own list instead of adding to that one
+          void handleFetchAccountHistoryRef.current?.(
+            ownId,
+            refreshLimitFor(matchesRef.current, ownId),
+            personaNameOf(ownId)
+          )?.then(() => {
+            window.setTimeout(() => {
+              const loaded = matchesRef.current.find((m) => isThisMatch(m) && m.accountId === ownId);
+              if (loaded) selectListMatch(loaded.id);
+            }, 80);
+          });
+        } else {
+          void handleFetchSingleMatchRef.current?.(cleanId, accountIdRef.current.trim());
+        }
         window.setTimeout(() => {
           document
             .getElementById('diagnosis-panel-anchor')
@@ -2192,9 +2214,19 @@ export default function App() {
     [availableUpdate, isDesktop, showToast, tx]
   );
 
+  const handleCheckForDesktopUpdateRef = useRef<(opts?: { manual?: boolean }) => Promise<void>>(async () => {});
+  const updateRetryTimerRef = useRef<number | undefined>(undefined);
   const handleCheckForDesktopUpdate = useCallback(
     async (opts?: { manual?: boolean }) => {
       if (!isDesktop || isUpdatingRef.current || (await isStoreInstall())) return;
+      window.clearTimeout(updateRetryTimerRef.current);
+      // An update closes the app, and the overlay with it, so it waits until the game is closed
+      if (!opts?.manual && (await isDeadlockRunning())) {
+        updateRetryTimerRef.current = window.setTimeout(() => {
+          void handleCheckForDesktopUpdateRef.current({ manual: false });
+        }, UPDATE_RETRY_WHILE_PLAYING_MS);
+        return;
+      }
       if (opts?.manual) {
         setUpdateError(null);
       }
@@ -2293,18 +2325,12 @@ export default function App() {
         // ignore storage errors
       }
       if (enabled) {
-        if (availableUpdate && !isUpdatingRef.current) {
-          autoInstallAttemptedVersionRef.current = availableUpdate.latestVersion;
-          void handleInstallDesktopUpdate(availableUpdate, { silent: true });
-        } else if (!availableUpdate && !isUpdatingRef.current) {
-          void handleCheckForDesktopUpdate({ manual: false });
-        }
+        void handleCheckForDesktopUpdate({ manual: false });
       }
     },
-    [availableUpdate, handleCheckForDesktopUpdate, handleInstallDesktopUpdate]
+    [handleCheckForDesktopUpdate]
   );
 
-  const handleCheckForDesktopUpdateRef = useRef(handleCheckForDesktopUpdate);
   useEffect(() => {
     handleCheckForDesktopUpdateRef.current = handleCheckForDesktopUpdate;
   }, [handleCheckForDesktopUpdate]);
@@ -2457,12 +2483,13 @@ export default function App() {
     }, 3_000);
     const periodicUpdateTimer = window.setInterval(() => {
       void handleCheckForDesktopUpdateRef.current({ manual: false });
-    }, 4 * 60 * 60 * 1000);
+    }, UPDATE_CHECK_MS);
 
     return () => {
       disposed = true;
       window.clearTimeout(initialUpdateTimer);
       window.clearInterval(periodicUpdateTimer);
+      window.clearTimeout(updateRetryTimerRef.current);
       if (unlistenTray) unlistenTray();
       if (unlistenTrayUpdate) unlistenTrayUpdate();
       if (unlistenNotif) unlistenNotif();
@@ -3032,7 +3059,7 @@ export default function App() {
           />
         ) : (
           <>
-            <BetaTopBar href={`${buildRelativePageUrl('guide', lang)}#beta`} onOpen={handleOpenBetaGuide} />
+            <OverlayPromo href={`${buildRelativePageUrl('guide', lang)}#guide-desktop-app`} onOpen={handleOpenExeGuide} />
             <HomeAnnouncementsBar
               announcements={announcements}
               dismissedMap={dismissedAnnouncements}

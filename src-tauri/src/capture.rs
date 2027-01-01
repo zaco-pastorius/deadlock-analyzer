@@ -424,29 +424,49 @@ mod win_impl {
             if last_check.0 == pid {
                 return last_check.1;
             }
+            let Some(found) = find_deadlock_process(Some(pid)) else {
+                return false;
+            };
+            *last_check = (pid, found);
+            found
+        }
+    }
+
+    /// Whether Deadlock is open at all, in front or not. Reads the same process name list.
+    pub fn is_deadlock_running() -> bool {
+        find_deadlock_process(None).unwrap_or(false)
+    }
+
+    /// Looks for the game in the process name list, or checks just the process `only`.
+    /// None when the list could not be read.
+    fn find_deadlock_process(only: Option<u32>) -> Option<bool> {
+        // SAFETY: the snapshot handle is checked before use and closed once; `entry` is a plain
+        // struct with its size set, as the API requires.
+        unsafe {
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
             if snapshot as isize == INVALID_HANDLE_VALUE {
-                return false;
+                return None;
             }
             let mut entry: PROCESSENTRY32W = std::mem::zeroed();
             entry.dw_size = std::mem::size_of::<PROCESSENTRY32W>() as u32;
             let mut found = false;
             let mut has_entry = Process32FirstW(snapshot, &mut entry) != 0;
             while has_entry {
-                if entry.th32_process_id == pid {
+                if only.map_or(true, |pid| entry.th32_process_id == pid) {
                     let len = entry
                         .sz_exe_file
                         .iter()
                         .position(|&c| c == 0)
                         .unwrap_or(entry.sz_exe_file.len());
                     found = is_deadlock_exe_name(&String::from_utf16_lossy(&entry.sz_exe_file[..len]));
-                    break;
+                    if found || only.is_some() {
+                        break;
+                    }
                 }
                 has_entry = Process32NextW(snapshot, &mut entry) != 0;
             }
             CloseHandle(snapshot);
-            *last_check = (pid, found);
-            found
+            Some(found)
         }
     }
 
@@ -671,7 +691,7 @@ mod win_impl {
 pub use win_impl::{
     active_hud_crop, active_item_slots_crop, capture_hud_top_strip, capture_item_slots,
     fetch_deadlock_asset_data_url, foreground_window, is_deadlock_foreground,
-    set_foreground_window, ExcludedFromCapture,
+    is_deadlock_running,    set_foreground_window, ExcludedFromCapture,
 };
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
@@ -706,6 +726,11 @@ pub fn capture_item_slots() -> Result<CapturedItemSlots, String> {
 
 #[cfg(all(not(target_os = "windows"), not(test_standalone)))]
 pub fn is_deadlock_foreground() -> bool {
+    false
+}
+
+#[cfg(all(not(target_os = "windows"), not(test_standalone)))]
+pub fn is_deadlock_running() -> bool {
     false
 }
 

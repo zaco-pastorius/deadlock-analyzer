@@ -74,6 +74,13 @@ function InstallOld($kind) {
   $script:profileCreated = (Get-Item (Join-Path $data 'EBWebView')).CreationTimeUtc
   StopApp
 }
+# The updater closes the app and counts on the installer to open the new version, once
+function CheckRestarted {
+  foreach ($i in 1..30) { Start-Sleep 1; if (Get-Process 'deadlock-analyzer-desktop' -ErrorAction SilentlyContinue) { break } }
+  Start-Sleep 3
+  Check 'the new version opened by itself, once' (@(Get-Process 'deadlock-analyzer-desktop' -ErrorAction SilentlyContinue).Count -eq 1)
+  StopApp
+}
 function CheckUpgraded {
   $e = @(Entries)
   $e | ForEach-Object { Write-Host "        entry: $($_.DisplayName) $($_.DisplayVersion) $($_.InstallLocation)" }
@@ -99,17 +106,17 @@ function Case($name, [scriptblock]$body) {
 }
 
 Case 'exe v1.2.0, updated from inside the app (progress window)' {
-  InstallOld 'exe'; Run $newExe '/P /UPDATE'; CheckUpgraded
+  InstallOld 'exe'; Run $newExe '/P /UPDATE'; CheckRestarted; CheckUpgraded
   Write-Host '  -- the next update, over the new name'
-  Run $newExe '/S /UPDATE'; CheckUpgraded
+  Run $newExe '/S /UPDATE /R'; CheckRestarted; CheckUpgraded
   Write-Host '  -- uninstall'
   Run (@(Entries)[0].UninstallString.Trim('"')) '/S'; Start-Sleep 5
   Check 'no entry is left' (@(Entries).Count -eq 0)
   Check 'no shortcut is left' (@(Shortcuts).Count -eq 0)
 }
-Case 'exe v1.2.0, automatic update (silent)' { InstallOld 'exe'; Run $newExe '/S /UPDATE'; CheckUpgraded }
+Case 'exe v1.2.0, automatic update (silent)' { InstallOld 'exe'; Run $newExe '/S /UPDATE'; CheckRestarted; CheckUpgraded }
 Case 'exe v1.2.0, new installer run by hand' { InstallOld 'exe'; Run $newExe '/S'; CheckUpgraded }
-Case 'msi v1.2.0, updated from inside the app' { InstallOld 'msi'; Run $newExe '/P /UPDATE'; CheckUpgraded }
+Case 'msi v1.2.0, updated from inside the app' { InstallOld 'msi'; Run $newExe '/P /UPDATE'; CheckRestarted; CheckUpgraded }
 Case 'msi v1.2.0, new msi' { InstallOld 'msi'; Run 'msiexec.exe' "/i `"$newMsi`" /qn /norestart"; CheckUpgraded }
 
 Reset

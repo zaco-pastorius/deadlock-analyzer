@@ -3,7 +3,8 @@
 Free, bilingual (English / Japanese) post-game analytics tool and Windows desktop app for Valve's **Deadlock**.
 
 - **Website:** https://dlaz.win
-- **Windows App Download & Guide:** https://dlaz.win/guide#guide-desktop-app
+- **Microsoft Store (settled version):** https://apps.microsoft.com/detail/9NTXWBSKW220
+- **Windows App (.exe, beta) & Guide:** https://dlaz.win/guide#guide-desktop-app
 - **Releases:** https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest
 - **Privacy Policy:** https://dlaz.win/privacy.html?lang=en
 
@@ -24,20 +25,29 @@ Free, bilingual (English / Japanese) post-game analytics tool and Windows deskto
 - **Zero-Copy Steam ID Auto-Detection:** Reads Steam's local `config/loginusers.vdf` on launch to detect logged-in accounts with one-click switching.
 - **System Tray Resident Mode:** Closing the window minimizes quietly to the system tray (toggleable). Left-click restores; right-click menu provides Open / Refresh Latest / Quit.
 - **Automatic Post-Match Watcher & Alerts:** Polls every 90 seconds for newly finished matches and shows a Windows desktop notification with hero, WIN/LOSS, K/D/A, and earned match title.
-- **In-Game Overlay (from version 1.3.0):** Recognizes the six enemies from the game screen and shows matchups, which counter items to buy next, and item swap ideas. Needs borderless window mode; screens other than 1920×1080 are not well tested yet.
+- **In-Game Overlay:** Included in both the Microsoft Store and .exe versions. Reads the six enemies, your item slots, and TAB enemy builds from screen images to show lane matchups, counter items to buy next, and swap ideas. Needs borderless window mode; screens other than 1920×1080 are not well tested yet.
 - **No Game Tampering:** No game memory reading, no DLL injection, no DirectX hooks, and no automated input. Valve has not reviewed or approved this app.
 
 ---
 
 ## Download, Installation & Uninstallation
 
-### Download & Install
-1. Download the latest Windows installer (`.exe` NSIS or `.msi`) from [GitHub Releases](https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest) or https://dlaz.win/guide#guide-desktop-app.
-2. Run the installer (`currentUser` install mode; no administrator privileges required).
-3. Launch **DLAZ - Deadlock Analyzer** from the Start Menu or Desktop shortcut.
+The Windows desktop app is distributed in two versions:
+
+### 1. Microsoft Store Version (Settled)
+- Download from [Microsoft Store](https://apps.microsoft.com/detail/9NTXWBSKW220) (listed as **DLAZ - Match Analyzer for Deadlock**).
+- This is the settled version.
+- Every update goes through Microsoft's review, so updates take time to arrive.
+
+### 2. .exe Version (Beta)
+- Download from https://dlaz.win/guide#guide-desktop-app (or [GitHub Releases](https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest)).
+- For people who always want the latest version. Bugs may remain.
+- The app tells you when a new version is out, and you update with one click. With "Auto-update" turned on, it updates by itself while the game is closed.
+- Run the installer (`currentUser` install mode; no administrator privileges required) and launch **DLAZ - Deadlock Analyzer** from the Start Menu or Desktop shortcut.
+- The `.exe` installer is not code signed, so Windows SmartScreen may show a warning on first launch.
 
 ### Uninstall
-- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **DLAZ - Deadlock Analyzer**, and click **Uninstall**.
+- Open **Windows Settings → Apps → Installed apps** (or Apps & features), select **DLAZ - Deadlock Analyzer** (or **DLAZ - Match Analyzer for Deadlock**), and click **Uninstall**.
 
 ---
 
@@ -80,11 +90,21 @@ Full policy: https://dlaz.win/privacy.html?lang=en
 「DLAZ - Deadlock Analyzer」は、『Deadlock』向けの無料の戦績・試合後振り返りツール（Web版 & Windows デスクトップアプリ版）です。
 
 - **サイト:** https://dlaz.win
-- **Windowsアプリ版（.exe）ダウンロード・解説:** https://dlaz.win/guide#guide-desktop-app
+- **Microsoft Store 版（落ち着いた版）:** https://apps.microsoft.com/detail/9NTXWBSKW220
+- **Windowsアプリ版（.exe・β版）ダウンロード・解説:** https://dlaz.win/guide#guide-desktop-app
 - **プライバシーポリシー:** https://dlaz.win/privacy.html
 - **ライセンス:** MIT License（[`LICENSE`](LICENSE)）
 
-Windowsアプリ版は Steam のローカル設定ファイル（`config/loginusers.vdf`）から Steam ID を自動検出し、タスクトレイ常駐・試合終了の自動取得＆デスクトップ通知に対応しています。バージョン 1.3.0 からは、敵6人を画面から読み取り、相性と次に買うカウンターアイテムを示す試合中オーバーレイも使えます（画像の処理は PC 内だけで行い、保存も送信もしません）。ゲームのメモリ読み取りや DLL 注入は一切行わず、デスクトップ版では利用統計の送信も無効化しています。
+Windowsアプリ版は次の2種類で配布しています。
+
+- **Microsoft Store 版:** 落ち着いた版です。更新のたびに Microsoft の審査を通るため、新しい版が届くまで時間がかかります。
+- **.exe 版（β版）:** 常に最新の版を使いたい方向けです。新しい版が出るとアプリが知らせ、1クリックで更新できます。「自動アップデート」をオンにすると、ゲームをしていない時に自動で更新します。不具合が残っていることがあります。コード署名がないため、初回起動時に Windows の警告が出ることがあります。
+
+主な機能と仕組み：
+
+- Steam のローカル設定ファイル（`config/loginusers.vdf`）から Steam ID を自動検出し、タスクトレイ常駐・試合終了の自動取得＆デスクトップ通知に対応しています。
+- **試合中オーバーレイ:** Microsoft Store 版と .exe 版のどちらでも使えます。画面の画像から敵6人・自分のアイテム枠・TABの敵ビルドを読み取り、対面や次に買う対策アイテム、入れ替え候補を表示します。ボーダーレスウィンドウ設定が必要で、1920×1080 以外の画面ではまだ十分に試せていません（画像の処理は PC 内だけで行い、保存も送信もしません）。
+- ゲームのメモリ読み取りや DLL 注入は一切行わず、デスクトップ版では利用統計の送信も無効化しています。
 
 ---
 

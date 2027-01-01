@@ -564,6 +564,12 @@ fn is_store_install() -> bool {
     updater::is_store_install()
 }
 
+/// Lets the app put off updates while the game is open.
+#[tauri::command]
+async fn is_deadlock_running() -> bool {
+    capture::is_deadlock_running()
+}
+
 #[tauri::command]
 async fn install_desktop_update(
     app: AppHandle,
@@ -671,6 +677,7 @@ pub fn run() {
             get_overlay_snapshot,
             get_desktop_app_version,
             is_store_install,
+            is_deadlock_running,
             install_desktop_update,
             send_match_notification
         ])

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { DESKTOP_APP_VERSION, isTauriDesktop } from '../utils/desktopBridge';
+import { DesktopFeedbackForm } from './DesktopFeedbackForm';
 
 const RELEASES_PAGE_URL =
   'https://github.com/zaco-pastorius/deadlock-analyzer/releases/latest';
@@ -165,7 +166,7 @@ export const DesktopAppSection: React.FC = () => {
           icon: ShieldCheck,
           tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35',
           title: 'Auto-Update, Ultra-Light & No Game Tampering',
-          desc: 'Built-in SHA-256 verified one-click and opt-in auto-updates. No game memory reading, no DLL injection, and zero DirectX hooks — only public API data and local Steam config.',
+          desc: 'Built-in SHA-256 verified one-click and opt-in auto-updates. No game memory reading, no DLL injection, and zero DirectX hooks — only public API data, screen images, and local Steam files.',
         },
       ]
     : [
@@ -191,7 +192,7 @@ export const DesktopAppSection: React.FC = () => {
           icon: ShieldCheck,
           tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35',
           title: 'アプリ内自動更新 ＆ 超軽量・ゲームに干渉しない設計',
-          desc: 'SHA-256 検証付きのワンクリック更新・自動アップデート設定を搭載。ゲームメモリ読み取りや DLL 注入は一切行わず、公開 API と Steam の設定ファイル参照のみで軽量動作します。',
+          desc: 'SHA-256 検証付きのワンクリック更新・自動アップデート設定を搭載。ゲームメモリ読み取りや DLL 注入は一切行わず、公開 API、画面の画像、Steam のローカルファイルだけを使います。',
         },
       ];
 
@@ -219,14 +220,14 @@ export const DesktopAppSection: React.FC = () => {
           </div>
           <h3 id="desktop-app-heading" className="text-lg sm:text-xl font-bold text-white leading-snug">
             {tx(
-              'コピペ不要＆試合終了を自動通知！Windows アプリ版が登場',
-              'Download the Windows Desktop App — Auto Steam ID & Post-Match Alerts'
+              '常に最新の版を使いたい方はこちら（β版）',
+              'Always want the newest version? Get this one (beta)'
             )}
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             {tx(
-              'Web版の全機能（戦績診断・Tier表・アイテム＆ブローカー67種図鑑・称号42種）に加え、「Steam ID自動検出」「タスクトレイ常駐」「通知クリックで該当試合を開く」「アプリ内アップデート＆自動更新（SHA-256検証）」を軽量な Tauri v2 (.exe) にまとめました。',
-              'Everything from the web app (match diagnostics, hero tier list, items & 67 Broker items, 42 badges) wrapped in a tiny Tauri v2 desktop app with automatic Steam ID detection, system tray mode, clickable post-match alerts, and SHA-256 verified auto-updates.'
+              '新しい機能や修正を、Microsoft Store 版より先に届けます。新しい版が出るとアプリが知らせ、1クリックで更新できます。アプリの「自動アップデート」をオンにすると、ゲームをしていない時に自動で更新します。試合中オーバーレイも使えます。先に試せるぶん、不具合が残っていることがあります。',
+              'New features and fixes arrive here before they reach Microsoft Store. The app tells you when a newer version is out, and you can update in one click. Turn on "Auto-update" in the app to update by itself while the game is closed. The in-game overlay is included. Because builds come out early, some bugs may remain.'
             )}
           </p>
         </div>
@@ -375,11 +376,11 @@ export const DesktopAppSection: React.FC = () => {
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <Zap className="w-3.5 h-3.5 text-dl-amber shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-dl-vitality shrink-0 mt-0.5" />
               <span>
                 {tx(
-                  'v1.3.0（Microsoft Store 版で公開中）：試合中オーバーレイ（敵6人の読み取り・相性・次に買うカウンターアイテム・入れ替え候補）',
-                  'v1.3.0 (Live on Microsoft Store): In-game overlay (reads the six enemies; shows matchups, counter items to buy next, and item swaps)'
+                  'v1.3.0（実装済）：試合中オーバーレイ（敵6人の読み取り・相性・次に買うカウンターアイテム・入れ替え候補）',
+                  'v1.3.0 (Live): In-game overlay (reads the six enemies; shows matchups, counter items to buy next, and item swaps)'
                 )}
               </span>
             </li>
@@ -433,6 +434,10 @@ export const DesktopAppSection: React.FC = () => {
           )}
         </p>
       </div>
+
+      {!isTauriDesktop() && (
+        <DesktopFeedbackForm key={release.tagName} version={release.tagName.replace(/^v/i, '')} />
+      )}
     </section>
   );
 };
