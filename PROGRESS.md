@@ -47,4 +47,10 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 
 ```markdown
 ### 作業名
+- 担当: Antigravity または Claude（スレッド名）
+- 状態: 調査中 / 実装中 / 検証中 / 確認待ち（ひとこと説明）
+- 触るファイル: `path/to/file.ts`
+- ブランチ: `main` またはブランチ名
+- 次の一手: 次にすること
+- 更新: YYYY-MM-DD HH:MM JST
 ```
