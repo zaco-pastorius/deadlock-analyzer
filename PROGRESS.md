@@ -14,6 +14,14 @@ Antigravity と Claude が、いま誰が何をしているかを共有するフ
 - 次の一手: テスト版で ZACO さんが確認する
 - 更新: 2026-12-28 11:05 JST
 
+### 管理画面に利用の時間帯と、検索された時間を表示する
+- 担当: Claude（スレッド「アクセス元を管理画面で調べる」）
+- 状態: 実装中（検索の時刻の細かさは ZACO さんの返事待ち）
+- 触るファイル: `worker/index.ts`、`worker/index.test.ts`、`src/admin/`、`public/privacy.html`、`src/components/SiteFooter.tsx`、`CLAUDE.md`
+- ブランチ: `claude/project-thread-6lyuaz`
+- 次の一手: PR を出して ZACO さんが確認する
+- 更新: 2027-01-02 11:14 JST
+
 ## 待ち
 
 ### 品質点検で見つかった5点の修正
