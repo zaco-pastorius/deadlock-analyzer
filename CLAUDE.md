@@ -135,7 +135,7 @@ grep -n '"version"\|version =\|DESKTOP_APP_VERSION =' package.json src-tauri/tau
 - **ライブお知らせ & 管理画面 & Cloudflare Worker**
   - `worker/index.ts`:
     - `POST /api/collect`: 匿名 PV / イベント解析（Cookie 不使用、生 IP 非保存）
-    - `POST /api/collect-search`: 検索された名前・IDの日別・時間別の回数（`search_daily`・`search_hourly`、30日）。**検索した人の情報や分単位の時刻を足さない**（`public/privacy.html` での約束）
+    - `POST /api/collect-search`: 検索された名前・IDの日別の回数と分単位の時刻（`search_daily`・`search_log`、30日）。**検索した人の情報を足さない**（`public/privacy.html` での約束）
     - `GET /api/download/desktop`, `POST /api/desktop-download`, `GET /api/admin/desktop-downloads`: デスクトップ DL 計測・GitHub API 累計集計
     - `POST /api/award-requests`, `GET/PATCH/DELETE /api/admin/award-requests`: 称号・勲章応募管理
     - `GET /api/announcements`（CORS 対応・デスクトップ自動同期）, `GET/POST/PATCH/DELETE /api/admin/announcements`: D1 ライブお知らせ

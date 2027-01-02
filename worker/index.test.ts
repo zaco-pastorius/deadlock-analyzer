@@ -496,17 +496,20 @@ test('search log: daily counts without visitor data, validation, 30-day limit an
   const insert = db.prepare("INSERT INTO search_daily (day, kind, query, n) VALUES (?, 'match', '555', 4)");
   insert.run(dayAgo(29));
   insert.run(dayAgo(30));
-  db.prepare("INSERT INTO search_hourly (hour, kind, query, n) VALUES (?, 'match', '9', 1)").run(`${dayAgo(30)}T23`);
+  db.prepare("INSERT INTO search_log (minute, kind, query, n) VALUES (?, 'match', '9', 1)").run(`${dayAgo(30)}T23:59`);
   const res = await worker.fetch(
     new Request('https://x.test/api/admin/stats?days=90', { headers: { authorization: 'Bearer secret-token' } }), env);
   const { searches } = (await res.json()) as any;
-  const hourCols = db.prepare("SELECT name FROM pragma_table_info('search_hourly')").all().map((c) => c.name);
-  assert.deepEqual(hourCols, ['hour', 'kind', 'query', 'label', 'n', 'failed']);
-  assert.match(searches.log[0].hour, /^\d{4}-\d\d-\d\dT\d\d$/, 'hours only, no minutes');
-  assert.deepEqual(
-    searches.log.map((r: any) => [r.kind, r.query, r.label, r.n, r.failed]).sort(),
-    [['match', '555', '', 1, 0], ['name', 'だれか', '', 1, 1], ['player', '123', 'ザコ', 2, 1]].sort()
-  );
+  const logCols = db.prepare("SELECT name FROM pragma_table_info('search_log')").all().map((c) => c.name);
+  assert.deepEqual(logCols, ['minute', 'kind', 'query', 'label', 'n', 'failed']);
+  assert.match(searches.log[0].minute, /^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
+  // Summed, since the minute may turn between two searches
+  const logged: Record<string, [number, number]> = {};
+  for (const r of searches.log) {
+    const [n, failed] = logged[`${r.kind}:${r.query}`] ?? [0, 0];
+    logged[`${r.kind}:${r.query}`] = [n + r.n, failed + r.failed];
+  }
+  assert.deepEqual(logged, { 'match:555': [1, 0], 'name:だれか': [1, 1], 'player:123': [2, 1] });
   assert.deepEqual(searches.players, [{ kind: 'player', query: '123', label: 'ザコ', n: 2, failed: 1 }]);
   assert.deepEqual(searches.matches.map((m: any) => [m.query, m.n]), [['555', 5]]);
   assert.deepEqual(searches.names.map((m: any) => m.query), ['だれか']);

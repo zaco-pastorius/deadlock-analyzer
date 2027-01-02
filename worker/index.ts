@@ -179,8 +179,7 @@ const ANNOUNCEMENTS_SCHEMA = `CREATE TABLE IF NOT EXISTS announcements (
   updated_at INTEGER NOT NULL
 )`;
 const ANNOUNCEMENTS_INDEX = `CREATE INDEX IF NOT EXISTS idx_announcements_order ON announcements(published, pinned DESC, created_at DESC)`;
-// What was searched, as daily counts. Holds nothing about the visitor. WITHOUT ROWID so that rows keep no order of
-// arrival, which could be matched against the timestamps in events.
+// What was searched, as daily counts. Holds nothing about the visitor. The time is in search_log.
 const SEARCHES_SCHEMA = `CREATE TABLE IF NOT EXISTS search_daily (
   day TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -190,16 +189,16 @@ const SEARCHES_SCHEMA = `CREATE TABLE IF NOT EXISTS search_daily (
   failed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, kind, query)
 ) WITHOUT ROWID`;
-// The same searches per hour, for the log in /admin. "hour" is UTC, such as 2027-01-02T12. Nothing finer: minutes could
-// be matched against the timestamps in events.
-const SEARCH_HOURS_SCHEMA = `CREATE TABLE IF NOT EXISTS search_hourly (
-  hour TEXT NOT NULL,
+// The same searches per minute, for the log in /admin. "minute" is UTC, such as 2027-01-02T12:34. It can be matched
+// against the timestamps in events, which the privacy policy says.
+const SEARCH_LOG_SCHEMA = `CREATE TABLE IF NOT EXISTS search_log (
+  minute TEXT NOT NULL,
   kind TEXT NOT NULL,
   query TEXT NOT NULL,
   label TEXT NOT NULL DEFAULT '',
   n INTEGER NOT NULL DEFAULT 0,
   failed INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (hour, kind, query)
+  PRIMARY KEY (minute, kind, query)
 ) WITHOUT ROWID`;
 const SEARCH_LOG_ROWS = 200;
 // The privacy policy promises this limit
@@ -423,7 +422,7 @@ async function ensure(db: D1DB) {
   await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_INDEX);
   await db.exec(SEARCHES_SCHEMA.replace(/\n\s*/g, ' '));
-  await db.exec(SEARCH_HOURS_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(SEARCH_LOG_SCHEMA.replace(/\n\s*/g, ' '));
   initializedDbs.add(db);
 }
 
@@ -524,7 +523,7 @@ async function collect(req: Request, env: Env): Promise<Response> {
 async function deleteOldSearches(db: D1DB, now: number): Promise<void> {
   const firstKept = new Date(now - (SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
   await db.prepare('DELETE FROM search_daily WHERE day < ?').bind(firstKept).run();
-  await db.prepare('DELETE FROM search_hourly WHERE hour < ?').bind(firstKept).run();
+  await db.prepare('DELETE FROM search_log WHERE minute < ?').bind(firstKept).run();
 }
 
 async function collectSearch(req: Request, env: Env): Promise<Response> {
@@ -554,14 +553,14 @@ async function collectSearch(req: Request, env: Env): Promise<Response> {
         label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
     ).bind(day, kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY).run();
     await env.DB.prepare(
-      `INSERT INTO search_hourly (hour, kind, query, label, n, failed)
+      `INSERT INTO search_log (minute, kind, query, label, n, failed)
       SELECT ?1, ?2, ?3, ?4, 1, ?5
-      WHERE (SELECT COUNT(*) FROM search_hourly WHERE hour >= ?7) < ?6
-        OR EXISTS (SELECT 1 FROM search_hourly WHERE hour = ?1 AND kind = ?2 AND query = ?3)
-      ON CONFLICT (hour, kind, query) DO UPDATE SET
+      WHERE (SELECT COUNT(*) FROM search_log WHERE minute >= ?7) < ?6
+        OR EXISTS (SELECT 1 FROM search_log WHERE minute = ?1 AND kind = ?2 AND query = ?3)
+      ON CONFLICT (minute, kind, query) DO UPDATE SET
         n = n + 1, failed = failed + excluded.failed,
         label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
-    ).bind(new Date(now).toISOString().slice(0, 13), kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY, day).run();
+    ).bind(new Date(now).toISOString().slice(0, 16), kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY, day).run();
     await deleteOldSearches(env.DB, now);
   } catch { /* never surface analytics errors */ }
   return new Response(null, { status: 204 });
@@ -588,9 +587,9 @@ async function searchStats(db: D1DB, since: string, now: number) {
     .all<{ kind: SearchRow['kind']; n: number; failed: number }>()).results;
   const recent = async () =>
     (await db
-      .prepare('SELECT hour, kind, query, label, n, failed FROM search_hourly WHERE hour >= ? ORDER BY hour DESC, n DESC, kind, query LIMIT ?')
+      .prepare('SELECT minute, kind, query, label, n, failed FROM search_log WHERE minute >= ? ORDER BY minute DESC, n DESC, kind, query LIMIT ?')
       .bind(since, SEARCH_LOG_ROWS)
-      .all<SearchRow & { hour: string }>()).results;
+      .all<SearchRow & { minute: string }>()).results;
   const [players, matches, names, log] = await Promise.all([list('player'), list('match'), list('name'), recent()]);
   return { keepDays: SEARCH_KEEP_DAYS, totals, players, matches, names, log };
 }
