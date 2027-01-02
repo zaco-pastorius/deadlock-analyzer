@@ -6,15 +6,20 @@ import { isStoreInstall, isTauriDesktop } from './desktopBridge';
  * False in the Microsoft Store copy, and in the desktop app until the check has finished.
  */
 export function useCanOfferInstaller(): boolean {
-  const [allowed, setAllowed] = useState(() => !isTauriDesktop());
+  return useIsStoreInstall() === false;
+}
+
+/** Null in the desktop app until the check has finished. */
+export function useIsStoreInstall(): boolean | null {
+  const [isStoreCopy, setIsStoreCopy] = useState<boolean | null>(() => (isTauriDesktop() ? null : false));
   useEffect(() => {
     let cancelled = false;
     void isStoreInstall().then((isStore) => {
-      if (!cancelled) setAllowed(!isStore);
+      if (!cancelled) setIsStoreCopy(isStore);
     });
     return () => {
       cancelled = true;
     };
   }, []);
-  return allowed;
+  return isStoreCopy;
 }

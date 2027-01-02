@@ -11,7 +11,7 @@ export interface DetectedSteamAccount {
   timestamp: number;
 }
 
-export const DESKTOP_APP_VERSION = '1.3.4';
+export const DESKTOP_APP_VERSION = '1.3.5';
 export const DESKTOP_AUTO_WATCH_KEY = 'deadlock_desktop_auto_watch_v1';
 export const DESKTOP_MINIMIZE_TO_TRAY_KEY = 'deadlock_desktop_minimize_tray_v1';
 export const DESKTOP_AUTO_UPDATE_KEY = 'deadlock_desktop_auto_update_v1';
@@ -28,6 +28,7 @@ export const DESKTOP_OVERLAY_AUTO_ITEMS_KEY = 'deadlock_overlay_auto_items_v1';
 export const DESKTOP_OVERLAY_CUSTOM_NOTE_KEY = 'deadlock_overlay_custom_note_v1';
 export const DESKTOP_OVERLAY_PINNED_KEY = 'deadlock_overlay_lesson_pinned_v1';
 export const DESKTOP_OVERLAY_LINEUP_FOLD_KEY = 'deadlock_overlay_lineup_fold_v1';
+const DESKTOP_OVERLAY_LINEUP_OPENED_KEY = 'deadlock_overlay_lineup_opened_v1';
 
 export const DESKTOP_COUNTER_POSITION_KEY = 'deadlock_counter_window_position_v1';
 export const DESKTOP_OVERLAY_POSITION_KEY = 'deadlock_overlay_position_v1';
@@ -787,6 +788,47 @@ export function saveOverlayLineupFold(removedHeight: number | null): void {
   } catch {
     // ignore storage errors
   }
+}
+
+/** Window heights around opening the folded lineup, so that folding it again returns to the same size. */
+export interface OverlayLineupOpened {
+  folded: number;
+  open: number;
+}
+
+export function loadOverlayLineupOpened(): OverlayLineupOpened | null {
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(DESKTOP_OVERLAY_LINEUP_OPENED_KEY) ?? 'null'
+    ) as Partial<OverlayLineupOpened> | null;
+    if (!parsed || !Number.isFinite(parsed.folded) || !Number.isFinite(parsed.open)) return null;
+    return { folded: parsed.folded as number, open: parsed.open as number };
+  } catch {
+    return null;
+  }
+}
+
+export function saveOverlayLineupOpened(opened: OverlayLineupOpened | null): void {
+  try {
+    if (opened === null) window.localStorage.removeItem(DESKTOP_OVERLAY_LINEUP_OPENED_KEY);
+    else window.localStorage.setItem(DESKTOP_OVERLAY_LINEUP_OPENED_KEY, JSON.stringify(opened));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Height to use after folding the lineup. Enemies picked while it was open make the lineup taller
+ * without making the window taller, so the lineup's own height alone would shrink the window a bit
+ * more on every open and fold. A resize done while it was open is kept.
+ */
+export function getFoldedOverlayHeight(
+  height: number,
+  freed: number,
+  opened: OverlayLineupOpened | null
+): number {
+  const next = opened ? opened.folded + (height - opened.open) : height - Math.max(0, freed);
+  return Math.min(height, clampOverlaySize(0, next).height);
 }
 
 /**
