@@ -11,6 +11,8 @@ import {
 import { HomeAnnouncementsBar } from '../components/HomeAnnouncementsBar';
 import type { TrafficInsights } from '../utils/trafficSource';
 import { BetaPanel, type BetaStats } from './BetaDownloads';
+import type { UsageHours } from '../utils/usageHours';
+import { UsageHoursPanel } from './UsageHoursPanel';
 import { SearchLogPanel, type SearchStats } from './SearchLog';
 import { StoreStatsPanel } from './StoreStatsPanel';
 import { ChangeBadge, TaggedLinkBuilder, TrafficInsightsPanel } from './TrafficInsights';
@@ -34,6 +36,7 @@ interface Stats {
   totals: PeriodTotals;
   previous: PeriodTotals | null;
   searches: SearchStats;
+  usage: UsageHours;
 }
 
 interface GitHubReleaseAssetSummary {
@@ -398,7 +401,7 @@ export default function AdminDashboard() {
       const headers = { authorization: `Bearer ${t}` };
       const desktopUrl = `/api/admin/desktop-downloads?days=${dd}${refreshGithub ? '&refresh=1' : ''}`;
       const [statsRes, reqRes, desktopRes, annRes, betaRes] = await Promise.all([
-        fetch(`/api/admin/stats?days=${d}`, { headers }),
+        fetch(`/api/admin/stats?days=${d}&tz=${-new Date().getTimezoneOffset()}`, { headers }),
         fetch('/api/admin/award-requests?status=all', { headers }),
         fetch(desktopUrl, { headers }),
         fetch('/api/admin/announcements', { headers }),
@@ -992,9 +995,10 @@ export default function AdminDashboard() {
                       </div>
                     )}
                   </section>
+                  <UsageHoursPanel usage={stats.usage} empty={empty} />
                   <TrafficInsightsPanel traffic={stats.traffic} empty={empty} />
                   <TaggedLinkBuilder />
-                  <SearchLogPanel searches={stats.searches} days={stats.days} empty={empty} />
+                  <SearchLogPanel searches={stats.searches} days={stats.days} token={token} empty={empty} />
                   <div className="grid md:grid-cols-2 gap-4">
                     <section className="bg-dl-panel border border-dl-border rounded-xl p-4">
                       <h2 className="text-sm font-semibold mb-3">{tx('機能の利用状況', 'Feature usage')}</h2>

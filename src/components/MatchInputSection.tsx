@@ -102,7 +102,7 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
     : dictStatusNote;
 
   return (
-    <section className="bg-dl-panel border-2 border-dl-amber/60 rounded-xl overflow-hidden">
+    <section className="bg-dl-panel border border-dl-border rounded-xl overflow-hidden">
       <div className="px-4 sm:px-6 py-3 border-b border-dl-border bg-dl-card/40 flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
@@ -161,7 +161,7 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
         </Suspense>
       ) : (
       <div id="tab-panel-api" className="p-4 sm:p-6 space-y-4">
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -169,48 +169,51 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
               goToResultsOf('match-list-anchor');
               onFetchAccountHistory(accountId.trim(), fetchLimit);
             }}
-            className="space-y-3"
+            className="p-4 rounded-lg bg-dl-card border border-dl-border space-y-3"
           >
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="api-account-id" className="block text-lg sm:text-2xl font-bold text-white leading-snug">
-                {tx('プレイヤーを検索', 'Find a player')}
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="api-account-id" className="block text-xs font-bold text-white">
+                {tx(
+                  'プレイヤー名 / Steam ID から直近履歴を取得',
+                  'Fetch Recent History by Player Name / Steam ID'
+                )}
               </label>
               <select
                 aria-label={tx('取得試合数', 'Matches to fetch')}
                 value={fetchLimit}
                 onChange={(e) => setFetchLimit(Number(e.target.value))}
-                className="rounded-md bg-dl-panel border border-dl-border px-2 py-1.5 text-xs text-slate-300 focus:outline-none shrink-0"
+                className="rounded-md bg-dl-panel border border-dl-border px-2 py-1 text-[11px] text-slate-300 focus:outline-none"
               >
                 <option value={6}>{tx('直近 6 試合', 'Last 6 matches')}</option>
                 <option value={10}>{tx('直近 10 試合', 'Last 10 matches')}</option>
                 <option value={20}>{tx('直近 20 試合', 'Last 20 matches')}</option>
               </select>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-dl-amber pointer-events-none" />
-                <input
-                  id="api-account-id"
-                  name="deadlock-steam-id"
-                  type="text"
-                  autoComplete="off"
-                  value={accountId}
-                  onChange={(e) => onAccountIdChange(e.target.value)}
-                  placeholder={tx('プレイヤー名 または Steam ID', 'Player name or Steam ID')}
-                  className="w-full h-14 rounded-xl bg-dl-bg border-2 border-dl-amber/50 pl-12 pr-4 text-base sm:text-lg text-white placeholder:text-slate-400 focus:border-dl-amber focus:ring-4 focus:ring-dl-amber/20 focus:outline-none transition"
-                />
-              </div>
+            <div className="flex gap-2">
+              <input
+                id="api-account-id"
+                name="deadlock-steam-id"
+                type="text"
+                autoComplete="off"
+                value={accountId}
+                onChange={(e) => onAccountIdChange(e.target.value)}
+                placeholder={tx(
+                  '例: Yohjii / 159710195 / 7656119...',
+                  'e.g., Yohjii / 159710195 / 7656119...'
+                )}
+                className="flex-1 min-w-0 rounded-lg bg-dl-panel border border-dl-border px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-dl-amber focus:outline-none"
+              />
               <button
                 id="btn-fetch-account"
                 type="submit"
                 disabled={isFetchingApi}
-                className="h-14 px-8 rounded-xl bg-dl-amber text-black font-bold text-base hover:bg-dl-amberLight transition shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="px-4 py-2 rounded-lg bg-dl-amber text-black font-bold text-xs hover:bg-dl-amberLight transition shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
-                {isFetchingApi ? tx('取得中...', 'Loading...') : tx('検索', 'Search')}
+                {isFetchingApi ? tx('取得中...', 'Loading...') : tx('検索 / 取得', 'Search / Fetch')}
               </button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-300">
+              <p className="text-[11px] text-slate-400">
                 {tx(
                   'プレイヤー名を入力すると候補一覧が表示されます。数値のSteam ID（32/64-bit）は直接取得します。',
                   'Typing a player name shows matching Steam profiles. Numeric Steam IDs (32/64-bit) fetch directly.'
@@ -341,7 +344,7 @@ export const MatchInputSection: React.FC<MatchInputSectionProps> = ({
               goToResultsOf('scoreboard-panel-anchor');
               onFetchSingleMatch(matchIdInput.trim(), accountId.trim());
             }}
-            className="p-4 rounded-lg bg-dl-card border border-dl-border space-y-2.5"
+            className="p-4 rounded-lg bg-dl-card border border-dl-border space-y-3"
           >
             <label htmlFor="api-match-id" className="block text-xs font-bold text-white">
               {tx(

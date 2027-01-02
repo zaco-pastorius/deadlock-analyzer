@@ -25,6 +25,7 @@ import {
   type AnnouncementTarget,
 } from '../src/utils/announcements.ts';
 import { msStoreStats, type MsStoreEnv } from './msStore.ts';
+import { parseTzOffset, summarizeUsageHours, wholeDayRange, type UsageHours } from '../src/utils/usageHours.ts';
 import { summarizeTraffic, type SourceGroupRow } from '../src/utils/trafficSource.ts';
 
 interface D1Result<T> { results: T[] }
@@ -178,8 +179,7 @@ const ANNOUNCEMENTS_SCHEMA = `CREATE TABLE IF NOT EXISTS announcements (
   updated_at INTEGER NOT NULL
 )`;
 const ANNOUNCEMENTS_INDEX = `CREATE INDEX IF NOT EXISTS idx_announcements_order ON announcements(published, pinned DESC, created_at DESC)`;
-// What was searched, as daily counts. Holds nothing about the visitor. WITHOUT ROWID so that rows keep no order of
-// arrival, which could be matched against the timestamps in events.
+// What was searched, as daily counts. Holds nothing about the visitor. The time is in search_log.
 const SEARCHES_SCHEMA = `CREATE TABLE IF NOT EXISTS search_daily (
   day TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -189,8 +189,19 @@ const SEARCHES_SCHEMA = `CREATE TABLE IF NOT EXISTS search_daily (
   failed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, kind, query)
 ) WITHOUT ROWID`;
-// The privacy policy promises this limit
-const SEARCH_KEEP_DAYS = 30;
+// The same searches per minute, for the log in /admin. "minute" is UTC, such as 2027-01-02T12:34. It can be matched
+// against the timestamps in events, which the privacy policy says.
+const SEARCH_LOG_SCHEMA = `CREATE TABLE IF NOT EXISTS search_log (
+  minute TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  query TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  n INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (minute, kind, query)
+) WITHOUT ROWID`;
+const SEARCH_LOG_ROWS = 200;
+const OLD_SEARCH_KEEP_DAYS = 30;
 const SEARCH_MAX_ROWS_PER_DAY = 3000;
 const initializedDbs = new WeakSet<D1DB>();
 const seededAnnouncementDbs = new WeakSet<D1DB>();
@@ -410,6 +421,7 @@ async function ensure(db: D1DB) {
   await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_INDEX);
   await db.exec(SEARCHES_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(SEARCH_LOG_SCHEMA.replace(/\n\s*/g, ' '));
   initializedDbs.add(db);
 }
 
@@ -507,9 +519,16 @@ async function collect(req: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
-async function deleteOldSearches(db: D1DB, now: number): Promise<void> {
-  const firstKept = new Date(now - (SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
-  await db.prepare('DELETE FROM search_daily WHERE day < ?').bind(firstKept).run();
+/**
+ * Searches are kept for good since the policy that says so, which went live together with search_log. Counts from before
+ * that were collected under a promise to delete them after 30 days, so they still go.
+ */
+async function deleteSearchesPromisedShort(db: D1DB, now: number): Promise<void> {
+  const firstKept = new Date(now - (OLD_SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  await db
+    .prepare("DELETE FROM search_daily WHERE day < ? AND day <= COALESCE((SELECT substr(MIN(minute), 1, 10) FROM search_log), '9999')")
+    .bind(firstKept)
+    .run();
 }
 
 async function collectSearch(req: Request, env: Env): Promise<Response> {
@@ -538,7 +557,16 @@ async function collectSearch(req: Request, env: Env): Promise<Response> {
         n = n + 1, failed = failed + excluded.failed,
         label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
     ).bind(day, kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY).run();
-    await deleteOldSearches(env.DB, now);
+    await env.DB.prepare(
+      `INSERT INTO search_log (minute, kind, query, label, n, failed)
+      SELECT ?1, ?2, ?3, ?4, 1, ?5
+      WHERE (SELECT COUNT(*) FROM search_log WHERE minute >= ?7) < ?6
+        OR EXISTS (SELECT 1 FROM search_log WHERE minute = ?1 AND kind = ?2 AND query = ?3)
+      ON CONFLICT (minute, kind, query) DO UPDATE SET
+        n = n + 1, failed = failed + excluded.failed,
+        label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
+    ).bind(new Date(now).toISOString().slice(0, 16), kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY, day).run();
+    await deleteSearchesPromisedShort(env.DB, now);
   } catch { /* never surface analytics errors */ }
   return new Response(null, { status: 204 });
 }
@@ -554,16 +582,52 @@ interface SearchRow {
   failed: number;
 }
 
+async function searchLog(db: D1DB, since: string, offset: number) {
+  const { results } = await db
+    .prepare('SELECT minute, kind, query, label, n, failed FROM search_log WHERE minute >= ? ORDER BY minute DESC, n DESC, kind, query LIMIT ? OFFSET ?')
+    .bind(since, SEARCH_LOG_ROWS + 1, offset)
+    .all<SearchRow & { minute: string }>();
+  return { log: results.slice(0, SEARCH_LOG_ROWS), more: results.length > SEARCH_LOG_ROWS };
+}
+
 async function searchStats(db: D1DB, since: string, now: number) {
-  await deleteOldSearches(db, now);
+  await deleteSearchesPromisedShort(db, now);
   const list = async (kind: SearchRow['kind']) =>
     (await db.prepare(SEARCH_TOP_SQL).bind(since, kind).all<SearchRow>()).results;
   const totals = (await db
     .prepare('SELECT kind, SUM(n) AS n, SUM(failed) AS failed FROM search_daily WHERE day >= ? GROUP BY kind')
     .bind(since)
     .all<{ kind: SearchRow['kind']; n: number; failed: number }>()).results;
-  const [players, matches, names] = await Promise.all([list('player'), list('match'), list('name')]);
-  return { keepDays: SEARCH_KEEP_DAYS, totals, players, matches, names };
+  const [players, matches, names, log] = await Promise.all([list('player'), list('match'), list('name'), searchLog(db, since, 0)]);
+  return { totals, players, matches, names, ...log };
+}
+
+/** The search panel on its own: over all time, or further back in the log. */
+async function adminSearches(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  const params = new URL(req.url).searchParams;
+  const now = Date.now();
+  const days = Math.min(90, Math.max(1, Number(params.get('days')) || 14));
+  const since = params.get('days') === 'all' ? '' : new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const offset = Math.max(0, Math.trunc(Number(params.get('offset')) || 0));
+  await ensure(env.DB!);
+  return json(offset ? await searchLog(env.DB!, since, offset) : await searchStats(env.DB!, since, now));
+}
+
+async function usageHours(db: D1DB, days: number, now: number, tzMinutes: number): Promise<UsageHours> {
+  const range = wholeDayRange(now, days, tzMinutes);
+  // Inlined as an integer so that SQLite divides integers; parseTzOffset has already checked it
+  const local = `(ts + ${Math.trunc(tzMinutes) * 60000})`;
+  // `day` is the UTC day and carries the index; ts sets the exact limits
+  const where = 'FROM events WHERE day >= ? AND ts >= ? AND ts < ?';
+  const args = [new Date(range.from).toISOString().slice(0, 10), range.from, range.to];
+  const [hours, perDay, start] = await Promise.all([
+    db.prepare(`SELECT ${local} / 3600000 % 24 AS hour, COUNT(DISTINCT vid) AS visitors ${where} GROUP BY 1`).bind(...args).all<{ hour: number; visitors: number }>(),
+    db.prepare(`SELECT ${local} / 86400000 AS d, COUNT(DISTINCT vid) AS visitors ${where} GROUP BY 1`).bind(...args).all<{ d: number; visitors: number }>(),
+    db.prepare(`SELECT MIN(${local} / 86400000) AS d FROM events WHERE day = (SELECT MIN(day) FROM events)`).all<{ d: number | null }>(),
+  ]);
+  return summarizeUsageHours(range, start.results[0]?.d ?? null, hours.results, perDay.results);
 }
 
 // One row per source and tag. Each visitor (vid changes daily) counts once, under the first known source of the day.
@@ -613,7 +677,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
   const since = new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
   await ensure(env.DB!);
   const q = async <T,>(sql: string) => (await env.DB!.prepare(sql).bind(since).all<T>()).results;
-  const [daily, events, langs, devices, refs, countries, traffic, current, previous, searches] = await Promise.all([
+  const [daily, events, langs, devices, refs, countries, traffic, current, previous, searches, usage] = await Promise.all([
     q<{ day: string; views: number; visitors: number }>(`SELECT day, COUNT(*) views, COUNT(DISTINCT vid) visitors FROM events WHERE event='pageview' AND day>=? GROUP BY day ORDER BY day`),
     q<{ event: string; n: number; visitors: number }>(`SELECT event, COUNT(*) n, COUNT(DISTINCT vid) visitors FROM events WHERE day>=? GROUP BY event ORDER BY n DESC`),
     q<{ k: string; n: number }>(`SELECT lang k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY lang ORDER BY n DESC`),
@@ -625,6 +689,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
     // Up to the same time of day, so that a half-finished today is not compared with a full day
     periodTotals(env.DB!, days, now - days * 86400000),
     searchStats(env.DB!, since, now),
+    usageHours(env.DB!, days, now, parseTzOffset(new URL(req.url).searchParams.get('tz'))),
   ]);
   return json({
     days, since, daily, events, langs, devices, refs, countries,
@@ -632,6 +697,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
     totals: current.totals,
     previous: previous.covered ? previous.totals : null,
     searches,
+    usage,
   });
 }
 
@@ -1888,6 +1954,7 @@ export default {
       return withHeaders(await submitAwardRequest(req, env), desktopFormCors(req));
     }
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
+    if (pathname === '/api/admin/searches' && req.method === 'GET') return adminSearches(req, env);
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
     if (pathname === '/api/admin/store-stats' && req.method === 'GET') return adminStoreStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'GET') return betaDownloadStats(req, env);
