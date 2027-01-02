@@ -25,6 +25,7 @@ import {
   type AnnouncementTarget,
 } from '../src/utils/announcements.ts';
 import { msStoreStats, type MsStoreEnv } from './msStore.ts';
+import { parseTzOffset, summarizeUsageHours, wholeDayRange, type UsageHours } from '../src/utils/usageHours.ts';
 import { summarizeTraffic, type SourceGroupRow } from '../src/utils/trafficSource.ts';
 
 interface D1Result<T> { results: T[] }
@@ -189,6 +190,18 @@ const SEARCHES_SCHEMA = `CREATE TABLE IF NOT EXISTS search_daily (
   failed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, kind, query)
 ) WITHOUT ROWID`;
+// The same searches per hour, for the log in /admin. "hour" is UTC, such as 2027-01-02T12. Nothing finer: minutes could
+// be matched against the timestamps in events.
+const SEARCH_HOURS_SCHEMA = `CREATE TABLE IF NOT EXISTS search_hourly (
+  hour TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  query TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  n INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (hour, kind, query)
+) WITHOUT ROWID`;
+const SEARCH_LOG_ROWS = 200;
 // The privacy policy promises this limit
 const SEARCH_KEEP_DAYS = 30;
 const SEARCH_MAX_ROWS_PER_DAY = 3000;
@@ -410,6 +423,7 @@ async function ensure(db: D1DB) {
   await db.exec(ANNOUNCEMENTS_SCHEMA.replace(/\n\s*/g, ' '));
   await db.exec(ANNOUNCEMENTS_INDEX);
   await db.exec(SEARCHES_SCHEMA.replace(/\n\s*/g, ' '));
+  await db.exec(SEARCH_HOURS_SCHEMA.replace(/\n\s*/g, ' '));
   initializedDbs.add(db);
 }
 
@@ -510,6 +524,7 @@ async function collect(req: Request, env: Env): Promise<Response> {
 async function deleteOldSearches(db: D1DB, now: number): Promise<void> {
   const firstKept = new Date(now - (SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
   await db.prepare('DELETE FROM search_daily WHERE day < ?').bind(firstKept).run();
+  await db.prepare('DELETE FROM search_hourly WHERE hour < ?').bind(firstKept).run();
 }
 
 async function collectSearch(req: Request, env: Env): Promise<Response> {
@@ -538,6 +553,15 @@ async function collectSearch(req: Request, env: Env): Promise<Response> {
         n = n + 1, failed = failed + excluded.failed,
         label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
     ).bind(day, kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY).run();
+    await env.DB.prepare(
+      `INSERT INTO search_hourly (hour, kind, query, label, n, failed)
+      SELECT ?1, ?2, ?3, ?4, 1, ?5
+      WHERE (SELECT COUNT(*) FROM search_hourly WHERE hour >= ?7) < ?6
+        OR EXISTS (SELECT 1 FROM search_hourly WHERE hour = ?1 AND kind = ?2 AND query = ?3)
+      ON CONFLICT (hour, kind, query) DO UPDATE SET
+        n = n + 1, failed = failed + excluded.failed,
+        label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
+    ).bind(new Date(now).toISOString().slice(0, 13), kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY, day).run();
     await deleteOldSearches(env.DB, now);
   } catch { /* never surface analytics errors */ }
   return new Response(null, { status: 204 });
@@ -562,8 +586,28 @@ async function searchStats(db: D1DB, since: string, now: number) {
     .prepare('SELECT kind, SUM(n) AS n, SUM(failed) AS failed FROM search_daily WHERE day >= ? GROUP BY kind')
     .bind(since)
     .all<{ kind: SearchRow['kind']; n: number; failed: number }>()).results;
-  const [players, matches, names] = await Promise.all([list('player'), list('match'), list('name')]);
-  return { keepDays: SEARCH_KEEP_DAYS, totals, players, matches, names };
+  const recent = async () =>
+    (await db
+      .prepare('SELECT hour, kind, query, label, n, failed FROM search_hourly WHERE hour >= ? ORDER BY hour DESC, n DESC, kind, query LIMIT ?')
+      .bind(since, SEARCH_LOG_ROWS)
+      .all<SearchRow & { hour: string }>()).results;
+  const [players, matches, names, log] = await Promise.all([list('player'), list('match'), list('name'), recent()]);
+  return { keepDays: SEARCH_KEEP_DAYS, totals, players, matches, names, log };
+}
+
+async function usageHours(db: D1DB, days: number, now: number, tzMinutes: number): Promise<UsageHours> {
+  const range = wholeDayRange(now, days, tzMinutes);
+  // Inlined as an integer so that SQLite divides integers; parseTzOffset has already checked it
+  const local = `(ts + ${Math.trunc(tzMinutes) * 60000})`;
+  // `day` is the UTC day and carries the index; ts sets the exact limits
+  const where = 'FROM events WHERE day >= ? AND ts >= ? AND ts < ?';
+  const args = [new Date(range.from).toISOString().slice(0, 10), range.from, range.to];
+  const [hours, perDay, start] = await Promise.all([
+    db.prepare(`SELECT ${local} / 3600000 % 24 AS hour, COUNT(DISTINCT vid) AS visitors ${where} GROUP BY 1`).bind(...args).all<{ hour: number; visitors: number }>(),
+    db.prepare(`SELECT ${local} / 86400000 AS d, COUNT(DISTINCT vid) AS visitors ${where} GROUP BY 1`).bind(...args).all<{ d: number; visitors: number }>(),
+    db.prepare(`SELECT MIN(${local} / 86400000) AS d FROM events WHERE day = (SELECT MIN(day) FROM events)`).all<{ d: number | null }>(),
+  ]);
+  return summarizeUsageHours(range, start.results[0]?.d ?? null, hours.results, perDay.results);
 }
 
 // One row per source and tag. Each visitor (vid changes daily) counts once, under the first known source of the day.
@@ -613,7 +657,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
   const since = new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
   await ensure(env.DB!);
   const q = async <T,>(sql: string) => (await env.DB!.prepare(sql).bind(since).all<T>()).results;
-  const [daily, events, langs, devices, refs, countries, traffic, current, previous, searches] = await Promise.all([
+  const [daily, events, langs, devices, refs, countries, traffic, current, previous, searches, usage] = await Promise.all([
     q<{ day: string; views: number; visitors: number }>(`SELECT day, COUNT(*) views, COUNT(DISTINCT vid) visitors FROM events WHERE event='pageview' AND day>=? GROUP BY day ORDER BY day`),
     q<{ event: string; n: number; visitors: number }>(`SELECT event, COUNT(*) n, COUNT(DISTINCT vid) visitors FROM events WHERE day>=? GROUP BY event ORDER BY n DESC`),
     q<{ k: string; n: number }>(`SELECT lang k, COUNT(*) n FROM events WHERE event='pageview' AND day>=? GROUP BY lang ORDER BY n DESC`),
@@ -625,6 +669,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
     // Up to the same time of day, so that a half-finished today is not compared with a full day
     periodTotals(env.DB!, days, now - days * 86400000),
     searchStats(env.DB!, since, now),
+    usageHours(env.DB!, days, now, parseTzOffset(new URL(req.url).searchParams.get('tz'))),
   ]);
   return json({
     days, since, daily, events, langs, devices, refs, countries,
@@ -632,6 +677,7 @@ async function stats(req: Request, env: Env): Promise<Response> {
     totals: current.totals,
     previous: previous.covered ? previous.totals : null,
     searches,
+    usage,
   });
 }
 

@@ -452,6 +452,28 @@ test('admin stats: tagged links, behaviour by source, funnel and previous period
   assert.deepEqual(s.traffic.campaigns.map((c: any) => [c.source, c.campaign, c.visitors]), [['Instagram', 'reel1', 1]]);
 });
 
+test('admin stats: usage by local hour and weekday, without today', async () => {
+  const { db, env } = sqliteEnv();
+  const stats = async (tz: number) => (await (await worker.fetch(
+    new Request(`https://x.test/api/admin/stats?days=7&tz=${tz}`, { headers: { authorization: 'Bearer secret-token' } }), env)).json()) as any;
+  assert.equal((await stats(540)).usage.days, 0);
+  const todayJst = Math.floor((Date.now() + 9 * 3600000) / 86400000) * 86400000 - 9 * 3600000;
+  const add = (ts: number, vid: string) => db
+    .prepare("INSERT INTO events (ts, day, event, lang, device, ref, country, vid) VALUES (?,?,'pageview','ja','mobile','','JP',?)")
+    .run(ts, new Date(ts).toISOString().slice(0, 10), vid);
+  const yesterday21 = todayJst - 3 * 3600000;
+  add(yesterday21, 'a'); add(yesterday21 + 60000, 'a'); add(yesterday21, 'b');
+  add(todayJst - 2 * 86400000 + 30 * 60000, 'c'); // 00:30 two days ago
+  add(todayJst, 'today');
+  const jst = (await stats(540)).usage;
+  assert.equal(jst.days, 2);
+  assert.deepEqual([jst.hours[21], jst.hours[0], jst.hours.reduce((x: number, y: number) => x + y)], [2, 1, 3]);
+  const weekday = new Date(yesterday21 + 9 * 3600000).getUTCDay();
+  assert.equal(jst.weekdays[weekday], 2);
+  assert.equal(jst.weekdays[(weekday + 6) % 7], 1);
+  assert.equal((await stats(480)).usage.hours[20], 2, 'an hour earlier in UTC+8');
+});
+
 test('search log: daily counts without visitor data, validation, 30-day limit and admin lists', async () => {
   const { db, env } = sqliteEnv();
   const send = async (body: unknown, h: Record<string, string> = {}) =>
@@ -474,9 +496,17 @@ test('search log: daily counts without visitor data, validation, 30-day limit an
   const insert = db.prepare("INSERT INTO search_daily (day, kind, query, n) VALUES (?, 'match', '555', 4)");
   insert.run(dayAgo(29));
   insert.run(dayAgo(30));
+  db.prepare("INSERT INTO search_hourly (hour, kind, query, n) VALUES (?, 'match', '9', 1)").run(`${dayAgo(30)}T23`);
   const res = await worker.fetch(
     new Request('https://x.test/api/admin/stats?days=90', { headers: { authorization: 'Bearer secret-token' } }), env);
   const { searches } = (await res.json()) as any;
+  const hourCols = db.prepare("SELECT name FROM pragma_table_info('search_hourly')").all().map((c) => c.name);
+  assert.deepEqual(hourCols, ['hour', 'kind', 'query', 'label', 'n', 'failed']);
+  assert.match(searches.log[0].hour, /^\d{4}-\d\d-\d\dT\d\d$/, 'hours only, no minutes');
+  assert.deepEqual(
+    searches.log.map((r: any) => [r.kind, r.query, r.label, r.n, r.failed]).sort(),
+    [['match', '555', '', 1, 0], ['name', 'だれか', '', 1, 1], ['player', '123', 'ザコ', 2, 1]].sort()
+  );
   assert.deepEqual(searches.players, [{ kind: 'player', query: '123', label: 'ザコ', n: 2, failed: 1 }]);
   assert.deepEqual(searches.matches.map((m: any) => [m.query, m.n]), [['555', 5]]);
   assert.deepEqual(searches.names.map((m: any) => m.query), ['だれか']);
