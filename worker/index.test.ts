@@ -452,7 +452,29 @@ test('admin stats: tagged links, behaviour by source, funnel and previous period
   assert.deepEqual(s.traffic.campaigns.map((c: any) => [c.source, c.campaign, c.visitors]), [['Instagram', 'reel1', 1]]);
 });
 
-test('search log: daily counts without visitor data, validation, 30-day limit and admin lists', async () => {
+test('admin stats: usage by local hour and weekday, without today', async () => {
+  const { db, env } = sqliteEnv();
+  const stats = async (tz: number) => (await (await worker.fetch(
+    new Request(`https://x.test/api/admin/stats?days=7&tz=${tz}`, { headers: { authorization: 'Bearer secret-token' } }), env)).json()) as any;
+  assert.equal((await stats(540)).usage.days, 0);
+  const todayJst = Math.floor((Date.now() + 9 * 3600000) / 86400000) * 86400000 - 9 * 3600000;
+  const add = (ts: number, vid: string) => db
+    .prepare("INSERT INTO events (ts, day, event, lang, device, ref, country, vid) VALUES (?,?,'pageview','ja','mobile','','JP',?)")
+    .run(ts, new Date(ts).toISOString().slice(0, 10), vid);
+  const yesterday21 = todayJst - 3 * 3600000;
+  add(yesterday21, 'a'); add(yesterday21 + 60000, 'a'); add(yesterday21, 'b');
+  add(todayJst - 2 * 86400000 + 30 * 60000, 'c'); // 00:30 two days ago
+  add(todayJst, 'today');
+  const jst = (await stats(540)).usage;
+  assert.equal(jst.days, 2);
+  assert.deepEqual([jst.hours[21], jst.hours[0], jst.hours.reduce((x: number, y: number) => x + y)], [2, 1, 3]);
+  const weekday = new Date(yesterday21 + 9 * 3600000).getUTCDay();
+  assert.equal(jst.weekdays[weekday], 2);
+  assert.equal(jst.weekdays[(weekday + 6) % 7], 1);
+  assert.equal((await stats(480)).usage.hours[20], 2, 'an hour earlier in UTC+8');
+});
+
+test('search log: counts and times without visitor data, validation, retention and admin lists', async () => {
   const { db, env } = sqliteEnv();
   const send = async (body: unknown, h: Record<string, string> = {}) =>
     (await worker.fetch(new Request('https://x.test/api/collect-search', {
@@ -477,10 +499,41 @@ test('search log: daily counts without visitor data, validation, 30-day limit an
   const res = await worker.fetch(
     new Request('https://x.test/api/admin/stats?days=90', { headers: { authorization: 'Bearer secret-token' } }), env);
   const { searches } = (await res.json()) as any;
+  const logCols = db.prepare("SELECT name FROM pragma_table_info('search_log')").all().map((c) => c.name);
+  assert.deepEqual(logCols, ['minute', 'kind', 'query', 'label', 'n', 'failed']);
+  assert.match(searches.log[0].minute, /^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
+  // Summed, since the minute may turn between two searches
+  const logged: Record<string, [number, number]> = {};
+  for (const r of searches.log) {
+    const [n, failed] = logged[`${r.kind}:${r.query}`] ?? [0, 0];
+    logged[`${r.kind}:${r.query}`] = [n + r.n, failed + r.failed];
+  }
+  assert.deepEqual(logged, { 'match:555': [1, 0], 'name:だれか': [1, 1], 'player:123': [2, 1] });
   assert.deepEqual(searches.players, [{ kind: 'player', query: '123', label: 'ザコ', n: 2, failed: 1 }]);
   assert.deepEqual(searches.matches.map((m: any) => [m.query, m.n]), [['555', 5]]);
   assert.deepEqual(searches.names.map((m: any) => m.query), ['だれか']);
-  assert.equal(db.prepare('SELECT MIN(day) AS d FROM search_daily').get()?.d, dayAgo(29), 'older rows are deleted');
+  assert.equal(db.prepare('SELECT MIN(day) AS d FROM search_daily').get()?.d, dayAgo(29), 'counts from before search_log keep the 30-day promise');
+
+  // Once the log is running, what it covers is kept however old it is
+  db.prepare("INSERT INTO search_log (minute, kind, query, n) VALUES (?, 'match', '9', 1)").run(`${dayAgo(400)}T23:59`);
+  const oldDaily = db.prepare("INSERT INTO search_daily (day, kind, query, n) VALUES (?, 'match', '9', 1)");
+  oldDaily.run(dayAgo(399));
+  oldDaily.run(dayAgo(401));
+  const admin = async (qs: string, token = 'secret-token') =>
+    worker.fetch(new Request(`https://x.test/api/admin/searches?${qs}`, { headers: { authorization: `Bearer ${token}` } }), env);
+  assert.equal((await admin('days=all', 'nope')).status, 401);
+  const allTime = (await (await admin('days=all')).json()) as any;
+  assert.ok(allTime.matches.some((m: any) => m.query === '9' && m.n === 1));
+  assert.equal(allTime.log.at(-1).minute, `${dayAgo(400)}T23:59`);
+  assert.equal(allTime.more, false);
+  assert.ok(!((await (await admin('days=90')).json()) as any).log.some((r: any) => r.query === '9'));
+  db.exec(`WITH RECURSIVE i(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM i WHERE x < 250)
+    INSERT INTO search_log (minute, kind, query, n) SELECT '${dayAgo(200)}T10:00', 'match', 5000 + x, 1 FROM i`);
+  const first = (await (await admin('days=all')).json()) as any;
+  const second = (await (await admin('days=all&offset=200')).json()) as any;
+  assert.deepEqual([first.log.length, first.more, second.more], [200, true, false]);
+  const total = Number(db.prepare('SELECT COUNT(*) AS n FROM search_log').get()?.n);
+  assert.equal(new Set([...first.log, ...second.log].map((r: any) => `${r.minute}${r.kind}${r.query}`)).size, total);
 
   // A flood of new queries stops at the daily cap, while known ones still count
   db.exec(`WITH RECURSIVE i(x) AS (SELECT 1000 UNION ALL SELECT x + 1 FROM i WHERE x < 4000)
