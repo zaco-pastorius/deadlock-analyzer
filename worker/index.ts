@@ -201,8 +201,7 @@ const SEARCH_LOG_SCHEMA = `CREATE TABLE IF NOT EXISTS search_log (
   PRIMARY KEY (minute, kind, query)
 ) WITHOUT ROWID`;
 const SEARCH_LOG_ROWS = 200;
-// The privacy policy promises this limit
-const SEARCH_KEEP_DAYS = 30;
+const OLD_SEARCH_KEEP_DAYS = 30;
 const SEARCH_MAX_ROWS_PER_DAY = 3000;
 const initializedDbs = new WeakSet<D1DB>();
 const seededAnnouncementDbs = new WeakSet<D1DB>();
@@ -520,10 +519,16 @@ async function collect(req: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
-async function deleteOldSearches(db: D1DB, now: number): Promise<void> {
-  const firstKept = new Date(now - (SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
-  await db.prepare('DELETE FROM search_daily WHERE day < ?').bind(firstKept).run();
-  await db.prepare('DELETE FROM search_log WHERE minute < ?').bind(firstKept).run();
+/**
+ * Searches are kept for good since the policy that says so, which went live together with search_log. Counts from before
+ * that were collected under a promise to delete them after 30 days, so they still go.
+ */
+async function deleteSearchesPromisedShort(db: D1DB, now: number): Promise<void> {
+  const firstKept = new Date(now - (OLD_SEARCH_KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+  await db
+    .prepare("DELETE FROM search_daily WHERE day < ? AND day <= COALESCE((SELECT substr(MIN(minute), 1, 10) FROM search_log), '9999')")
+    .bind(firstKept)
+    .run();
 }
 
 async function collectSearch(req: Request, env: Env): Promise<Response> {
@@ -561,7 +566,7 @@ async function collectSearch(req: Request, env: Env): Promise<Response> {
         n = n + 1, failed = failed + excluded.failed,
         label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE label END`
     ).bind(new Date(now).toISOString().slice(0, 16), kind, query, label, failed, SEARCH_MAX_ROWS_PER_DAY, day).run();
-    await deleteOldSearches(env.DB, now);
+    await deleteSearchesPromisedShort(env.DB, now);
   } catch { /* never surface analytics errors */ }
   return new Response(null, { status: 204 });
 }
@@ -577,21 +582,37 @@ interface SearchRow {
   failed: number;
 }
 
+async function searchLog(db: D1DB, since: string, offset: number) {
+  const { results } = await db
+    .prepare('SELECT minute, kind, query, label, n, failed FROM search_log WHERE minute >= ? ORDER BY minute DESC, n DESC, kind, query LIMIT ? OFFSET ?')
+    .bind(since, SEARCH_LOG_ROWS + 1, offset)
+    .all<SearchRow & { minute: string }>();
+  return { log: results.slice(0, SEARCH_LOG_ROWS), more: results.length > SEARCH_LOG_ROWS };
+}
+
 async function searchStats(db: D1DB, since: string, now: number) {
-  await deleteOldSearches(db, now);
+  await deleteSearchesPromisedShort(db, now);
   const list = async (kind: SearchRow['kind']) =>
     (await db.prepare(SEARCH_TOP_SQL).bind(since, kind).all<SearchRow>()).results;
   const totals = (await db
     .prepare('SELECT kind, SUM(n) AS n, SUM(failed) AS failed FROM search_daily WHERE day >= ? GROUP BY kind')
     .bind(since)
     .all<{ kind: SearchRow['kind']; n: number; failed: number }>()).results;
-  const recent = async () =>
-    (await db
-      .prepare('SELECT minute, kind, query, label, n, failed FROM search_log WHERE minute >= ? ORDER BY minute DESC, n DESC, kind, query LIMIT ?')
-      .bind(since, SEARCH_LOG_ROWS)
-      .all<SearchRow & { minute: string }>()).results;
-  const [players, matches, names, log] = await Promise.all([list('player'), list('match'), list('name'), recent()]);
-  return { keepDays: SEARCH_KEEP_DAYS, totals, players, matches, names, log };
+  const [players, matches, names, log] = await Promise.all([list('player'), list('match'), list('name'), searchLog(db, since, 0)]);
+  return { totals, players, matches, names, ...log };
+}
+
+/** The search panel on its own: over all time, or further back in the log. */
+async function adminSearches(req: Request, env: Env): Promise<Response> {
+  const denied = requireAdmin(req, env);
+  if (denied) return denied;
+  const params = new URL(req.url).searchParams;
+  const now = Date.now();
+  const days = Math.min(90, Math.max(1, Number(params.get('days')) || 14));
+  const since = params.get('days') === 'all' ? '' : new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const offset = Math.max(0, Math.trunc(Number(params.get('offset')) || 0));
+  await ensure(env.DB!);
+  return json(offset ? await searchLog(env.DB!, since, offset) : await searchStats(env.DB!, since, now));
 }
 
 async function usageHours(db: D1DB, days: number, now: number, tzMinutes: number): Promise<UsageHours> {
@@ -1933,6 +1954,7 @@ export default {
       return withHeaders(await submitAwardRequest(req, env), desktopFormCors(req));
     }
     if (pathname === '/api/admin/stats' && req.method === 'GET') return stats(req, env);
+    if (pathname === '/api/admin/searches' && req.method === 'GET') return adminSearches(req, env);
     if (pathname === '/api/admin/desktop-downloads' && req.method === 'GET') return desktopDownloadStats(req, env);
     if (pathname === '/api/admin/store-stats' && req.method === 'GET') return adminStoreStats(req, env);
     if (pathname === '/api/admin/beta-downloads' && req.method === 'GET') return betaDownloadStats(req, env);

@@ -998,7 +998,7 @@ export default function AdminDashboard() {
                   <UsageHoursPanel usage={stats.usage} empty={empty} />
                   <TrafficInsightsPanel traffic={stats.traffic} empty={empty} />
                   <TaggedLinkBuilder />
-                  <SearchLogPanel searches={stats.searches} days={stats.days} empty={empty} />
+                  <SearchLogPanel searches={stats.searches} days={stats.days} token={token} empty={empty} />
                   <div className="grid md:grid-cols-2 gap-4">
                     <section className="bg-dl-panel border border-dl-border rounded-xl p-4">
                       <h2 className="text-sm font-semibold mb-3">{tx('機能の利用状況', 'Feature usage')}</h2>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 
 type SearchKind = 'player' | 'match' | 'name';
@@ -10,13 +11,14 @@ interface SearchRow {
 }
 
 export interface SearchStats {
-  keepDays: number;
   totals: { kind: SearchKind; n: number; failed: number }[];
   players: SearchRow[];
   matches: SearchRow[];
   names: SearchRow[];
   /** Newest first; minute is UTC, such as 2027-01-02T12:34. */
   log: (SearchRow & { minute: string; kind: SearchKind })[];
+  /** The log goes on beyond these rows. */
+  more: boolean;
 }
 
 function SearchList({ title, total, rows, empty, hrefFor }: {
@@ -84,7 +86,7 @@ function TimeLog({ log, empty }: { log: SearchStats['log']; empty: string }) {
               <span className="text-slate-300 tabular-nums">{day}</span>
               <ul className="space-y-1 min-w-0">
                 {entries.map(({ time, row: r }) => (
-                  <li key={`${r.minute}:${r.kind}:${r.query}`} className="flex gap-3">
+                  <li key={rowKey(r)} className="flex gap-3">
                     <span className="tabular-nums text-slate-300 shrink-0">{time}</span>
                     <span className="text-slate-400 shrink-0 w-16">{tx(...KIND_LABELS[r.kind])}</span>
                     <span className="min-w-0 flex-1 break-words">
@@ -107,23 +109,77 @@ function TimeLog({ log, empty }: { log: SearchStats['log']; empty: string }) {
   );
 }
 
-export function SearchLogPanel({ searches, days, empty }: { searches: SearchStats; days: number; empty: string }) {
+const rowKey = (r: SearchStats['log'][number]) => `${r.minute}:${r.kind}:${r.query}`;
+
+export function SearchLogPanel({ searches: initial, days, token, empty }: { searches: SearchStats; days: number; token: string; empty: string }) {
   const { tx } = useI18n();
+  const [searches, setSearches] = useState(initial);
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setSearches(initial); setAll(false); setFailed(false); }, [initial]);
+
+  const request = async <T,>(nextAll: boolean, offset: number): Promise<T | null> => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const res = await fetch(`/api/admin/searches?days=${nextAll ? 'all' : days}&offset=${offset}`, { headers: { authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as T;
+    } catch {
+      setFailed(true);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const switchRange = async (nextAll: boolean) => {
+    const next = await request<SearchStats>(nextAll, 0);
+    if (next) { setSearches(next); setAll(nextAll); }
+  };
+  const loadMore = async () => {
+    const next = await request<Pick<SearchStats, 'log' | 'more'>>(all, searches.log.length);
+    if (!next) return;
+    // New searches push rows down, so a row can come back a second time
+    const seen = new Set(searches.log.map(rowKey));
+    setSearches({ ...searches, log: [...searches.log, ...next.log.filter((r) => !seen.has(rowKey(r)))], more: next.more });
+  };
   const total = (kind: SearchKind) => searches.totals.find((t) => t.kind === kind)?.n ?? 0;
   return (
     <section id="admin-searches" className="bg-dl-panel border border-dl-border rounded-xl p-4">
-      <h2 className="text-sm font-semibold mb-3">{tx('検索された内容', 'What was searched')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 className="text-sm font-semibold">{tx('検索された内容', 'What was searched')}</h2>
+        <div className="flex gap-2 text-xs">
+          {[false, true].map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              disabled={busy}
+              aria-pressed={all === v}
+              onClick={() => { if (all !== v) void switchRange(v); }}
+              className={`px-2.5 py-1 rounded border cursor-pointer disabled:opacity-60 ${all === v ? 'bg-dl-amber text-black border-dl-amber font-semibold' : 'border-dl-border'}`}
+            >
+              {v ? tx('全期間', 'All time') : tx(`${days}日`, `${days}d`)}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="grid md:grid-cols-3 gap-5">
         <SearchList title={tx('プレイヤー', 'Players')} total={total('player')} rows={searches.players} empty={empty} hrefFor={(q) => `/?account=${q}`} />
         <SearchList title={tx('マッチID', 'Match IDs')} total={total('match')} rows={searches.matches} empty={empty} hrefFor={(q) => `/?match=${q}`} />
         <SearchList title={tx('見つからなかった名前', 'Names not found')} total={total('name')} rows={searches.names} empty={empty} />
       </div>
       <TimeLog log={searches.log} empty={tx('時間の記録はまだありません。', 'No times recorded yet.')} />
+      {searches.more && (
+        <button type="button" disabled={busy} onClick={() => void loadMore()} className="mt-3 px-3 py-1.5 text-xs rounded border border-dl-border cursor-pointer disabled:opacity-60">
+          {busy ? '…' : tx('もっと前を見る', 'Show older')}
+        </button>
+      )}
+      {failed && <p role="alert" className="text-xs text-rose-300 mt-2">{tx('読み込めませんでした。もう一度お試しください。', 'Could not load. Please try again.')}</p>}
       <p className="text-[11px] text-slate-400 mt-3">
-        {days > searches.keepDays && tx(`検索の記録は直近${searches.keepDays}日分だけです。`, `Searches are kept for ${searches.keepDays} days only. `)}
         {tx(
-          'それぞれ多い順に30件、時間のログは新しい順に200件までです。誰が検索したかは記録していません。共有リンクから開いた分と、同じ人が続けて行った同じ検索は数えません。',
-          'Up to 30 of each, most searched first, and the newest 200 log rows. Who searched is not recorded. Opened share links and immediate repeats of the same search are not counted.'
+          '上の3つは多い順に30件までです。誰が検索したかは記録していません。共有リンクから開いた分と、同じ人が続けて行った同じ検索は数えません。',
+          'The three lists show up to 30 each, most searched first. Who searched is not recorded. Opened share links and immediate repeats of the same search are not counted.'
         )}
       </p>
     </section>
