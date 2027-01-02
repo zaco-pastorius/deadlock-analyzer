@@ -51,8 +51,8 @@ jobs:
               敵の一覧を開いてしまうたびに、大きい窓が縮んでいくことがある不具合を直しました。窓の幅が狭い時に「しまう」ボタンなどが切れるのも直しました。
               The large overlay window could shrink each time the lineup was opened and folded. That is fixed, along with the Fold button and other text being cut off in a narrow window.
             - **読みやすい文字 / Larger Text**
-              試合の画面とオーバーレイの小さい文字を大きくし、カウンターの説明を最後まで表示します。検索欄も大きくなり、検索すると結果まで移動します。
-              Small text in the match view and the overlay is larger, and counter explanations are shown in full. The search box is bigger, and a search now takes you to the results.
+              試合の画面とオーバーレイの小さい文字を大きくし、カウンターの説明を最後まで表示します。検索すると結果まで移動します。
+              Small text in the match view and the overlay is larger, and counter explanations are shown in full. A search now takes you to the results.
             - **更新のお知らせ / Update Prompt**
               1.3.3 からは、新しい版が出ると「更新しますか？」とポップアップで聞きます。アプリの画面が見えていない時は、Windows の通知から答えられます。ゲーム中は出しません。
               Since 1.3.3, the app asks whether to update when a new version is out. If its window is not in view, you can answer from a Windows notification. It never asks while the game is running.
